@@ -9,6 +9,11 @@ RENDEZ-VOUS hors événement — page publique, calendrier et écrans du bureau
   (« Ajouter à mon agenda »).
 - `/admin/rendez-vous/*` (bureau) : lieux, rendez-vous réguliers, prochains
   rendez-vous (déplacer, annuler, rétablir, ajouter, supprimer), passés.
+- Fréquentation (lot 2, `app/frequentation.py`) : le compteur sur la fiche
+  d'un rendez-vous et, en tête de l'accueil, sur le rendez-vous en cours ;
+  le total saisi sur la fiche ; le bilan `/admin/rendez-vous/bilan` et ses
+  exports Excel et PDF. Rien de tout cela n'est public : ni la page
+  `/rendez-vous` ni les `.ics` ne lisent ces chiffres.
 
 LA GARDE UNIQUE (`_garde`)
 --------------------------
@@ -34,18 +39,19 @@ restent ouverts à l'admin même module désactivé, pour tout préparer avant d
 l'ouvrir au public.
 
 JOURNAL : un geste et un identifiant (`ref`), un nombre en `objet` au plus ;
-jamais un nom de lieu, un intitulé ni un motif d'annulation.
+jamais un nom de lieu, un intitulé ni un motif d'annulation. Le compteur
+« + » / « − » n'est pas journalisé (voir `journal.ACTIONS`).
 """
 
 from __future__ import annotations
 
 from datetime import date
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import admin_auth, journal, rendez_vous, services
+from app import admin_auth, exports, frequentation, journal, rendez_vous, services
 from app.db import get_connection
 from app.modules import lire_etat_module
 from app.templating import templates
@@ -178,10 +184,12 @@ def admin_accueil(request: Request):
     """Prochains rendez-vous (trois mois), rendez-vous réguliers, liens."""
     if (garde := _garde(request)):
         return garde
-    jour = _jour()
+    instant = frequentation.maintenant()
+    jour = instant.date()
     conn = get_connection()
     try:
         rendez_vous.preparer(conn, jour)
+        en_cours = frequentation.rendez_vous_en_cours(conn, instant)
         prochains = rendez_vous.lister(conn, depuis=jour,
                                        jusqu_au=rendez_vous.horizon(jour))
         reguliers = rendez_vous.lister_reguliers(conn)
@@ -193,7 +201,8 @@ def admin_accueil(request: Request):
         request, "admin_rendez_vous.html",
         {"mois": rendez_vous.par_mois(prochains), "reguliers": reguliers,
          "nb_lieux": nb_lieux, "message": _message(request), "passes": False,
-         "module_desactive": etat_module == "desactive"})
+         "module_desactive": etat_module == "desactive", "en_cours": en_cours,
+         "en_cours_aujourd_hui": jour.isoformat(), **_contexte_compteur(request)})
 
 
 def _etat_module(conn) -> str:
@@ -213,7 +222,7 @@ def admin_passes(request: Request):
     return templates.TemplateResponse(
         request, "admin_rendez_vous.html",
         {"mois": rendez_vous.par_mois(passes), "reguliers": [], "nb_lieux": None,
-         "message": None, "passes": True, "module_desactive": False})
+         "message": None, "passes": True, "module_desactive": False, "en_cours": []})
 
 
 # ---------------------------------------------------------------------------
@@ -477,7 +486,8 @@ CHAMPS_RDV = ("date", "heure_debut", "heure_fin", "id_lieu", "type", "intitule",
 
 
 def _page_rdv(request: Request, *, rdv=None, saisie=None, erreurs=None,
-              erreur_suppression: str | None = None, status_code: int = 200):
+              erreur_suppression: str | None = None, status_code: int = 200,
+              saisie_frequentation=None, erreurs_frequentation=None):
     """Fiche d'un rendez-vous (`rdv`), ou formulaire d'ajout d'un ponctuel."""
     conn = get_connection()
     try:
@@ -497,7 +507,13 @@ def _page_rdv(request: Request, *, rdv=None, saisie=None, erreurs=None,
          "peut_supprimer": rdv is not None and rendez_vous.peut_supprimer(rdv, _jour()),
          "erreur_suppression": erreur_suppression,
          "longueur_nom": rendez_vous.LONGUEUR_NOM,
-         "longueur_motif": rendez_vous.LONGUEUR_MOTIF},
+         "longueur_motif": rendez_vous.LONGUEUR_MOTIF,
+         "refus_comptage": rdv is not None and frequentation.refus_comptage(rdv),
+         "saisie_frequentation": saisie_frequentation or (
+             {"presents": rdv["presents"], "premieres_venues": rdv["premieres_venues"]}
+             if rdv is not None else {}),
+         "erreurs_frequentation": erreurs_frequentation or {},
+         **_contexte_compteur(request)},
         status_code=status_code)
 
 
@@ -626,3 +642,184 @@ def admin_rdv_supprimer(request: Request, id_rendez_vous: int,
             "l'historique. Annulez-le plutôt s'il n'a pas eu lieu."))
     journal.journaliser(request, MODULE, "rendez_vous_supprime", ref=str(id_rendez_vous))
     return _vers(ACCUEIL, "supprime")
+
+
+
+# ---------------------------------------------------------------------------
+# Bureau — fréquentation (lot 2, `app/frequentation.py`)
+# ---------------------------------------------------------------------------
+# Une phrase par code rendu par `frequentation.compter` / `saisir`. Le code
+# voyage dans l'adresse (`?compte=`), jamais un texte ; le chiffre à jour est
+# relu en base à l'affichage, pas recopié dans l'adresse.
+PHRASES_COMPTEUR = {
+    "plus": "Un présent de plus.",
+    "plus_premiere": "Une première venue de plus (comptée aussi dans les présents).",
+    "moins": "Un présent de moins.",
+    "moins_aussi_premiere": ("Un présent de moins : tous étaient des premières venues, "
+                             "les deux baissent."),
+    "moins_premiere": "Une première venue de moins (et un présent de moins).",
+    "rien_a_retirer": "Rien à retirer : aucun présent n'est compté.",
+    "aucune_premiere": "Rien à retirer : aucune première venue n'est comptée.",
+    "borne": (f"Le compteur s'arrête à {frequentation.BORNE} : si c'est juste, "
+              "saisissez le total directement."),
+    "annule": ("Ce rendez-vous est annulé : on ne le compte pas. S'il a eu lieu "
+               "finalement, rétablissez-le."),
+    "futur": ("Ce rendez-vous n'a pas encore eu lieu : le compteur s'ouvre le jour "
+              "même (une heure avant le début s'il commence après minuit)."),
+    "saisi": "Fréquentation enregistrée.",
+    "efface": "Comptage effacé : ce rendez-vous est de nouveau « pas encore compté ».",
+    "rien": "Rien n'a changé.",
+    "geste_inconnu": "Rien n'a changé.",
+}
+# Les codes où rien n'a été compté parce que le geste ne le pouvait pas : ils
+# s'annoncent en `role="alert"`, les autres en `role="status"`.
+REFUS_COMPTEUR = {"rien_a_retirer", "aucune_premiere", "borne", "annule", "futur"}
+RETOURS = {"accueil", "fiche"}
+
+
+def _contexte_compteur(request: Request) -> dict:
+    """Le résultat du dernier geste, pour le seul compteur qu'il concerne."""
+    code = request.query_params.get("compte", "")
+    try:
+        ident = int(request.query_params.get("rdv", ""))
+    except ValueError:
+        ident = None
+    if code not in PHRASES_COMPTEUR:
+        return {"compte_code": None, "compte_rdv": None, "compte_phrase": None,
+                "compte_refus": False}
+    return {"compte_code": code, "compte_rdv": ident, "compte_phrase": PHRASES_COMPTEUR[code],
+            "compte_refus": code in REFUS_COMPTEUR}
+
+
+def _vers_compteur(id_rendez_vous: int, code: str, retour: str) -> RedirectResponse:
+    """Retour sur le même écran, ancré sur le compteur du rendez-vous."""
+    requete = urlencode({"compte": code, "rdv": id_rendez_vous})
+    if retour == "accueil":
+        return RedirectResponse(f"{ACCUEIL}?{requete}#compteur-{id_rendez_vous}",
+                                status_code=303)
+    return RedirectResponse(f"{ACCUEIL}/{id_rendez_vous}?{requete}#compteur-{id_rendez_vous}",
+                            status_code=303)
+
+
+@router_admin.post("/{id_rendez_vous:int}/compter")
+def admin_rdv_compter(request: Request, id_rendez_vous: int, geste: str = Form(""),
+                      retour: str = Form("fiche")):
+    """
+    Un appui sur le compteur (« + 1 présent », « − 1 présent », « + 1 première
+    venue », « − 1 première venue »). Non journalisé (voir `journal.ACTIONS`).
+    """
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        code = frequentation.compter(conn, id_rendez_vous, geste)
+    finally:
+        conn.close()
+    if code == "disparu":
+        return _vers(ACCUEIL, "disparu")
+    return _vers_compteur(id_rendez_vous, code, retour if retour in RETOURS else "fiche")
+
+
+@router_admin.post("/{id_rendez_vous:int}/frequentation")
+def admin_rdv_frequentation(request: Request, id_rendez_vous: int,
+                            presents: str = Form(""), premieres_venues: str = Form("")):
+    """Le total saisi directement (fin de rendez-vous, lendemain, correction)."""
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        code = frequentation.saisir(conn, id_rendez_vous, presents, premieres_venues)
+    except rendez_vous.SaisieRefusee as refus:
+        rdv = rendez_vous.lire(conn, id_rendez_vous)
+        if rdv is None:
+            return _vers(ACCUEIL, "disparu")
+        return _page_rdv(request, rdv=rdv, status_code=400,
+                         saisie_frequentation={"presents": presents,
+                                               "premieres_venues": premieres_venues},
+                         erreurs_frequentation=refus.erreurs)
+    finally:
+        conn.close()
+    if code == "disparu":
+        return _vers(ACCUEIL, "disparu")
+    if code in ("saisi", "efface"):
+        journal.journaliser(request, MODULE,
+                            "frequentation_saisie" if code == "saisi" else "frequentation_effacee",
+                            ref=str(id_rendez_vous))
+    return _vers_compteur(id_rendez_vous, code, "fiche")
+
+
+# ---------------------------------------------------------------------------
+# Bureau — le bilan de fréquentation
+# ---------------------------------------------------------------------------
+TITRE_BILAN = "Bilan de fréquentation"
+
+
+def _bilan(request: Request, raccourci, du, au) -> dict:
+    """La période demandée et ses chiffres : la même paire pour la page et les exports."""
+    jour = _jour()
+    periode = frequentation.choisir_periode(raccourci, du, au, jour)
+    conn = get_connection()
+    try:
+        chiffres = frequentation.bilan(conn, periode["du"], periode["au"], jour)
+    finally:
+        conn.close()
+    return {"periode": periode, "bilan": chiffres, "jour": jour,
+            "raccourcis": frequentation.raccourcis(jour),
+            "geo": frequentation.geometrie(chiffres["par_mois"])}
+
+
+def _requete_periode(periode: dict) -> str:
+    """Les paramètres qui redonnent la même période (liens d'export)."""
+    if periode["raccourci"]:
+        return urlencode({"raccourci": periode["raccourci"]})
+    return urlencode({"du": periode["du"].isoformat(), "au": periode["au"].isoformat()})
+
+
+@router_admin.get("/bilan")
+def admin_bilan(request: Request, raccourci: str | None = None, du: str | None = None,
+                au: str | None = None):
+    """Le bilan du bureau, par période : totaux, par mois, par lieu, par régulier, par type."""
+    if (garde := _garde(request)):
+        return garde
+    e = _bilan(request, raccourci, du, au)
+    return templates.TemplateResponse(
+        request, "admin_rendez_vous_bilan.html",
+        {**e, "f": frequentation, "titre": TITRE_BILAN,
+         "requete": _requete_periode(e["periode"])})
+
+
+def _nom_fichier(periode: dict, extension: str) -> str:
+    return (f"frequentation-rendez-vous-{periode['du'].isoformat()}-"
+            f"{periode['au'].isoformat()}.{extension}")
+
+
+@router_admin.get("/bilan/export.xlsx")
+def admin_bilan_xlsx(request: Request, raccourci: str | None = None, du: str | None = None,
+                     au: str | None = None):
+    if (garde := _garde(request)):
+        return garde
+    e = _bilan(request, raccourci, du, au)
+    contenu = exports.frequentation_xlsx(e["bilan"], e["periode"]["libelle"],
+                                         services.nom_association())
+    journal.journaliser(request, MODULE, "frequentation_exportee", objet="xlsx")
+    return Response(
+        content=contenu,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition":
+                 f'attachment; filename="{_nom_fichier(e["periode"], "xlsx")}"'})
+
+
+@router_admin.get("/bilan/export.pdf")
+def admin_bilan_pdf(request: Request, raccourci: str | None = None, du: str | None = None,
+                    au: str | None = None):
+    if (garde := _garde(request)):
+        return garde
+    e = _bilan(request, raccourci, du, au)
+    contenu = exports.frequentation_pdf(e["bilan"], e["geo"], e["periode"]["libelle"],
+                                        services.nom_association(),
+                                        services.theme_association()["couleur"])
+    journal.journaliser(request, MODULE, "frequentation_exportee", objet="pdf")
+    return Response(
+        content=contenu, media_type="application/pdf",
+        headers={"Content-Disposition":
+                 f'attachment; filename="{_nom_fichier(e["periode"], "pdf")}"'})

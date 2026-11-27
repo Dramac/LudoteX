@@ -349,6 +349,16 @@ ACTIONS = {
     "rendez_vous_annule",
     "rendez_vous_retabli",
     "rendez_vous_supprime",
+    # Fréquentation (série soirees, lot 2 ; app/frequentation.py). Le
+    # compteur « + » / « − » n'est PAS journalisé : un geste répété des
+    # dizaines de fois par soirée noierait la supervision, et chaque appui
+    # ne dit rien de plus que le total. Le sont : la saisie directe d'un
+    # total et sa remise à « pas encore compté » (`ref` = l'identifiant du
+    # rendez-vous, rien d'autre), et chaque export du bilan (`objet` = le
+    # format, « xlsx » ou « pdf »). Des totaux, jamais une personne.
+    "frequentation_saisie",
+    "frequentation_effacee",
+    "frequentation_exportee",
 }
 
 # Longueurs de troncature (§3.3) : assainissement obligatoire, pas défensif.

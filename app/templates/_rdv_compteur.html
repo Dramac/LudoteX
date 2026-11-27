@@ -1,0 +1,48 @@
+{#- Le compteur de fréquentation d'un rendez-vous (série soirees, lot 2 ;
+    app/frequentation.py). Partagé par la fiche et l'accueil du module
+    (rendez-vous en cours). Aucun titre ici : la page qui l'appelle le porte.
+
+    Chaque bouton est un envoi de formulaire, sans JS propre : le serveur
+    compte (incrément atomique), puis ramène sur le même écran, ancré sur ce
+    compteur, avec le chiffre relu en base dans une phrase `role="status"`
+    (un refus, en `role="alert"`), sous les boutons : ils ne bougent jamais
+    d'un appui à l'autre. Le script anti double-appui de base.html
+    désactive le bouton le temps de l'envoi ; la page suivante arrive avec
+    des boutons neufs, prêts pour l'arrivée suivante.
+
+    Les « − » défont chacun le « + » de leur ligne. Le total d'un groupe se
+    saisit sur la fiche (« Saisir le total »). -#}
+{% macro compteur(rdv, retour, compte_rdv, compte_phrase, compte_refus) %}
+<div class="rdv-compteur" id="compteur-{{ rdv.id_rendez_vous }}">
+  <p class="rdv-compteur-chiffres">
+    <span class="rdv-compteur-chiffre"><span class="rdv-compteur-nom">Présents</span>
+      <strong>{% if rdv.compte %}{{ rdv.presents }}{% else %}—{% endif %}</strong></span>
+    <span class="rdv-compteur-chiffre"><span class="rdv-compteur-nom">Dont première venue</span>
+      <strong>{% if rdv.compte %}{{ rdv.premieres_venues }}{% else %}—{% endif %}</strong></span>
+  </p>
+  <div class="rdv-compteur-boutons">
+    {% for geste, libelle, classe in (
+         ("moins", "− 1 présent", "bouton-filtrer--secondaire"),
+         ("plus", "+ 1 présent", ""),
+         ("moins_premiere", "− 1 première venue", "bouton-filtrer--secondaire"),
+         ("plus_premiere", "+ 1 première venue", "")) %}
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/compter" class="rdv-compteur-form">
+      <input type="hidden" name="geste" value="{{ geste }}">
+      <input type="hidden" name="retour" value="{{ retour }}">
+      <button type="submit" class="bouton-filtrer rdv-compteur-bouton {{ classe }}">{{ libelle }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  {#- La phrase vient APRÈS les boutons : sa hauteur change d'un geste à
+      l'autre (deux à quatre lignes à 375 px). Au-dessus, elle déplaçait
+      les boutons entre deux appuis, et le pouce qui tapait au même endroit
+      tombait sur l'autre bouton (vu à l'essai réel du lot). -#}
+  {% if compte_rdv == rdv.id_rendez_vous and compte_phrase %}
+    <p class="resultat {% if compte_refus %}resultat-attention{% else %}resultat-ok{% endif %}"
+       role="{% if compte_refus %}alert{% else %}status{% endif %}">{{ compte_phrase }}
+       {%- if rdv.compte %} {{ rdv.frequentation_txt }}.{% endif %}</p>
+  {% elif not rdv.compte %}
+    <p class="stats-note">Pas encore compté : le premier appui commence le comptage.</p>
+  {% endif %}
+</div>
+{% endmacro %}

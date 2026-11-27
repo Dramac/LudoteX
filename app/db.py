@@ -150,6 +150,15 @@ _MIGRATIONS_COLONNES = [
     # une base existante, « au parc depuis toujours », donc toutes les
     # statistiques donnent exactement les mêmes chiffres qu'avant.
     ("exemplaires", "entree_le", "TEXT"),
+    # Fréquentation des rendez-vous (série soirees, lot 2) : la table est née
+    # au lot 1 et existe déjà sur les bases qui l'ont fait tourner, d'où ces
+    # deux lignes en plus du `CREATE TABLE`. NULL partout sur une base
+    # d'avant, « pas encore compté » : tout se comporte comme avant. Mêmes
+    # contraintes que `models.SCHEMA_RENDEZ_VOUS` (toutes vraies sur NULL).
+    ("rendez_vous", "presents", "INTEGER CHECK (presents IS NULL OR presents >= 0)"),
+    ("rendez_vous", "premieres_venues",
+     "INTEGER CHECK (premieres_venues IS NULL "
+     "OR (premieres_venues >= 0 AND premieres_venues <= presents))"),
 ]
 
 # Premier remplissage de la liste des emplacements de rangement LOCAL (voir

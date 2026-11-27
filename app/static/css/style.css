@@ -880,8 +880,11 @@ summary:focus-visible,
    Aucune animation. */
 .graph-defile { overflow-x: auto; margin: 4px 0 12px; padding: 2px; }
 .graph { display: block; max-width: none; height: auto; }
-.graph-prets { fill: var(--primaire-lisible); }
+.graph-prets, .graph-plein { fill: var(--primaire-lisible); }
 .graph-retours { fill: url(#hachures-retours); stroke: var(--gris); stroke-width: 1.5; }
+/* Série hachurée du bilan de fréquentation (lot soirees-2) : la règle des
+   retours, avec le motif de sa propre page (un id par graphique). */
+.graph-hachuree { fill: url(#hachures-premieres); stroke: var(--gris); stroke-width: 1.5; }
 .graph-hachure { stroke: var(--gris); stroke-width: 2; }
 .graph-grille { stroke: var(--bord); stroke-width: 1; }
 .graph-separation { stroke: var(--bord-champ); stroke-width: 1; stroke-dasharray: 3 3; }
@@ -932,9 +935,9 @@ summary:focus-visible,
    hachures prennent la couleur du texte du système ; les deux séries restent
    distinctes par leur forme (plein / hachures). */
 @media (forced-colors: active) {
-  .graph-prets, .graph-point, .graph-pic,
+  .graph-prets, .graph-plein, .graph-point, .graph-pic,
   .graph-axe, .graph-jour, .graph-etiquette { fill: CanvasText; }
-  .graph-retours, .graph-hachure, .graph-ligne, .graph-base { stroke: CanvasText; }
+  .graph-retours, .graph-hachuree, .graph-hachure, .graph-ligne, .graph-base { stroke: CanvasText; }
   .graph-aire { fill: Canvas; }
   .graph-grille, .graph-separation { stroke: GrayText; }
 }
@@ -1789,3 +1792,54 @@ body.mode-formation::after {
 .rdv-formulaire .case, .rdv-formulaire button { min-height: 44px; }
 .rdv-formulaire fieldset { border: none; padding: 0; margin: 0 0 12px; }
 .rdv-formulaire legend { font-weight: 600; margin-bottom: 4px; }
+
+/* Fréquentation (série soirees, lot 2). Le compteur sert DEBOUT, à une main,
+   en pleine soirée : boutons de 56 px de haut (au-delà des 44 px exigés),
+   deux par ligne, le « + » à droite sous le pouce. Le « − » est l'action
+   secondaire (contour), le « + » la principale (plein). */
+.rdv-en-cours-titre { margin: 12px 0 2px; font-size: 1.1rem; overflow-wrap: anywhere; }
+.rdv-compteur { margin: 8px 0 4px; }
+/* Les ancres du module (#compteur-…, #total, #frequentation) passent sous
+   l'en-tête collant, 83 px à 375 px : patron de .etiquette-bloc. */
+.rdv-compteur, .rdv-ancre { scroll-margin-top: 9rem; }
+/* Chiffres et boutons sur la même grille de deux colonnes, de hauteur fixe :
+   rien ne bouge d'un appui à l'autre, quel que soit le nombre de chiffres
+   (la phrase du résultat vient sous les boutons, voir _rdv_compteur.html). */
+.rdv-compteur-chiffres {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 30rem; margin: 4px 0 8px;
+}
+.rdv-compteur-chiffre { display: flex; flex-direction: column; justify-content: space-between; }
+.rdv-compteur-nom { color: var(--texte); }
+.rdv-compteur-chiffre strong { font-size: 1.8rem; line-height: 1.1; color: var(--primaire-lisible); }
+.rdv-compteur-boutons {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 30rem;
+}
+.rdv-compteur-form { margin: 0; }
+.rdv-compteur-bouton {
+  width: 100%; min-height: 56px; padding: 8px 10px; font-size: 1.05rem; font-weight: 700;
+  justify-content: center; text-align: center; line-height: 1.2;
+}
+.rdv-total .champ input { max-width: 10rem; font-size: 1.2rem; }
+.rdv-frequentation { color: var(--texte); font-weight: 600; }
+
+/* Le bilan de fréquentation. */
+.rdv-periode { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+.rdv-periode .champ { margin: 0; }
+.rdv-raccourcis { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 8px 0 0; padding: 0; }
+.rdv-raccourcis a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;
+  border: 2px solid var(--bord-champ); border-radius: 999px;
+  color: var(--texte); text-decoration: none; font-weight: 600;
+}
+.rdv-raccourcis a[aria-current="true"] {
+  background: var(--primaire); color: var(--primaire-texte); border-color: var(--primaire-lisible);
+}
+.rdv-chiffres-cles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+                     gap: 8px; list-style: none; margin: 8px 0; padding: 0; }
+.rdv-chiffres-cles li { background: var(--primaire-fond); border-radius: 8px; padding: 8px 12px; }
+.rdv-chiffres-cles strong { display: block; font-size: 1.6rem; color: var(--texte); }
+.rdv-tableau-defile { overflow-x: auto; }
+.rdv-tableau { border-collapse: collapse; width: 100%; font-size: .95rem; }
+.rdv-tableau th, .rdv-tableau td { padding: 6px 8px; border-bottom: 1px solid var(--bord); text-align: right; }
+.rdv-tableau th:first-child, .rdv-tableau td:first-child { text-align: left; }
+.rdv-tableau thead th { border-bottom: 2px solid var(--bord-champ); vertical-align: bottom; }

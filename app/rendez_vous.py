@@ -185,6 +185,19 @@ def libelle_heures(debut: str, fin: str) -> str:
     return f"{h(debut)} – {h(fin)}{suite}"
 
 
+def libelle_frequentation(presents: int | None, premieres: int | None) -> str:
+    """
+    « 7 présents, dont 2 premières venues » ; « Pas encore compté » quand
+    `presents` est NULL — jamais « 0 présent » pour un rendez-vous qu'on n'a
+    pas compté (série soirees, lot 2 ; `app/frequentation.py`).
+    """
+    if presents is None:
+        return "Pas encore compté"
+    premieres = premieres or 0
+    return (f"{presents} {services.pluriel(presents, 'présent', 'présents')}, dont "
+            f"{premieres} {services.pluriel(premieres, 'première venue', 'premières venues')}")
+
+
 def instants(rdv) -> tuple[datetime, datetime]:
     """
     Début et fin, en datetimes AWARE (heure locale) : la fin passe au
@@ -598,6 +611,8 @@ def _enrichir(ligne) -> dict:
     d["heures_txt"] = libelle_heures(d["heure_debut"], d["heure_fin"])
     d["deplace"] = bool(d["date_prevue"] and d["date_prevue"] != d["date"])
     d["date_prevue_txt"] = libelle_date(d["date_prevue"]) if d["deplace"] else None
+    d["compte"] = d["presents"] is not None
+    d["frequentation_txt"] = libelle_frequentation(d["presents"], d["premieres_venues"])
     return d
 
 

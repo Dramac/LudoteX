@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_rdv_compteur.html" import compteur %}
 {% block titre %}{% if rdv %}Rendez-vous{% else %}Ajouter un rendez-vous{% endif %} — Administration — {{ nom_association }}{% endblock %}
 
 {% macro erreur(cle, ident) %}
@@ -23,6 +24,63 @@
   {% endif %}
   <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
 </section>
+
+{% if rdv %}
+<section class="carte rdv-ancre" id="frequentation">
+  <h2>Fréquentation</h2>
+  {% if refus_comptage == "annule" %}
+    {% if compte_rdv == rdv.id_rendez_vous and compte_phrase %}
+      <p class="resultat resultat-attention" role="alert">{{ compte_phrase }}</p>
+    {% endif %}
+    <p>Ce rendez-vous est annulé : on ne le compte pas.{% if rdv.compte %} Compté avant
+       son annulation ({{ rdv.frequentation_txt }}), il reste hors du bilan tant qu'il est annulé.{% endif %}</p>
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/retablir" class="rdv-formulaire">
+      <p>S'il a eu lieu finalement :
+        <button type="submit" class="bouton-filtrer">Rétablir le rendez-vous</button></p>
+    </form>
+  {% elif refus_comptage == "futur" %}
+    {% if compte_rdv == rdv.id_rendez_vous and compte_phrase %}
+      <p class="resultat resultat-attention" role="alert">{{ compte_phrase }}</p>
+    {% endif %}
+    <p>Le compteur s'ouvre le jour du rendez-vous.{% if rdv.compte %} Déjà noté :
+       {{ rdv.frequentation_txt }}.{% endif %}</p>
+  {% else %}
+    <p class="stats-note">Des totaux, jamais un nom. Une première venue compte aussi comme présent.</p>
+    {{ compteur(rdv, "fiche", compte_rdv, compte_phrase, compte_refus) }}
+
+    <h3 id="total" class="rdv-ancre">Saisir le total</h3>
+    <p class="stats-note" id="total-aide">En fin de rendez-vous, le lendemain, ou pour corriger :
+      le total remplace le compteur. Videz les deux champs pour revenir à « pas encore compté ».</p>
+    {% if erreurs_frequentation %}
+      <p class="resultat resultat-attention" role="alert">Rien n'a été enregistré : corrigez les champs signalés.</p>
+    {% endif %}
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/frequentation#total"
+          class="recherche-form rdv-formulaire rdv-total">
+      <div class="champ">
+        <label for="presents">Présents</label>
+        <input type="text" id="presents" name="presents" inputmode="numeric"
+               autocomplete="off" maxlength="5" value="{{ saisie_frequentation.presents if saisie_frequentation.presents is not none else '' }}"
+               aria-describedby="total-aide{% if erreurs_frequentation.presents %} presents-erreur{% endif %}"
+               {%- if erreurs_frequentation.presents %} aria-invalid="true"{% endif %}>
+        {% if erreurs_frequentation.presents %}<p class="resultat resultat-attention" role="alert" id="presents-erreur">{{ erreurs_frequentation.presents }}</p>{% endif %}
+      </div>
+      <div class="champ">
+        <label for="premieres_venues">Dont première venue</label>
+        <input type="text" id="premieres_venues" name="premieres_venues" inputmode="numeric"
+               autocomplete="off" maxlength="5" value="{{ saisie_frequentation.premieres_venues if saisie_frequentation.premieres_venues is not none else '' }}"
+               aria-describedby="premieres-aide{% if erreurs_frequentation.premieres_venues %} premieres_venues-erreur{% endif %}"
+               {%- if erreurs_frequentation.premieres_venues %} aria-invalid="true"{% endif %}>
+        <small class="stats-note" id="premieres-aide">Vide : aucune première venue.</small>
+        {% if erreurs_frequentation.premieres_venues %}<p class="resultat resultat-attention" role="alert" id="premieres_venues-erreur">{{ erreurs_frequentation.premieres_venues }}</p>{% endif %}
+      </div>
+      <div class="recherche-actions">
+        <button type="submit" class="bouton-filtrer">Enregistrer</button>
+      </div>
+    </form>
+  {% endif %}
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous/bilan">Bilan de fréquentation</a></p>
+</section>
+{% endif %}
 
 <section class="carte">
   <h2>{% if rdv %}Déplacer ou modifier{% else %}Le rendez-vous{% endif %}</h2>
@@ -116,9 +174,13 @@
 <section class="carte">
   <h2>Supprimer</h2>
   <p class="stats-note">Définitif. Pour prévenir le public, annulez plutôt : le rendez-vous reste affiché, barré.</p>
+  {% if rdv.compte %}
+  <p class="resultat resultat-info">Ce rendez-vous est compté ({{ rdv.frequentation_txt }}) :
+     ces chiffres partent avec lui et sortent du bilan.</p>
+  {% endif %}
   {% if erreur_suppression %}<p class="resultat resultat-attention" role="alert">{{ erreur_suppression }}</p>{% endif %}
   <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/supprimer" class="recherche-form rdv-formulaire">
-    <label class="case"><input type="checkbox" name="confirmation" value="oui" required> Je confirme la suppression de ce rendez-vous</label>
+    <label class="case"><input type="checkbox" name="confirmation" value="oui" required> Je confirme la suppression de ce rendez-vous{% if rdv.compte %} et de sa fréquentation{% endif %}</label>
     <div class="recherche-actions">
       <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">Supprimer le rendez-vous</button>
     </div>

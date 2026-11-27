@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_rdv_compteur.html" import compteur %}
 {% block titre %}Nos rendez-vous — Administration — {{ nom_association }}{% endblock %}
 {% block conteneur_extra %}contenu-large{% endblock %}
 
@@ -15,6 +16,25 @@
       (« Nos rendez-vous »).
     </p>
   {% endif %}
+{#- Le rendez-vous en cours (lot 2) passe AVANT tout le reste : au
+    téléphone, en pleine soirée, le compteur est la première chose sous le
+    titre. Le reste de la carte d'accueil le suit, dans une carte à part. -#}
+{% if en_cours %}
+</section>
+
+<section class="carte rdv-en-cours" aria-labelledby="en-cours-titre">
+  <h2 id="en-cours-titre">En ce moment</h2>
+  {% for r in en_cours %}
+    <h3 class="rdv-en-cours-titre">{{ r.titre }}</h3>
+    <p class="rdv-quand">{{ r.heures_txt }} · {{ r.lieu_nom }}{% if r.date != en_cours_aujourd_hui %} ({{ r.date_txt }}){% endif %}</p>
+    {{ compteur(r, "accueil", compte_rdv, compte_phrase, compte_refus) }}
+    <p><a class="lien rdv-cible" href="/admin/rendez-vous/{{ r.id_rendez_vous }}#total"
+          aria-label="Saisir le total : {{ r.titre }}">Saisir le total</a></p>
+  {% endfor %}
+</section>
+
+<section class="carte">
+{% endif %}
   <p class="stats-note">
     Chaque rendez-vous régulier crée ses dates tout seul, trois mois à
     l'avance. Retouchez-les une par une (déplacer, annuler), ou ajoutez un
@@ -25,6 +45,7 @@
     <li><a class="bouton-filtrer" href="/admin/rendez-vous/nouveau">Ajouter un rendez-vous</a></li>
     {% endif %}
     <li><a class="lien rdv-cible" href="/admin/rendez-vous/lieux">Lieux</a></li>
+    <li><a class="lien rdv-cible" href="/admin/rendez-vous/bilan">Bilan de fréquentation</a></li>
     {% if passes %}
     <li><a class="lien rdv-cible" href="/admin/rendez-vous">Prochains rendez-vous</a></li>
     {% else %}
@@ -49,6 +70,9 @@
           <strong>{{ r.date_txt | capitalize }}</strong>, {{ r.heures_txt }}
         </p>
         <p>{{ r.titre }} · {{ r.type_txt }} · {{ r.lieu_nom }}{% if not r.lieu_actif %} (lieu archivé){% endif %}</p>
+        {% if not r.annule and (passes or r.compte) %}
+        <p class="rdv-frequentation">{{ r.frequentation_txt }}</p>
+        {% endif %}
         {% if r.annule or not r.annonce_publique or r.deplace or not r.id_regulier %}
         <p class="rdv-etiquettes">
           {% if r.annule %}<span class="badge-attention">Annulé</span>{% endif %}

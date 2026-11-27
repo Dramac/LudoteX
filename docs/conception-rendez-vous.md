@@ -1,13 +1,14 @@
 # Conception — Module « rendez-vous » (hors événement)
 
-Série « soirees », lot 1. Ce document décrit **ce qui est livré** ; les lots
-suivants de la série sont résumés en fin de document (« À venir »). Les
+Série « soirees », lots 1 et 2. Ce document décrit **ce qui est livré** ; les
+lots suivants de la série sont résumés en fin de document (« À venir »). Les
 exemples sont **fictifs** (« Le Bar du Coin », « La Médiathèque ») : les vrais
 lieux d'une association sont des données saisies en base, jamais du code, des
 tests, de la documentation ni des captures.
 
-Code : `app/rendez_vous.py` (services), `app/routes/rendez_vous.py`
-(routes), tables dans `app/models.py`. Tests : `tests/test_rendez_vous.py`.
+Code : `app/rendez_vous.py` (services), `app/frequentation.py` (compter et
+bilan), `app/routes/rendez_vous.py` (routes), tables dans `app/models.py`.
+Tests : `tests/test_rendez_vous.py`, `tests/test_frequentation.py`.
 
 ---
 
@@ -65,7 +66,8 @@ des portes (règle du projet). Le motif porte sous son champ la consigne
   `heure_fin`, `id_lieu` (le lieu **réel**), `type`, `intitule` (ponctuel
   seulement, facultatif), `id_regulier` et `date_prevue` (tous deux NULL pour
   un ponctuel), `retouche`, `annule`, `motif_annulation`,
-  `annonce_publique`, `version`.
+  `annonce_publique`, `version`, et la fréquentation (§ 9) : `presents`,
+  `premieres_venues`.
 
 Heures en **heure locale** `HH:MM` (Europe/Paris, comme les jours des
 éditions) : 20 h reste 20 h au passage à l'heure d'été ; seul le `.ics`
@@ -206,22 +208,118 @@ d'administration gardent leur `_garde` d'avant, qui ramène au tableau de bord.
   `objet` ; jamais un nom de lieu, un intitulé ni un motif.
 - **Formation** : tout est **gardé** à la réinitialisation
   (`formation._vider_base_pret`), comme les éditions : ce sont des réglages du
-  bureau, sans donnée personnelle.
+  bureau, sans donnée personnelle. Sauf la **fréquentation**, qui n'est pas un
+  réglage mais ce qu'on a compté pendant l'exercice : remise à « pas encore
+  compté ».
 - **Clôture de fin d'événement** : ne touche à rien du module.
 - **Archives** : les trois tables sont dans la base de prêt, copiée entière
   par les sauvegardes ; rien à faire.
 
-## 9. Ce que le module ne fait pas
+## 9. La fréquentation (lot 2)
+
+Le bureau veut un **total pour le bilan et les dossiers de subvention**, la
+**tendance**, et une idée de la fidélisation **sans donnée personnelle**.
+Code : `app/frequentation.py`.
+
+### 9.1 Le modèle : deux totaux, NULL n'est pas 0
+
+Deux colonnes **nullables** de `rendez_vous`, `presents` et
+`premieres_venues`, ajoutées dans le `CREATE TABLE` **et** par
+`_MIGRATIONS_COLONNES` (`app/db.py`) : la table existe déjà sur toute base
+qui a fait tourner le lot 1. Une base d'avant reçoit NULL partout et se
+comporte comme avant. Une table à part (une ligne par rendez-vous) n'aurait
+rien apporté de plus.
+
+**NULL veut dire « pas encore compté », qui n'est pas 0** : un bilan qui
+confondrait les deux mentirait au dossier. Les deux colonnes sont NULL
+ensemble ou renseignées ensemble ; des contraintes `CHECK` refusent un
+nombre négatif et plus de premières venues que de présents. Aucun
+horodatage par arrivée, aucune liste : des totaux. Compter ne touche ni
+`retouche` ni `version` (le `.ics` public n'en dit rien).
+
+### 9.2 Compter
+
+Deux façons, un seul chiffre stocké (arbitrage 14 de la série) :
+
+- **le compteur**, sur la fiche d'un rendez-vous (bloc « Fréquentation ») et,
+  en tête de l'accueil du module, sur **le rendez-vous en cours** (« En ce
+  moment ») : « + 1 présent », « − 1 présent », « + 1 première venue »,
+  « − 1 première venue ». Une première venue compte aussi un présent ;
+  chaque « − » défait le « + » de sa ligne ; « − 1 présent » quand tous
+  sont des premières venues baisse les deux. Chaque appui est un envoi de
+  formulaire, **incrément atomique** en SQL (`COALESCE(presents, 0) + 1`)
+  sous `services.transaction` : deux téléphones ne s'écrasent jamais
+  (testé sur deux connexions). Retour sur le même écran, ancré sur le
+  compteur, le chiffre relu en base dans une phrase `role="status"` placée
+  **sous** les boutons — au-dessus, sa hauteur variable déplaçait les
+  boutons d'un appui à l'autre (vu à l'essai réel). Boutons de 56 px de
+  haut, deux par ligne, le « + » à droite ;
+- **le total saisi** (« Saisir le total » : Présents, Dont première venue,
+  **Enregistrer**), à la fin, le lendemain ou pour corriger. Premières
+  venues vides : 0. Les deux champs vidés : retour à « pas encore compté »,
+  seul moyen d'effacer un comptage fait par erreur.
+
+**Rendez-vous en cours** : non annulé, d'**une heure avant le début** (on
+installe, les premiers arrivent) à **trois heures après la fin** (on compte
+en rangeant), cherché de la veille au lendemain (minuit). Deux à la fois :
+les deux. Déduit de l'horaire, jamais d'une bascule à oublier ouverte.
+
+**Ne jamais bloquer** — une phrase et une issue, jamais une erreur brute :
+« − » à 0 ne change rien et le dit ; borne de **5 000** (assez pour un
+événement extérieur, au-delà c'est une faute de frappe) ; total refusé
+(nombre illisible, négatif, au-delà de la borne, premières venues sans
+présents ou plus nombreuses qu'eux) : formulaire rempli, phrase par champ,
+`aria-invalid` ; rendez-vous **annulé** : on ne compte pas, la phrase
+propose **Rétablir le rendez-vous** ; rendez-vous **futur** (après
+aujourd'hui et pas encore en cours) : pas de compteur — ainsi
+`_retirer_futurs` ne peut jamais effacer un comptage ; **supprimer** un
+rendez-vous compté reste possible, la confirmation cite le chiffre qui part
+avec lui.
+
+### 9.3 Le bilan
+
+`/admin/rendez-vous/bilan`, **séparé de `/stats`** (qui reste celui de
+l'événement et ne change pas). Période : deux dates, ou un raccourci —
+**12 derniers mois** (le mois en cours et les onze d'avant, entiers, par
+défaut), **Année** en cours et précédente (les dossiers de subvention),
+**Saison** en cours et précédente, de septembre à août. Une date illisible
+ou des dates inversées : une phrase, jamais une erreur.
+
+Sur les rendez-vous **non annulés** de la période : rendez-vous comptés,
+pas encore comptés (listés, avec **Compter** vers leur fiche), à venir ;
+total des présents, moyenne par rendez-vous **compté**, premières venues et
+leur part. Les mêmes **par mois** (graphique en barres empilées,
+`docs/ui-composants.md` § 20, tableau dessous), **par lieu réel** (un
+rendez-vous déplacé compte pour son nouveau lieu), **par rendez-vous
+régulier** (les ponctuels regroupés à part) et **par type**. Les annulés
+sont dénombrés à part, même comptés avant leur annulation. Un groupe sans
+rendez-vous compté affiche « — », jamais 0.
+
+**Exports** : Excel (Synthèse, Par mois, Par lieu, Par rendez-vous
+régulier, Par type, Rendez-vous) et PDF d'une page pour un dossier
+(synthèse, graphique, par mois, par lieu). Le nom de l'association et la
+couleur sont lus par la route.
+
+### 9.4 Journal, formation, clôture
+
+- Journal : la saisie d'un total et sa remise à « pas encore compté »
+  (`ref` = l'identifiant), les exports (`objet` = le format). **Pas le
+  compteur** : un geste répété des dizaines de fois par soirée noierait la
+  supervision.
+- Formation : les comptages reviennent à « pas encore compté », les
+  rendez-vous restent. Clôture de fin d'événement : rien ne bouge.
+- Accès : garde unique du module, admins seulement. Ni la page publique ni
+  les `.ics` ne lisent ces chiffres.
+
+## 10. Ce que le module ne fait pas
 
 - Aucun prêt, aucune pochette.
-- Aucune liste nominative, aucune donnée personnelle.
+- Aucune liste nominative, aucune donnée personnelle : la fréquentation est
+  un total par rendez-vous, jamais une personne.
 - Aucun envoi d'e-mail, aucune publication automatique sur un réseau social.
 
-## 10. À venir (série soirees)
+## 11. À venir (série soirees)
 
-- **Lot 2 — Fréquentation** : un comptage anonyme par rendez-vous (boutons
-  + / − ou total saisi), « dont première venue », bilans par lieu réel, par
-  rendez-vous régulier et par type, exports.
 - **Lot 3 — Jeux joués** : les emplacements d'un rendez-vous (celui du lieu,
   plus les valises), « Joué ce soir » au scan et liste de fin de soirée,
   hors de la table des prêts.

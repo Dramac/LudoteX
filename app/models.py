@@ -819,6 +819,14 @@ CREATE TABLE IF NOT EXISTS rendez_vous (
     motif_annulation  TEXT,              -- publié, facultatif ; 120 caractères au plus
     annonce_publique  INTEGER NOT NULL DEFAULT 1,
     version           INTEGER NOT NULL DEFAULT 0,
+    -- Fréquentation (série soirees, lot 2) : deux TOTAUX, jamais une personne.
+    -- NULL = « pas encore compté », qui n'est PAS 0 : un bilan qui confondrait
+    -- les deux mentirait au dossier de subvention. Les deux sont NULL ensemble
+    -- ou renseignés ensemble (`frequentation.py`). Compter ne touche ni
+    -- `retouche` ni `version` : le `.ics` public n'en dit rien.
+    presents          INTEGER CHECK (presents IS NULL OR presents >= 0),
+    premieres_venues  INTEGER CHECK (premieres_venues IS NULL
+                                     OR (premieres_venues >= 0 AND premieres_venues <= presents)),
     CHECK ((id_regulier IS NULL) = (date_prevue IS NULL))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_rendez_vous_prevu

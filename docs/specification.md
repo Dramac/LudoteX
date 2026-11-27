@@ -436,9 +436,15 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   à un : déplacer, annuler (le rendez-vous reste affiché, barré, avec son
   motif), rétablir, ou en ajouter un ponctuel. Un rendez-vous déplacé ne
   revient jamais à sa date d'origine. Page publique `/rendez-vous`, « Ajouter
-  à mon agenda » et abonnement `.ics`. Aucun prêt, aucune donnée
-  personnelle ; tout ce qui écrit est réservé à l'administration.
-  `docs/conception-rendez-vous.md`.
+  à mon agenda » et abonnement `.ics`. La **fréquentation** se compte par
+  rendez-vous : présents et « dont première venue », au compteur pendant le
+  rendez-vous (en tête de l'écran du bureau) ou en total saisi après coup,
+  toujours corrigeable ; un rendez-vous pas encore compté n'est jamais pris
+  pour 0. Bilan du bureau par période, par mois, par lieu réel, par
+  rendez-vous régulier et par type, exports Excel et PDF, séparé des
+  statistiques de l'événement. Aucun prêt, aucune donnée personnelle — des
+  totaux, jamais une personne ; tout ce qui écrit, et la fréquentation, est
+  réservé à l'administration. `docs/conception-rendez-vous.md`.
 - **Journal d'activité** — qui a fait quoi, à quel appareil près, jamais à
   quelle personne. `docs/conception-journal.md`.
 - **Administration** — mot de passe distinct du jeton bénévole : catalogue
@@ -785,7 +791,9 @@ comptoir, nom d'un jeu demandé) pourraient recevoir un nom : ils portent
 une consigne, et leur liste, avec ce que chacun garde, vit dans
 `wiki/Rgpd.md`. La tombola n'en ouvre aucune : elle ne garde que des
 numéros et des heures, ne note jamais le nom d'un gagnant et n'a aucun champ
-de texte libre. Cette propriété doit être préservée dans les évolutions
+de texte libre. La fréquentation des rendez-vous hors événement non plus :
+deux totaux par rendez-vous (présents, dont première venue), jamais une
+liste ni un suivi de personne. Cette propriété doit être préservée dans les évolutions
 futures (§11) : **toute proposition qui ferait entrer une donnée personnelle
 se signale comme telle avant d'être écrite**. Ce qu'elle implique pour les
 obligations d'une association relève de son appréciation ; ce document ne

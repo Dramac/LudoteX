@@ -165,7 +165,9 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
 - **Rendez-vous hors événement** (`/rendez-vous`, `/admin/rendez-vous`,
   désactivé par défaut) — lieux reliés à un emplacement, rendez-vous
   réguliers, rendez-vous créés trois mois à l'avance et retouchés un à un,
-  page publique et `.ics` ; garde unique réservée à l'admin.
+  page publique et `.ics` ; fréquentation en totaux anonymes (compteur,
+  total saisi, NULL = pas encore compté) et bilan du bureau
+  (`/admin/rendez-vous/bilan`, exports) ; garde unique réservée à l'admin.
 - **Rangement**, **carnet de maintenance** (`/maintenance`,
   `/admin/signalements`), **tombola** (désactivée par défaut), **journal
   d'activité** (`/admin/journal`, `scripts/journal.py`).

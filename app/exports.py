@@ -1381,3 +1381,300 @@ def signalements_pdf(lignes: list[dict], filtre_txt: str,
     elements.append(table)
     doc.build(elements)
     return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Fréquentation des rendez-vous hors événement (série soirees, lot 2 ;
+# `app/frequentation.py`, docs/conception-rendez-vous.md § 9)
+#
+# Fonctions PROPRES, comme `signalements_pdf` : ni la source ni le lecteur ne
+# sont ceux du bilan de l'édition, et `/stats` doit rester identique. Seuls
+# `_hachures`, `ecrire_cellule` et les nuances du thème sont partagés.
+# Des TOTAUX par rendez-vous, jamais une personne. « Pas encore compté »
+# s'écrit « — » ou en toutes lettres, jamais 0. Le nom de l'association et
+# la couleur arrivent de la ROUTE.
+# ---------------------------------------------------------------------------
+FEUILLES_FREQUENTATION = ("Synthèse", "Par mois", "Par lieu", "Par rendez-vous régulier",
+                          "Par type", "Rendez-vous")
+ENTETES_FREQUENTATION = ("Rendez-vous comptés", "Pas encore comptés", "Présents",
+                         "Moyenne par rendez-vous compté", "Dont première venue",
+                         "Part des premières venues")
+ENTETES_LISTE_FREQUENTATION = ("Date", "Heures", "Rendez-vous", "Type", "Lieu",
+                               "Rendez-vous régulier", "État", "Présents",
+                               "Dont première venue")
+
+
+def _cellules_frequentation(ligne: dict) -> list:
+    """Les six chiffres d'une ligne de bilan ; None (rien de compté) reste vide."""
+    return [ligne["comptes"], ligne["a_completer"], ligne["presents"],
+            round(ligne["moyenne"], 1) if ligne["moyenne"] is not None else None,
+            ligne["premieres"],
+            round(ligne["part"], 3) if ligne["part"] is not None else None]
+
+
+def frequentation_xlsx(b: dict, periode_txt: str, nom_asso: str) -> bytes:
+    """
+    Le bilan de fréquentation en classeur : synthèse, par mois, par lieu,
+    par rendez-vous régulier, par type, et la liste des rendez-vous de la
+    période (annulés compris, avec leur état). Une cellule vide = rien de
+    compté ; la part des premières venues est au format pourcentage.
+    """
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    from app import frequentation
+
+    gras = Font(bold=True)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = FEUILLES_FREQUENTATION[0]
+    ws["A1"] = f"Fréquentation des rendez-vous — {nom_asso}"
+    ws["A1"].font = gras
+    ws["A2"] = f"Période : {periode_txt}"
+    s = b["synthese"]
+    lignes = [
+        ("Rendez-vous comptés", s["comptes"]),
+        ("Rendez-vous passés pas encore comptés", s["a_completer"]),
+        ("Rendez-vous à venir", s["a_venir"]),
+        ("Rendez-vous annulés (hors bilan)", len(b["annules"])),
+        ("Présents", s["presents"]),
+        ("Moyenne par rendez-vous compté",
+         round(s["moyenne"], 1) if s["moyenne"] is not None else None),
+        ("Dont première venue", s["premieres"]),
+        ("Part des premières venues", round(s["part"], 3) if s["part"] is not None else None),
+    ]
+    for i, (libelle, valeur) in enumerate(lignes, start=4):
+        ecrire_cellule(ws, i, 1, libelle)
+        c = ecrire_cellule(ws, i, 2, valeur)
+        if libelle.startswith("Part") and valeur is not None:
+            c.number_format = "0%"
+    ecrire_cellule(ws, 4 + len(lignes) + 1, 1,
+                   "Un rendez-vous pas encore compté n'entre dans aucun total ni "
+                   "aucune moyenne. Des totaux par rendez-vous, jamais une personne.")
+    ws.column_dimensions["A"].width = 44
+
+    for titre, cle, entete in ((FEUILLES_FREQUENTATION[1], "par_mois", "Mois"),
+                               (FEUILLES_FREQUENTATION[2], "par_lieu", "Lieu"),
+                               (FEUILLES_FREQUENTATION[3], "par_regulier",
+                                "Rendez-vous régulier"),
+                               (FEUILLES_FREQUENTATION[4], "par_type", "Type")):
+        f = wb.create_sheet(titre)
+        _en_tete_feuille(f, titre, periode_txt, gras)
+        for col, e in enumerate((entete,) + ENTETES_FREQUENTATION, start=1):
+            f.cell(row=4, column=col, value=e).font = gras
+        for i, ligne in enumerate(b[cle], start=5):
+            ecrire_cellule(f, i, 1, ligne["libelle"])
+            for col, v in enumerate(_cellules_frequentation(ligne), start=2):
+                c = ecrire_cellule(f, i, col, v)
+                if col == 7 and v is not None:
+                    c.number_format = "0%"
+        f.column_dimensions["A"].width = 30
+
+    f = wb.create_sheet(FEUILLES_FREQUENTATION[5])
+    _en_tete_feuille(f, "Les rendez-vous de la période", periode_txt, gras)
+    for col, e in enumerate(ENTETES_LISTE_FREQUENTATION, start=1):
+        f.cell(row=4, column=col, value=e).font = gras
+    for i, r in enumerate(b["rendez_vous"], start=5):
+        for col, v in enumerate((r["date"], r["heures_txt"], r["titre"], r["type_txt"],
+                                 r["lieu_nom"], r["regulier_nom"] or
+                                 frequentation.LIBELLE_PONCTUELS, r["etat_txt"],
+                                 r["presents"], r["premieres_venues"]), start=1):
+            ecrire_cellule(f, i, col, v)
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def graphique_frequentation(geo: dict, largeur_dispo: float, couleur_trait: str,
+                            couleur_grille: str):
+    """
+    « Présents par mois » en dessin ReportLab, depuis la géométrie de la page
+    (`frequentation.geometrie`), mise à l'échelle : rien n'y est recalculé.
+    Une seule couleur (la nuance « lisible ») : déjà venus en barres PLEINES,
+    premières venues empilées dessus en barres à CONTOUR HACHURÉ — la forme
+    seule sépare les séries en niveaux de gris (`ui-composants.md` § 20).
+    """
+    from reportlab.graphics.shapes import Drawing, Line, Rect, String
+    from reportlab.lib import colors
+
+    trait = colors.HexColor(couleur_trait)
+    grille = colors.HexColor(couleur_grille)
+    sx = min(1.0, largeur_dispo / geo["largeur"])
+    sy = ECHELLE_HAUTEUR_GRAPHIQUE
+    haut = geo["hauteur"]
+    dessin = Drawing(geo["largeur"] * sx, haut * sy)
+
+    def y(v):                     # le SVG descend, le PDF monte
+        return (haut - v) * sy
+
+    for g in geo["graduations"]:
+        dessin.add(Line(geo["gauche"] * sx, y(g["y"]), geo["droite"] * sx, y(g["y"]),
+                        strokeColor=grille, strokeWidth=0.4))
+        dessin.add(String(geo["gauche"] * sx - 4, y(g["y"]) - 3, str(g["valeur"]),
+                          fontSize=TAILLE_TEXTE_GRAPHIQUE, fontName="Helvetica",
+                          textAnchor="end"))
+    for b in geo["barres"]:
+        if b["hauteur"] <= 0:
+            continue
+        bx, by, bl, bh = (b["x"] * sx, y(b["y"] + b["hauteur"]), b["largeur"] * sx,
+                          b["hauteur"] * sy)
+        if b["serie"] == "plein":
+            dessin.add(Rect(bx, by, bl, bh, fillColor=trait, strokeColor=None))
+        else:
+            dessin.add(Rect(bx, by, bl, bh, fillColor=colors.white, strokeColor=trait,
+                            strokeWidth=0.6))
+            for x0, y0, x1, y1 in _hachures(bx, by, bl, bh, ECART_HACHURES):
+                dessin.add(Line(x0, y0, x1, y1, strokeColor=trait, strokeWidth=0.5))
+    dessin.add(Line(geo["gauche"] * sx, y(geo["base"]), geo["droite"] * sx, y(geo["base"]),
+                    strokeColor=trait, strokeWidth=0.8))
+    for e in geo["etiquettes"]:
+        dessin.add(String(e["x"] * sx, y(e["y"]), e["texte"],
+                          fontSize=TAILLE_TEXTE_GRAPHIQUE, fontName="Helvetica-Bold",
+                          textAnchor="middle"))
+    for m in geo["mois"]:
+        dessin.add(String(m["x"] * sx, y(geo["y_mois"]), m["texte"],
+                          fontSize=TAILLE_TEXTE_GRAPHIQUE, fontName="Helvetica",
+                          textAnchor="middle"))
+    for a in geo["annees"]:
+        dessin.add(String(a["x"] * sx, y(geo["y_annees"]), a["texte"],
+                          fontSize=TAILLE_TEXTE_GRAPHIQUE, fontName="Helvetica-Bold",
+                          textAnchor="middle"))
+    return dessin
+
+
+def _legende_frequentation(couleur_trait: str):
+    """Les deux pastilles de la légende, chacune suivie de son nom et de sa forme."""
+    from reportlab.graphics.shapes import Drawing, Line, Rect, String
+    from reportlab.lib import colors
+
+    from app import frequentation
+
+    trait = colors.HexColor(couleur_trait)
+    dessin = Drawing(360, 14)
+    dessin.add(Rect(0, 2, 14, 10, fillColor=trait, strokeColor=None))
+    dessin.add(String(19, 3, f"{frequentation.SERIE_DEJA_VENUS} (plein)",
+                      fontSize=TAILLE_TEXTE_GRAPHIQUE + 1, fontName="Helvetica"))
+    dessin.add(Rect(130, 2, 14, 10, fillColor=None, strokeColor=trait, strokeWidth=0.6))
+    for x0, y0, x1, y1 in _hachures(130, 2, 14, 10, ECART_HACHURES):
+        dessin.add(Line(x0, y0, x1, y1, strokeColor=trait, strokeWidth=0.5))
+    dessin.add(String(149, 3, f"{frequentation.SERIE_PREMIERES} (hachuré)",
+                      fontSize=TAILLE_TEXTE_GRAPHIQUE + 1, fontName="Helvetica"))
+    return dessin
+
+
+def frequentation_pdf(b: dict, geo: dict | None, periode_txt: str, nom_asso: str,
+                      couleur: str = COULEUR_ASSOCIATION_DEFAUT) -> bytes:
+    """
+    Le bilan de fréquentation pour un dossier, en une ou deux pages A4 :
+    synthèse, graphique « Présents par mois », tableaux par mois et par lieu
+    (le reste est dans l'Excel). Les rendez-vous pas encore comptés sont
+    DÉNOMBRÉS, jamais pris pour 0 ; les annulés sont à part.
+    """
+    from datetime import datetime
+    from xml.sax.saxutils import escape
+
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import cm
+    from reportlab.platypus import (KeepTogether, Paragraph, SimpleDocTemplate, Spacer,
+                                    Table, TableStyle)
+
+    from app import frequentation as fq
+    from app.services import FUSEAU_LOCAL
+
+    styles = getSampleStyleSheet()
+    normal = ParagraphStyle("corps", parent=styles["Normal"], spaceAfter=4)
+    note = ParagraphStyle("note", parent=styles["Normal"], fontSize=8.5, leading=11,
+                          spaceBefore=2, spaceAfter=2)
+    cellule = ParagraphStyle("cellule", parent=styles["Normal"], fontSize=8, leading=9.5)
+    couleur_texte = couleur_texte_sur(couleur)
+    nuances = nuances_theme(couleur)
+    entete = ParagraphStyle("entete", parent=cellule, fontName="Helvetica-Bold",
+                            textColor=colors.HexColor(couleur_texte))
+    titre2 = ParagraphStyle("titre2", parent=styles["Heading2"], keepWithNext=1)
+    titre = f"Fréquentation des rendez-vous — {periode_txt}"
+
+    buf = BytesIO()
+    marge = 2 * cm
+    doc = SimpleDocTemplate(buf, pagesize=A4, title=titre, author=nom_asso,
+                            subject="Fréquentation des rendez-vous",
+                            leftMargin=marge, rightMargin=marge,
+                            topMargin=1.5 * cm, bottomMargin=1.6 * cm)
+    largeur = A4[0] - 2 * marge
+
+    def p(texte, style=normal):
+        return Paragraph(escape(str(texte)), style)
+
+    def tableau(premiere, lignes):
+        donnees = [[p(e, entete) for e in (premiere, "Comptés", "Pas encore comptés",
+                                           "Présents", "Moyenne", "Premières venues",
+                                           "Part")]]
+        for l in lignes:
+            donnees.append([p(l["libelle"], cellule), p(l["comptes"], cellule),
+                            p(l["a_completer"], cellule), p(fq.nombre(l["presents"]), cellule),
+                            p(fq.nombre(l["moyenne"], 1), cellule),
+                            p(fq.nombre(l["premieres"]), cellule),
+                            p(fq.pourcentage(l["part"]), cellule)])
+        t = Table(donnees, colWidths=[largeur * f for f in
+                                      (0.28, 0.1, 0.14, 0.11, 0.11, 0.15, 0.11)],
+                  repeatRows=1)
+        t.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(couleur)),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+            ("GRID", (0, 0), (-1, -1), 0.3, colors.grey),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+             [colors.white, colors.HexColor(nuances["fond"])]),
+        ]))
+        t.hAlign = "LEFT"
+        return t
+
+    s = b["synthese"]
+    elements = [
+        p(titre, styles["Title"]),
+        p(nom_asso),
+        p(f"Période : {periode_txt}"),
+        p(f"Document établi le {datetime.now(FUSEAU_LOCAL):%d/%m/%Y à %H:%M}.", note),
+        Spacer(1, 0.3 * cm),
+        p("Synthèse", titre2),
+        p(fq.phrase_synthese(s)),
+    ]
+    manquants = fq.phrase_manquants(s)
+    if manquants:
+        elements.append(p(manquants))
+    if s["a_venir"]:
+        elements.append(p(f"{s['a_venir']} rendez-vous de la période "
+                          f"{fq.pluriel(s['a_venir'], 'est', 'sont')} encore à venir."))
+    if b["annules"]:
+        n = len(b["annules"])
+        elements.append(p(f"{n} rendez-vous {fq.pluriel(n, 'annulé', 'annulés')}, "
+                          "hors bilan."))
+    elements.append(p("Des totaux par rendez-vous, jamais une personne : aucune liste "
+                      "de présents n'est tenue.", note))
+    if geo is not None:
+        elements.append(KeepTogether([
+            p(fq.TITRE_GRAPHIQUE, titre2),
+            _legende_frequentation(nuances["lisible"]),
+            Spacer(1, 0.15 * cm),
+            graphique_frequentation(geo, largeur, nuances["lisible"], nuances["clair"]),
+        ]))
+    elements.append(p(fq.TITRE_TABLEAU_MOIS, titre2))
+    elements.append(tableau("Mois", b["par_mois"]))
+    if b["par_lieu"]:
+        elements.append(KeepTogether([p("Par lieu", titre2),
+                                      tableau("Lieu", b["par_lieu"])]))
+    elements.append(p("Par rendez-vous régulier, par type et la liste des rendez-vous : "
+                      "dans l'export Excel.", note))
+
+    def pied(canvas, document):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.drawString(marge, 0.9 * cm, titre)
+        canvas.drawRightString(A4[0] - marge, 0.9 * cm, f"page {document.page}")
+        canvas.restoreState()
+
+    doc.build(elements, onFirstPage=pied, onLaterPages=pied)
+    return buf.getvalue()

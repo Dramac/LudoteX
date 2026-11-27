@@ -803,3 +803,19 @@ impose :
 - la légende est un petit dessin suivi du nom de chaque série et de sa forme
   (« Prêts (plein) », « Retours (hachuré) ») ;
 - au-delà de `MAX_JOURS` journées, la phrase de la page, pas de graphique.
+
+**Barres empilées — la fréquentation des rendez-vous** (lot soirees-2,
+`app/frequentation.py` : `bilan`, puis `geometrie`). Second graphique, même
+règles, une forme de plus : **une barre par mois, empilée**, les **déjà
+venus** en bas (plein, `.graph-plein`, mêmes valeurs que `.graph-prets`) et
+les **premières venues** dessus (hachuré, `.graph-hachuree`, la règle des
+retours avec son propre motif `#hachures-premieres` — un id de motif par
+graphique). Ensemble, elles font les présents : un seul axe, depuis 0,
+graduations de `comptoir.graduations`, réutilisée sans copie. Mesuré : série
+pleine 14,85:1 (défaut) et 5,19:1 (thème jaune pâle) sur la carte, hachures
+6,05:1 ; entre elles, 2,45:1 puis 1,17:1 — **la texture seule les sépare**,
+comme prêts et retours. Un mois sans rendez-vous compté n'a pas de barre (sa
+bulle le dit) : jamais une barre à 0 pour « pas encore compté ». Au-delà de
+`MAX_MOIS_GRAPHIQUE` mois, la phrase et le tableau. Le PDF
+(`exports.graphique_frequentation`) le redessine depuis la même géométrie,
+les premières venues en barres blanches à contour hachuré.

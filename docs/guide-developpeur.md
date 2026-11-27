@@ -130,7 +130,13 @@ Ne jamais renommer/retyper ces deux colonnes : le reste du schéma peut évoluer
   `HH:MM`, converties en UTC pour le seul `.ics`. Création à l'avance par
   `rendez_vous.preparer`, appelée à l'affichage (une lecture quand c'est
   couvert, marque `rendez_vous_prepare_jusqu_au` dans `parametres`).
-  Clôture : intactes ; formation : gardées. `docs/conception-rendez-vous.md`.
+  Fréquentation (lot 2, `app/frequentation.py`) : deux colonnes nullables
+  de `rendez_vous`, `presents` et `premieres_venues`, ajoutées aussi par
+  `_MIGRATIONS_COLONNES` (la table existait déjà) ; **NULL = pas encore
+  compté**, jamais 0, les deux NULL ou renseignées ensemble ; incrément
+  atomique (`COALESCE(presents, 0) + 1` sous `services.transaction`).
+  Clôture : intactes ; formation : rendez-vous gardés, comptages remis à
+  NULL. `docs/conception-rendez-vous.md`.
 - `categories_jeu` (vocabulaire, `cle` UNIQUE) et `titres_categories`
   (liaison ordonnée par `rang`) : les catégories de jeu en liste. Découpage
   d'une case et clé de rapprochement dans `app/categories_jeu.py`, module pur ;

@@ -364,6 +364,9 @@ def _vider_base_pret(conn: sqlite3.Connection) -> None:
     `rendez_vous_reguliers`, `rendez_vous`) sont gardés pour le même motif :
     des réglages du bureau, sans donnée personnelle ni prêt. Et `lieux_rendez_vous`
     renvoie à `emplacements_rangement`, que cette fonction ne vide pas non plus.
+    Leur FRÉQUENTATION (série soirees, lot 2 : `presents`, `premieres_venues`),
+    elle, n'est pas un réglage mais ce qu'on a compté pendant l'exercice : elle
+    revient à « pas encore compté » (NULL), les rendez-vous restent.
     """
     for table in ("prets", "pochettes", "signalements", "exemplaires", "titres",
                   "categories_jeu", "fiches_bgg"):
@@ -373,6 +376,8 @@ def _vider_base_pret(conn: sqlite3.Connection) -> None:
     # ordre, `tombola.vider`), et le plus grand numéro vendu retenu. Aucun
     # texte libre : pas de `secure_delete` à poser.
     tombola.vider(conn)
+    conn.execute("UPDATE rendez_vous SET presents = NULL, premieres_venues = NULL "
+                 "WHERE presents IS NOT NULL OR premieres_venues IS NOT NULL")
     conn.commit()
     # Les copies d'images de boîte suivent `fiches_bgg` (série « images ») :
     # le dossier est celui de CETTE instance, à côté de sa base.

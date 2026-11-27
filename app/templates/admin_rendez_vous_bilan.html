@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block titre %}{{ titre }} — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}contenu-large{% endblock %}
+
+{#- Le bilan de fréquentation des rendez-vous (série soirees, lot 2 ;
+    app/frequentation.py). Écran du BUREAU, séparé de /stats qui reste celui
+    de l'événement. Toutes les valeurs et positions viennent du serveur ; un
+    rendez-vous pas encore compté s'écrit « — » ou en toutes lettres, jamais
+    0, et n'entre dans aucune moyenne. Le graphique suit
+    docs/ui-composants.md § 20 : SVG sans JS, un seul axe depuis 0, deux
+    séries distinguées par la FORME (plein, hachuré), tableau des mêmes
+    chiffres replié dessous. -#}
+{% macro tableau(premiere, lignes, legende) %}
+<div class="rdv-tableau-defile" tabindex="0" role="region" aria-label="{{ legende }}, défilement horizontal">
+  <table class="rdv-tableau">
+    <caption class="sr-only">{{ legende }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ premiere }}</th>
+        <th scope="col">Rendez-vous comptés</th>
+        <th scope="col">Pas encore comptés</th>
+        <th scope="col">Présents</th>
+        <th scope="col">Moyenne</th>
+        <th scope="col">Dont première venue</th>
+        <th scope="col">Part</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in lignes %}
+      <tr>
+        <th scope="row">{{ l.libelle }}</th>
+        <td>{{ l.comptes }}</td>
+        <td>{{ l.a_completer }}</td>
+        <td>{{ f.nombre(l.presents) }}</td>
+        <td>{{ f.nombre(l.moyenne, 1) }}</td>
+        <td>{{ f.nombre(l.premieres) }}</td>
+        <td>{{ f.pourcentage(l.part) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% block contenu %}
+{% set s = bilan.synthese %}
+<section class="carte">
+  <h1>{{ titre }}</h1>
+  <p class="stats-note">Les rendez-vous hors événement : des totaux par rendez-vous, jamais
+    une personne. Les statistiques de l'événement restent sur leur propre page.</p>
+
+  <h2 id="periode-titre">Période</h2>
+  <ul class="rdv-raccourcis" aria-labelledby="periode-titre">
+    {% for r in raccourcis %}
+      <li><a href="/admin/rendez-vous/bilan?raccourci={{ r.code }}"
+             {% if periode.raccourci == r.code %}aria-current="true"{% endif %}>{{ r.libelle }}</a></li>
+    {% endfor %}
+  </ul>
+  <form method="get" action="/admin/rendez-vous/bilan" class="recherche-form rdv-formulaire rdv-periode">
+    <div class="champ">
+      <label for="du">Du</label>
+      <input type="date" id="du" name="du" value="{{ periode.du.isoformat() }}">
+    </div>
+    <div class="champ">
+      <label for="au">Au</label>
+      <input type="date" id="au" name="au" value="{{ periode.au.isoformat() }}">
+    </div>
+    <div class="recherche-actions">
+      <button type="submit" class="bouton-filtrer">Afficher</button>
+    </div>
+  </form>
+  {% if periode.note %}<p class="resultat resultat-info" role="status">{{ periode.note }}</p>{% endif %}
+  <p><strong>Période affichée : {{ periode.libelle }}.</strong></p>
+  <ul class="rdv-actions">
+    <li><a class="bouton-filtrer" href="/admin/rendez-vous/bilan/export.pdf?{{ requete }}">Télécharger le bilan (PDF)</a></li>
+    <li><a class="lien rdv-cible" href="/admin/rendez-vous/bilan/export.xlsx?{{ requete }}">Tout en Excel</a></li>
+    <li><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></li>
+  </ul>
+</section>
+
+<section class="carte">
+  <h2>Synthèse</h2>
+  <ul class="rdv-chiffres-cles">
+    <li><strong>{{ f.nombre(s.presents) }}</strong> présents</li>
+    <li><strong>{{ s.comptes }}</strong> {{ pluriel(s.comptes, "rendez-vous compté", "rendez-vous comptés") }}</li>
+    <li><strong>{{ f.nombre(s.moyenne, 1) }}</strong> en moyenne par rendez-vous compté</li>
+    <li><strong>{{ f.nombre(s.premieres) }}</strong> dont première venue ({{ f.pourcentage(s.part) }})</li>
+  </ul>
+  <p>{{ f.phrase_synthese(s) }}</p>
+  {% if bilan.a_completer %}
+    <p class="resultat resultat-attention">{{ f.phrase_manquants(s) }}</p>
+    <ul class="rdv-liste">
+      {% for r in bilan.a_completer %}
+      <li class="rdv rdv-admin">
+        <p><strong>{{ r.date_txt | capitalize }}</strong> · {{ r.titre }} · {{ r.lieu_nom }}</p>
+        <p><a class="lien rdv-cible" href="/admin/rendez-vous/{{ r.id_rendez_vous }}#frequentation"
+              aria-label="Compter le rendez-vous du {{ r.date_txt }} : {{ r.titre }}">Compter</a></p>
+      </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if s.a_venir %}
+    <p class="stats-note">{{ s.a_venir }} {{ pluriel(s.a_venir, "rendez-vous de la période est", "rendez-vous de la période sont") }} encore à venir.</p>
+  {% endif %}
+  {% if bilan.annules %}
+    <details>
+      <summary>{{ bilan.annules | length }} {{ pluriel(bilan.annules | length, "rendez-vous annulé", "rendez-vous annulés") }}, hors bilan</summary>
+      <ul class="rdv-liste">
+        {% for r in bilan.annules %}
+        <li class="rdv rdv-admin">
+          <p><strong>{{ r.date_txt | capitalize }}</strong> · {{ r.titre }} · {{ r.lieu_nom }}</p>
+          <p><a class="lien rdv-cible" href="/admin/rendez-vous/{{ r.id_rendez_vous }}"
+                aria-label="Gérer le rendez-vous annulé du {{ r.date_txt }} : {{ r.titre }}">Gérer (le rétablir s'il a eu lieu)</a></p>
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2 id="graphique-titre">{{ f.TITRE_GRAPHIQUE }}</h2>
+  {% if geo %}
+    <ul class="graph-legende">
+      <li><svg class="graph-pastille" width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" focusable="false"><rect class="graph-plein" x="1" y="1" width="16" height="12"/></svg>{{ f.SERIE_DEJA_VENUS }} <span class="graph-legende-forme">(plein)</span></li>
+      <li><svg class="graph-pastille" width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" focusable="false"><rect class="graph-hachuree" x="1" y="1" width="16" height="12"/></svg>{{ f.SERIE_PREMIERES }} <span class="graph-legende-forme">(hachuré)</span></li>
+    </ul>
+    <p class="stats-note">Ensemble, les deux font les présents. Un mois sans barre n'a aucun rendez-vous compté.</p>
+    <div class="graph-defile" tabindex="0" role="region" aria-label="{{ f.TITRE_GRAPHIQUE }}, défilement horizontal">
+      <svg class="graph" width="{{ geo.largeur }}" height="{{ geo.hauteur }}" viewBox="0 0 {{ geo.largeur }} {{ geo.hauteur }}" role="img" aria-labelledby="frequentation-svg frequentation-renvoi" focusable="false">
+        <title id="frequentation-svg">{{ f.TITRE_GRAPHIQUE }}</title>
+        <desc id="frequentation-renvoi">Les chiffres sont dans le tableau « {{ f.TITRE_TABLEAU_MOIS }} », sous le graphique.</desc>
+        <defs>
+          <pattern id="hachures-premieres" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(45)">
+            <line class="graph-hachure" x1="1" y1="0" x2="1" y2="4"/>
+          </pattern>
+        </defs>
+        {% for g in geo.graduations %}
+          <line class="graph-grille" x1="{{ geo.gauche }}" x2="{{ geo.droite }}" y1="{{ g.y }}" y2="{{ g.y }}"/>
+          <text class="graph-axe" x="{{ geo.gauche - 6 }}" y="{{ g.y + 4 }}" text-anchor="end">{{ g.valeur }}</text>
+        {% endfor %}
+        {% for b in geo.barres %}{% if b.hauteur > 0 %}<rect class="graph-{{ b.serie }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.largeur }}" height="{{ b.hauteur }}"/>{% endif %}{% endfor %}
+        <line class="graph-base" x1="{{ geo.gauche }}" x2="{{ geo.droite }}" y1="{{ geo.base }}" y2="{{ geo.base }}"/>
+        {% for e in geo.etiquettes %}<text class="graph-etiquette" x="{{ e.x }}" y="{{ e.y }}" text-anchor="middle">{{ e.texte }}</text>{% endfor %}
+        {% for m in geo.mois %}<text class="graph-axe" x="{{ m.x }}" y="{{ geo.y_mois }}" text-anchor="middle">{{ m.texte }}</text>{% endfor %}
+        {% for a in geo.annees %}<text class="graph-jour" x="{{ a.x }}" y="{{ geo.y_annees }}" text-anchor="middle">{{ a.texte }}</text>{% endfor %}
+        {% for z in geo.survols %}<rect class="graph-survol" x="{{ z.x }}" y="{{ z.y }}" width="{{ z.largeur }}" height="{{ z.hauteur }}"><title>{{ z.titre }}</title></rect>{% endfor %}
+      </svg>
+    </div>
+    <details>
+      <summary>{{ f.TITRE_TABLEAU_MOIS }}</summary>
+      {{ tableau("Mois", bilan.par_mois, f.TITRE_TABLEAU_MOIS) }}
+    </details>
+  {% else %}
+    <p>{% if bilan.par_mois | length > f.MAX_MOIS_GRAPHIQUE %}Sur plus de {{ f.MAX_MOIS_GRAPHIQUE }} mois, le graphique
+       serait illisible : le tableau suit.{% else %}Aucun rendez-vous compté sur la période : rien à dessiner.{% endif %}</p>
+    <h3>{{ f.TITRE_TABLEAU_MOIS }}</h3>
+    {{ tableau("Mois", bilan.par_mois, f.TITRE_TABLEAU_MOIS) }}
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>Par lieu</h2>
+  {% if bilan.par_lieu %}{{ tableau("Lieu", bilan.par_lieu, "Par lieu") }}{% else %}<p>Aucun rendez-vous sur la période.</p>{% endif %}
+  <p class="stats-note">Le lieu où le rendez-vous s'est réellement tenu : un rendez-vous déplacé compte pour son nouveau lieu.</p>
+</section>
+
+<section class="carte">
+  <h2>Par rendez-vous régulier</h2>
+  {% if bilan.par_regulier %}{{ tableau("Rendez-vous régulier", bilan.par_regulier, "Par rendez-vous régulier") }}{% else %}<p>Aucun rendez-vous sur la période.</p>{% endif %}
+</section>
+
+<section class="carte">
+  <h2>Par type</h2>
+  {% if bilan.par_type %}{{ tableau("Type", bilan.par_type, "Par type") }}{% else %}<p>Aucun rendez-vous sur la période.</p>{% endif %}
+</section>
+
+<p class="lien-fiche"><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+{% endblock %}
