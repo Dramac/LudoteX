@@ -39,6 +39,9 @@
       <p class="resultat resultat-attention" id="connexion-erreur">Mot de passe incorrect.</p>
     {% endif %}
     <form method="post" action="/admin/login" class="recherche-form">
+      {# La page demandée avant la connexion (déjà filtrée par la route :
+         un chemin local de l'administration, ou rien). #}
+      {% if suite %}<input type="hidden" name="suite" value="{{ suite }}">{% endif %}
       <div class="champ">
         <label for="mot_de_passe">Mot de passe administrateur</label>
         {# Le champ prend le focus : sans ce lien, un lecteur d'écran n'y

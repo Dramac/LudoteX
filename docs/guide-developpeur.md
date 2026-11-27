@@ -121,6 +121,16 @@ Ne jamais renommer/retyper ces deux colonnes : le reste du schéma peut évoluer
   archives suivantes (`VACUUM` des copies), les antérieures les gardent
   jusqu'à leur rotation. Clôture : gardées ; formation : effacées.
   `docs/conception-jeux-demandes.md`.
+- `lieux_rendez_vous`, `rendez_vous_reguliers`, `rendez_vous` (toutes en
+  `AUTOINCREMENT`) : les rendez-vous hors événement (série soirees). Un lieu
+  renvoie à `emplacements_rangement` (ses jeux sur place) ; un rendez-vous
+  régulier propose des dates ; un rendez-vous est une occurrence, avec la
+  clé d'idempotence `(id_regulier, date_prevue)` (index unique) — jamais la
+  date réelle, sans quoi un rendez-vous déplacé reviendrait. Heures locales
+  `HH:MM`, converties en UTC pour le seul `.ics`. Création à l'avance par
+  `rendez_vous.preparer`, appelée à l'affichage (une lecture quand c'est
+  couvert, marque `rendez_vous_prepare_jusqu_au` dans `parametres`).
+  Clôture : intactes ; formation : gardées. `docs/conception-rendez-vous.md`.
 - `categories_jeu` (vocabulaire, `cle` UNIQUE) et `titres_categories`
   (liaison ordonnée par `rang`) : les catégories de jeu en liste. Découpage
   d'une case et clé de rapprochement dans `app/categories_jeu.py`, module pur ;

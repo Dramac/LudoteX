@@ -333,6 +333,31 @@ def fermer_session(sid: str | None) -> None:
         _appareils.pop(sid, None)
 
 
+def suite_sure(valeur: str | None) -> str | None:
+    """
+    La page où ramener l'administrateur après la connexion (`suite`), si elle
+    est SÛRE : un chemin LOCAL de l'administration, `/admin` ou `/admin/…`,
+    éventuellement suivi d'une requête. Sinon None (et la connexion ramène au
+    tableau de bord, comme avant).
+
+    Refusés : toute URL absolue (`https://…`), tout chemin qui commence par
+    `//` ou contient une barre inverse (un navigateur lit `//exemple.org` et
+    `/\\exemple.org` comme un autre site : redirection ouverte), tout
+    caractère de contrôle (injection d'en-tête), tout chemin hors de
+    `/admin`. La garde des rendez-vous (`routes/rendez_vous.py::_garde`) est
+    aujourd'hui la seule à transmettre `suite` (série soirees, lot 1).
+    """
+    v = valeur or ""
+    if not v or len(v) > 500 or "\\" in v or any(ord(c) < 32 or ord(c) == 127 for c in v):
+        return None
+    chemin = v.split("?", 1)[0].split("#", 1)[0]
+    if chemin != "/admin" and not chemin.startswith("/admin/"):
+        return None
+    if "//" in chemin or "/../" in chemin + "/" or chemin.endswith("/.."):
+        return None
+    return v
+
+
 def admin_connecte(request: Request) -> bool:
     """Raccourci : la requête porte-t-elle un cookie de session admin valide ?"""
     return session_valide(request.cookies.get(COOKIE_ADMIN))

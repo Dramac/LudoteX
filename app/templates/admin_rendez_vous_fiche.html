@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block titre %}{% if rdv %}Rendez-vous{% else %}Ajouter un rendez-vous{% endif %} — Administration — {{ nom_association }}{% endblock %}
+
+{% macro erreur(cle, ident) %}
+  {% if erreurs[cle] %}<p class="resultat resultat-attention" role="alert" id="{{ ident }}-erreur">{{ erreurs[cle] }}</p>{% endif %}
+{% endmacro %}
+{% macro invalide(cle, ident) %}{% if erreurs[cle] %} aria-invalid="true" aria-describedby="{{ ident }}-erreur"{% endif %}{% endmacro %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>{% if rdv %}{{ rdv.titre }}{% else %}Ajouter un rendez-vous{% endif %}</h1>
+  {% if message %}<p class="resultat resultat-ok" role="status">{{ message }}</p>{% endif %}
+  {% if rdv %}
+    <p class="rdv-quand"><strong>{{ rdv.date_txt | capitalize }}</strong>, {{ rdv.heures_txt }} · {{ rdv.lieu_nom }}{% if not rdv.lieu_actif %} (lieu archivé){% endif %}</p>
+    <p class="rdv-etiquettes">
+      {% if rdv.annule %}<span class="badge-attention">Annulé{% if rdv.motif_annulation %} : {{ rdv.motif_annulation }}{% endif %}</span>{% endif %}
+      {% if not rdv.annonce_publique %}<span class="rdv-etiquette">Non annoncé</span>{% endif %}
+      {% if rdv.deplace %}<span class="rdv-etiquette">Déplacé (prévu le {{ rdv.date_prevue_txt }})</span>{% endif %}
+      {% if rdv.id_regulier %}<span class="rdv-etiquette">{{ rdv.regulier_nom }}</span>{% else %}<span class="rdv-etiquette">Ponctuel</span>{% endif %}
+    </p>
+  {% else %}
+    <p class="stats-note">Un rendez-vous ponctuel, hors rendez-vous régulier : une intervention, un événement extérieur, une soirée en plus.</p>
+  {% endif %}
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+</section>
+
+<section class="carte">
+  <h2>{% if rdv %}Déplacer ou modifier{% else %}Le rendez-vous{% endif %}</h2>
+  {% if erreurs %}
+    <p class="resultat resultat-attention" role="alert">Rien n'a été enregistré : corrigez les champs signalés.</p>
+  {% endif %}
+  {% if not lieux %}
+    <p class="resultat resultat-attention" role="alert">
+      Aucun lieu n'est proposé : <a class="lien rdv-cible" href="/admin/rendez-vous/lieux">ajoutez d'abord un lieu</a>.
+    </p>
+  {% endif %}
+  <form method="post" class="recherche-form rdv-formulaire"
+        action="{% if rdv %}/admin/rendez-vous/{{ rdv.id_rendez_vous }}/modifier{% else %}/admin/rendez-vous/nouveau{% endif %}">
+    <div class="champ">
+      <label for="date">Date</label>
+      <input type="date" id="date" name="date" required value="{{ saisie.date or '' }}"{{ invalide('date', 'date') }}>
+      {{ erreur('date', 'date') }}
+    </div>
+    <div class="champ">
+      <label for="heure_debut">Heure de début</label>
+      <input type="time" id="heure_debut" name="heure_debut" required
+             value="{{ saisie.heure_debut or '' }}"{{ invalide('heure_debut', 'heure_debut') }}>
+      {{ erreur('heure_debut', 'heure_debut') }}
+    </div>
+    <div class="champ">
+      <label for="heure_fin">Heure de fin</label>
+      <input type="time" id="heure_fin" name="heure_fin" required
+             value="{{ saisie.heure_fin or '' }}" aria-describedby="heure_fin-aide{% if erreurs.heure_fin %} heure_fin-erreur{% endif %}"
+             {%- if erreurs.heure_fin %} aria-invalid="true"{% endif %}>
+      <small class="stats-note" id="heure_fin-aide">Plus tôt que le début : le lendemain.</small>
+      {{ erreur('heure_fin', 'heure_fin') }}
+    </div>
+    <div class="champ">
+      <label for="id_lieu">Lieu</label>
+      <select id="id_lieu" name="id_lieu"{{ invalide('id_lieu', 'id_lieu') }}>
+        {% for l in lieux %}
+          <option value="{{ l.id_lieu }}" {% if saisie.id_lieu ~ '' == l.id_lieu ~ '' %}selected{% endif %}>{{ l.nom }}{% if not l.actif %} (archivé){% endif %}</option>
+        {% endfor %}
+      </select>
+      {{ erreur('id_lieu', 'id_lieu') }}
+    </div>
+    <div class="champ">
+      <label for="type">Type</label>
+      <select id="type" name="type"{{ invalide('type', 'type') }}>
+        {% for code, libelle in types.items() %}
+          <option value="{{ code }}" {% if saisie.type == code %}selected{% endif %}>{{ libelle }}</option>
+        {% endfor %}
+      </select>
+      {{ erreur('type', 'type') }}
+    </div>
+    {% if not rdv or not rdv.id_regulier %}
+    <div class="champ">
+      <label for="intitule">Intitulé (publié, facultatif)</label>
+      <input type="text" id="intitule" name="intitule" maxlength="{{ longueur_nom }}"
+             value="{{ saisie.intitule or '' }}" placeholder="Fête du jeu du quartier" aria-describedby="intitule-aide">
+      <small class="stats-note" id="intitule-aide">Laissé vide, la page affiche le type.</small>
+    </div>
+    {% endif %}
+    <label class="case"><input type="checkbox" name="annonce_publique" value="1" {% if saisie.annonce_publique %}checked{% endif %}>
+      Annoncer publiquement (page « Nos rendez-vous » et agenda)</label>
+    <div class="recherche-actions">
+      <button type="submit" class="bouton-filtrer">{% if rdv %}Enregistrer{% else %}Ajouter le rendez-vous{% endif %}</button>
+    </div>
+  </form>
+</section>
+
+{% if rdv %}
+<section class="carte">
+  <h2>{% if rdv.annule %}Rétablir{% else %}Annuler{% endif %}</h2>
+  {% if rdv.annule %}
+    <p>Ce rendez-vous est annulé : il reste affiché, barré, sur la page publique jusqu'à sa date.</p>
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/retablir" class="rdv-formulaire">
+      <button type="submit" class="bouton-filtrer">Rétablir le rendez-vous</button>
+    </form>
+  {% else %}
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/annuler" class="recherche-form rdv-formulaire">
+      <div class="champ">
+        <label for="motif">Motif (publié, facultatif)</label>
+        <input type="text" id="motif" name="motif" maxlength="{{ longueur_motif }}"
+               placeholder="Le lieu est fermé ce soir-là" aria-describedby="motif-aide">
+        <small class="stats-note" id="motif-aide">Affiché au public avec le rendez-vous barré. Jamais le nom d'une personne.</small>
+      </div>
+      <div class="recherche-actions">
+        <button type="submit" class="bouton-filtrer">Annuler le rendez-vous</button>
+      </div>
+    </form>
+  {% endif %}
+</section>
+
+{% if peut_supprimer %}
+<section class="carte">
+  <h2>Supprimer</h2>
+  <p class="stats-note">Définitif. Pour prévenir le public, annulez plutôt : le rendez-vous reste affiché, barré.</p>
+  {% if erreur_suppression %}<p class="resultat resultat-attention" role="alert">{{ erreur_suppression }}</p>{% endif %}
+  <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/supprimer" class="recherche-form rdv-formulaire">
+    <label class="case"><input type="checkbox" name="confirmation" value="oui" required> Je confirme la suppression de ce rendez-vous</label>
+    <div class="recherche-actions">
+      <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">Supprimer le rendez-vous</button>
+    </div>
+  </form>
+</section>
+{% elif erreur_suppression %}
+<section class="carte">
+  <h2>Supprimer</h2>
+  <p class="resultat resultat-attention" role="alert">{{ erreur_suppression }}</p>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

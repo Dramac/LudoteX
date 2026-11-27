@@ -29,6 +29,9 @@ docs/conception-signalements.md) :
     tombola_numeros         numéros gagnants tirés, de l'affichage à la remise du lot.
     editions_evenement      éditions de l'événement, datées par le bureau (statistiques).
     jeux_demandes           jeux demandés au comptoir, notés par les bénévoles (texte libre).
+    lieux_rendez_vous       lieux des rendez-vous hors événement, tenus par le bureau.
+    rendez_vous_reguliers   rendez-vous réguliers : lieu par défaut, horaire, règle de date.
+    rendez_vous             rendez-vous datés, créés à l'avance ou ajoutés à la main.
 
 LES DEUX CLÉS NON NÉGOCIABLES (stables même si le CSV évolue, voir spec §3.1) :
 
@@ -732,6 +735,97 @@ CREATE TABLE IF NOT EXISTS jeux_demandes (
 CREATE INDEX IF NOT EXISTS idx_jeux_demandes_cle ON jeux_demandes (cle);
 """
 
+# ---------------------------------------------------------------------------
+# Rendez-vous hors événement (série soirees, lot 1 ; docs/conception-rendez-vous.md)
+# ---------------------------------------------------------------------------
+# Trois tables, dans l'ordre des clés étrangères. Tout est écrit par le BUREAU
+# (session admin) et ce qu'il écrit est PUBLIÉ : nom et adresse d'un lieu,
+# nom d'un rendez-vous régulier, intitulé d'un rendez-vous ponctuel, motif
+# d'annulation. Ce ne sont pas des portes à donnée personnelle (CLAUDE.md :
+# « les textes que le bureau publie ne sont pas des portes ») ; aucun champ
+# n'est ouvert aux bénévoles, aucune colonne ne désigne une personne.
+#
+# `AUTOINCREMENT` partout, pour la raison des annonces : un bouton resté
+# ouvert ne doit jamais désigner une autre ligne.
+#
+# LIEUX — patron d'`emplacements_rangement` (archivage doux, ordre), sans
+# suppression : un lieu archivé reste affiché sur les rendez-vous qui le
+# portent. `id_emplacement` dit où sont rangés les jeux de ce lieu ; ce lot
+# l'enregistre et l'affiche, le lot soirees-3 s'en servira.
+SCHEMA_LIEUX_RENDEZ_VOUS = """
+CREATE TABLE IF NOT EXISTS lieux_rendez_vous (
+    id_lieu         INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom             TEXT NOT NULL,               -- publié ; 80 caractères au plus
+    adresse         TEXT,                        -- publiée, facultative ; 200 caractères au plus
+    actif           INTEGER NOT NULL DEFAULT 1,  -- 1 = proposé dans les menus, 0 = archivé
+    ordre           INTEGER NOT NULL DEFAULT 0,  -- tri d'affichage
+    id_emplacement  INTEGER REFERENCES emplacements_rangement (id_emplacement)  -- jeux sur place, ou NULL
+);
+"""
+
+# RENDEZ-VOUS RÉGULIERS — une IDENTITÉ, dont la règle ne fait que proposer
+# des dates. Heures LOCALES 'HH:MM' (comme les jours des éditions) : 20 h
+# reste 20 h au passage à l'heure d'été, seul le `.ics` convertit en UTC.
+# Une fin antérieure au début veut dire le lendemain ; le rendez-vous reste
+# rattaché à son jour de début. `jour_semaine` : 0 = lundi … 6 = dimanche
+# (`date.weekday()`). `rang` : 1 à 4, ou -1 pour « dernier », règle
+# `nieme_du_mois` seulement — « 5e jeudi » n'existe pas tous les mois et
+# n'est donc pas proposé.
+SCHEMA_RENDEZ_VOUS_REGULIERS = """
+CREATE TABLE IF NOT EXISTS rendez_vous_reguliers (
+    id_regulier       INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom               TEXT NOT NULL,     -- publié ; 80 caractères au plus
+    id_lieu           INTEGER NOT NULL REFERENCES lieux_rendez_vous (id_lieu),
+    type              TEXT NOT NULL CHECK (type IN ('soiree', 'intervention', 'evenement_exterieur')),
+    heure_debut       TEXT NOT NULL,     -- 'HH:MM' local
+    heure_fin         TEXT NOT NULL,     -- 'HH:MM' local ; < début = le lendemain
+    regle             TEXT NOT NULL CHECK (regle IN ('chaque_semaine', 'nieme_du_mois')),
+    jour_semaine      INTEGER NOT NULL CHECK (jour_semaine BETWEEN 0 AND 6),
+    rang              INTEGER CHECK (rang IN (1, 2, 3, 4, -1)),  -- nieme_du_mois seulement
+    annonce_publique  INTEGER NOT NULL DEFAULT 1,  -- valeur donnée aux rendez-vous créés
+    actif             INTEGER NOT NULL DEFAULT 1   -- 0 = archivé : plus rien n'est créé
+);
+"""
+
+# RENDEZ-VOUS — une occurrence datée. Créée à l'avance par
+# `rendez_vous.preparer` (trois mois glissants) ou ajoutée à la main (un
+# PONCTUEL : `id_regulier` et `date_prevue` NULL).
+#
+# LA CLÉ D'IDEMPOTENCE EST (id_regulier, date_prevue), PAS LA DATE RÉELLE.
+# Un rendez-vous du 1er jeudi déplacé au 2e jeudi garde `date_prevue` au 1er
+# jeudi : le générateur qui repasse trouve la ligne et ne recrée rien à la
+# date d'origine. S'il cherchait la date réelle, il recréerait l'original à
+# chaque passage. D'où l'index UNIQUE ci-dessous, sur les seules lignes nées
+# d'une règle (deux NULL ne se heurtent pas, la clause le rend lisible).
+#
+# `retouche` : posé dès que le bureau change date, heures, lieu, type,
+# intitulé ou annonce, ou annule. Un changement de règle ne touche plus
+# jamais une ligne retouchée. `version` : incrémentée à chaque retouche,
+# c'est le SEQUENCE du `.ics` (un agenda qui a déjà importé le rendez-vous
+# reconnaît la mise à jour à son UID, qui ne change pas, et à ce numéro).
+SCHEMA_RENDEZ_VOUS = """
+CREATE TABLE IF NOT EXISTS rendez_vous (
+    id_rendez_vous    INTEGER PRIMARY KEY AUTOINCREMENT,
+    date              TEXT NOT NULL,     -- 'AAAA-MM-JJ', jour LOCAL de début
+    heure_debut       TEXT NOT NULL,     -- 'HH:MM' local
+    heure_fin         TEXT NOT NULL,     -- 'HH:MM' local ; < début = le lendemain
+    id_lieu           INTEGER NOT NULL REFERENCES lieux_rendez_vous (id_lieu),
+    type              TEXT NOT NULL CHECK (type IN ('soiree', 'intervention', 'evenement_exterieur')),
+    intitule          TEXT,              -- publié, facultatif ; sinon le nom du régulier, ou le type
+    id_regulier       INTEGER REFERENCES rendez_vous_reguliers (id_regulier),
+    date_prevue       TEXT,              -- 'AAAA-MM-JJ' proposée par la règle ; NULL = ponctuel
+    retouche          INTEGER NOT NULL DEFAULT 0,
+    annule            INTEGER NOT NULL DEFAULT 0,
+    motif_annulation  TEXT,              -- publié, facultatif ; 120 caractères au plus
+    annonce_publique  INTEGER NOT NULL DEFAULT 1,
+    version           INTEGER NOT NULL DEFAULT 0,
+    CHECK ((id_regulier IS NULL) = (date_prevue IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rendez_vous_prevu
+    ON rendez_vous (id_regulier, date_prevue) WHERE id_regulier IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_rendez_vous_date ON rendez_vous (date);
+"""
+
 SCHEMA_STATEMENTS = (
     SCHEMA_TITRES,
     SCHEMA_CATEGORIES_JEU,
@@ -750,5 +844,8 @@ SCHEMA_STATEMENTS = (
     SCHEMA_TOMBOLA_NUMEROS,
     SCHEMA_EDITIONS_EVENEMENT,
     SCHEMA_JEUX_DEMANDES,
+    SCHEMA_LIEUX_RENDEZ_VOUS,
+    SCHEMA_RENDEZ_VOUS_REGULIERS,
+    SCHEMA_RENDEZ_VOUS,
     SCHEMA_INDEXES,
 )

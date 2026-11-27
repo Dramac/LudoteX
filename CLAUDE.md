@@ -111,10 +111,11 @@ test qui interdit d'y écrire hors vocabulaire.
   concurrentes sous `services.transaction(conn)` (`BEGIN IMMEDIATE` + timeout),
   voir `docs/protocole-stress-test.md`.
 - **Visibilité des modules** (`app/modules.py`) : tournois, programme, stats,
-  planning, écran de salle, « à propos », carnet de maintenance et tombola ont
-  quatre états — *tous*, *bénévoles*, *discret* (URL ouverte, lien masqué),
-  *désactivé* — réglés depuis `/admin/fonctionnalites`, stockés dans
-  `parametres`, *tous* par défaut. Exceptions : tombola *désactivé* par défaut ;
+  planning, écran de salle, « à propos », carnet de maintenance, tombola et
+  rendez-vous ont quatre états — *tous*, *bénévoles*, *discret* (URL
+  ouverte, lien masqué), *désactivé* — réglés depuis
+  `/admin/fonctionnalites`, stockés dans `parametres`, *tous* par défaut.
+  Exceptions : tombola et rendez-vous *désactivés* par défaut ;
   statistiques *bénévoles* par défaut, *tous* accepté (sans jeton propre sur
   `/stats`, à dessein) ; carnet *bénévoles* par défaut et *tous* refusé
   (`jamais_public`). La visibilité est un réglage d'affichage : une route qui
@@ -161,6 +162,10 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
 - **Écran de salle** (`/live`) — tableau temps réel, annonces qui défilent
   (bénévoles via `/live/annonce` si le bureau l'a permis), alerte automatique
   avant chaque tournoi.
+- **Rendez-vous hors événement** (`/rendez-vous`, `/admin/rendez-vous`,
+  désactivé par défaut) — lieux reliés à un emplacement, rendez-vous
+  réguliers, rendez-vous créés trois mois à l'avance et retouchés un à un,
+  page publique et `.ics` ; garde unique réservée à l'admin.
 - **Rangement**, **carnet de maintenance** (`/maintenance`,
   `/admin/signalements`), **tombola** (désactivée par défaut), **journal
   d'activité** (`/admin/journal`, `scripts/journal.py`).

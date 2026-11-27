@@ -161,11 +161,15 @@ def accueil(request: Request):
         configure = admin_auth.admin_configure(conn)
     finally:
         conn.close()
-    return _rendre_login(request, configure, erreur=False)
+    # `suite` : la page demandée avant la connexion, posée par une garde qui
+    # la transmet (`routes/rendez_vous.py::_garde`). Filtrée ici ET à la
+    # connexion : seul un chemin local de l'administration revient.
+    return _rendre_login(request, configure, erreur=False,
+                         suite=admin_auth.suite_sure(request.query_params.get("suite")))
 
 
 def _rendre_login(request: Request, configure: bool, erreur, attente: int = 0,
-                  status_code: int = 200):
+                  status_code: int = 200, suite: str | None = None):
     """
     Rend l'écran de connexion. `mdp_exemple` permet de dire POURQUOI
     l'administration n'est pas configurée quand `ADMIN_PASSWORD` a été laissée
@@ -175,14 +179,19 @@ def _rendre_login(request: Request, configure: bool, erreur, attente: int = 0,
         request, "admin_login.html",
         {"configure": configure, "erreur": erreur, "attente": attente,
          "mdp_exemple": admin_auth.mdp_exemple_dans_env(),
-         "longueur_min": admin_auth.LONGUEUR_MIN_MDP},
+         "longueur_min": admin_auth.LONGUEUR_MIN_MDP, "suite": suite},
         status_code=status_code,
     )
 
 
 @router.post("/login")
-def login(request: Request, mot_de_passe: str = Form("")):
-    """Vérifie le mot de passe (avec limite de débit) et ouvre une session."""
+def login(request: Request, mot_de_passe: str = Form(""), suite: str = Form("")):
+    """
+    Vérifie le mot de passe (avec limite de débit) et ouvre une session.
+    Ramène à `suite` si c'est un chemin local de l'administration
+    (`admin_auth.suite_sure`), au tableau de bord sinon.
+    """
+    suite = admin_auth.suite_sure(suite)
     ip = request.client.host if request.client else "inconnu"
     # Compteur PROPRE à la connexion admin (`SEC-03`) : ni les activations de
     # /acces ne consomment le quota du bureau, ni l'inverse. Le seuil de /acces
@@ -200,7 +209,7 @@ def login(request: Request, mot_de_passe: str = Form("")):
         attente = secondes_avant_essai(cle, admin_auth.LIMITE_CONNEXION,
                                        admin_auth.FENETRE_CONNEXION_S)
         return _rendre_login(request, True, erreur="trop", attente=attente,
-                             status_code=429)
+                             status_code=429, suite=suite)
 
     conn = get_connection()
     try:
@@ -218,7 +227,8 @@ def login(request: Request, mot_de_passe: str = Form("")):
             request, "admin", "connexion_echouee",
             ok=False, detail="mot_de_passe",
         )
-        return _rendre_login(request, configure, erreur=True, status_code=403)
+        return _rendre_login(request, configure, erreur=True, status_code=403,
+                             suite=suite)
 
     # Identifiant d'appareil (docs/conception-journal.md §4) : second des deux
     # seuls endroits où le cookie est posé, et SEULEMENT s'il est absent — un
@@ -250,7 +260,7 @@ def login(request: Request, mot_de_passe: str = Form("")):
         request, "admin", "connexion_reussie", qui="admin", appareil=appareil,
     )
 
-    reponse = RedirectResponse("/admin", status_code=303)
+    reponse = RedirectResponse(suite or "/admin", status_code=303)
     reponse.set_cookie(
         admin_auth.COOKIE_ADMIN, sid,
         max_age=admin_auth.DUREE_SESSION, httponly=True, samesite="lax",

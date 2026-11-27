@@ -11,7 +11,7 @@ Les états sont stockés dans la table `parametres` (clé : `module_<nom>`).
 L'état par défaut s'applique si aucune ligne n'existe en base, ce qui assure
 la compatibilité avec les bases existantes sans migration. C'est "tous" pour
 tous les modules SAUF le carnet de maintenance et les statistiques, qui
-valent "benevoles", et la tombola, qui vaut "desactive" (voir
+valent "benevoles", et la tombola et les rendez-vous, qui valent "desactive" (voir
 `etat_defaut_module` et le drapeau `jamais_public` plus bas).
 
 USAGE DANS main.py
@@ -121,6 +121,20 @@ MODULES: dict[str, dict] = {
         "url": "/tombola",
         "etat_defaut": "desactive",
     },
+    # Rendez-vous hors événement (série soirees, lot 1 ;
+    # docs/conception-rendez-vous.md). Patron de la tombola :
+    # - `etat_defaut` : "desactive". Une association sans rendez-vous, et
+    #   toute base d'avant ce module, ne voient rien changer.
+    # - PAS `jamais_public` : la page est faite pour le public, sans donnée
+    #   personnelle.
+    # La visibilité ne règle que `/rendez-vous` et ses `.ics` ; l'écran du
+    # bureau (`/admin/rendez-vous`) porte sa garde en propre.
+    "rendez_vous": {
+        "label": "Nos rendez-vous",
+        "description": "Soirées et rendez-vous réguliers hors événement, avec leur agenda",
+        "url": "/rendez-vous",
+        "etat_defaut": "desactive",
+    },
 }
 
 ETATS_VALIDES = ("tous", "benevoles", "discret", "desactive")
@@ -179,7 +193,8 @@ def etat_defaut_module(nom: str) -> str:
     propre `etat_defaut` — le carnet de maintenance, qui ne doit jamais
     s'ouvrir tout seul aux visiteurs sur une base d'avant ce module, les
     statistiques, outil de bilan du bureau que celui-ci peut rouvrir au
-    public, et la tombola, qui ne s'active que si le bureau le décide.
+    public, la tombola et les rendez-vous, qui ne s'activent que si le
+    bureau le décide.
     """
     return MODULES.get(nom, {}).get("etat_defaut", ETAT_DEFAUT)
 

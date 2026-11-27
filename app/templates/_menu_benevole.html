@@ -29,6 +29,10 @@
   <a href="/live/annonce">Annonce en salle</a>
   {% endif %}
   {% endif %}
+  {# Rendez-vous hors événement (série soirees) : désactivé par défaut. #}
+  {% if module_visible(request, "rendez_vous") %}
+  <a href="/rendez-vous">Nos rendez-vous</a>
+  {% endif %}
   {# Carnet de maintenance (lot agora-5). Pas de badge « 3 ouverts » : ce
      serait une requête de comptage au rendu de CHAQUE page bénévole, pour une
      information que le bandeau de la fiche donne déjà au bon moment — celui

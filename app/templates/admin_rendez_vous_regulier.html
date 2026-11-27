@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block titre %}Rendez-vous régulier — Administration — {{ nom_association }}{% endblock %}
+
+{% macro erreur(cle, ident) %}
+  {% if erreurs[cle] %}<p class="resultat resultat-attention" role="alert" id="{{ ident }}-erreur">{{ erreurs[cle] }}</p>{% endif %}
+{% endmacro %}
+{% macro invalide(cle, ident) %}{% if erreurs[cle] %} aria-invalid="true" aria-describedby="{{ ident }}-erreur"{% endif %}{% endmacro %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>{% if regulier %}Modifier « {{ regulier.nom }} »{% else %}Créer un rendez-vous régulier{% endif %}</h1>
+  <p class="stats-note">
+    Un rendez-vous régulier crée tout seul ses rendez-vous, trois mois à
+    l'avance. Modifier la règle, l'horaire, le lieu, le type ou l'annonce
+    recrée les rendez-vous à venir, sauf ceux que vous avez déjà retouchés ;
+    les rendez-vous passés et celui du jour ne bougent pas.
+  </p>
+  {% if erreurs %}
+    <p class="resultat resultat-attention" role="alert">Rien n'a été enregistré : corrigez les champs signalés.</p>
+  {% endif %}
+  {% if lieu_archive %}
+    <p class="resultat resultat-info">Le lieu « {{ lieu_archive.nom }} » est archivé : choisissez-en un autre si le rendez-vous a changé de lieu.</p>
+  {% endif %}
+  {% if not lieux %}
+    <p class="resultat resultat-attention" role="alert">
+      Aucun lieu n'est proposé : <a class="lien rdv-cible" href="/admin/rendez-vous/lieux">ajoutez d'abord un lieu</a>.
+    </p>
+  {% endif %}
+
+  <form method="post" class="recherche-form rdv-formulaire"
+        action="{% if regulier %}/admin/rendez-vous/reguliers/{{ regulier.id_regulier }}{% else %}/admin/rendez-vous/reguliers/nouveau{% endif %}">
+    <div class="champ">
+      <label for="nom">Nom (publié)</label>
+      <input type="text" id="nom" name="nom" maxlength="{{ longueur_nom }}" required
+             value="{{ saisie.nom or '' }}" placeholder="Soirées au Bar du Coin"{{ invalide('nom', 'nom') }}>
+      {{ erreur('nom', 'nom') }}
+    </div>
+    <div class="champ">
+      <label for="id_lieu">Lieu</label>
+      <select id="id_lieu" name="id_lieu"{{ invalide('id_lieu', 'id_lieu') }}>
+        {% for l in lieux %}
+          <option value="{{ l.id_lieu }}" {% if saisie.id_lieu ~ '' == l.id_lieu ~ '' %}selected{% endif %}>{{ l.nom }}{% if not l.actif %} (archivé){% endif %}</option>
+        {% endfor %}
+      </select>
+      {{ erreur('id_lieu', 'id_lieu') }}
+    </div>
+    <div class="champ">
+      <label for="type">Type</label>
+      <select id="type" name="type"{{ invalide('type', 'type') }}>
+        {% for code, libelle in types.items() %}
+          <option value="{{ code }}" {% if saisie.type == code %}selected{% endif %}>{{ libelle }}</option>
+        {% endfor %}
+      </select>
+      {{ erreur('type', 'type') }}
+    </div>
+    <div class="champ">
+      <label for="heure_debut">Heure de début</label>
+      <input type="time" id="heure_debut" name="heure_debut" required
+             value="{{ saisie.heure_debut or '' }}"{{ invalide('heure_debut', 'heure_debut') }}>
+      {{ erreur('heure_debut', 'heure_debut') }}
+    </div>
+    <div class="champ">
+      <label for="heure_fin">Heure de fin</label>
+      <input type="time" id="heure_fin" name="heure_fin" required
+             value="{{ saisie.heure_fin or '' }}" aria-describedby="heure_fin-aide{% if erreurs.heure_fin %} heure_fin-erreur{% endif %}"
+             {%- if erreurs.heure_fin %} aria-invalid="true"{% endif %}>
+      <small class="stats-note" id="heure_fin-aide">Plus tôt que le début : le lendemain (une soirée qui finit à 1 h).</small>
+      {{ erreur('heure_fin', 'heure_fin') }}
+    </div>
+    <fieldset class="champ">
+      <legend>Quand</legend>
+      {% for code, libelle in regles.items() %}
+        <label class="case"><input type="radio" name="regle" value="{{ code }}" {% if saisie.regle == code %}checked{% endif %}> {{ libelle }}</label>
+      {% endfor %}
+      {{ erreur('regle', 'regle') }}
+    </fieldset>
+    <div class="champ">
+      <label for="rang">Lequel dans le mois (pour « Un jour du mois »)</label>
+      <select id="rang" name="rang"{{ invalide('rang', 'rang') }}>
+        <option value="">—</option>
+        {% for code, libelle in rangs.items() %}
+          <option value="{{ code }}" {% if saisie.rang ~ '' == code ~ '' %}selected{% endif %}>{{ libelle }}</option>
+        {% endfor %}
+      </select>
+      {{ erreur('rang', 'rang') }}
+    </div>
+    <div class="champ">
+      <label for="jour_semaine">Jour de la semaine</label>
+      <select id="jour_semaine" name="jour_semaine"{{ invalide('jour_semaine', 'jour_semaine') }}>
+        {% for j in jours %}
+          <option value="{{ loop.index0 }}" {% if saisie.jour_semaine ~ '' == loop.index0 ~ '' %}selected{% endif %}>{{ j }}</option>
+        {% endfor %}
+      </select>
+      {{ erreur('jour_semaine', 'jour_semaine') }}
+    </div>
+    <label class="case"><input type="checkbox" name="annonce_publique" value="1" {% if saisie.annonce_publique %}checked{% endif %}>
+      Annoncer publiquement (page « Nos rendez-vous » et agenda)</label>
+    <div class="recherche-actions">
+      <button type="submit" class="bouton-filtrer">{% if regulier %}Enregistrer{% else %}Créer le rendez-vous régulier{% endif %}</button>
+      <a class="lien rdv-cible" href="/admin/rendez-vous">Annuler</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

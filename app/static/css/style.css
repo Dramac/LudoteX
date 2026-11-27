@@ -1747,3 +1747,45 @@ body.mode-formation::after {
   .bouton-haut { display: none; }
   .saut-contenu { display: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   Rendez-vous hors événement (série soirees, lot 1) — page publique
+   /rendez-vous et écrans du bureau /admin/rendez-vous.
+   Aucune couleur en dur : variables du :root seulement.
+   Un rendez-vous ANNULÉ est barré SANS être pâli (même couleur de texte,
+   même contraste) et dit « Annulé » en toutes lettres.
+   --------------------------------------------------------------------------- */
+.rdv-liste { list-style: none; margin: 8px 0 0; padding: 0; }
+.rdv { padding: 12px 0; border-bottom: 1px solid var(--bord); }
+.rdv:last-child { border-bottom: none; }
+.rdv p { margin: 4px 0; }
+.rdv-titre { margin: 0 0 4px; font-size: 1.1rem; overflow-wrap: anywhere; }
+.rdv-quand { font-weight: 600; }
+.rdv-type {
+  display: inline-block; margin-right: 6px; padding: 0 8px;
+  border: 1px solid var(--bord-champ); border-radius: 999px;
+  font-size: .9rem; font-weight: 600; color: var(--texte);
+}
+.rdv-annule s { text-decoration-thickness: 2px; }
+.rdv-mention-annule {
+  display: inline-block; padding: 2px 10px; border-radius: 8px;
+  background: var(--rouge-clair); color: var(--rouge);
+}
+.rdv-note { color: var(--gris); }
+.rdv-etiquettes { display: flex; flex-wrap: wrap; gap: 6px; }
+.rdv-etiquette, .rdv-etiquettes .badge-attention {
+  display: inline-block; padding: 0 8px; border-radius: 8px; font-size: .9rem;
+}
+.rdv-etiquette { border: 1px solid var(--bord-champ); color: var(--texte); }
+.rdv-boutons, .rdv-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  list-style: none; margin: 8px 0 0; padding: 0;
+}
+.rdv-boutons form { margin: 0; }
+/* Cibles d'au moins 44 px de haut au doigt (liens seuls, cases à cocher). */
+.rdv-cible, .rdv-actions .bouton-filtrer, .rdv .bouton-filtrer {
+  display: inline-flex; align-items: center; min-height: 44px;
+}
+.rdv-formulaire .case, .rdv-formulaire button { min-height: 44px; }
+.rdv-formulaire fieldset { border: none; padding: 0; margin: 0 0 12px; }
+.rdv-formulaire legend { font-weight: 600; margin-bottom: 4px; }

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titre %}Nos rendez-vous — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Nos rendez-vous</h1>
+  <p class="stats-note">
+    Les soirées et rendez-vous de {{ nom_association }} en dehors de
+    l'événement : venez jouer sur place.
+  </p>
+  <p><a class="bouton bouton-principal" href="/rendez-vous/agenda.ics">S'abonner à l'agenda</a></p>
+  <p class="stats-note">
+    L'abonnement se met à jour tout seul : un rendez-vous déplacé ou annulé
+    change aussi dans votre agenda.
+  </p>
+</section>
+
+{% if not mois %}
+<section class="carte">
+  <p>Aucun rendez-vous n'est annoncé pour le moment : revenez bientôt.</p>
+</section>
+{% endif %}
+
+{% for libelle, liste in mois %}
+<section class="carte">
+  <h2>{{ libelle }}</h2>
+  <ul class="rdv-liste">
+    {% for r in liste %}
+    {# Un rendez-vous ANNULÉ reste affiché jusqu'à sa date (le public venu
+       pour rien est le pire cas) : barré, ET dit en mots, avec son motif.
+       Le barré ne pâlit pas le texte : même couleur, même contraste. #}
+    <li class="rdv{% if r.annule %} rdv-annule{% endif %}">
+      {% if r.annule %}
+        <p class="rdv-mention-annule"><strong>Annulé</strong>{% if r.motif_annulation %} : {{ r.motif_annulation }}{% endif %}</p>
+      {% endif %}
+      <h3 class="rdv-titre">
+        {% if r.annule %}<s>{{ r.titre }}</s>{% else %}{{ r.titre }}{% endif %}
+      </h3>
+      <p class="rdv-quand">
+        {% if r.annule %}<s>{% endif %}<span class="rdv-type">{{ r.type_txt }}</span>
+        {{ r.date_txt | capitalize }}, {{ r.heures_txt }}{% if r.annule %}</s>{% endif %}
+      </p>
+      <p class="rdv-ou">{{ r.lieu_nom }}{% if r.lieu_adresse %}, {{ r.lieu_adresse }}{% endif %}</p>
+      {% if r.deplace and not r.annule %}
+        <p class="rdv-note">Déplacé : il était prévu le {{ r.date_prevue_txt }}.</p>
+      {% endif %}
+      {% if not r.annule %}
+        <p><a class="lien rdv-cible" href="/rendez-vous/{{ r.id_rendez_vous }}/agenda.ics"
+              aria-label="Ajouter à mon agenda : {{ r.titre }}, {{ r.date_txt }}">Ajouter à mon agenda</a></p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

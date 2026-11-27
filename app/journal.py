@@ -55,6 +55,8 @@ MODULES = {
     "rangement", "live", "stats", "admin",
     # Tombola (série tombola, lot 1) : tirages et remises des lots.
     "tombola",
+    # Rendez-vous hors événement (série soirees, lot 1).
+    "rendez_vous",
 }
 
 ACTIONS = {
@@ -325,6 +327,28 @@ ACTIONS = {
     # tel fausserait toute lecture du journal par tirage. Un second envoi du
     # même formulaire n'écrit rien.
     "tombola_numero_remplace",
+    # --- Rendez-vous hors événement (série soirees, lot 1 ;
+    # docs/conception-rendez-vous.md) ----------------------------------------
+    # Écrits par le bureau seul. `ref` porte l'identifiant (lieu, régulier ou
+    # rendez-vous) ; `objet`, au plus un NOMBRE de rendez-vous créés ou
+    # retirés. JAMAIS un nom de lieu, un intitulé ni un motif d'annulation :
+    # ils sont publiés sur la page, le journal n'a pas à les recopier.
+    # La création automatique (trois mois glissants) n'est pas un geste :
+    # elle n'écrit rien ici.
+    "lieu_cree",
+    "lieu_modifie",
+    "lieu_archive",
+    "lieu_reactive",
+    "regulier_cree",
+    "regulier_modifie",
+    "regulier_archive",
+    "regulier_reactive",
+    "rendez_vous_ajoute",
+    "rendez_vous_deplace",
+    "rendez_vous_modifie",
+    "rendez_vous_annule",
+    "rendez_vous_retabli",
+    "rendez_vous_supprime",
 }
 
 # Longueurs de troncature (§3.3) : assainissement obligatoire, pas défensif.

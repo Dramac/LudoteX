@@ -43,7 +43,8 @@ from app import auth, envois, journal, services
 from app.db import get_connection, init_db
 from app.modules import ModuleDesactive, garde_module
 from app.routes import (acces, admin, catalogue, images, jeux_demandes, live,
-                        maintenance, pret, scanner, sortis, stats, tombola)
+                        maintenance, pret, rendez_vous, scanner, sortis,
+                        stats, tombola)
 from app.templating import templates
 from app.tournoi import routes as tournoi_routes
 from app.tournoi import routes_programme
@@ -83,6 +84,11 @@ app.include_router(stats.router,            dependencies=[garde_module("stats")]
 # (app/routes/maintenance.py). Les deux ne font pas le même travail.
 app.include_router(maintenance.router,      dependencies=[garde_module("maintenance")])  # /maintenance
 app.include_router(tombola.router,          dependencies=[garde_module("tombola")])    # /tombola (public), /tombola/gestion (bénévole)
+# Rendez-vous hors événement (série soirees) : la visibilité ne règle que la
+# page publique et ses `.ics` ; l'écran du bureau garde sa garde en propre
+# (`routes/rendez_vous.py::_garde`) et reste ouvert module désactivé.
+app.include_router(rendez_vous.router,      dependencies=[garde_module("rendez_vous")])  # /rendez-vous (public)
+app.include_router(rendez_vous.router_admin)                                   # /admin/rendez-vous       (mot de passe)
 app.include_router(live.router,             dependencies=[garde_module("live")])       # /live, /live/data
 app.include_router(tournoi_routes.router,   dependencies=[garde_module("tournois")])   # /tournois, /tournoi/*
 app.include_router(routes_programme.router, dependencies=[garde_module("programme")])  # /programme, /programme/*

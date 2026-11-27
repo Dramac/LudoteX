@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block titre %}Lieux des rendez-vous — Administration — {{ nom_association }}{% endblock %}
+
+
+{% macro champs_lieu(prefixe, v, actuel=None) %}
+  {# `v` : les valeurs affichées ; `actuel` : l'emplacement déjà relié, gardé
+     au menu même archivé. Les erreurs ne concernent que le formulaire envoyé. #}
+  {% set err = erreurs if (prefixe == 'nouveau' and id_edite is none and erreurs) or (prefixe != 'nouveau' and id_edite ~ '' == prefixe) else {} %}
+  <div class="champ">
+    <label for="{{ prefixe }}-nom">Nom du lieu</label>
+    <input type="text" id="{{ prefixe }}-nom" name="nom" maxlength="{{ longueur_nom }}" required
+           value="{{ v.nom or '' }}" {% if err.nom %}aria-invalid="true" aria-describedby="{{ prefixe }}-nom-erreur" autofocus{% endif %}>
+    {% if err.nom %}<p class="resultat resultat-attention" role="alert" id="{{ prefixe }}-nom-erreur">{{ err.nom }}</p>{% endif %}
+  </div>
+  <div class="champ">
+    <label for="{{ prefixe }}-adresse">Adresse (publiée, facultative)</label>
+    <input type="text" id="{{ prefixe }}-adresse" name="adresse" maxlength="{{ longueur_adresse }}"
+           value="{{ v.adresse or '' }}">
+  </div>
+  <div class="champ">
+    <label for="{{ prefixe }}-emplacement">Jeux rangés sur place (emplacement)</label>
+    <select id="{{ prefixe }}-emplacement" name="id_emplacement"
+            {% if err.id_emplacement %}aria-invalid="true" aria-describedby="{{ prefixe }}-emplacement-erreur"{% endif %}>
+      <option value="">Aucun</option>
+      {% for e in emplacements %}
+        <option value="{{ e.id_emplacement }}" {% if v.id_emplacement ~ '' == e.id_emplacement ~ '' %}selected{% endif %}>{{ e.nom }}</option>
+      {% endfor %}
+      {% if actuel and actuel.id_emplacement and not actuel.emplacement_actif %}
+        <option value="{{ actuel.id_emplacement }}" {% if v.id_emplacement ~ '' == actuel.id_emplacement ~ '' %}selected{% endif %}>{{ actuel.emplacement_nom }} (archivé)</option>
+      {% endif %}
+    </select>
+    {% if err.id_emplacement %}<p class="resultat resultat-attention" role="alert" id="{{ prefixe }}-emplacement-erreur">{{ err.id_emplacement }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Lieux des rendez-vous</h1>
+  {% if message %}<p class="resultat resultat-ok" role="status">{{ message }}</p>{% endif %}
+  <p class="stats-note">
+    Le nom et l'adresse sont publiés sur la page des rendez-vous. Archiver
+    retire le lieu des menus ; les rendez-vous qui le portent le gardent.
+    L'emplacement dit où sont rangés les jeux de ce lieu (voir
+    <a class="lien rdv-cible" href="/admin/rangement">Rangement</a>).
+  </p>
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+</section>
+
+<section class="carte">
+  <h2>Lieux</h2>
+  {% if not lieux %}<p>Aucun lieu pour l'instant.</p>{% endif %}
+  <ul class="rdv-liste">
+    {% for l in lieux %}
+    {% set prefixe = l.id_lieu ~ '' %}
+    <li class="rdv rdv-admin">
+      <h3 class="rdv-titre">{{ l.nom }}{% if not l.actif %} <span class="badge-attention">Archivé</span>{% endif %}</h3>
+      <p class="stats-note">Jeux sur place :
+        {% if l.emplacement_nom %}{{ l.emplacement_nom }}{% if not l.emplacement_actif %} (emplacement archivé){% endif %}{% else %}aucun emplacement{% endif %}</p>
+      <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/modifier" class="recherche-form rdv-formulaire">
+        {{ champs_lieu(prefixe, saisie if id_edite == l.id_lieu else l, l) }}
+        <div class="recherche-actions">
+          <button type="submit" class="bouton-filtrer" aria-label="Enregistrer le lieu {{ l.nom }}">Enregistrer</button>
+        </div>
+      </form>
+      <div class="rdv-boutons">
+        {% if l.actif %}
+        <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/archiver" class="rdv-formulaire">
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire" aria-label="Archiver {{ l.nom }}">Archiver</button>
+        </form>
+        {% else %}
+        <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/reactiver" class="rdv-formulaire">
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire" aria-label="Réactiver {{ l.nom }}">Réactiver</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/monter" class="rdv-formulaire">
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire" aria-label="Monter {{ l.nom }} dans la liste">▲</button>
+        </form>
+        <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/descendre" class="rdv-formulaire">
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire" aria-label="Descendre {{ l.nom }} dans la liste">▼</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="carte">
+  <h2>Ajouter un lieu</h2>
+  <form method="post" action="/admin/rendez-vous/lieux" class="recherche-form rdv-formulaire">
+    {{ champs_lieu('nouveau', saisie if id_edite is none else {}) }}
+    <div class="recherche-actions">
+      <button type="submit" class="bouton-filtrer">Ajouter le lieu</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

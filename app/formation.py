@@ -359,6 +359,11 @@ def _vider_base_pret(conn: sqlite3.Connection) -> None:
     bureau, pas des données de démonstration, et la base de formation
     n'en a que si quelqu'un les y a saisies. Les vider effacerait un réglage
     pour rien : une édition ne porte aucun prêt.
+
+    Les rendez-vous hors événement (série soirees : `lieux_rendez_vous`,
+    `rendez_vous_reguliers`, `rendez_vous`) sont gardés pour le même motif :
+    des réglages du bureau, sans donnée personnelle ni prêt. Et `lieux_rendez_vous`
+    renvoie à `emplacements_rangement`, que cette fonction ne vide pas non plus.
     """
     for table in ("prets", "pochettes", "signalements", "exemplaires", "titres",
                   "categories_jeu", "fiches_bgg"):

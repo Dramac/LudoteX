@@ -18,6 +18,10 @@
   {% if module_visible(request, "live") %}
   <a href="/live">Écran salle</a>
   {% endif %}
+  {# Rendez-vous hors événement (série soirees) : désactivé par défaut. #}
+  {% if module_visible(request, "rendez_vous") %}
+  <a href="/rendez-vous">Nos rendez-vous</a>
+  {% endif %}
   {% if module_visible(request, "apropos") %}
   <a href="/apropos">À propos</a>
   {% endif %}

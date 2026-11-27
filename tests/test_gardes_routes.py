@@ -14,8 +14,9 @@ route sous `PREFIXES_RESERVES`, doit porter l'une des gardes reconnues :
 - `Depends(auth.exiger_jeton)` — dans la signature, dans `dependencies=`,
   ou sur le routeur ;
 - un appel à `_garde(...)` dans le corps de la fonction, où `_garde` est
-  BIEN l'une des deux gardes d'administration du projet (`routes/admin.py`,
-  `planning/routes.py`) — une fonction locale du même nom ne compte pas ;
+  BIEN l'une des gardes d'administration du projet (`routes/admin.py`,
+  `planning/routes.py`, `routes/rendez_vous.py`) — une fonction locale du
+  même nom ne compte pas ;
 - la classe de route `RouteEnvoiAdmin`, qui garde avant de lire le corps.
 
 Le test vérifie la PRÉSENCE d'une garde, pas sa forme : la redirection vers
@@ -39,6 +40,7 @@ from __future__ import annotations
 import ast
 import inspect
 import textwrap
+import types
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.routing import APIRoute
@@ -47,6 +49,7 @@ from app import auth
 from app.modules import garde_module
 from app.planning import routes as routes_planning
 from app.routes import admin as routes_admin
+from app.routes import rendez_vous as routes_rendez_vous
 # Importée sous ce nom pour l'application témoin : une route témoin qui
 # appelle `_garde(request)` doit être reconnue comme une vraie garde.
 from app.routes.admin import _garde  # noqa: F401
@@ -69,7 +72,10 @@ PREFIXES_RESERVES = ("/admin", "/pret", "/scanner", "/maintenance",
 METHODES_LECTURE = frozenset({"GET", "HEAD", "OPTIONS"})
 
 GARDES_DEPENDANCE = (auth.exiger_jeton,)
-GARDES_CORPS = (routes_admin._garde, routes_planning._garde)
+# Série soirees, lot 1 : la garde UNIQUE du module rendez-vous, qui n'accepte
+# aujourd'hui que la session admin (et transmet la page demandée). Le jour d'un
+# rôle « bénévole permanent », c'est elle qui changera, pas ses routes.
+GARDES_CORPS = (routes_admin._garde, routes_planning._garde, routes_rendez_vous._garde)
 
 # (méthode, chemin tel que FastAPI le déclare) → pourquoi aucune garde.
 EXCEPTIONS: dict[tuple[str, str], str] = {
@@ -234,8 +240,25 @@ def test_le_detecteur_voit_les_oublis():
     def lecture_publique():
         return {}
 
+    # La garde des rendez-vous (série soirees) : reconnue quand c'est BIEN
+    # elle que `_garde` désigne dans le module de la route ; un oubli sous son
+    # préfixe est vu comme les autres.
+    def garde_rendez_vous(request: Request):
+        if (garde := _garde(request)):
+            return garde
+        return {}
+
+    temoin.add_api_route("/admin/rendez-vous/garde", types.FunctionType(
+        garde_rendez_vous.__code__,
+        {**garde_rendez_vous.__globals__, "_garde": routes_rendez_vous._garde},
+        "garde_rendez_vous"), methods=["POST"])
+
+    @temoin.post("/admin/rendez-vous/oubli")
+    def oubli_rendez_vous(request: Request):
+        return {}
+
     temoin.include_router(module_seul)
 
     manquantes = {ligne.split(" ")[1] for ligne in routes_sans_garde(temoin, exceptions={})}
     assert manquantes == {"/libre/ecrire", "/admin/oubli", "/pret/{x}/oubli",
-                          "/maintenance/oubli", "/admin/faux"}
+                          "/maintenance/oubli", "/admin/faux", "/admin/rendez-vous/oubli"}

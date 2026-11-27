@@ -429,6 +429,16 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   quand même. Le bureau relit la liste groupée, fusionne les graphies,
   exporte pour ses achats et purge. Bénévoles et bureau seulement, jamais
   public ; le nom n'entre jamais au journal. `docs/conception-jeux-demandes.md`.
+- **Rendez-vous hors événement** — désactivé par défaut. Le bureau tient ses
+  lieux (chacun relié à l'emplacement de rangement de ses jeux sur place) et
+  ses rendez-vous réguliers (chaque semaine, ou le n-ième jour du mois) ; les
+  rendez-vous sont créés tout seuls trois mois à l'avance, puis retouchés un
+  à un : déplacer, annuler (le rendez-vous reste affiché, barré, avec son
+  motif), rétablir, ou en ajouter un ponctuel. Un rendez-vous déplacé ne
+  revient jamais à sa date d'origine. Page publique `/rendez-vous`, « Ajouter
+  à mon agenda » et abonnement `.ics`. Aucun prêt, aucune donnée
+  personnelle ; tout ce qui écrit est réservé à l'administration.
+  `docs/conception-rendez-vous.md`.
 - **Journal d'activité** — qui a fait quoi, à quel appareil près, jamais à
   quelle personne. `docs/conception-journal.md`.
 - **Administration** — mot de passe distinct du jeton bénévole : catalogue

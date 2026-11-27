@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block titre %}Nos rendez-vous — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}contenu-large{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Nos rendez-vous</h1>
+  {% if message %}
+    <p class="resultat resultat-ok" role="status">{{ message }}</p>
+  {% endif %}
+  {% if module_desactive %}
+    <p class="resultat resultat-info">
+      La page publique est désactivée : vous pouvez tout préparer ici, puis
+      l'ouvrir dans <a class="lien rdv-cible" href="/admin/fonctionnalites">Fonctionnalités</a>
+      (« Nos rendez-vous »).
+    </p>
+  {% endif %}
+  <p class="stats-note">
+    Chaque rendez-vous régulier crée ses dates tout seul, trois mois à
+    l'avance. Retouchez-les une par une (déplacer, annuler), ou ajoutez un
+    rendez-vous ponctuel.
+  </p>
+  <ul class="rdv-actions">
+    {% if not passes %}
+    <li><a class="bouton-filtrer" href="/admin/rendez-vous/nouveau">Ajouter un rendez-vous</a></li>
+    {% endif %}
+    <li><a class="lien rdv-cible" href="/admin/rendez-vous/lieux">Lieux</a></li>
+    {% if passes %}
+    <li><a class="lien rdv-cible" href="/admin/rendez-vous">Prochains rendez-vous</a></li>
+    {% else %}
+    <li><a class="lien rdv-cible" href="/admin/rendez-vous/passes">Rendez-vous passés</a></li>
+    {% endif %}
+    <li><a class="lien rdv-cible" href="/rendez-vous">Voir la page publique</a></li>
+  </ul>
+</section>
+
+<section class="carte">
+  <h2>{% if passes %}Rendez-vous passés{% else %}Prochains rendez-vous{% endif %}</h2>
+  {% if not mois %}
+    <p>{% if passes %}Aucun rendez-vous passé.{% else %}Aucun rendez-vous dans les trois
+       prochains mois. Créez un rendez-vous régulier, ou ajoutez-en un.{% endif %}</p>
+  {% endif %}
+  {% for libelle, liste in mois %}
+    <h3>{{ libelle }}</h3>
+    <ul class="rdv-liste">
+      {% for r in liste %}
+      <li class="rdv rdv-admin{% if r.annule %} rdv-annule{% endif %}">
+        <p class="rdv-quand">
+          <strong>{{ r.date_txt | capitalize }}</strong>, {{ r.heures_txt }}
+        </p>
+        <p>{{ r.titre }} · {{ r.type_txt }} · {{ r.lieu_nom }}{% if not r.lieu_actif %} (lieu archivé){% endif %}</p>
+        {% if r.annule or not r.annonce_publique or r.deplace or not r.id_regulier %}
+        <p class="rdv-etiquettes">
+          {% if r.annule %}<span class="badge-attention">Annulé</span>{% endif %}
+          {% if not r.annonce_publique %}<span class="rdv-etiquette">Non annoncé</span>{% endif %}
+          {% if r.deplace %}<span class="rdv-etiquette">Déplacé (prévu le {{ r.date_prevue_txt }})</span>{% endif %}
+          {% if not r.id_regulier %}<span class="rdv-etiquette">Ponctuel</span>{% endif %}
+        </p>
+        {% endif %}
+        <p><a class="lien rdv-cible" href="/admin/rendez-vous/{{ r.id_rendez_vous }}"
+              aria-label="Gérer le rendez-vous du {{ r.date_txt }} : {{ r.titre }}">Gérer</a></p>
+      </li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+</section>
+
+{% if not passes %}
+<section class="carte">
+  <h2>Rendez-vous réguliers</h2>
+  {% if nb_lieux == 0 %}
+    <p class="resultat resultat-info">
+      Ajoutez d'abord un lieu : un rendez-vous régulier se tient quelque part.
+      <a class="lien rdv-cible" href="/admin/rendez-vous/lieux">Lieux</a>
+    </p>
+  {% endif %}
+  {% if reguliers %}
+  <ul class="rdv-liste">
+    {% for g in reguliers %}
+    <li class="rdv rdv-admin">
+      <p><strong>{{ g.nom }}</strong>{% if not g.actif %} <span class="badge-attention">Archivé</span>{% endif %}</p>
+      <p>{{ g.regle_txt }}, {{ g.heures_txt }} · {{ g.type_txt }} · {{ g.lieu_nom }}
+         {%- if not g.lieu_actif %} <span class="badge-attention">Lieu archivé : choisissez-en un autre</span>{% endif %}
+         {%- if not g.annonce_publique %} · non annoncé{% endif %}</p>
+      <div class="rdv-boutons">
+        <a class="lien rdv-cible" href="/admin/rendez-vous/reguliers/{{ g.id_regulier }}"
+           aria-label="Modifier {{ g.nom }}">Modifier</a>
+        {% if g.actif %}
+        <form method="post" action="/admin/rendez-vous/reguliers/{{ g.id_regulier }}/archiver" class="rdv-formulaire"
+              onsubmit="return confirm('Archiver ce rendez-vous régulier ? Ses rendez-vous à venir seront retirés, sauf ceux que vous avez retouchés.');">
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire"
+                  aria-label="Archiver {{ g.nom }}">Archiver</button>
+        </form>
+        {% else %}
+        <form method="post" action="/admin/rendez-vous/reguliers/{{ g.id_regulier }}/reactiver" class="rdv-formulaire">
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire"
+                  aria-label="Réactiver {{ g.nom }}">Réactiver</button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Aucun rendez-vous régulier pour l'instant.</p>
+  {% endif %}
+  {% if nb_lieux %}
+  <p><a class="bouton-filtrer" href="/admin/rendez-vous/reguliers/nouveau">Créer un rendez-vous régulier</a></p>
+  {% endif %}
+</section>
+{% endif %}
+
+<p class="lien-fiche"><a class="lien rdv-cible" href="/admin">← Retour à l'administration</a></p>
+{% endblock %}

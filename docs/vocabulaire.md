@@ -17,6 +17,10 @@ le même mot.
 |---|---|---|
 | Casier numéroté où est déposée la pièce d'identité pendant un prêt | **pochette** | écrans bénévole (`/pret`, `/scanner`, `/sortis`) et page d'aide |
 | Lieu où se tient un tournoi | **lieu** (« Lieu / table ») | partout |
+| Endroit où se tient un rendez-vous hors événement (un bar, une médiathèque, une école) | **lieu** | module Rendez-vous |
+| Occurrence datée, quel que soit son type ; menus « Nos rendez-vous » | **rendez-vous** | module Rendez-vous |
+| Les trois types d'un rendez-vous | **Soirée**, **Intervention**, **Événement extérieur** | module Rendez-vous |
+| Récurrence identifiée (lieu par défaut, règle de date, horaire) | **rendez-vous régulier** | module Rendez-vous |
 | Place d'une boîte de jeu, à l'événement ou au local | **rangement**, et **emplacement** pour une place nommée de la liste | module Rangement |
 
 ## Règles
@@ -51,6 +55,14 @@ le même mot.
    À noter : le renommage **rapproche** l'interface du code, où
    `numero_pochette` et la table `pochettes` sont les noms d'origine. C'est
    l'euphémisme d'affichage qui disparaît, pas une abstraction qui s'ajoute.
+
+4. **« Lieu » a deux portées, le même sens** (série soirees, 2026-11-27) :
+   l'endroit d'un tournoi (base des tournois, « Lieu / table ») et celui
+   d'un rendez-vous hors événement (base de prêt, `lieux_rendez_vous`). Le
+   mot est gardé : il dit la même chose, et les deux ne se croisent sur
+   aucun écran. « Événement » reste réservé à l'événement annuel : un
+   rendez-vous du type « Événement extérieur » est l'événement d'une AUTRE
+   structure, et le mot ne s'emploie qu'avec cet adjectif.
 
 ## Garde-fous en place
 

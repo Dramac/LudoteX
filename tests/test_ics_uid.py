@@ -1,7 +1,7 @@
 """
 DOMAINE DES UID iCALENDAR — domicile unique et stabilité.
 
-Les trois exports `.ics` (planning, tournoi, programme) terminent chaque UID
+Les exports `.ics` (planning, tournoi, programme, rendez-vous) terminent chaque UID
 par un domaine. Il portait jusqu'ici, dans les TROIS modules, le même littéral
 recopié contenant le nom de l'association SOUDÉ, sans espaces : une forme
 qu'aucune recherche de ce nom ne pouvait trouver, et qui partait dans chaque
@@ -39,6 +39,7 @@ MODULES_ICS = (
     "app/planning/services.py",
     "app/tournoi/services.py",
     "app/tournoi/programme.py",
+    "app/rendez_vous.py",       # série soirees, lot 1
 )
 
 
