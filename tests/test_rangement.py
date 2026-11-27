@@ -15,6 +15,12 @@ import pytest
 
 from app import categories_jeu, db, models, services
 
+# Les noms du premier remplissage, lus dans `db` plutôt que recopiés : le
+# jour où ils changent, ces tests suivent. Le troisième porte une apostrophe
+# (échappée `&#39;` par Jinja).
+PREMIER, DEUXIEME, TROISIEME = db.EMPLACEMENTS_RANGEMENT_INITIAUX[:3]
+TROISIEME_HTML = TROISIEME.replace("'", "&#39;")
+
 
 @pytest.fixture
 def db_path(tmp_path, monkeypatch):
@@ -47,7 +53,7 @@ def test_table_emplacements_rangement_creee_et_seedee(db_path):
             "SELECT nom, actif, ordre FROM emplacements_rangement ORDER BY ordre"
         ).fetchall()
         noms = [r["nom"] for r in lignes]
-        assert noms == ["Totem", "Puzzle", "P'tits potes", "valise 1", "valise 2"]
+        assert noms == [PREMIER, DEUXIEME, TROISIEME, "valise 1", "valise 2"]
         assert all(r["actif"] == 1 for r in lignes)
         assert [r["ordre"] for r in lignes] == [0, 1, 2, 3, 4]
     finally:
@@ -191,19 +197,19 @@ def test_creer_emplacement_nom_vide_ne_cree_rien(conn):
 
 
 def test_obtenir_ou_creer_reutilise_un_nom_existant_insensible_casse(conn):
-    # "Totem" existe déjà (seed). Une variante de casse/espaces doit le
+    # PREMIER existe déjà (seed). Une variante de casse/espaces doit le
     # retrouver plutôt que d'en créer un doublon (§4.b, réutilisé plus tard
     # par l'import CSV).
-    id_totem = [
-        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+    id_premier = [
+        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
     ][0]["id_emplacement"]
 
-    resultat = services.obtenir_ou_creer_emplacement_rangement(conn, "  totem  ")
-    assert resultat == (id_totem, False)
+    resultat = services.obtenir_ou_creer_emplacement_rangement(conn, f"  {PREMIER.lower()}  ")
+    assert resultat == (id_premier, False)
 
     resultat2 = services.obtenir_ou_creer_emplacement_rangement(conn, "Nouveau coin")
     assert resultat2[1] is True
-    assert resultat2[0] != id_totem
+    assert resultat2[0] != id_premier
 
     assert services.obtenir_ou_creer_emplacement_rangement(conn, "") is None
 
@@ -231,19 +237,19 @@ def test_renommer_repercute_sur_les_boites_via_la_fk(conn):
 
 
 def test_archiver_puis_reactiver(conn):
-    id_totem = [
-        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+    id_premier = [
+        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
     ][0]["id_emplacement"]
 
-    services.archiver_emplacement_rangement(conn, id_totem)
-    assert services.get_emplacement_rangement(conn, id_totem)["actif"] == 0
-    assert id_totem not in [e["id_emplacement"] for e in services.emplacements_actifs(conn)]
+    services.archiver_emplacement_rangement(conn, id_premier)
+    assert services.get_emplacement_rangement(conn, id_premier)["actif"] == 0
+    assert id_premier not in [e["id_emplacement"] for e in services.emplacements_actifs(conn)]
     # Toujours listé (avec les archivés) pour l'écran admin.
-    assert id_totem in [l["id_emplacement"] for l in services.lister_emplacements_rangement(conn)]
+    assert id_premier in [l["id_emplacement"] for l in services.lister_emplacements_rangement(conn)]
 
-    services.reactiver_emplacement_rangement(conn, id_totem)
-    assert services.get_emplacement_rangement(conn, id_totem)["actif"] == 1
-    assert id_totem in [e["id_emplacement"] for e in services.emplacements_actifs(conn)]
+    services.reactiver_emplacement_rangement(conn, id_premier)
+    assert services.get_emplacement_rangement(conn, id_premier)["actif"] == 1
+    assert id_premier in [e["id_emplacement"] for e in services.emplacements_actifs(conn)]
 
 
 def test_supprimer_refuse_si_boite_rattachee(conn):
@@ -262,38 +268,38 @@ def test_supprimer_refuse_si_boite_rattachee(conn):
 
 def test_supprimer_accepte_si_aucune_boite(conn):
     lignes = services.lister_emplacements_rangement(conn)
-    id_puzzle = [l for l in lignes if l["nom"] == "Puzzle"][0]["id_emplacement"]
+    id_deuxieme = [l for l in lignes if l["nom"] == DEUXIEME][0]["id_emplacement"]
 
-    assert services.supprimer_emplacement_rangement(conn, id_puzzle) is True
-    assert services.get_emplacement_rangement(conn, id_puzzle) is None
+    assert services.supprimer_emplacement_rangement(conn, id_deuxieme) is True
+    assert services.get_emplacement_rangement(conn, id_deuxieme) is None
 
 
 def test_deplacer_emplacement_echange_avec_le_voisin(conn):
     avant = [l["nom"] for l in services.lister_emplacements_rangement(conn)]
-    assert avant == ["Totem", "Puzzle", "P'tits potes", "valise 1", "valise 2"]
-    id_puzzle = [
-        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Puzzle"
+    assert avant == [PREMIER, DEUXIEME, TROISIEME, "valise 1", "valise 2"]
+    id_deuxieme = [
+        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == DEUXIEME
     ][0]["id_emplacement"]
 
-    services.deplacer_emplacement_rangement(conn, id_puzzle, "haut")
+    services.deplacer_emplacement_rangement(conn, id_deuxieme, "haut")
     apres = [l["nom"] for l in services.lister_emplacements_rangement(conn)]
-    assert apres == ["Puzzle", "Totem", "P'tits potes", "valise 1", "valise 2"]
+    assert apres == [DEUXIEME, PREMIER, TROISIEME, "valise 1", "valise 2"]
 
-    services.deplacer_emplacement_rangement(conn, id_puzzle, "bas")
-    services.deplacer_emplacement_rangement(conn, id_puzzle, "bas")
+    services.deplacer_emplacement_rangement(conn, id_deuxieme, "bas")
+    services.deplacer_emplacement_rangement(conn, id_deuxieme, "bas")
     apres2 = [l["nom"] for l in services.lister_emplacements_rangement(conn)]
-    assert apres2 == ["Totem", "P'tits potes", "Puzzle", "valise 1", "valise 2"]
+    assert apres2 == [PREMIER, TROISIEME, DEUXIEME, "valise 1", "valise 2"]
 
 
 def test_deplacer_en_bout_de_liste_ne_fait_rien(conn):
     lignes = services.lister_emplacements_rangement(conn)
-    id_totem = lignes[0]["id_emplacement"]  # premier de la liste
+    id_premier = lignes[0]["id_emplacement"]  # premier de la liste
     id_valise2 = lignes[-1]["id_emplacement"]  # dernier de la liste
 
-    services.deplacer_emplacement_rangement(conn, id_totem, "haut")
+    services.deplacer_emplacement_rangement(conn, id_premier, "haut")
     services.deplacer_emplacement_rangement(conn, id_valise2, "bas")
     apres = [l["nom"] for l in services.lister_emplacements_rangement(conn)]
-    assert apres == ["Totem", "Puzzle", "P'tits potes", "valise 1", "valise 2"]
+    assert apres == [PREMIER, DEUXIEME, TROISIEME, "valise 1", "valise 2"]
 
 
 def test_deplacer_id_inconnu_ne_leve_pas(conn):
@@ -346,7 +352,7 @@ def test_rangement_page_liste_les_5_emplacements_seed(client):
     r = client.get("/admin/rangement")
     assert r.status_code == 200
     # L'apostrophe est échappée en HTML (&#39;) par l'auto-échappement Jinja.
-    for nom in ["Totem", "Puzzle", "P&#39;tits potes", "valise 1", "valise 2"]:
+    for nom in [PREMIER, DEUXIEME, TROISIEME_HTML, "valise 1", "valise 2"]:
         assert nom in r.text
 
 
@@ -408,8 +414,8 @@ def test_rangement_suppression_refusee_puis_acceptee(client):
             (id_valise,),
         )
         conn.commit()
-        id_puzzle = [
-            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Puzzle"
+        id_deuxieme = [
+            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == DEUXIEME
         ][0]["id_emplacement"]
     finally:
         conn.close()
@@ -418,10 +424,10 @@ def test_rangement_suppression_refusee_puis_acceptee(client):
     assert "Suppression refusée" in r.text
     assert "valise 1" in r.text  # toujours dans la liste
 
-    r2 = client.post(f"/admin/rangement/emplacements/{id_puzzle}/supprimer")
+    r2 = client.post(f"/admin/rangement/emplacements/{id_deuxieme}/supprimer")
     assert "Emplacement supprimé définitivement." in r2.text
     tableau = r2.text.split("<table")[1].split("</table>")[0]
-    assert "Puzzle" not in tableau
+    assert DEUXIEME not in tableau
 
 
 def test_rangement_reordonner_monter_descendre(client):
@@ -429,19 +435,19 @@ def test_rangement_reordonner_monter_descendre(client):
     from app import db as _db
     conn = _db.get_connection()
     try:
-        id_puzzle = [
-            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Puzzle"
+        id_deuxieme = [
+            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == DEUXIEME
         ][0]["id_emplacement"]
     finally:
         conn.close()
 
-    client.post(f"/admin/rangement/emplacements/{id_puzzle}/monter")
+    client.post(f"/admin/rangement/emplacements/{id_deuxieme}/monter")
     conn = _db.get_connection()
     try:
         noms = [l["nom"] for l in services.lister_emplacements_rangement(conn)]
     finally:
         conn.close()
-    assert noms[0] == "Puzzle"
+    assert noms[0] == DEUXIEME
 
 
 def test_rangement_lien_present_dans_tableau_de_bord(client):
@@ -464,15 +470,15 @@ def test_affecter_emplacement_evenement(conn):
 
 
 def test_affecter_emplacement_local(conn):
-    id_totem = [
-        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+    id_premier = [
+        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
     ][0]["id_emplacement"]
-    resultat = services.affecter_emplacement(conn, "001", "local", id_totem)
+    resultat = services.affecter_emplacement(conn, "001", "local", id_premier)
     assert resultat is not None
     row = conn.execute(
         "SELECT emplacement_local_id FROM exemplaires WHERE id_exemplaire = '001'"
     ).fetchone()
-    assert row["emplacement_local_id"] == id_totem
+    assert row["emplacement_local_id"] == id_premier
 
 
 def test_affecter_emplacement_code_inconnu(conn):
@@ -503,12 +509,12 @@ def _passer_en_local(client):
     conn = _db.get_connection()
     try:
         services.ecrire_rangement_contexte(conn, "local")
-        id_totem = [
-            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+        id_premier = [
+            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
         ][0]["id_emplacement"]
     finally:
         conn.close()
-    return id_totem
+    return id_premier
 
 
 def test_scanner_hors_mode_propose_activation(client):
@@ -582,15 +588,15 @@ def test_quitter_mode_efface_le_cookie(client):
 
 
 def test_mode_local_scan_affecte_emplacement_de_la_liste(client):
-    id_totem = _passer_en_local(client)
-    r = client.post("/scanner/rangement/activer", data={"emplacement_id": str(id_totem)})
+    id_premier = _passer_en_local(client)
+    r = client.post("/scanner/rangement/activer", data={"emplacement_id": str(id_premier)})
     assert r.status_code in (200, 303)
 
     page = client.get("/scanner")
-    assert "Totem" in page.text
+    assert PREMIER in page.text
 
     r2 = client.get("/scanner/ranger", params={"code": "001"})
-    assert "rangé en Totem" in r2.text
+    assert f"rangé en {PREMIER}" in r2.text
 
     from app import db as _db
     conn = _db.get_connection()
@@ -598,7 +604,7 @@ def test_mode_local_scan_affecte_emplacement_de_la_liste(client):
         row = conn.execute(
             "SELECT emplacement_local_id FROM exemplaires WHERE id_exemplaire = '001'"
         ).fetchone()
-        assert row["emplacement_local_id"] == id_totem
+        assert row["emplacement_local_id"] == id_premier
     finally:
         conn.close()
 
@@ -616,8 +622,8 @@ def test_activer_local_avec_id_invalide_ignore_silencieusement(client):
 def test_cookie_devenu_invalide_traite_comme_inactif(client):
     # Mode local activé sur un emplacement, puis contexte remis à "evenement" :
     # la valeur du cookie (un id) ne doit plus être interprétée comme actif.
-    id_totem = _passer_en_local(client)
-    client.post("/scanner/rangement/activer", data={"emplacement_id": str(id_totem)})
+    id_premier = _passer_en_local(client)
+    client.post("/scanner/rangement/activer", data={"emplacement_id": str(id_premier)})
     assert 'data-rangement="1"' in client.get("/scanner").text
 
     from app import db as _db
@@ -652,18 +658,18 @@ def test_emplacement_actuel_evenement(conn):
 
 def test_emplacement_actuel_local_reste_affiche_meme_archive(conn):
     services.ecrire_rangement_contexte(conn, "local")
-    id_totem = [
-        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+    id_premier = [
+        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
     ][0]["id_emplacement"]
     assert services.emplacement_actuel(conn, "001") is None
 
-    services.affecter_emplacement(conn, "001", "local", id_totem)
-    assert services.emplacement_actuel(conn, "001") == "Totem"
+    services.affecter_emplacement(conn, "001", "local", id_premier)
+    assert services.emplacement_actuel(conn, "001") == PREMIER
 
     # Retrait doux (§5) : la boîte garde sa référence et l'affiche toujours,
     # même si l'emplacement a disparu des menus de saisie.
-    services.archiver_emplacement_rangement(conn, id_totem)
-    assert services.emplacement_actuel(conn, "001") == "Totem"
+    services.archiver_emplacement_rangement(conn, id_premier)
+    assert services.emplacement_actuel(conn, "001") == PREMIER
 
 
 def test_emplacement_actuel_code_inconnu(conn):
@@ -729,10 +735,10 @@ def test_retour_contexte_local_affiche_le_nom_de_lemplacement(client):
     conn = _db.get_connection()
     try:
         services.ecrire_rangement_contexte(conn, "local")
-        id_totem = [
-            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+        id_premier = [
+            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
         ][0]["id_emplacement"]
-        services.affecter_emplacement(conn, "001", "local", id_totem)
+        services.affecter_emplacement(conn, "001", "local", id_premier)
     finally:
         conn.close()
 
@@ -740,7 +746,7 @@ def test_retour_contexte_local_affiche_le_nom_de_lemplacement(client):
     r = client.post("/pret/001/rendre")
     assert r.status_code == 200
     assert "Où ranger le jeu" in r.text
-    assert "Totem" in r.text
+    assert PREMIER in r.text
 
 
 # ===========================================================================
@@ -858,7 +864,7 @@ def test_fiche_admin_affiche_les_deux_formulaires_independants(client):
     assert r.status_code == 200
     assert "/admin/jeu/CATAN/exemplaire/001/emplacement-evenement" in r.text
     assert "/admin/jeu/CATAN/exemplaire/001/emplacement-local" in r.text
-    for nom in ["Totem", "Puzzle", "P&#39;tits potes", "valise 1", "valise 2"]:
+    for nom in [PREMIER, DEUXIEME, TROISIEME_HTML, "valise 1", "valise 2"]:
         assert nom in r.text
 
 
@@ -896,10 +902,10 @@ def test_fiche_admin_evenement_vide_retire(client):
 
 def test_fiche_admin_edite_emplacement_local(client):
     _connecter(client)
-    id_totem = _id_emplacement("Totem")
+    id_premier = _id_emplacement(PREMIER)
     r = client.post(
         "/admin/jeu/CATAN/exemplaire/001/emplacement-local",
-        data={"emplacement_id": str(id_totem)},
+        data={"emplacement_id": str(id_premier)},
     )
     assert r.status_code == 200
     from app import db as _db
@@ -908,17 +914,17 @@ def test_fiche_admin_edite_emplacement_local(client):
         row = conn.execute(
             "SELECT emplacement_local_id FROM exemplaires WHERE id_exemplaire = '001'"
         ).fetchone()
-        assert row["emplacement_local_id"] == id_totem
+        assert row["emplacement_local_id"] == id_premier
     finally:
         conn.close()
 
 
 def test_fiche_admin_local_aucun_retire(client):
     _connecter(client)
-    id_totem = _id_emplacement("Totem")
+    id_premier = _id_emplacement(PREMIER)
     client.post(
         "/admin/jeu/CATAN/exemplaire/001/emplacement-local",
-        data={"emplacement_id": str(id_totem)},
+        data={"emplacement_id": str(id_premier)},
     )
     client.post(
         "/admin/jeu/CATAN/exemplaire/001/emplacement-local",
@@ -955,22 +961,22 @@ def test_fiche_admin_local_id_invalide_ignore_silencieusement(client):
 
 def test_fiche_admin_emplacement_local_archive_reste_affiche(client):
     _connecter(client)
-    id_totem = _id_emplacement("Totem")
+    id_premier = _id_emplacement(PREMIER)
     client.post(
         "/admin/jeu/CATAN/exemplaire/001/emplacement-local",
-        data={"emplacement_id": str(id_totem)},
+        data={"emplacement_id": str(id_premier)},
     )
     from app import db as _db
     conn = _db.get_connection()
     try:
-        services.archiver_emplacement_rangement(conn, id_totem)
+        services.archiver_emplacement_rangement(conn, id_premier)
     finally:
         conn.close()
 
     r = client.get("/admin/jeu/CATAN")
     assert r.status_code == 200
-    assert "Totem (archivé)" in r.text
-    assert f'value="{id_totem}" selected' in r.text
+    assert f"{PREMIER} (archivé)" in r.text
+    assert f'value="{id_premier}" selected' in r.text
 
 
 def test_fiche_admin_edition_protegee_par_garde_admin(client):
@@ -1003,7 +1009,7 @@ def test_construire_donnees_lit_les_deux_colonnes_emplacement():
 
     lignes = [
         {"Code jeu": "001", "Nom jeu": "Catan",
-         "Emplacement événement": "Étagère 2", "Emplacement local": "Totem"},
+         "Emplacement événement": "Étagère 2", "Emplacement local": PREMIER},
         {"Code jeu": "002", "Nom jeu": "Catan",
          "Emplacement événement": "", "Emplacement local": ""},
     ]
@@ -1012,7 +1018,7 @@ def test_construire_donnees_lit_les_deux_colonnes_emplacement():
     ex1 = next(e for e in exemplaires if e["id_exemplaire"] == "001")
     ex2 = next(e for e in exemplaires if e["id_exemplaire"] == "002")
     assert ex1["emplacement_evenement"] == "Étagère 2"
-    assert ex1["emplacement_local_nom"] == "Totem"
+    assert ex1["emplacement_local_nom"] == PREMIER
     assert ex2["emplacement_evenement"] is None
     assert ex2["emplacement_local_nom"] is None
 
@@ -1048,21 +1054,21 @@ def test_importer_reutilise_emplacement_local_existant_insensible_casse(client, 
 
     chemin = _ecrire_csv(
         tmp_path,
-        "Code jeu;Nom jeu;Emplacement local\n900;Nouveau jeu; totem \n",
+        f"Code jeu;Nom jeu;Emplacement local\n900;Nouveau jeu; {PREMIER.lower()} \n",
     )
     res = import_csv.importer(chemin)
-    assert res["emplacements_locaux_crees"] == []  # "Totem" existe déjà (seed)
+    assert res["emplacements_locaux_crees"] == []  # PREMIER existe déjà (seed)
 
     from app import db as _db
     conn = _db.get_connection()
     try:
-        id_totem = [
-            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+        id_premier = [
+            l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
         ][0]["id_emplacement"]
         row = conn.execute(
             "SELECT emplacement_local_id FROM exemplaires WHERE id_exemplaire = '900'"
         ).fetchone()
-        assert row["emplacement_local_id"] == id_totem
+        assert row["emplacement_local_id"] == id_premier
     finally:
         conn.close()
 
@@ -1076,8 +1082,8 @@ def test_importer_case_vide_necrase_jamais(client, tmp_path):
     from app import db as _db
     conn = _db.get_connection()
     try:
-        id_totem = _id_emplacement("Totem")
-        services.affecter_emplacement(conn, "001", "local", id_totem)
+        id_premier = _id_emplacement(PREMIER)
+        services.affecter_emplacement(conn, "001", "local", id_premier)
     finally:
         conn.close()
 
@@ -1095,7 +1101,7 @@ def test_importer_case_vide_necrase_jamais(client, tmp_path):
             "WHERE id_exemplaire = '001'"
         ).fetchone()
         assert row["emplacement_evenement"] == "Étagère 2"
-        assert row["emplacement_local_id"] == id_totem
+        assert row["emplacement_local_id"] == id_premier
     finally:
         conn.close()
 
@@ -1155,8 +1161,8 @@ def test_export_catalogue_inclut_les_colonnes_rangement(client):
     from app import db as _db
     conn = _db.get_connection()
     try:
-        id_totem = _id_emplacement("Totem")
-        services.affecter_emplacement(conn, "001", "local", id_totem)
+        id_premier = _id_emplacement(PREMIER)
+        services.affecter_emplacement(conn, "001", "local", id_premier)
         entetes, lignes = services.lignes_export_catalogue(conn)
     finally:
         conn.close()
@@ -1165,7 +1171,7 @@ def test_export_catalogue_inclut_les_colonnes_rangement(client):
     assert "Emplacement local" in entetes
     ligne = [l for l in lignes if l["Code jeu"] == "001"][0]
     assert ligne["Emplacement événement"] == "Étagère 2"
-    assert ligne["Emplacement local"] == "Totem"
+    assert ligne["Emplacement local"] == PREMIER
 
 
 def test_export_csv_route_contient_les_entetes(client):
@@ -1223,10 +1229,10 @@ def test_compter_manques_local(conn):
     services.ecrire_rangement_contexte(conn, "local")
     assert services.compter_exemplaires_sans_emplacement(conn) == 1
 
-    id_totem = [
-        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+    id_premier = [
+        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
     ][0]["id_emplacement"]
-    services.affecter_emplacement(conn, "001", "local", id_totem)
+    services.affecter_emplacement(conn, "001", "local", id_premier)
     assert services.compter_exemplaires_sans_emplacement(conn) == 0
 
 
@@ -1375,16 +1381,16 @@ def test_rangement_par_titre_valeurs_differentes_est_mixte(conn):
 
 
 def test_rangement_par_titre_contexte_local_resout_le_libelle(conn):
-    id_totem = [
-        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Totem"
+    id_premier = [
+        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == PREMIER
     ][0]["id_emplacement"]
     _ajouter_exemplaire(conn, "002")
-    services.affecter_emplacement(conn, "001", "local", id_totem)
-    services.affecter_emplacement(conn, "002", "local", id_totem)
+    services.affecter_emplacement(conn, "001", "local", id_premier)
+    services.affecter_emplacement(conn, "002", "local", id_premier)
     jeux = services.lister_catalogue(conn)
     resultat = services.rangement_par_titre(conn, jeux, "local")
     catan = [j for j in resultat if j["reference_titre"] == "CATAN"][0]
-    assert catan["rangement_affichage"] == "Totem"
+    assert catan["rangement_affichage"] == PREMIER
     assert catan["rangement_complet"] is True
 
 
@@ -1433,18 +1439,18 @@ def test_affecter_emplacement_lot_liste_vide(conn):
 
 
 def test_affecter_emplacement_lot_contexte_local_ecrit_id(conn):
-    id_puzzle = [
-        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == "Puzzle"
+    id_deuxieme = [
+        l for l in services.lister_emplacements_rangement(conn) if l["nom"] == DEUXIEME
     ][0]["id_emplacement"]
     _ajouter_exemplaire(conn, "002")
-    resultat = services.affecter_emplacement_lot(conn, ["CATAN"], "local", id_puzzle)
+    resultat = services.affecter_emplacement_lot(conn, ["CATAN"], "local", id_deuxieme)
     assert resultat == {"titres": 1, "boites": 2}
     valeurs = [
         r[0] for r in conn.execute(
             "SELECT emplacement_local_id FROM exemplaires WHERE reference_titre = 'CATAN'"
         )
     ]
-    assert valeurs == [id_puzzle, id_puzzle]
+    assert valeurs == [id_deuxieme, id_deuxieme]
 
 
 # ===========================================================================
@@ -1539,7 +1545,7 @@ def test_ranger_jeux_contexte_local_affiche_menu_deroulant(client):
 
     r = client.get("/admin/rangement/ranger")
     assert 'id="emplacement_id"' in r.text
-    assert "Totem" in r.text
+    assert PREMIER in r.text
     assert 'id="emplacement_texte"' not in r.text
     assert "affecte toutes les copies" in r.text.lower()
 
@@ -1697,12 +1703,12 @@ def test_ranger_appliquer_ne_pas_ecraser_ne_comble_que_les_trous(client):
 
 def test_ranger_appliquer_contexte_local_ecrit_id(client):
     _connecter(client)
-    id_totem = _id_emplacement("Totem")
+    id_premier = _id_emplacement(PREMIER)
     client.post("/admin/rangement/contexte", data={"contexte": "local"})
 
     r = client.post(
         "/admin/rangement/ranger/appliquer",
-        data={"portee": "filtre", "emplacement_id": str(id_totem)},
+        data={"portee": "filtre", "emplacement_id": str(id_premier)},
         follow_redirects=False,
     )
     assert r.status_code == 303
@@ -1714,7 +1720,7 @@ def test_ranger_appliquer_contexte_local_ecrit_id(client):
         ).fetchone()[0]
     finally:
         conn.close()
-    assert valeur == id_totem
+    assert valeur == id_premier
 
 
 def test_ranger_appliquer_contexte_local_id_invalide_refuse(client):

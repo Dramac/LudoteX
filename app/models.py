@@ -179,7 +179,7 @@ CREATE INDEX IF NOT EXISTS idx_titres_categories_categorie
 SCHEMA_EMPLACEMENTS_RANGEMENT = """
 CREATE TABLE IF NOT EXISTS emplacements_rangement (
     id_emplacement   INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom              TEXT NOT NULL,               -- libellé affiché (ex. "Totem", "valise 1")
+    nom              TEXT NOT NULL,               -- libellé affiché (ex. "Armoire", "valise 1")
     actif            INTEGER NOT NULL DEFAULT 1,  -- 1 = proposé dans les menus, 0 = archivé (retrait doux)
     ordre            INTEGER NOT NULL DEFAULT 0   -- tri d'affichage
 );

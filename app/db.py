@@ -156,10 +156,16 @@ _MIGRATIONS_COLONNES = [
 # docs/conception-rangement.md §3). Appliqué une seule fois : si la table est
 # déjà peuplée (première init passée, ou admin qui a modifié la liste), on ne
 # touche à rien.
-_EMPLACEMENTS_RANGEMENT_SEED = [
-    "Totem",
-    "Puzzle",
-    "P'tits potes",
+#
+# Des noms GÉNÉRIQUES, que le bureau renomme depuis l'administration. Jamais
+# les vrais lieux d'une association : ils la désignent aussi sûrement que son
+# nom, et ce dépôt est public (ouverture publique, arbitrage 2). Le troisième
+# porte une apostrophe à dessein : les tests vérifient son échappement HTML.
+# Public parce que les tests le lisent au lieu de recopier les noms.
+EMPLACEMENTS_RANGEMENT_INITIAUX = [
+    "Armoire",
+    "Placard",
+    "Bac d'appoint",
     "valise 1",
     "valise 2",
 ]
@@ -497,7 +503,7 @@ def _seed_emplacements_rangement(conn: sqlite3.Connection) -> None:
         return
     conn.executemany(
         "INSERT INTO emplacements_rangement (nom, actif, ordre) VALUES (?, 1, ?)",
-        [(nom, ordre) for ordre, nom in enumerate(_EMPLACEMENTS_RANGEMENT_SEED)],
+        [(nom, ordre) for ordre, nom in enumerate(EMPLACEMENTS_RANGEMENT_INITIAUX)],
     )
     conn.commit()
 

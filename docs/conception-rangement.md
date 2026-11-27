@@ -73,12 +73,14 @@ gérée en admin :
 | champ | rôle |
 |---|---|
 | `id_emplacement` | PK auto |
-| `nom` | libellé affiché (ex. « Totem », « valise 1 ») |
+| `nom` | libellé affiché (ex. « Armoire », « valise 1 ») |
 | `actif` | 0/1 — 1 = proposé dans les menus ; 0 = **archivé** (voir §5) |
 | `ordre` | entier pour trier l'affichage |
 
-Premier remplissage (seed à la création de la table) : **Totem, Puzzle, P'tits
-potes, valise 1, valise 2**.
+Premier remplissage (seed à la création de la table) : des noms génériques,
+`db.EMPLACEMENTS_RANGEMENT_INITIAUX` (**Armoire, Placard, Bac d'appoint,
+valise 1, valise 2**), que le bureau renomme. Jamais les vrais lieux d'une
+association : le dépôt est public.
 
 Réglages globaux, dans `parametres` (clé/valeur, pas de nouvelle table) :
 
