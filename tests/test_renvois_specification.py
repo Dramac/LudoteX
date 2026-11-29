@@ -54,6 +54,7 @@ SUJETS = {
     "6": "pochette",
     "7": "statistiques",
     "8": "accès",
+    "11": "hors périmètre",
 }
 
 # Une mention de document : un fichier .md, ou « spec » / « spécification »
