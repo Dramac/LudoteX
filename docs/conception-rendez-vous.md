@@ -1,14 +1,16 @@
 # Conception — Module « rendez-vous » (hors événement)
 
-Série « soirees », lots 1 et 2. Ce document décrit **ce qui est livré** ; les
+Série « soirees », lots 1 à 4. Ce document décrit **ce qui est livré** ; les
 lots suivants de la série sont résumés en fin de document (« À venir »). Les
 exemples sont **fictifs** (« Le Bar du Coin », « La Médiathèque ») : les vrais
 lieux d'une association sont des données saisies en base, jamais du code, des
 tests, de la documentation ni des captures.
 
 Code : `app/rendez_vous.py` (services), `app/frequentation.py` (compter et
-bilan), `app/routes/rendez_vous.py` (routes), tables dans `app/models.py`.
-Tests : `tests/test_rendez_vous.py`, `tests/test_frequentation.py`.
+bilan), `app/jeux_rendez_vous.py` (jeux), `app/valises.py` (sorties de
+valise), `app/routes/rendez_vous.py` (routes), tables dans `app/models.py`.
+Tests : `tests/test_rendez_vous.py`, `tests/test_frequentation.py`,
+`tests/test_jeux_rendez_vous.py`, `tests/test_valises.py`.
 
 ---
 
@@ -69,6 +71,8 @@ des portes (règle du projet). Le motif porte sous son champ la consigne
   `premieres_venues`.
 - **`rendez_vous_emplacements`** et **`rendez_vous_jeux_joues`** — les
   jeux (§ 10).
+- **`sorties_valise`**, **`sorties_valise_rendez_vous`** et
+  **`sorties_valise_contenu`** — les sorties de valise (§ 11).
 
 Heures en **heure locale** `HH:MM` (Europe/Paris, comme les jours des
 éditions) : 20 h reste 20 h au passage à l'heure d'été ; seul le `.ics`
@@ -413,16 +417,151 @@ soir ».
 - Formation : les jeux joués sont des données, vidés ; les emplacements
   ajoutés sont un réglage du bureau, gardés. Clôture : rien ne bouge.
 
-## 11. Ce que le module ne fait pas
+## 11. Les sorties de valise (lot 4)
+
+Code : `app/valises.py` ; routes dans `app/routes/rendez_vous.py`, sous la
+garde unique ; écrans `/admin/rendez-vous/valises…`. Une valise part avec
+ses jeux pour une intervention ou un événement extérieur ; ce sont les seuls
+jeux qui quittent le local hors événement. **Jamais la table `prets`** :
+une boîte partie en valise n'est pas « sortie » au sens du comptoir, l'écran
+de prêt et `/stats` l'ignorent.
+
+### 11.1 Le modèle
+
+Trois tables de la base de prêt, `CREATE TABLE IF NOT EXISTS` :
+
+- `sorties_valise` : `id_emplacement` (la valise), `depart_le` et
+  `retour_le` en **jours locaux** — la valise part la veille ou couvre
+  plusieurs jours, ses dates ne sont pas celles d'un rendez-vous ;
+  `retour_le` reste NULL tant que le contrôle n'est pas terminé. Index
+  unique partiel : **une seule sortie en cours par valise**.
+- `sorties_valise_rendez_vous` : une sortie couvre **un ou plusieurs**
+  rendez-vous. Supprimer un rendez-vous retire la liaison (CASCADE), jamais
+  la sortie, qui peut en couvrir d'autres et dont le contrôle a de la valeur
+  seul ; une sortie sans rendez-vous reste affichée.
+- `sorties_valise_contenu` : le contenu **figé** au départ, une ligne par
+  boîte, avec `etat_retour` (NULL = pas encore revenu, `revenu`,
+  `manquant`, `retrouve`), `etat_le` et `id_signalement` (le signalement
+  créé au carnet pour ce manquant). Cascade depuis la sortie ; aucune vers
+  `exemplaires`, `emplacements_rangement` ni `signalements`.
+  `services.TABLES_CODE_DE_BOITE` la porte (libération d'un QR éphémère).
+
+**Quels emplacements peuvent partir : tous.** Aucune marque « valise » dans
+`emplacements_rangement` : ce serait un réglage de plus, et une étagère ne
+part jamais d'elle-même. Le menu propose les emplacements actifs qui ne sont
+pas déjà partis, avec leur nombre de jeux (« vide » sinon). Un emplacement
+qui a des sorties ne se supprime plus (il s'archive), comme celui qu'un lieu
+ou un rendez-vous porte ; la phrase du refus le dit.
+
+**Lien avec les jeux d'un rendez-vous.** Rattacher une sortie à un
+rendez-vous **ajoute** la valise à ses emplacements par
+`jeux_rendez_vous.ajouter_emplacement`, réutilisée ; `emplacements` (la
+seule fonction qui dit les emplacements d'un rendez-vous, § 10.1) n'a pas
+changé. Détacher ne retire pas l'emplacement : le bureau le retire sur la
+fiche du rendez-vous s'il le veut.
+
+### 11.2 Le départ
+
+« Faire partir une valise » : la valise, la date de départ (aujourd'hui par
+défaut), les rendez-vous concernés parmi ceux du jour et à venir (non
+annulés, trois mois), pré-cochés depuis la fiche d'un rendez-vous. Le
+contenu est figé : les boîtes **au parc** dont l'emplacement local est la
+valise. La confirmation dit combien de jeux partent et propose **Imprimer la
+liste**.
+
+- **Valise vide** : aucune sortie n'est créée (elle n'aurait rien à
+  contrôler) ; la phrase le dit et renvoie au rangement.
+- **Valise déjà partie** : pas de seconde sortie ; la phrase mène à la
+  sortie en cours.
+- **Boîte au prêt ouvert** (oubli au comptoir) : elle part quand même ; la
+  phrase le signale. `prets` est seulement lue, pour le dire.
+- **Corriger** : la date et les rendez-vous. **Jamais de « refigeage »** du
+  contenu : s'il faut le reprendre, **Annuler la sortie** (permis tant
+  qu'aucun jeu n'a été contrôlé) et la refaire.
+
+La **liste imprimable** (`exports.valise_pdf`, sur le patron de
+`signalements_pdf`) : valise, dates, rendez-vous, puis une ligne par jeu
+avec une case à cocher, triée par nom de jeu puis code (l'ordre où on lit
+les boîtes en vidant la valise). Une page A4 pour une valise ordinaire (une
+vingtaine de jeux, testé). Nom de l'association et couleur lus par la
+route ; aucun logo.
+
+### 11.3 Le contrôle du retour
+
+Un **écran de contrôle avec son propre scanner** (`admin_valise_retour.html`,
+patron de `transfert_scan.html`) : il pose
+`data-scan-cible="/admin/rendez-vous/valises/<id>/retour/"`, prioritaire
+sur le mode rangement. Chaque scan ouvre `GET …/retour/<code>`, qui marque
+la boîte **revenue** et réaffiche l'écran, caméra prête, avec l'avancée
+(« 6 sur 8 revenus », `role="status"`) et la liste de ce qui reste.
+**Écriture par GET, idempotente**, comme `/scanner/ranger` : rejouer
+l'adresse ne change rien de plus. Le mode rangement n'est pas le bon outil
+(il réaffecte l'emplacement, qui l'est déjà, et ne connaît pas la sortie) ;
+l'écran dédié ne laisse rien d'actif derrière lui.
+
+- **Sans caméra** : la saisie du code (résolue comme au scanner, puis la
+  même adresse que le scan), et une case par jeu avec **Enregistrer** —
+  seule la différence avec l'affichage s'écrit, comme la liste de fin du
+  § 10.2.
+- **Boîte en trop** (hors de la liste figée) : jamais refusée ; la phrase le
+  dit et propose **La ranger dans la valise** en un geste (la liste figée ne
+  change pas). Boîte inconnue : phrase, rien d'écrit. **Déjà revenue** :
+  la phrase le dit, rien ne change.
+- **Terminer le retour** : ce qui n'a pas été scanné passe en
+  **manquant**, `retour_le` est posé (jamais avant le départ). Avant, une
+  phrase le rappelle (« 2 jeux pas encore revenus : ils seront notés
+  manquants »).
+- **Rouvrir le contrôle** : les manquants redeviennent « pas encore
+  revenus », les retrouvés « revenus ». Refusé dès qu'un manquant a été
+  signalé au carnet, ou si la valise est repartie depuis.
+- Une boîte **retirée du parc** pendant la sortie reste dans la liste
+  figée ; son retour se contrôle quand même.
+
+### 11.4 Les manquants
+
+Sur la fiche de la sortie, chaque manquant a ses issues :
+
+- **Retrouvé** : `retrouve`, avec la date ; possible des jours après. Un
+  manquant scanné à l'écran de contrôle après le retour terminé est aussi
+  retrouvé.
+- **Toujours manquant** : **rien n'est écrit** ; c'est l'état d'un manquant
+  tant qu'on n'a rien fait, il reste affiché ici et au bilan. Un « vu le … »
+  ne servirait à aucune décision.
+- **Signaler** : un signalement au carnet par `services.creer_signalement`
+  (qui se greffe sur la transaction ouverte). **Catégorie** choisie parmi
+  les actives et validée par la route ; s'il n'y en a aucune, le
+  signalement part sans catégorie (patron « pochette pas vide »), jamais
+  refusé. **Texte généré**, jamais saisi : « Manquant au retour de « valise
+  2 », sortie du 29 novembre 2026. » — il ne désigne personne. Une boîte
+  déjà signalée pour cette sortie ne l'est pas deux fois.
+
+Un manquant scanné **plus tard** au comptoir ou au scanner n'est pas
+intercepté : l'écran de prêt reste inchangé.
+
+### 11.5 Bilan, journal, formation, clôture
+
+- Bilan des rendez-vous, section **Valises**, sur la même période (jour de
+  départ) : sorties, jeux partis, revenus, manquants, retrouvés, et la liste
+  des manquants non retrouvés. Une feuille Excel (`FEUILLE_VALISES`). Le PDF
+  n'en dit rien : c'est la pièce d'un dossier de fréquentation.
+- Journal : `valise_partie` (`objet` = l'identifiant de la valise),
+  `valise_sortie_modifiee`, `valise_sortie_annulee`, `valise_retour_termine`
+  (`objet` = le nombre de manquants), `valise_retour_rouvert`,
+  `valise_manquant_retrouve` et `valise_manquant_signale` (`objet` =
+  l'identifiant de la boîte) ; `ref` = l'identifiant de la sortie. Jamais le
+  nom d'une valise ni le texte d'un signalement. **Pas chaque boîte scannée
+  au retour**, ni les cases : gestes répétés.
+- Formation : les sorties sont des données, vidées (avant `signalements` et
+  `exemplaires`). Clôture : rien ne bouge.
+
+## 12. Ce que le module ne fait pas
 
 - Aucun prêt, aucune pochette.
 - Aucune liste nominative, aucune donnée personnelle : la fréquentation est
   un total par rendez-vous, jamais une personne.
 - Aucun envoi d'e-mail, aucune publication automatique sur un réseau social.
 
-## 12. À venir (série soirees)
+## 13. À venir (série soirees)
 
-- **Lot 4 — Valises** : sortie datée à part, contenu figé au départ, contrôle
-  au retour, manquants vers le carnet de maintenance.
 - **Lot 5 — Kit de publication** : visuel d'un rendez-vous et du programme du
   mois, texte à copier, partage natif ; aucune API tierce.

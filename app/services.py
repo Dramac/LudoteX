@@ -3118,7 +3118,8 @@ def liberer_code_ephemere(conn: sqlite3.Connection, code: str, *,
 # test compare cette liste à `PRAGMA foreign_key_list` de toutes les tables :
 # une table nouvelle qui pointe une boîte fera échouer la libération en test,
 # pas en production.
-TABLES_CODE_DE_BOITE = ("prets", "signalements", "rendez_vous_jeux_joues")
+TABLES_CODE_DE_BOITE = ("prets", "signalements", "rendez_vous_jeux_joues",
+                        "sorties_valise_contenu")
 
 
 def apercu_liberation(conn: sqlite3.Connection, *,
@@ -5295,17 +5296,20 @@ def compteur_usage_emplacement_rangement(conn: sqlite3.Connection, id_emplacemen
 def supprimer_emplacement_rangement(conn: sqlite3.Connection, id_emplacement: int) -> bool:
     """
     Suppression DURE (§5) : refusée (False, rien n'est modifié) si au moins
-    une boîte, un lieu ou un rendez-vous pointe encore vers cet emplacement
-    — jamais de FK orpheline.
+    une boîte, un lieu, un rendez-vous ou une sortie de valise pointe encore
+    vers cet emplacement — jamais de FK orpheline.
     """
     if compteur_usage_emplacement_rangement(conn, id_emplacement) > 0:
         return False
-    # Un lieu ou un rendez-vous qui le porte (série soirees) : refusé aussi,
-    # sans quoi la clé étrangère levait une erreur brute.
+    # Un lieu, un rendez-vous ou une sortie de valise qui le porte (série
+    # soirees) : refusé aussi, sans quoi la clé étrangère levait une erreur
+    # brute.
     if conn.execute(
         "SELECT 1 FROM lieux_rendez_vous WHERE id_emplacement = ? "
-        "UNION ALL SELECT 1 FROM rendez_vous_emplacements WHERE id_emplacement = ?",
-        (id_emplacement, id_emplacement),
+        "UNION ALL SELECT 1 FROM rendez_vous_emplacements WHERE id_emplacement = ? "
+        # Une valise qui a des sorties (lot soirees-4) : leur historique la porte.
+        "UNION ALL SELECT 1 FROM sorties_valise WHERE id_emplacement = ?",
+        (id_emplacement, id_emplacement, id_emplacement),
     ).fetchone():
         return False
     conn.execute(
@@ -6243,9 +6247,16 @@ def creer_signalement(
     responsabilité de l'appelant (route), qui doit relire la liste des
     catégories actives et ne jamais faire confiance au formulaire (§8).
 
+    Appelée DANS une transaction déjà ouverte (`transaction`, par exemple le
+    signalement d'un manquant de valise, `app/valises.py`), elle s'y greffe
+    sans committer : c'est le bloc extérieur qui décide, même règle de
+    réentrance que `transaction`. Hors transaction, elle committe comme
+    toujours.
+
     Returns:
         L'identifiant du signalement créé.
     """
+    greffee = conn.in_transaction
     texte_normalise = texte.strip()[:LONGUEUR_MAX_TEXTE_SIGNALEMENT] if texte else None
     texte_normalise = texte_normalise or None  # chaîne vide après strip -> None
     curseur = conn.execute(
@@ -6253,7 +6264,8 @@ def creer_signalement(
         "VALUES (?, ?, ?, ?)",
         (id_exemplaire, id_categorie, texte_normalise, maintenant()),
     )
-    conn.commit()
+    if not greffee:
+        conn.commit()
     return curseur.lastrowid
 
 

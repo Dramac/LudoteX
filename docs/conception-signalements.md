@@ -282,9 +282,9 @@ Ce que ce lot ne change pas : pas de colonne « qui a traité », pas de champ
 « comment », aucun changement de schéma. Le carnet consultable en dehors de la
 fiche est le lot suivant de la série agora — voir §7 bis.
 
-## 6 ter. Le signalement que l'application rédige elle-même (lot 13 pré-production)
+## 6 ter. Les signalements que l'application rédige elle-même (lot 13 pré-production, lot soirees-4)
 
-Un seul : **« pochette pas vide »**, créé par la seconde issue de l'escalade du
+Deux origines. La première, **« pochette pas vide »**, créé par la seconde issue de l'escalade du
 transfert et du re-prêt (`docs/conception-transfert-pochette.md` §6 ter). Le
 texte est une constante par geste (`services.TEXTES_POCHETTE_NON_VIDE`), sans
 champ libre : il n'ouvre aucune porte à donnée personnelle (§3) et ne porte ni
@@ -294,6 +294,21 @@ disparaître, et ce signalement-là ne doit jamais pouvoir être refusé. Il se 
 et se referme comme les autres — bandeau de la fiche, carnet bénévole, écran
 d'administration. Journal : action `signalement_cree`, objet « jeu — pièce
 d'identité trouvée ».
+
+La seconde, **un manquant au retour d'une valise** (série soirees, lot 4,
+`docs/conception-rendez-vous.md` § 11.4) : sur la fiche d'une sortie de
+valise, le bureau choisit **Signaler** pour une boîte notée manquante. Le
+texte est une phrase **générée** (`valises.texte_signalement` : « Manquant au
+retour de « valise 2 », sortie du 29 novembre 2026. »), jamais saisie : aucun
+champ libre ici, le carnet a déjà le sien. La **catégorie** est choisie par le
+bureau parmi les **actives**, validée par la route (`creer_signalement` ne le
+fait pas) ; s'il n'y en a aucune, le signalement part sans catégorie, comme
+« pochette pas vide ». Une boîte n'est signalée qu'une fois par sortie (la
+sortie garde l'identifiant du signalement). `creer_signalement` se greffe sur
+une transaction déjà ouverte au lieu de la committer (même règle de réentrance
+que `services.transaction`). Journal : action `valise_manquant_signale` du
+module `rendez_vous` (la boîte en `objet`), jamais le texte. Le signalement se
+lit et se referme comme les autres.
 
 ## 7. L'écran d'administration
 

@@ -34,6 +34,9 @@ docs/conception-signalements.md) :
     rendez_vous             rendez-vous datés, créés à l'avance ou ajoutés à la main.
     rendez_vous_emplacements  emplacements AJOUTÉS à un rendez-vous (une valise…).
     rendez_vous_jeux_joues  jeux notés comme joués à un rendez-vous.
+    sorties_valise          sorties d'une valise (un emplacement) : départ, retour.
+    sorties_valise_rendez_vous  rendez-vous couverts par une sortie de valise.
+    sorties_valise_contenu  contenu FIGÉ au départ, et l'état de chaque boîte au retour.
 
 LES DEUX CLÉS NON NÉGOCIABLES (stables même si le CSV évolue, voir spec §3.1) :
 
@@ -868,6 +871,62 @@ CREATE TABLE IF NOT EXISTS rendez_vous_jeux_joues (
 CREATE INDEX IF NOT EXISTS idx_jeux_joues_exemplaire ON rendez_vous_jeux_joues (id_exemplaire);
 """
 
+# LES SORTIES DE VALISE (série soirees, lot 4 ; app/valises.py,
+# docs/conception-rendez-vous.md § 11). Une valise est un emplacement de
+# rangement comme un autre : AUCUNE marque « valise » dans
+# `emplacements_rangement`, tout emplacement actif peut partir. Ce ne sont
+# pas des prêts : rien ici ne touche `prets` ni `pochettes`, une boîte partie
+# en valise n'est pas « sortie » au sens du comptoir.
+#
+# SORTIE — ses PROPRES dates, en jours LOCAUX (comme `rendez_vous.date`) :
+# la valise part la veille, ou couvre plusieurs jours. `retour_le` reste NULL
+# tant que le contrôle du retour n'est pas terminé. Une seule sortie en cours
+# par valise (index unique partiel). `cree_le` (UTC ISO) : quand le contenu a
+# été figé, rien de plus.
+#
+# RENDEZ-VOUS COUVERTS — une sortie se rattache à un ou plusieurs
+# rendez-vous. Supprimer un rendez-vous retire la LIAISON (CASCADE), jamais
+# la sortie : elle peut en couvrir d'autres, et son contrôle a de la valeur
+# seul.
+#
+# CONTENU FIGÉ — les boîtes au parc rangées dans la valise au départ. Le
+# contenu de la valise change au fil des mois ; celui-ci ne bouge plus.
+# `etat_retour` : NULL (pas encore revenu), « revenu », « manquant » (posé en
+# terminant le retour), « retrouve » (un manquant revenu après coup).
+# `etat_le` (UTC ISO) : le dernier changement d'état. `id_signalement` : le
+# signalement créé au carnet pour ce manquant (un seul par boîte et par
+# sortie). Annuler une sortie (avant tout contrôle) emporte son contenu et ses
+# liaisons (CASCADE) ; une boîte, un emplacement et un signalement ne partent
+# jamais sous une sortie (sans cascade). Aucune donnée personnelle, aucun
+# texte libre.
+SCHEMA_SORTIES_VALISE = """
+CREATE TABLE IF NOT EXISTS sorties_valise (
+    id_sortie       INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_emplacement  INTEGER NOT NULL REFERENCES emplacements_rangement (id_emplacement),
+    depart_le       TEXT NOT NULL,   -- 'AAAA-MM-JJ', jour LOCAL
+    retour_le       TEXT,            -- 'AAAA-MM-JJ', jour LOCAL ; NULL = contrôle pas terminé
+    cree_le         TEXT NOT NULL    -- UTC ISO : le contenu a été figé à cet instant
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sorties_valise_en_cours
+    ON sorties_valise (id_emplacement) WHERE retour_le IS NULL;
+CREATE TABLE IF NOT EXISTS sorties_valise_rendez_vous (
+    id_sortie       INTEGER NOT NULL REFERENCES sorties_valise (id_sortie) ON DELETE CASCADE,
+    id_rendez_vous  INTEGER NOT NULL REFERENCES rendez_vous (id_rendez_vous) ON DELETE CASCADE,
+    PRIMARY KEY (id_sortie, id_rendez_vous)
+);
+CREATE TABLE IF NOT EXISTS sorties_valise_contenu (
+    id_sortie       INTEGER NOT NULL REFERENCES sorties_valise (id_sortie) ON DELETE CASCADE,
+    id_exemplaire   TEXT NOT NULL REFERENCES exemplaires (id_exemplaire),
+    etat_retour     TEXT CHECK (etat_retour IS NULL
+                                OR etat_retour IN ('revenu', 'manquant', 'retrouve')),
+    etat_le         TEXT,            -- UTC ISO du dernier changement d'état
+    id_signalement  INTEGER REFERENCES signalements (id_signalement),
+    PRIMARY KEY (id_sortie, id_exemplaire)
+);
+CREATE INDEX IF NOT EXISTS idx_sorties_valise_contenu_exemplaire
+    ON sorties_valise_contenu (id_exemplaire);
+"""
+
 SCHEMA_STATEMENTS = (
     SCHEMA_TITRES,
     SCHEMA_CATEGORIES_JEU,
@@ -890,5 +949,6 @@ SCHEMA_STATEMENTS = (
     SCHEMA_RENDEZ_VOUS_REGULIERS,
     SCHEMA_RENDEZ_VOUS,
     SCHEMA_JEUX_RENDEZ_VOUS,
+    SCHEMA_SORTIES_VALISE,
     SCHEMA_INDEXES,
 )

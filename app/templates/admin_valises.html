@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titre %}{{ v.TITRE }} — Administration — {{ nom_association }}{% endblock %}
+
+{#- Les sorties de valise (série soirees, lot 4 ; app/valises.py). Une valise
+    est un emplacement de rangement : tout emplacement actif qui n'est pas
+    déjà parti peut partir. Écran du BUREAU, derrière la garde unique. -#}
+{% macro ligne_sortie(s) %}
+  <li class="valise-sortie">
+    <a class="lien rdv-cible" href="/admin/rendez-vous/valises/{{ s.id_sortie }}"><strong>{{ s.valise }}</strong></a>
+    <span class="rdv-quand">partie le {{ s.depart_txt }}{% if s.retour_le %}, revenue le {{ s.retour_txt }}{% endif %}</span>
+    <span>{{ s.nb_jeux }} {{ pluriel(s.nb_jeux, 'jeu', 'jeux') }}{% if s.en_cours %} · {{ v.phrase_avancee(s) }}{% else %}{% if s.nb_manquants %} · <span class="badge-sorti">{{ s.nb_manquants }} {{ pluriel(s.nb_manquants, 'manquant', 'manquants') }}</span>{% else %} · tout est revenu{% endif %}{% endif %}</span>
+    {% if s.rendez_vous %}<span class="stats-note">Pour : {% for r in s.rendez_vous %}{{ r.titre }} ({{ r.date_txt }}){% if not loop.last %} ; {% endif %}{% endfor %}</span>{% endif %}
+  </li>
+{% endmacro %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>{{ v.TITRE }}</h1>
+  {% if phrase %}<p class="resultat {% if refus %}resultat-attention" role="alert{% else %}resultat-ok" role="status{% endif %}">{{ phrase }}</p>{% endif %}
+  <p class="stats-note">Une valise part avec ses jeux pour une intervention ou un événement
+    extérieur. Son contenu est figé au départ ; au retour, un contrôle dit ce qui manque.
+    Ce ne sont pas des prêts : les jeux n'apparaissent pas comme sortis au comptoir.</p>
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+</section>
+
+<section class="carte">
+  <h2>En cours</h2>
+  {% if sorties.en_cours %}
+  <ul class="valise-sorties">{% for s in sorties.en_cours %}{{ ligne_sortie(s) }}{% endfor %}</ul>
+  {% else %}
+  <p>Aucune valise n'est partie en ce moment.</p>
+  {% endif %}
+</section>
+
+<section class="carte rdv-ancre" id="partir">
+  <h2>{{ v.LIBELLE_PARTIR }}</h2>
+  {% if not a_partir %}
+    <p>Aucun emplacement n'est proposé : ils sont tous partis, ou aucun n'existe.
+      <a class="lien rdv-cible" href="/admin/rangement">Créer un emplacement (une valise) dans Rangement</a></p>
+  {% else %}
+  <form method="post" action="/admin/rendez-vous/valises" class="recherche-form rdv-formulaire">
+    <div class="champ">
+      <label for="id_emplacement">Valise</label>
+      <select id="id_emplacement" name="id_emplacement" required aria-describedby="valise-aide">
+        <option value="" disabled selected>— Choisir —</option>
+        {% for e in a_partir %}<option value="{{ e.id_emplacement }}">{{ e.nom }} — {% if e.nb_jeux %}{{ e.nb_jeux }} {{ pluriel(e.nb_jeux, 'jeu', 'jeux') }}{% else %}vide{% endif %}</option>{% endfor %}
+      </select>
+      <small class="stats-note" id="valise-aide">Tout emplacement de rangement qui n'est pas déjà parti. Ses jeux sont ceux qui y sont rangés maintenant.</small>
+    </div>
+    <div class="champ">
+      <label for="depart_le">Date de départ</label>
+      <input type="date" id="depart_le" name="depart_le" required value="{{ aujourd_hui }}">
+    </div>
+    <fieldset>
+      <legend>Rendez-vous concernés</legend>
+      {% for r in proposes %}
+        <label class="rdv-jeu-case" for="rdv-{{ r.id_rendez_vous }}"><input type="checkbox" id="rdv-{{ r.id_rendez_vous }}" name="rendez_vous" value="{{ r.id_rendez_vous }}"{% if r.id_rendez_vous in pre_coche %} checked{% endif %}>
+          <span>{{ r.titre }} <span class="stats-note">{{ r.date_txt }}, {{ r.heures_txt }} · {{ r.lieu_nom }}</span></span></label>
+      {% else %}
+        <p class="stats-note">Aucun rendez-vous à venir : la valise peut partir sans.</p>
+      {% endfor %}
+      <small class="stats-note">Facultatif, un ou plusieurs. La valise s'ajoute aux jeux disponibles de chaque rendez-vous coché.</small>
+    </fieldset>
+    <div class="recherche-actions"><button type="submit" class="bouton-filtrer">{{ v.LIBELLE_PARTIR }}</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>Passées</h2>
+  {% if sorties.passees %}
+  <ul class="valise-sorties">{% for s in sorties.passees %}{{ ligne_sortie(s) }}{% endfor %}</ul>
+  {% else %}
+  <p>Aucune sortie terminée pour l'instant.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -22,6 +22,7 @@ le même mot.
 | Les trois types d'un rendez-vous | **Soirée**, **Intervention**, **Événement extérieur** | module Rendez-vous |
 | Récurrence identifiée (lieu par défaut, règle de date, horaire) | **rendez-vous régulier** | module Rendez-vous |
 | Jeu qui a servi à un rendez-vous, noté au scan ou sur la liste de fin ; jamais un prêt | **jeu joué** (« Joué ce soir », « Joué aujourd'hui ») | module Rendez-vous |
+| Départ d'une valise (un emplacement) avec ses jeux, pour un ou plusieurs rendez-vous, jusqu'à son retour contrôlé ; jamais un prêt | **sortie de valise**, à l'écran « Valises » ; un jeu y est **revenu**, **manquant** ou **retrouvé** | module Rendez-vous |
 | Place d'une boîte de jeu, à l'événement ou au local | **rangement**, et **emplacement** pour une place nommée de la liste | module Rangement |
 
 ## Règles
@@ -64,6 +65,14 @@ le même mot.
    aucun écran. « Événement » reste réservé à l'événement annuel : un
    rendez-vous du type « Événement extérieur » est l'événement d'une AUTRE
    structure, et le mot ne s'emploie qu'avec cet adjectif.
+
+5. **« Sortie » d'une valise n'est jamais « sorti » du comptoir** (série
+   soirees, lot 4). Au comptoir, un jeu **sorti** a un prêt en cours et une
+   pochette ; une boîte partie en valise n'a ni l'un ni l'autre, et l'écran
+   de prêt l'ignore. Le nom complet est **sortie de valise** (ou, sur les
+   écrans du module, « Valises », « la sortie ») ; ses jeux sont **partis**
+   puis **revenus**, **manquants** ou **retrouvés** — jamais « sortis » ni
+   « rendus », réservés au comptoir.
 
 ## Garde-fous en place
 

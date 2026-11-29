@@ -35,7 +35,7 @@ from io import BytesIO
 from app import achats, comptoir, gouts, organisation
 from app.services import (COULEUR_ASSOCIATION_DEFAUT, DEF_DUREE_MOYENNE,
                           SORTIES_SANS_POCHETTE,
-                          couleur_texte_sur, nom_association, nuances_theme)
+                          couleur_texte_sur, nom_association, nuances_theme, pluriel)
 
 
 def _libelle_metrique(metrique: str) -> str:
@@ -1412,7 +1412,8 @@ def _cellules_frequentation(ligne: dict) -> list:
             round(ligne["part"], 3) if ligne["part"] is not None else None]
 
 
-def frequentation_xlsx(b: dict, periode_txt: str, nom_asso: str, jeux: dict | None = None) -> bytes:
+def frequentation_xlsx(b: dict, periode_txt: str, nom_asso: str, jeux: dict | None = None,
+                       valises: dict | None = None) -> bytes:
     """
     Le bilan de fréquentation en classeur : synthèse, par mois, par lieu,
     par rendez-vous régulier, par type, et la liste des rendez-vous de la
@@ -1423,6 +1424,10 @@ def frequentation_xlsx(b: dict, periode_txt: str, nom_asso: str, jeux: dict | No
     de plus, une par liste (`FEUILLES_JEUX`) — les jeux les plus joués et,
     par emplacement, ceux qui ne l'ont jamais été sur la période. Le PDF,
     lui, n'en dit rien : c'est la pièce d'un dossier de fréquentation.
+
+    `valises` (série soirees, lot 4 ; `valises.bilan`) : une feuille de plus
+    (`FEUILLE_VALISES`), les chiffres des sorties de la période et la liste
+    des manquants non retrouvés. Le PDF n'en dit rien non plus.
     """
     from openpyxl import Workbook
     from openpyxl.styles import Font
@@ -1487,6 +1492,8 @@ def frequentation_xlsx(b: dict, periode_txt: str, nom_asso: str, jeux: dict | No
             ecrire_cellule(f, i, col, v)
     if jeux is not None:
         _feuilles_jeux(wb, jeux, periode_txt, gras)
+    if valises is not None:
+        _feuille_valises(wb, valises, periode_txt, gras)
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -1521,6 +1528,130 @@ def _feuilles_jeux(wb, jeux: dict, periode_txt: str, gras) -> None:
             ligne += 1
     f.column_dimensions["A"].width = 30
     f.column_dimensions["B"].width = 36
+
+
+FEUILLE_VALISES = "Valises"
+ENTETES_MANQUANTS_VALISES = ("Jeu", "Boîte", "Valise", "Départ", "Signalé au carnet")
+
+
+def _feuille_valises(wb, b: dict, periode_txt: str, gras) -> None:
+    """La feuille des sorties de valise (série soirees, lot 4)."""
+    from app import valises
+
+    f = wb.create_sheet(FEUILLE_VALISES)
+    _en_tete_feuille(f, "Sorties de valise", periode_txt, gras)
+    lignes = (("Sorties de valise", b["sorties"]), ("Retours pas encore terminés", b["en_cours"]),
+              ("Jeux partis", b["jeux"]), ("Revenus", b["revenus"]),
+              ("Manquants", b["manquants"]), ("Retrouvés après coup", b["retrouves"]))
+    for i, (libelle, valeur) in enumerate(lignes, start=4):
+        ecrire_cellule(f, i, 1, libelle)
+        ecrire_cellule(f, i, 2, valeur)
+    ligne = 4 + len(lignes) + 1
+    ecrire_cellule(f, ligne, 1, valises.phrase_bilan(b))
+    ligne += 2
+    f.cell(row=ligne, column=1, value="Manquants non retrouvés").font = gras
+    ligne += 1
+    for col, e in enumerate(ENTETES_MANQUANTS_VALISES, start=1):
+        f.cell(row=ligne, column=col, value=e).font = gras
+    for m in b["manquants_liste"]:
+        ligne += 1
+        for col, v in enumerate((m["nom"], m["id_exemplaire"], m["valise"], m["depart_le"],
+                                 "oui" if m["signale"] else "non"), start=1):
+            ecrire_cellule(f, ligne, col, v)
+    f.column_dimensions["A"].width = 36
+    f.column_dimensions["C"].width = 20
+
+
+# ---------------------------------------------------------------------------
+# La liste imprimable d'une sortie de valise (série soirees, lot 4 ;
+# `app/valises.py`). Fonction PROPRE, sur le patron de `signalements_pdf` :
+# une page A4 portrait pour une valise ordinaire, à glisser dans la valise
+# (à l'école, ni wifi ni réseau). Le contenu FIGÉ au départ, une case à
+# cocher par jeu pour le retour à la main. Le nom de l'association et la
+# couleur arrivent de la ROUTE ; aucun logo (aucun chemin en dur).
+# ---------------------------------------------------------------------------
+TITRE_LISTE_VALISE = "Contenu de la valise"
+
+
+def valise_pdf(sortie: dict, contenu: list[dict], nom_asso: str,
+               couleur: str = COULEUR_ASSOCIATION_DEFAUT) -> bytes:
+    """
+    Args:
+        sortie: `valises.lire` (valise, dates, rendez-vous rattachés).
+        contenu: `valises.contenu`, déjà trié (nom du jeu, puis code).
+        nom_asso: nom de l'association, lu par la route.
+        couleur: couleur d'identité (`#rrggbb`), lue par la route.
+    """
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import cm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from xml.sax.saxutils import escape
+
+    from app import valises
+
+    styles = getSampleStyleSheet()
+    cellule = ParagraphStyle("cellule", parent=styles["Normal"], fontSize=10, leading=12)
+    couleur_texte = couleur_texte_sur(couleur)
+    couleur_fond = nuances_theme(couleur)["fond"]
+    entete = ParagraphStyle("entete", parent=cellule, textColor=colors.HexColor(couleur_texte),
+                            fontName="Helvetica-Bold")
+    titre = f"{TITRE_LISTE_VALISE} — {sortie['valise']}"
+    buf = BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, title=titre,
+                            topMargin=1.2 * cm, bottomMargin=1.4 * cm,
+                            leftMargin=1.5 * cm, rightMargin=1.5 * cm)
+    elements = [Paragraph(escape(titre), styles["Title"]),
+                Paragraph(escape(nom_asso), styles["Normal"]),
+                Paragraph(escape(f"Départ : {sortie['depart_txt']}"
+                                 + (f" — retour : {sortie['retour_txt']}"
+                                    if sortie["retour_le"] else "")), styles["Normal"])]
+    if sortie["rendez_vous"]:
+        elements.append(Paragraph(escape("Pour : " + " ; ".join(
+            f"{r['titre']}, {r['date_txt']}, {r['lieu_nom']}" for r in sortie["rendez_vous"])),
+            styles["Normal"]))
+    elements.append(Paragraph(escape(
+        f"{len(contenu)} {pluriel(len(contenu), 'jeu', 'jeux')}. Cochez chaque jeu au retour ; "
+        "le contrôle se fait ensuite sur l'écran « " + valises.LIBELLE_CONTROLER + " »."),
+        styles["Normal"]))
+    elements.append(Spacer(1, 0.3 * cm))
+    # Première colonne : une case à cocher VIDE dessinée (`_carre`), pas une
+    # cellule bordée, qui ferait une colonne grise à l'impression.
+    donnees = [[Paragraph("Retour", entete), Paragraph("Jeu", entete), Paragraph("Boîte", entete)]]
+    for j in contenu:
+        donnees.append([_carre(cm), Paragraph(escape(j["nom"]), cellule),
+                        Paragraph(escape(str(j["id_exemplaire"])), cellule)])
+    table = Table(donnees, repeatRows=1, colWidths=[1.6 * cm, 12.4 * cm, 4 * cm])
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(couleur)),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (0, 1), (0, -1), "CENTER"),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.grey),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor(couleur_fond)]),
+        ("TOPPADDING", (0, 1), (-1, -1), 3), ("BOTTOMPADDING", (0, 1), (-1, -1), 3),
+    ]))
+    elements.append(table)
+
+    def pied(canvas, document):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.drawString(1.5 * cm, 0.8 * cm, titre)
+        canvas.drawRightString(A4[0] - 1.5 * cm, 0.8 * cm, f"page {document.page}")
+        canvas.restoreState()
+
+    doc.build(elements, onFirstPage=pied, onLaterPages=pied)
+    return buf.getvalue()
+
+
+def _carre(cm):
+    """Une case à cocher vide, 0,45 cm de côté, contour noir."""
+    from reportlab.graphics.shapes import Drawing, Rect
+    from reportlab.lib import colors
+    d = Drawing(0.5 * cm, 0.5 * cm)
+    d.add(Rect(0.05 * cm, 0.05 * cm, 0.4 * cm, 0.4 * cm, fillColor=None,
+               strokeColor=colors.black, strokeWidth=0.8))
+    return d
 
 
 def graphique_frequentation(geo: dict, largeur_dispo: float, couleur_trait: str,

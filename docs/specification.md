@@ -450,7 +450,13 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   des actions de prêt, pour une session admin pendant le rendez-vous) ou par
   une liste à cocher en fin de rendez-vous. Le bilan dit les jeux les plus
   joués et, par emplacement, ceux qui ne l'ont jamais été ; la fiche d'un jeu
-  met côte à côte ses prêts à l'événement et ses rendez-vous. Aucun prêt,
+  met côte à côte ses prêts à l'événement et ses rendez-vous. Une **valise**
+  (tout emplacement de rangement) part pour un ou plusieurs rendez-vous, à
+  ses propres dates : son contenu est figé au départ, une liste imprimable
+  l'accompagne, et au retour un écran de contrôle avec son propre scanner
+  dit ce qui manque ; chaque manquant est retrouvé ou signalé au carnet de
+  maintenance (texte écrit par l'application). Une boîte partie en valise
+  n'est pas « sortie » au comptoir. Aucun prêt,
   aucune donnée personnelle — des totaux et des boîtes, jamais une
   personne ; tout ce qui écrit, et la fréquentation, est réservé à
   l'administration. `docs/conception-rendez-vous.md`.

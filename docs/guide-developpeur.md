@@ -149,6 +149,16 @@ Ne jamais renommer/retyper ces deux colonnes : le reste du schéma peut évoluer
   `services.rangement_contexte_effectif` (le local pendant un rendez-vous en
   cours), toutes les autres lectures la bascule `rangement_contexte` ; son
   cookie porte le contexte (« local:3 »).
+- `sorties_valise`, `sorties_valise_rendez_vous`, `sorties_valise_contenu`
+  (série soirees, lot 4, `app/valises.py`) : une sortie de valise (un
+  emplacement, des jours locaux de départ et de retour, une seule en cours
+  par valise — index unique partiel), les rendez-vous qu'elle couvre, et son
+  contenu **figé** au départ avec l'état de chaque boîte au retour. Cascade
+  depuis la sortie ; la liaison part avec un rendez-vous supprimé, jamais la
+  sortie. Le contenu figure dans `services.TABLES_CODE_DE_BOITE` ; la
+  formation vide les trois tables avant `signalements` et `exemplaires`.
+  L'écran de contrôle du retour pose sa propre `data-scan-cible` et écrit
+  par un GET idempotent, comme `/scanner/ranger`. Jamais la table `prets`.
 - `categories_jeu` (vocabulaire, `cle` UNIQUE) et `titres_categories`
   (liaison ordonnée par `rang`) : les catégories de jeu en liste. Découpage
   d'une case et clé de rapprochement dans `app/categories_jeu.py`, module pur ;

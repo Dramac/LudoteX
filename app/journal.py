@@ -368,6 +368,19 @@ ACTIONS = {
     "rendez_vous_emplacement_ajoute",
     "rendez_vous_emplacement_retire",
     "jeux_joues_enregistres",
+    # Les sorties de valise (série soirees, lot 4 ; app/valises.py). `ref` =
+    # l'identifiant de la sortie ; `objet`, au plus un identifiant (la valise
+    # au départ, la boîte d'un manquant) ou le nombre de manquants. JAMAIS le
+    # nom d'une valise ni le texte d'un signalement. PAS chaque boîte scannée
+    # au retour ni les cases du contrôle sans caméra : gestes répétés, même
+    # motif que le compteur et « Joué ce soir ».
+    "valise_partie",
+    "valise_sortie_modifiee",
+    "valise_sortie_annulee",
+    "valise_retour_termine",
+    "valise_retour_rouvert",
+    "valise_manquant_retrouve",
+    "valise_manquant_signale",
 }
 
 # Longueurs de troncature (§3.3) : assainissement obligatoire, pas défensif.

@@ -371,8 +371,13 @@ def _vider_base_pret(conn: sqlite3.Connection) -> None:
     des données, vidées — et AVANT `exemplaires`, vers qui leur clé est sans
     cascade. Les emplacements ajoutés à un rendez-vous sont un réglage du
     bureau : gardés, comme les rendez-vous.
+    Les SORTIES DE VALISE (lot 4 : `sorties_valise`, leur contenu figé et
+    leurs rendez-vous couverts) sont des données aussi, vidées — AVANT
+    `signalements` et `exemplaires`, vers qui le contenu pointe sans cascade.
     """
-    for table in ("prets", "pochettes", "signalements", "rendez_vous_jeux_joues",
+    for table in ("prets", "pochettes", "sorties_valise_contenu",
+                  "sorties_valise_rendez_vous", "sorties_valise",
+                  "signalements", "rendez_vous_jeux_joues",
                   "exemplaires", "titres",
                   "categories_jeu", "fiches_bgg"):
         conn.execute(f"DELETE FROM {table}")

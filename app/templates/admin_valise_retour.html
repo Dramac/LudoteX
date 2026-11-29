@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_saisie_manuelle.html" import saisie_manuelle %}
+{% block titre %}Retour de {{ s.valise }} — Administration — {{ nom_association }}{% endblock %}
+
+{#- L'écran de contrôle du retour d'une valise (série soirees, lot 4 ;
+    app/valises.py). Il pose SA PROPRE cible de scan, lue par scanner.js
+    (voir sa docstring `ouvrir()`), comme transfert_scan.html : chaque boîte
+    scannée ouvre /admin/rendez-vous/valises/<id>/retour/<code>, qui la
+    marque revenue (écriture idempotente par GET, comme /scanner/ranger) et
+    réaffiche cet écran, caméra prête. Prioritaire sur le mode rangement : on
+    a ouvert cet écran pour ça. Rien ne reste actif en le quittant. -#}
+{% block body_attrs %} data-scan-cible="/admin/rendez-vous/valises/{{ s.id_sortie }}/retour/"{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Retour de « {{ s.valise }} »</h1>
+  {#- L'avancée et le dernier scan, annoncés à chaque réaffichage : un refus
+      en `role="alert"`, le reste en `role="status"`. -#}
+  {% if phrase_scan %}
+  <div class="resultat {% if refus_scan %}resultat-attention" role="alert{% else %}resultat-ok" role="status{% endif %}">
+    <p>{{ phrase_scan }}</p>
+    {% if resultat.code == "en_trop" %}
+    <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/retour/ranger">
+      <input type="hidden" name="id_exemplaire" value="{{ resultat.id_exemplaire }}">
+      <button type="submit" class="bouton-filtrer">{{ v.LIBELLE_RANGER }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if erreur_saisie %}<p class="resultat resultat-attention" role="alert" id="code-erreur">{{ erreur_saisie }}</p>{% endif %}
+  <p class="valise-avancee" role="status"><strong>{{ v.phrase_avancee(s) }}</strong>{% if s.nb_restants %} · reste {{ s.nb_restants }}{% endif %}</p>
+  <div class="valise-barre" aria-hidden="true"><span style="width: {{ ((s.nb_revenus + s.nb_retrouves) * 100 / s.nb_jeux) | round(1) if s.nb_jeux else 0 }}%"></span></div>
+
+  <p class="scanner-statut" id="statut" aria-live="polite">Démarrage de la caméra…</p>
+  <div class="scanner-cadre">
+    <video id="video" class="scanner-video" playsinline muted></video>
+  </div>
+  <canvas id="canvas" hidden></canvas>
+  <p class="scanner-aide">Visez le QR code de chaque boîte sortie de la valise : elle est notée
+    revenue, et la caméra attend la suivante. Une boîte scannée deux fois ne compte qu'une fois.</p>
+  <p class="lien-fiche"><a class="lien rdv-cible" href="/admin/rendez-vous/valises/{{ s.id_sortie }}">← La sortie de la valise</a></p>
+</section>
+
+{{ saisie_manuelle(
+     action="/admin/rendez-vous/valises/" ~ s.id_sortie ~ "/retour/saisie",
+     bouton="Noter revenu",
+     aide="QR illisible ou pas de caméra ? Tapez le code de la boîte.",
+     code_saisi=code_saisi, erreur=erreur_saisie, erreur_id='code-erreur', lettres=lettres,
+     lien_bascule=lien_bascule) }}
+
+<section class="carte rdv-ancre" id="reste">
+  <h2>Pas encore revenus</h2>
+  {% if restants %}
+  <ul class="valise-contenu">
+    {% for j in restants %}<li><span>{{ j.nom }} <span class="stats-note">{{ j.id_exemplaire }}</span></span></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p>Tout est revenu.</p>
+  {% endif %}
+</section>
+
+<section class="carte rdv-ancre" id="terminer">
+  <h2>{{ v.LIBELLE_TERMINER }}</h2>
+  {% set rappel = v.phrase_terminer(s.nb_restants) %}
+  {% if rappel %}<p class="resultat resultat-attention" id="terminer-rappel">{{ rappel }}</p>{% else %}<p>Tout est revenu : terminez le retour pour le clore.</p>{% endif %}
+  <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/terminer" class="rdv-formulaire">
+    <button type="submit" class="bouton-filtrer"{% if rappel %} aria-describedby="terminer-rappel"{% endif %}>{{ v.LIBELLE_TERMINER }}</button>
+  </form>
+</section>
+
+{#- Sans caméra (écran large, téléphone qui refuse) : une case par jeu.
+    Seule la différence avec l'affichage s'écrit (champs `avant`). -#}
+<section class="carte rdv-ancre" id="cases">
+  <h2>Sans caméra : cocher les jeux revenus</h2>
+  {% if phrase_cases %}<p class="resultat resultat-ok" role="status">{{ phrase_cases }}</p>{% endif %}
+  <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/retour/cases" class="rdv-formulaire rdv-liste-jeux">
+    <fieldset>
+      <legend>Contenu de la valise au départ</legend>
+      {% for j in contenu %}
+        {% if j.etat == v.REVENU %}<input type="hidden" name="avant" value="{{ j.id_exemplaire }}">{% endif %}
+        <label class="rdv-jeu-case" for="revenu-{{ j.id_exemplaire }}"><input type="checkbox" id="revenu-{{ j.id_exemplaire }}" name="revenu" value="{{ j.id_exemplaire }}"{% if j.etat == v.REVENU %} checked{% endif %}>
+          <span>{{ j.nom }} <span class="stats-note">{{ j.id_exemplaire }} · {{ j.etat_txt }}</span></span></label>
+      {% endfor %}
+    </fieldset>
+    <div class="recherche-actions"><button type="submit" class="bouton-filtrer">Enregistrer</button></div>
+  </form>
+</section>
+
+<!-- Décodage QR côté navigateur — même script que /scanner, aucune duplication. -->
+<script src="/static/js/jsQR.js?v={{ asset_v('js/jsQR.js') }}"></script>
+<script src="/static/js/scanner.js?v={{ asset_v('js/scanner.js') }}"></script>
+{% endblock %}

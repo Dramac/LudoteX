@@ -558,7 +558,8 @@ def test_bilan_des_jeux_a_l_ecran_et_en_excel(admin, conn, soiree, maintenant_fi
     from app import exports
     wb = load_workbook(io.BytesIO(admin.get(
         "/admin/rendez-vous/bilan/export.xlsx?raccourci=12-mois").content))
-    assert tuple(wb.sheetnames) == exports.FEUILLES_FREQUENTATION + exports.FEUILLES_JEUX
+    assert tuple(wb.sheetnames) == (exports.FEUILLES_FREQUENTATION + exports.FEUILLES_JEUX
+                                    + (exports.FEUILLE_VALISES,))
     assert wb[exports.FEUILLES_JEUX[0]]["A5"].value == "Catan"
 
 

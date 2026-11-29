@@ -122,6 +122,23 @@
   {% endif %}
 </section>
 
+{# Les valises (lot 4, app/valises.py) : les sorties qui couvrent ce
+   rendez-vous, et le départ d'une valise, ce rendez-vous pré-coché. #}
+<section class="carte rdv-ancre" id="valises">
+  <h2>Valises</h2>
+  {% if sorties_valise %}
+  <ul class="valise-sorties">
+    {% for sv in sorties_valise %}
+    <li class="valise-sortie"><a class="lien rdv-cible" href="/admin/rendez-vous/valises/{{ sv.id_sortie }}"><strong>{{ sv.valise }}</strong></a>
+      <span class="rdv-quand">partie le {{ sv.depart_txt }}{% if sv.retour_le %}, revenue le {{ sv.retour_txt }}{% endif %} · {{ sv.nb_jeux }} {{ pluriel(sv.nb_jeux, 'jeu', 'jeux') }}{% if not sv.en_cours and sv.nb_manquants %} · {{ sv.nb_manquants }} {{ pluriel(sv.nb_manquants, 'manquant', 'manquants') }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="stats-note">Aucune valise n'est partie pour ce rendez-vous.</p>
+  {% endif %}
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous/valises?rdv={{ rdv.id_rendez_vous }}#partir">Faire partir une valise pour ce rendez-vous</a></p>
+</section>
+
 <section class="carte rdv-ancre" id="jeux">
   <h2>{{ j.TITRE_LISTE }}</h2>
   {% if confirmation_joue %}{{ confirmation_joue_macro(confirmation_joue) }}{% endif %}

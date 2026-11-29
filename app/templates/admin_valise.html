@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block titre %}Sortie de {{ s.valise }} — Administration — {{ nom_association }}{% endblock %}
+
+{#- La fiche d'une sortie de valise (série soirees, lot 4 ; app/valises.py) :
+    le contenu FIGÉ au départ, l'état de chaque jeu DIT EN MOTS (jamais
+    seulement par la couleur de sa pastille), les manquants et leurs issues,
+    les corrections. -#}
+{% macro message(ici, cible) -%}
+  {% if phrase and cible == ici %}<p class="resultat {% if refus %}resultat-attention" role="alert{% else %}resultat-ok" role="status{% endif %}">{{ phrase }}</p>{% endif %}
+{%- endmacro %}
+{% macro etat(j) -%}
+  <span class="valise-etat valise-etat--{{ j.etat or 'attendu' }}">{{ j.etat_txt }}</span>
+{%- endmacro %}
+
+{% block contenu %}
+{#- Les sections affichées : une phrase dont la section n'est pas à l'écran
+    (un manquant signalé depuis un autre onglet…) revient en tête. -#}
+{% set presentes = ["corriger"]
+     + (["manquants"] if manquants else [])
+     + (["rouvrir"] if not s.en_cours else [])
+     + (["annuler"] if s.en_cours and not s.controle_commence else []) %}
+{% set cible = section if section in presentes else None %}
+<section class="carte">
+  <h1>Sortie de « {{ s.valise }} »</h1>
+  {{ message(None, cible) }}
+  <p class="rdv-quand"><strong>Partie le {{ s.depart_txt }}</strong>{% if s.retour_le %} · revenue le {{ s.retour_txt }}{% else %} · retour pas encore contrôlé{% endif %}</p>
+  {% if s.rendez_vous %}
+  <p>Pour :</p>
+  <ul class="valise-rdv">
+    {% for r in s.rendez_vous %}<li><a class="lien rdv-cible" href="/admin/rendez-vous/{{ r.id_rendez_vous }}">{{ r.titre }}</a> <span class="stats-note">{{ r.date_txt }} · {{ r.lieu_nom }}{% if r.annule %} · annulé{% endif %}</span></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="stats-note">Rattachée à aucun rendez-vous.</p>
+  {% endif %}
+  <p>{{ s.nb_jeux }} {{ pluriel(s.nb_jeux, 'jeu', 'jeux') }} · {{ v.phrase_avancee(s) }}{% if s.nb_manquants %} · {{ s.nb_manquants }} {{ pluriel(s.nb_manquants, 'manquant', 'manquants') }}{% endif %}</p>
+  <div class="valise-actions">
+    {% if s.en_cours %}<a class="bouton bouton-principal valise-controler" href="/admin/rendez-vous/valises/{{ s.id_sortie }}/retour">{{ v.LIBELLE_CONTROLER }}</a>{% endif %}
+    <a class="bouton-filtrer bouton-filtrer--secondaire" href="/admin/rendez-vous/valises/{{ s.id_sortie }}/liste.pdf">{{ v.LIBELLE_IMPRIMER }} <span class="stats-note">(PDF)</span></a>
+  </div>
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous/valises">← {{ v.TITRE }}</a></p>
+</section>
+
+{% if manquants %}
+<section class="carte rdv-ancre" id="manquants">
+  <h2>Manquants</h2>
+  {{ message('manquants', cible) }}
+  <p class="stats-note">{{ v.LIBELLE_TOUJOURS }} ? Rien à faire : il reste noté manquant, ici et au bilan.</p>
+  <ul class="valise-manquants">
+    {% for j in manquants %}
+    <li>
+      <p class="valise-manquant-nom"><strong>{{ j.nom }}</strong> <span class="stats-note">{{ j.id_exemplaire }}</span> {{ etat(j) }}{% if j.id_signalement %} <span class="valise-etat valise-etat--signale">Signalé au carnet</span>{% endif %}</p>
+      {% if j.etat == v.MANQUANT %}
+      <div class="valise-gestes">
+        <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/retrouve">
+          <input type="hidden" name="id_exemplaire" value="{{ j.id_exemplaire }}">
+          <button type="submit" class="bouton-filtrer">{{ v.LIBELLE_RETROUVE }} <span class="sr-only">: {{ j.nom }}</span></button>
+        </form>
+        {% if not j.id_signalement %}
+        <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/signaler" class="valise-signaler">
+          <input type="hidden" name="id_exemplaire" value="{{ j.id_exemplaire }}">
+          {% if categories %}
+          <label for="categorie-{{ j.id_exemplaire }}" class="sr-only">Catégorie du signalement : {{ j.nom }}</label>
+          <select id="categorie-{{ j.id_exemplaire }}" name="id_categorie" required>
+            <option value="" disabled selected>— Catégorie —</option>
+            {% for c in categories %}<option value="{{ c.id_categorie }}">{{ c.nom }}</option>{% endfor %}
+          </select>
+          {% endif %}
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">{{ v.LIBELLE_SIGNALER }} <span class="sr-only">: {{ j.nom }}</span></button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="stats-note">« {{ v.LIBELLE_SIGNALER }} » crée une entrée dans le
+    <a class="lien rdv-cible" href="/admin/signalements">carnet de maintenance</a>, avec une phrase
+    écrite par l'application (« {{ v.texte_signalement(s.valise, s.depart_le) }} »).</p>
+</section>
+{% endif %}
+
+<section class="carte rdv-ancre" id="contenu">
+  <h2>Contenu au départ</h2>
+  <p class="stats-note">Les jeux rangés dans la valise le jour du départ. Cette liste ne change plus,
+    même si le contenu de la valise change ensuite.</p>
+  <ul class="valise-contenu">
+    {% for j in contenu %}
+    <li><span>{{ j.nom }} <span class="stats-note">{{ j.id_exemplaire }}{% if j.retiree %} · retirée du parc depuis{% elif j.rangee_ailleurs %} · rangée ailleurs depuis{% endif %}</span></span> {{ etat(j) }}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if not s.en_cours %}
+<section class="carte rdv-ancre" id="rouvrir">
+  <h2>{{ v.LIBELLE_ROUVRIR }}</h2>
+  {{ message('rouvrir', cible) }}
+  {% if s.nb_signales %}
+    <p>Un manquant a été signalé au carnet : ce contrôle ne se rouvre plus. Un jeu revenu depuis se note « {{ v.LIBELLE_RETROUVE }} ».</p>
+  {% else %}
+    <p class="stats-note">Retour terminé par erreur ? Les manquants redeviennent « pas encore revenus », et le contrôle reprend.</p>
+    <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/rouvrir" class="rdv-formulaire">
+      <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">{{ v.LIBELLE_ROUVRIR }}</button>
+    </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="carte rdv-ancre" id="corriger">
+  <h2>Corriger</h2>
+  {{ message('corriger', cible) }}
+  <p class="stats-note">La date de départ et les rendez-vous concernés. Le contenu ne se refait pas :
+    s'il faut le reprendre, annulez la sortie avant le contrôle, puis refaites-la partir.</p>
+  <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/modifier" class="recherche-form rdv-formulaire">
+    <div class="champ">
+      <label for="depart_le">Date de départ</label>
+      <input type="date" id="depart_le" name="depart_le" required value="{{ s.depart_le }}">
+    </div>
+    <fieldset>
+      <legend>Rendez-vous concernés</legend>
+      {% for r in proposes %}
+        <label class="rdv-jeu-case" for="rdv-{{ r.id_rendez_vous }}"><input type="checkbox" id="rdv-{{ r.id_rendez_vous }}" name="rendez_vous" value="{{ r.id_rendez_vous }}"{% if r.id_rendez_vous in rattaches %} checked{% endif %}>
+          <span>{{ r.titre }} <span class="stats-note">{{ r.date_txt }}, {{ r.heures_txt }} · {{ r.lieu_nom }}{% if r.annule %} · annulé{% endif %}</span></span></label>
+      {% else %}
+        <p class="stats-note">Aucun rendez-vous à venir.</p>
+      {% endfor %}
+      <small class="stats-note">Décocher un rendez-vous ne retire pas la valise de ses jeux disponibles : retirez-la sur sa fiche si besoin.</small>
+    </fieldset>
+    <div class="recherche-actions"><button type="submit" class="bouton-filtrer">Enregistrer</button></div>
+  </form>
+</section>
+
+{% if s.en_cours and not s.controle_commence %}
+<section class="carte rdv-ancre" id="annuler">
+  <h2>{{ v.LIBELLE_ANNULER }}</h2>
+  {{ message('annuler', cible) }}
+  <p class="stats-note">Partie par erreur, ou contenu à reprendre ? La sortie disparaît, la valise peut repartir.
+    Possible tant qu'aucun jeu n'a été contrôlé.</p>
+  <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/annuler" class="recherche-form rdv-formulaire">
+    <label class="case"><input type="checkbox" name="confirmation" value="oui" required> Je confirme l'annulation de cette sortie</label>
+    <div class="recherche-actions">
+      <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">{{ v.LIBELLE_ANNULER }}</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

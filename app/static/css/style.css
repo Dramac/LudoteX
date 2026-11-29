@@ -1880,3 +1880,49 @@ body.mode-formation::after {
 .rdv-vue-commune dd { margin: 0; }
 /* Le bandeau « Mode rangement en pause » : le lien suit le texte du bandeau. */
 .rangement-choisir { color: inherit; text-decoration: underline; }
+
+/* Les sorties de valise (série soirees, lot 4). L'état d'un jeu est DIT EN
+   MOTS dans sa pastille ; la couleur ne fait que le redoubler (vert : revenu
+   ou retrouvé ; rouge : manquant ; neutre : pas encore revenu). */
+.valise-sorties, .valise-rdv, .valise-contenu, .valise-manquants {
+  list-style: none; margin: 8px 0; padding: 0;
+}
+.valise-sortie {
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.valise-sortie > a { display: inline-flex; align-items: center; min-height: 44px; }
+.valise-rdv li { padding: 4px 0; }
+.valise-contenu li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px 12px; min-height: 44px; padding: 4px 0; border-bottom: 1px solid var(--bord);
+}
+.valise-contenu li > a { display: inline-flex; align-items: center; min-height: 44px; }
+/* Proche de .badge, mais sans contour complet (il le ferait prendre pour un
+   bouton) : un liseré gauche à la couleur du texte, ≥ 3:1 sur le blanc comme
+   le texte lui-même, porte la couleur de l'état ; le fond clair ne fait que
+   la redoubler. */
+.valise-etat {
+  display: inline-block; padding: 2px 10px; border-radius: 4px; font-weight: 700;
+  font-size: .85rem; white-space: nowrap; border-left: 4px solid currentColor;
+}
+.valise-etat--attendu { background: var(--primaire-fond); color: var(--texte); }
+.valise-etat--revenu, .valise-etat--retrouve { background: var(--vert-clair); color: var(--vert); }
+.valise-etat--manquant { background: var(--rouge-clair); color: var(--rouge); }
+.valise-etat--signale { background: var(--orange-clair); color: var(--orange); }
+.valise-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.valise-actions .bouton-filtrer { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
+.valise-controler { width: auto; }
+.valise-manquants li { padding: 8px 0; border-bottom: 1px solid var(--bord); }
+.valise-manquant-nom { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.valise-gestes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.valise-gestes form { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.valise-gestes .bouton-filtrer, .valise-gestes select { min-height: 44px; }
+/* L'avancée du contrôle : le texte la dit (role="status") ; la barre la
+   redouble pour l'œil, contour --bord-champ (3,05:1) et remplissage --vert. */
+.valise-avancee { font-size: 1.15rem; margin: 8px 0 4px; }
+.valise-barre {
+  height: 12px; border: 1px solid var(--bord-champ); border-radius: 999px;
+  background: var(--primaire-fond-leger); overflow: hidden; margin: 0 0 12px; max-width: 30rem;
+}
+.valise-barre span { display: block; height: 100%; background: var(--vert); }

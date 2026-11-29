@@ -214,5 +214,33 @@
   {% endif %}
 </section>
 
+{# Les valises (lot 4, app/valises.py) : les sorties PARTIES dans la
+   période. Le PDF n'en dit rien (pièce d'un dossier de fréquentation) ;
+   l'Excel en a une feuille. #}
+<section class="carte rdv-ancre" id="valises">
+  <h2>Valises</h2>
+  <p>{{ v.phrase_bilan(valises) }}</p>
+  {% if valises.sorties %}
+  <ul class="rdv-chiffres-cles">
+    <li><strong>{{ valises.jeux }}</strong> {{ pluriel(valises.jeux, "jeu parti", "jeux partis") }}</li>
+    <li><strong>{{ valises.revenus }}</strong> {{ pluriel(valises.revenus, "revenu", "revenus") }}</li>
+    <li><strong>{{ valises.manquants }}</strong> {{ pluriel(valises.manquants, "manquant", "manquants") }}</li>
+    <li><strong>{{ valises.retrouves }}</strong> {{ pluriel(valises.retrouves, "retrouvé après coup", "retrouvés après coup") }}</li>
+  </ul>
+  <h3>Manquants non retrouvés</h3>
+  {% if valises.manquants_liste %}
+  <ul class="valise-contenu">
+    {% for m in valises.manquants_liste %}
+    <li><span>{{ m.nom }} <span class="stats-note">{{ m.id_exemplaire }} · {{ m.valise }}, partie le {{ m.depart_txt }}{% if m.signale %} · signalé au carnet{% endif %}</span></span>
+      <a class="lien rdv-cible" href="/admin/rendez-vous/valises/{{ m.id_sortie }}#manquants">La sortie<span class="sr-only"> de {{ m.valise }} : {{ m.nom }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="stats-note">Aucun.</p>
+  {% endif %}
+  {% endif %}
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous/valises">{{ v.TITRE }}</a></p>
+</section>
+
 <p class="lien-fiche"><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
 {% endblock %}

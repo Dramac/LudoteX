@@ -19,6 +19,11 @@ RENDEZ-VOUS hors événement — page publique, calendrier et écrans du bureau
   sur `/pret/{id}` et `/jeu/{id}`, le geste ici), la liste à cocher de fin de
   rendez-vous, « Le ranger à … », et la section « Jeux » du bilan. Après
   « Joué ce soir », retour au SCANNER, caméra prête.
+- Valises (lot 4, `app/valises.py`) : `/admin/rendez-vous/valises` — faire
+  partir une valise (contenu figé), la liste imprimable, l'écran de contrôle
+  du retour avec son propre scanner (écriture idempotente par GET au scan),
+  les manquants (« Retrouvé », « Signaler » au carnet), la section
+  « Valises » du bilan.
 
 LA GARDE UNIQUE (`_garde`)
 --------------------------
@@ -43,10 +48,11 @@ La visibilité du module ne règle QUE la page publique : les écrans du bureau
 restent ouverts à l'admin même module désactivé, pour tout préparer avant de
 l'ouvrir au public.
 
-JOURNAL : un geste et un identifiant (`ref`), un nombre en `objet` au plus ;
-jamais un nom de lieu, un intitulé ni un motif d'annulation. Le compteur
-« + » / « − » n'est pas journalisé, ni « Joué ce soir » et son annulation
-(gestes répétés, voir `journal.ACTIONS`).
+JOURNAL : un geste et un identifiant (`ref`), un nombre ou un identifiant en
+`objet` au plus ; jamais un nom de lieu, un intitulé, un motif d'annulation,
+un nom de valise ni le texte d'un signalement. Le compteur « + » / « − »
+n'est pas journalisé, ni « Joué ce soir » et son annulation, ni chaque boîte
+scannée au retour d'une valise (gestes répétés, voir `journal.ACTIONS`).
 """
 
 from __future__ import annotations
@@ -58,7 +64,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app import (admin_auth, exports, frequentation, jeux_rendez_vous, journal, rendez_vous,
-                 services)
+                 services, valises)
 from app.db import get_connection
 from app.modules import lire_etat_module
 from app.templating import templates
@@ -774,9 +780,11 @@ def _bilan(request: Request, raccourci, du, au) -> dict:
     try:
         chiffres = frequentation.bilan(conn, periode["du"], periode["au"], jour)
         jeux = jeux_rendez_vous.bilan(conn, periode["du"], periode["au"])
+        sorties = valises.bilan(conn, periode["du"], periode["au"])
     finally:
         conn.close()
     return {"periode": periode, "bilan": chiffres, "jour": jour, "jeux": jeux,
+            "valises": sorties,
             "raccourcis": frequentation.raccourcis(jour),
             "geo": frequentation.geometrie(chiffres["par_mois"])}
 
@@ -797,7 +805,7 @@ def admin_bilan(request: Request, raccourci: str | None = None, du: str | None =
     e = _bilan(request, raccourci, du, au)
     return templates.TemplateResponse(
         request, "admin_rendez_vous_bilan.html",
-        {**e, "f": frequentation, "j": jeux_rendez_vous, "titre": TITRE_BILAN,
+        {**e, "f": frequentation, "j": jeux_rendez_vous, "v": valises, "titre": TITRE_BILAN,
          "requete": _requete_periode(e["periode"])})
 
 
@@ -813,7 +821,8 @@ def admin_bilan_xlsx(request: Request, raccourci: str | None = None, du: str | N
         return garde
     e = _bilan(request, raccourci, du, au)
     contenu = exports.frequentation_xlsx(e["bilan"], e["periode"]["libelle"],
-                                         services.nom_association(), jeux=e["jeux"])
+                                         services.nom_association(), jeux=e["jeux"],
+                                         valises=e["valises"])
     journal.journaliser(request, MODULE, "frequentation_exportee", objet="xlsx")
     return Response(
         content=contenu,
@@ -856,6 +865,7 @@ def _contexte_jeux(request: Request, conn, rdv) -> dict:
     return {
         "j": jeux_rendez_vous,
         "emplacements_rdv": jeux_rendez_vous.emplacements(conn, ident),
+        "sorties_valise": valises.sorties_du_rendez_vous(conn, ident),
         "emplacements_a_ajouter": jeux_rendez_vous.emplacements_a_ajouter(conn, ident),
         "liste_de_fin": jeux_rendez_vous.liste_de_fin(conn, ident),
         "refus_liste": frequentation.refus_comptage(rdv),
@@ -1001,3 +1011,486 @@ def admin_rdv_emplacement_retirer(request: Request, id_rendez_vous: int, id_empl
     return RedirectResponse(
         f"{ACCUEIL}/{id_rendez_vous}?ok={'emplacement_retire' if code == 'retire' else 'rien'}"
         "#disponibles", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Bureau — les sorties de valise (lot 4, `app/valises.py`)
+# ---------------------------------------------------------------------------
+# Toutes derrière `_garde`, le GET du contrôle au scan compris : c'est une
+# écriture par GET (comme `/scanner/ranger`), sous la seule garde admin.
+VALISES = f"{ACCUEIL}/valises"
+
+PHRASES_VALISE = {
+    "partie": None,   # phrase composée (`valises.phrase_depart`), voir `_page_sortie`
+    "inconnue": "Choisissez une valise dans la liste : celle-ci n'est plus proposée.",
+    "date": "La date de départ n'a pas pu être lue : rien n'a été enregistré.",
+    "vide": None,     # phrase composée : la valise est nommée
+    "modifiee": "Sortie enregistrée.",
+    "rien": "Rien n'a changé.",
+    "annulee": "Sortie annulée : rien n'a été gardé. Vous pouvez faire repartir la valise.",
+    "controle": ("Le contrôle du retour est commencé : la sortie ne s'annule plus. "
+                 "Terminez le retour, les jeux non revenus seront notés manquants."),
+    "confirmer": "Cochez la case pour confirmer l'annulation de la sortie.",
+    "disparue": "Cette sortie n'existe plus (elle a sans doute été annulée depuis une autre page).",
+    "termine": None,  # phrase composée (`valises.phrase_termine`)
+    "deja_termine": "Le retour était déjà terminé : rien n'a changé.",
+    "rouverte": "Contrôle rouvert : les manquants sont de nouveau « pas encore revenus ».",
+    "signale": ("Un manquant a déjà été signalé au carnet : le contrôle ne se rouvre plus. "
+                "Un jeu revenu depuis se note « Retrouvé »."),
+    "repartie": ("La valise est repartie depuis : ce contrôle ne se rouvre plus. "
+                 "Un jeu revenu depuis se note « Retrouvé »."),
+    "retrouve": None,  # phrase composée : le jeu est nommé
+    "deja_retrouve": "Ce jeu était déjà noté retrouvé : rien n'a changé.",
+    "pas_manquant": "Ce jeu n'est pas noté manquant : rien n'a changé.",
+    "signalement": None,  # phrase composée
+    "deja_signale": "Ce jeu est déjà signalé au carnet pour cette sortie : rien n'a changé.",
+    "categorie": "Choisissez une catégorie dans la liste : rien n'a été signalé.",
+}
+# La section de la fiche où s'affiche la phrase d'un geste : celle où la
+# redirection est ancrée (en tête de page, elle passerait hors de l'écran).
+SECTION_VALISE = {"retrouve": "manquants", "deja_retrouve": "manquants",
+                  "pas_manquant": "manquants", "signalement": "manquants",
+                  "deja_signale": "manquants", "categorie": "manquants",
+                  "modifiee": "corriger", "rien": "corriger",
+                  "confirmer": "annuler",
+                  "signale": "rouvrir", "repartie": "rouvrir"}
+# Les codes qui disent qu'un geste n'a rien fait parce qu'il ne le pouvait pas.
+REFUS_VALISE = {"inconnue", "date", "vide", "controle", "confirmer", "disparue", "signale",
+                "repartie", "pas_manquant", "categorie"}
+
+
+def _vers_sortie(id_sortie: int, code: str, ancre: str = "", **extra) -> RedirectResponse:
+    requete = urlencode({"ok": code, **extra})
+    return RedirectResponse(f"{VALISES}/{id_sortie}?{requete}{'#' + ancre if ancre else ''}",
+                            status_code=303)
+
+
+def _phrase_sortie(conn, request: Request, sortie: dict) -> tuple[str | None, bool]:
+    """Le message d'un geste sur la fiche de la sortie : (phrase, refus)."""
+    code = request.query_params.get("ok", "")
+    if code not in PHRASES_VALISE:
+        return None, False
+    if code == "partie":
+        phrase = valises.phrase_depart(sortie["nb_jeux"], sortie["valise"])
+        try:
+            en_pret = int(request.query_params.get("en_pret", "0"))
+        except ValueError:
+            en_pret = 0
+        if en_pret:
+            phrase += (f" {en_pret} {services.pluriel(en_pret, 'jeu de la valise est noté', 'jeux de la valise sont notés')}"
+                       " sorti au comptoir (un prêt jamais clos) : "
+                       f"{services.pluriel(en_pret, 'il part', 'ils partent')} quand même dans la liste.")
+        return phrase, False
+    if code == "termine":
+        return valises.phrase_termine(sortie["nb_manquants"]), False
+    if code in ("retrouve", "signalement"):
+        info = services.info_exemplaire(conn, request.query_params.get("ex", ""))
+        nom = f"« {info['nom']} »" if info else "Le jeu"
+        return ((f"{nom} noté retrouvé." if code == "retrouve" else
+                 f"{nom} signalé au carnet de maintenance."), False)
+    return PHRASES_VALISE[code], code in REFUS_VALISE
+
+
+@router_admin.get("/valises")
+def admin_valises(request: Request, rdv: str | None = None, valise: str | None = None):
+    """Sorties en cours, puis passées ; « Faire partir une valise »."""
+    if (garde := _garde(request)):
+        return garde
+    jour = _jour()
+    code = request.query_params.get("ok", "")
+    pre_coche = (int(rdv),) if rdv and rdv.isdigit() else ()
+    conn = get_connection()
+    try:
+        rendez_vous.preparer(conn, jour)
+        sorties = valises.lister(conn)
+        a_partir = valises.valises_a_partir(conn)
+        proposes = valises.rendez_vous_proposes(conn, jour, garder=pre_coche)
+        valise_nom = None
+        if valise and valise.isdigit():
+            e = services.get_emplacement_rangement(conn, int(valise))
+            valise_nom = e["nom"] if e else None
+    finally:
+        conn.close()
+    phrase = PHRASES_VALISE.get(code)
+    if code == "vide":
+        phrase = (f"« {valise_nom or '?'} » est vide : aucune boîte du parc n'y est "
+                  "rangée. Rangez-y ses jeux d'abord (mode rangement du scanner, ou "
+                  "« Ranger les jeux » dans Rangement), puis faites-la partir.")
+    return templates.TemplateResponse(
+        request, "admin_valises.html",
+        {"v": valises, "sorties": sorties, "a_partir": a_partir, "proposes": proposes,
+         "pre_coche": pre_coche, "aujourd_hui": jour.isoformat(),
+         "phrase": phrase, "refus": code in REFUS_VALISE})
+
+
+@router_admin.post("/valises")
+async def admin_valise_partir(request: Request):
+    """Fait partir une valise : la sortie est créée, son contenu FIGÉ. Journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    formulaire = await request.form()
+    id_emplacement = str(formulaire.get("id_emplacement", ""))
+    depart_le = str(formulaire.get("depart_le", ""))
+    ids_rdv = [str(v) for v in formulaire.getlist("rendez_vous")][:200]
+    conn = get_connection()
+    try:
+        r = valises.faire_partir(conn, id_emplacement, depart_le, ids_rdv)
+    finally:
+        conn.close()
+    if r["code"] == "deja_partie":
+        # La valise est déjà dehors : la phrase mène à la sortie en cours.
+        return _vers_sortie(r["id_sortie"], "deja_partie")
+    if r["code"] != "partie":
+        extra = f"&valise={id_emplacement.strip()}" if r["code"] == "vide" else ""
+        return RedirectResponse(f"{VALISES}?ok={r['code']}{extra}#partir", status_code=303)
+    journal.journaliser(request, MODULE, "valise_partie", ref=str(r["id_sortie"]),
+                        objet=id_emplacement.strip())
+    return _vers_sortie(r["id_sortie"], "partie", en_pret=len(r["en_pret"]))
+
+
+def _page_sortie(request: Request, id_sortie: int, *, status_code: int = 200):
+    jour = _jour()
+    conn = get_connection()
+    try:
+        sortie = valises.lire(conn, id_sortie)
+        if sortie is None:
+            return None
+        liste = valises.contenu(conn, id_sortie)
+        proposes = valises.rendez_vous_proposes(
+            conn, jour, garder=tuple(r["id_rendez_vous"] for r in sortie["rendez_vous"]))
+        categories = [dict(c) for c in services.categories_signalement_actives(conn)]
+        phrase, refus = _phrase_sortie(conn, request, sortie)
+    finally:
+        conn.close()
+    if request.query_params.get("ok") == "deja_partie":
+        phrase, refus = (f"« {sortie['valise']} » est déjà partie : voici sa sortie "
+                         "en cours. Contrôlez son retour avant de la faire repartir."), True
+    return templates.TemplateResponse(
+        request, "admin_valise.html",
+        {"v": valises, "s": sortie, "contenu": liste, "proposes": proposes,
+         "rattaches": {r["id_rendez_vous"] for r in sortie["rendez_vous"]},
+         "categories": categories, "phrase": phrase, "refus": refus,
+         "section": SECTION_VALISE.get(request.query_params.get("ok", "")),
+         "manquants": [j for j in liste if j["etat"] in (valises.MANQUANT, valises.RETROUVE)]},
+        status_code=status_code)
+
+
+@router_admin.get("/valises/{id_sortie:int}")
+def admin_valise(request: Request, id_sortie: int):
+    """La fiche d'une sortie : contenu figé, état de chaque jeu, manquants, corrections."""
+    if (garde := _garde(request)):
+        return garde
+    page = _page_sortie(request, id_sortie)
+    return page if page is not None else RedirectResponse(f"{VALISES}?ok=disparue",
+                                                         status_code=303)
+
+
+@router_admin.get("/valises/{id_sortie:int}/liste.pdf")
+def admin_valise_pdf(request: Request, id_sortie: int):
+    """« Imprimer la liste » : le contenu figé, une case par jeu, à glisser dans la valise."""
+    if (garde := _garde(request)):
+        return garde
+    asso = services.nom_association()          # la route lit l'identité
+    couleur = services.theme_association()["couleur"]
+    conn = get_connection()
+    try:
+        sortie = valises.lire(conn, id_sortie)
+        liste = valises.contenu(conn, id_sortie) if sortie else []
+    finally:
+        conn.close()
+    if sortie is None:
+        return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+    return Response(
+        content=exports.valise_pdf(sortie, liste, asso, couleur), media_type="application/pdf",
+        headers={"Content-Disposition":
+                 f'inline; filename="valise-{sortie["id_emplacement"]}-{sortie["depart_le"]}.pdf"'})
+
+
+@router_admin.post("/valises/{id_sortie:int}/modifier")
+async def admin_valise_modifier(request: Request, id_sortie: int):
+    """Corrige la date de départ et les rendez-vous couverts (jamais le contenu). Journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    formulaire = await request.form()
+    conn = get_connection()
+    try:
+        r = valises.modifier(conn, id_sortie, str(formulaire.get("depart_le", "")),
+                             [str(v) for v in formulaire.getlist("rendez_vous")][:200])
+    finally:
+        conn.close()
+    if r["code"] == "disparue":
+        return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+    if r["code"] == "modifiee":
+        journal.journaliser(request, MODULE, "valise_sortie_modifiee", ref=str(id_sortie))
+    return _vers_sortie(id_sortie, r["code"], "corriger")
+
+
+@router_admin.post("/valises/{id_sortie:int}/annuler")
+def admin_valise_annuler(request: Request, id_sortie: int, confirmation: str = Form("")):
+    """Annule une sortie faite par erreur, avant tout contrôle. Journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    if confirmation != "oui":
+        return _vers_sortie(id_sortie, "confirmer", "annuler")
+    conn = get_connection()
+    try:
+        code = valises.annuler(conn, id_sortie)
+    finally:
+        conn.close()
+    if code == "annulee":
+        journal.journaliser(request, MODULE, "valise_sortie_annulee", ref=str(id_sortie))
+        return RedirectResponse(f"{VALISES}?ok=annulee", status_code=303)
+    if code == "disparue":
+        return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+    return _vers_sortie(id_sortie, code)   # « controle » : la section Annuler n'est plus là
+
+
+# --- Le contrôle du retour ---------------------------------------------------
+PHRASES_SCAN = {
+    "revenu": "{nom} : revenu.",
+    "deja": "{nom} était déjà noté revenu : rien n'a changé.",
+    "retrouve": "{nom} était noté manquant : il est maintenant noté retrouvé.",
+    "en_trop": ("{nom} n'était pas dans la valise au départ : rien n'a été noté. "
+                "S'il doit y rester, rangez-le dans la valise."),
+    "inconnu": "Aucune boîte ne porte le code « {code} » : rien n'a été noté.",
+    "termine": "Le retour est terminé : {nom} n'est pas noté manquant, rien n'a changé.",
+    "range": "{nom} est rangé dans la valise.",
+    "retiree": "{nom} est une boîte retirée du parc : elle n'a pas été rangée.",
+}
+REFUS_SCAN = {"en_trop", "inconnu", "termine", "retiree"}
+
+
+def _page_retour(request: Request, id_sortie: int, *, resultat: dict | None = None,
+                 erreur_saisie: str | None = None, code_saisi: str = "",
+                 status_code: int = 200):
+    """L'écran de contrôle : avancée, dernier scan, caméra, ce qui reste, cases."""
+    conn = get_connection()
+    try:
+        sortie = valises.lire(conn, id_sortie)
+        if sortie is None:
+            return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+        liste = valises.contenu(conn, id_sortie)
+    finally:
+        conn.close()
+    if not sortie["en_cours"] and resultat is None:
+        return _vers_sortie(id_sortie, "deja_termine")
+    phrase_scan = None
+    if resultat is not None:
+        # Le code de la boîte suit le nom : deux boîtes du même jeu partent
+        # souvent dans la même valise.
+        phrase_scan = PHRASES_SCAN[resultat["code"]].format(
+            nom=(f"« {resultat['nom']} » ({resultat['id_exemplaire']})" if resultat.get("nom")
+                 else "Cette boîte"),
+            code=resultat.get("id_exemplaire", ""))
+    try:
+        cases_revenus = int(request.query_params.get("revenus", "-1"))
+        cases_retires = int(request.query_params.get("retires", "0"))
+    except ValueError:
+        cases_revenus, cases_retires = -1, 0
+    return templates.TemplateResponse(
+        request, "admin_valise_retour.html",
+        {"v": valises, "s": sortie, "contenu": liste,
+         "restants": [j for j in liste if j["etat"] is None],
+         "resultat": resultat, "phrase_scan": phrase_scan,
+         "refus_scan": resultat is not None and resultat["code"] in REFUS_SCAN,
+         "phrase_cases": (None if cases_revenus < 0 else
+                          "Rien n'a changé." if not cases_revenus and not cases_retires else
+                          f"Enregistré : {cases_revenus} "
+                          f"{services.pluriel(cases_revenus, 'revenu', 'revenus')} de plus"
+                          + (f", {cases_retires} remis « pas encore revenu »"
+                             if cases_retires else "") + "."),
+         "erreur_saisie": erreur_saisie, "code_saisi": code_saisi,
+         "lettres": request.query_params.get("lettres") == "1",
+         "lien_bascule": services.lien_bascule_clavier(request)},
+        status_code=status_code)
+
+
+@router_admin.get("/valises/{id_sortie:int}/retour")
+def admin_valise_retour(request: Request, id_sortie: int):
+    """« Contrôler le retour » : l'écran pose sa propre cible de scan."""
+    if (garde := _garde(request)):
+        return garde
+    return _page_retour(request, id_sortie)
+
+
+@router_admin.get("/valises/{id_sortie:int}/retour/saisie")
+def admin_valise_retour_saisie(request: Request, id_sortie: int, code: str = "",
+                               lettres: str = ""):
+    """
+    La saisie du code, sans caméra : le code tapé est résolu comme au scanner
+    (`resoudre_code_saisi`, tolérant), puis la boîte passe par la MÊME adresse
+    que le scan. Déclarée AVANT `/retour/{id_exemplaire}`, qu'elle masquerait
+    sinon.
+    """
+    if (garde := _garde(request)):
+        return garde
+    saisi = (code or "").strip()
+    conn = get_connection()
+    try:
+        ident, proches = services.resoudre_code_saisi(conn, saisi) if saisi else (None, [])
+    finally:
+        conn.close()
+    if ident is None:
+        return _page_retour(request, id_sortie, code_saisi=saisi,
+                            erreur_saisie=(services.message_code_introuvable(saisi, proches)
+                                           if saisi else "Tapez le code de la boîte."))
+    suite = f"?{urlencode({'lettres': '1'})}" if lettres == "1" else ""
+    return RedirectResponse(f"{VALISES}/{id_sortie}/retour/{quote(ident, safe='')}{suite}",
+                            status_code=303)
+
+
+@router_admin.get("/valises/{id_sortie:int}/retour/{id_exemplaire}")
+def admin_valise_retour_scan(request: Request, id_sortie: int, id_exemplaire: str):
+    """
+    Cible du scan à l'écran de contrôle (`data-scan-cible`, voir
+    `scanner.js::ouvrir`) : marque la boîte REVENUE, puis réaffiche l'écran,
+    caméra prête, avec l'avancée.
+
+    ÉCRITURE PAR GET, comme `/scanner/ranger` : `scanner.js` navigue en GET,
+    et l'écriture est IDEMPOTENTE (`valises.scanner_retour`) — rejouer
+    l'adresse ne change rien de plus. Pas de `resoudre_code_saisi` ici : le
+    code vient d'un QR décodé, donc exact (même motif que `/scanner/ranger`).
+    Sous la seule garde admin. Non journalisé (geste répété boîte après boîte).
+    """
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        resultat = valises.scanner_retour(conn, id_sortie, id_exemplaire)
+    finally:
+        conn.close()
+    if resultat["code"] == "disparue":
+        return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+    return _page_retour(request, id_sortie, resultat=resultat)
+
+
+@router_admin.post("/valises/{id_sortie:int}/retour/cases")
+async def admin_valise_retour_cases(request: Request, id_sortie: int):
+    """Le contrôle sans caméra : une case par jeu, seule la différence s'écrit. Non journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    formulaire = await request.form()
+    coches = [str(v) for v in formulaire.getlist("revenu")][:2000]
+    avant = [str(v) for v in formulaire.getlist("avant")][:2000]
+    conn = get_connection()
+    try:
+        r = valises.enregistrer_cases(conn, id_sortie, coches, avant)
+    finally:
+        conn.close()
+    if r["code"] == "disparue":
+        return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+    if r["code"] == "termine":
+        return _vers_sortie(id_sortie, "deja_termine")
+    requete = urlencode({"revenus": r["revenus"], "retires": r["retires"]})
+    return RedirectResponse(f"{VALISES}/{id_sortie}/retour?{requete}#cases", status_code=303)
+
+
+@router_admin.post("/valises/{id_sortie:int}/retour/ranger")
+def admin_valise_retour_ranger(request: Request, id_sortie: int,
+                               id_exemplaire: str = Form("")):
+    """« La ranger dans la valise » : une boîte en trop, rangée en un geste. Non journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    ident = id_exemplaire.strip()
+    conn = get_connection()
+    try:
+        code = valises.ranger_dans_la_valise(conn, id_sortie, ident)
+        info = services.info_exemplaire(conn, ident)
+    finally:
+        conn.close()
+    if code == "disparue":
+        return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+    return _page_retour(request, id_sortie, resultat={
+        "code": code, "nom": info["nom"] if info else None, "id_exemplaire": ident})
+
+
+@router_admin.post("/valises/{id_sortie:int}/terminer")
+def admin_valise_terminer(request: Request, id_sortie: int):
+    """« Terminer le retour » : ce qui n'est pas revenu passe en manquant. Journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        r = valises.terminer(conn, id_sortie, _jour())
+    finally:
+        conn.close()
+    if r["code"] == "disparue":
+        return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+    if r["code"] == "deja":
+        return _vers_sortie(id_sortie, "deja_termine")
+    journal.journaliser(request, MODULE, "valise_retour_termine", ref=str(id_sortie),
+                        objet=f"{r['manquants']} {services.pluriel(r['manquants'], 'manquant', 'manquants')}")
+    return _vers_sortie(id_sortie, "termine")
+
+
+@router_admin.post("/valises/{id_sortie:int}/rouvrir")
+def admin_valise_rouvrir(request: Request, id_sortie: int):
+    """Rouvre un contrôle terminé par erreur, tant que rien n'est signalé. Journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        code = valises.rouvrir(conn, id_sortie)
+    finally:
+        conn.close()
+    if code == "disparue":
+        return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+    if code == "rouverte":
+        journal.journaliser(request, MODULE, "valise_retour_rouvert", ref=str(id_sortie))
+    return _vers_sortie(id_sortie, "rien" if code == "en_cours" else code,
+                        "rouvrir" if code in ("signale", "repartie") else "")
+
+
+@router_admin.post("/valises/{id_sortie:int}/retrouve")
+def admin_valise_retrouve(request: Request, id_sortie: int, id_exemplaire: str = Form("")):
+    """« Retrouvé » : un manquant revenu après coup. Journalisé (la boîte en `objet`)."""
+    if (garde := _garde(request)):
+        return garde
+    ident = id_exemplaire.strip()
+    conn = get_connection()
+    try:
+        code = valises.retrouver(conn, id_sortie, ident)
+    finally:
+        conn.close()
+    if code == "disparue":
+        return _vers_sortie(id_sortie, "rien", "manquants")
+    if code == "retrouve":
+        journal.journaliser(request, MODULE, "valise_manquant_retrouve", ref=str(id_sortie),
+                            objet=ident)
+    return _vers_sortie(id_sortie, {"deja": "deja_retrouve"}.get(code, code), "manquants",
+                        ex=ident)
+
+
+@router_admin.post("/valises/{id_sortie:int}/signaler")
+def admin_valise_signaler(request: Request, id_sortie: int, id_exemplaire: str = Form(""),
+                          id_categorie: str = Form("")):
+    """
+    « Signaler » : une entrée au carnet de maintenance, au texte GÉNÉRÉ. La
+    catégorie est validée ICI, parmi les catégories actives (`creer_signalement`
+    ne le fait pas) ; sans aucune catégorie active, le signalement part sans
+    catégorie (patron du signalement « pochette pas vide »), jamais refusé.
+    Journalisé : la boîte en `objet`, jamais le texte.
+    """
+    if (garde := _garde(request)):
+        return garde
+    ident = id_exemplaire.strip()
+    conn = get_connection()
+    try:
+        actives = {c["id_categorie"] for c in services.categories_signalement_actives(conn)}
+        v = id_categorie.strip()
+        if actives:
+            if not v.isdigit() or int(v) not in actives:
+                return _vers_sortie(id_sortie, "categorie", "manquants", ex=ident)
+            categorie = int(v)
+        else:
+            categorie = None
+        r = valises.signaler(conn, id_sortie, ident, categorie)
+    finally:
+        conn.close()
+    if r["code"] == "disparue":
+        return _vers_sortie(id_sortie, "rien", "manquants")
+    if r["code"] == "signale":
+        journal.journaliser(request, MODULE, "valise_manquant_signale", ref=str(id_sortie),
+                            objet=ident)
+    return _vers_sortie(id_sortie, {"signale": "signalement", "deja": "deja_signale"}.get(
+        r["code"], r["code"]), "manquants", ex=ident)

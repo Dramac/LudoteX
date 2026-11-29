@@ -4446,7 +4446,8 @@ def rangement_emplacement_supprimer(request: Request, id_emplacement: int):
         conn.close()
     msg = (
         "Emplacement supprimé définitivement." if ok else
-        "Suppression refusée : des boîtes pointent encore vers cet emplacement."
+        "Suppression refusée : des boîtes y sont rangées, ou un lieu, un rendez-vous "
+        "ou une sortie de valise le porte encore. Archivez-le plutôt."
     )
     return RedirectResponse("/admin/rangement?msg=" + quote(msg), status_code=303)
 

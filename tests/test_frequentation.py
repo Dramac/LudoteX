@@ -566,7 +566,8 @@ def test_bilan_page_et_exports(admin, conn, maintenant_fixe):
     from openpyxl import load_workbook
     wb = load_workbook(io.BytesIO(r.content))
     from app import exports
-    assert tuple(wb.sheetnames) == exports.FEUILLES_FREQUENTATION + exports.FEUILLES_JEUX
+    assert tuple(wb.sheetnames) == (exports.FEUILLES_FREQUENTATION + exports.FEUILLES_JEUX
+                                    + (exports.FEUILLE_VALISES,))
     assert wb["Synthèse"]["B8"].value == 60
     assert wb["Par mois"]["D5"].value == 30
     r = admin.get("/admin/rendez-vous/bilan/export.pdf?raccourci=12-mois")
