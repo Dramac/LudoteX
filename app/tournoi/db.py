@@ -45,12 +45,13 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import sys
 from pathlib import Path
 
 from app.db import TIMEOUT_ECRITURE_S
 from app.services import transaction
 from app.environnement import charger_env
-from app.tournoi import models
+from app.tournoi import migration_creneaux, models
 
 # Fichier d'environnement de l'instance (voir app/environnement.py).
 charger_env()
@@ -89,17 +90,6 @@ def get_connection() -> sqlite3.Connection:
     return conn
 
 
-# Colonnes ajoutées APRÈS la première mise en service (ALTER TABLE des bases déjà
-# créées ; les CREATE TABLE IF NOT EXISTS ne le font pas). Format : (table,
-# colonne, type_sql). Vide pour l'instant — à étendre à chaque évolution.
-_MIGRATIONS_COLONNES: list[tuple[str, str, str]] = [
-    ("tournois", "nb_rondes", "INTEGER"),
-    ("tournois", "age", "TEXT"),
-    ("tournois", "par_equipes", "INTEGER NOT NULL DEFAULT 0"),
-    ("tournois", "taille_equipe", "INTEGER"),
-    ("inscriptions", "membres", "TEXT"),
-]
-
 # Premier remplissage de la liste des types de programme (docs/conception-
 # programme.md §4.1) : les 5 types de la note d'intention, pour que le module
 # soit utilisable sans configuration préalable. Le bureau renomme/archive
@@ -125,20 +115,6 @@ _PUBLICS_PROGRAMME_SEED = [
     "Joueurs confirmés",
 ]
 
-# Anciennes saisies libres qui voulaient dire « tous les publics » : reprises
-# en cochant TOUS les publics par défaut, ce que le filtre comprend (un élément
-# tout public doit sortir sous « Familles » comme sous « Ados »).
-_TOUT_PUBLIC = {"tout public", "tous publics", "tout-public", "tous public", "tout publics"}
-
-
-def _appliquer_migrations(conn: sqlite3.Connection) -> None:
-    """Ajoute les colonnes manquantes des bases déjà créées (idempotent)."""
-    for table, colonne, type_sql in _MIGRATIONS_COLONNES:
-        existantes = [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
-        if colonne not in existantes:
-            conn.execute(f"ALTER TABLE {table} ADD COLUMN {colonne} {type_sql}")
-    conn.commit()
-
 
 def _seed_types_programme(conn: sqlite3.Connection) -> None:
     """
@@ -157,21 +133,18 @@ def _seed_types_programme(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def _seed_publics_programme(conn: sqlite3.Connection) -> None:
+def _seed_publics_programme(conn: sqlite3.Connection, *, base_d_avant: bool) -> None:
     """
-    Premier remplissage de `publics_programme` ET reprise de l'ancien texte
-    libre `programme.public_vise` (idempotent).
+    Premier remplissage de `publics_programme` (idempotent) et, sur une base
+    d'avant les créneaux, reprise de l'ancien texte libre
+    `programme.public_vise` (`migration_creneaux.reprendre_publics_saisis`).
 
     Ne fait rien dès que la liste compte un public : la reprise ne se joue
     donc qu'une fois, au premier démarrage de la version qui introduit la
     liste, et ne recrée jamais un public que le bureau aurait supprimé depuis
-    (même règle que `_seed_types_programme`).
-
-    Reprise : chaque valeur distincte (casse et espaces ignorés) est rattachée
-    au public par défaut de même nom, ou à TOUS les publics par défaut si elle
-    voulait dire « tout public », ou sinon devient un public de plus, en fin de
-    liste. La colonne `public_vise` n'est pas vidée : un retour à la version
-    précédente retrouve ses données intactes.
+    (même règle que `_seed_types_programme`). Sur une base neuve ou migrée,
+    seuls les publics par défaut sont posés : `programme` n'est plus le
+    domicile des éléments.
     """
     with transaction(conn):
         # Compté SOUS le verrou d'écriture : deux démarrages simultanés (le
@@ -186,58 +159,140 @@ def _seed_publics_programme(conn: sqlite3.Connection) -> None:
                 "INSERT INTO publics_programme (nom, actif, ordre) VALUES (?, 1, ?)", (nom, ordre)
             )
             ids[nom.casefold()] = cur.lastrowid
-        defaut = list(ids.values())
-        ordre = len(_PUBLICS_PROGRAMME_SEED)
-        saisies = conn.execute(
-            "SELECT id_element, public_vise FROM programme WHERE public_vise IS NOT NULL"
-        ).fetchall()
-        for id_element, valeur in saisies:
-            texte = " ".join(valeur.split())
-            cle = texte.casefold()
-            if not cle:
-                continue
-            if cle in _TOUT_PUBLIC:
-                cibles = defaut
-            else:
-                if cle not in ids:
-                    cur = conn.execute(
-                        "INSERT INTO publics_programme (nom, actif, ordre) VALUES (?, 1, ?)",
-                        (texte, ordre),
-                    )
-                    ids[cle] = cur.lastrowid
-                    ordre += 1
-                cibles = [ids[cle]]
-            conn.executemany(
-                "INSERT OR IGNORE INTO programme_publics (id_element, id_public) VALUES (?, ?)",
-                [(id_element, i) for i in cibles],
-            )
+        if base_d_avant:
+            migration_creneaux.reprendre_publics_saisis(conn, ids, len(_PUBLICS_PROGRAMME_SEED))
 
 
-def init_db(conn: sqlite3.Connection | None = None) -> None:
+# Message affiché si la migration vers les créneaux refuse (POINT 3 du lot
+# creneaux-2) : sur la sortie d'erreur, donc dans le journal du service
+# (`journalctl -u ludotex`) et dans la sortie d'`update.sh` (étape 4).
+# Pourquoi refuser de démarrer plutôt que « ne jamais bloquer » : lire des
+# créneaux sur une base non migrée afficherait un programme VIDE et des
+# tournois disparus, sans un mot, à des bénévoles qui ne peuvent rien y faire.
+# Un service arrêté se voit tout de suite, et la base, elle, est intacte.
+MESSAGE_REFUS_MIGRATION = """\
+LudoteX ne démarre pas : la base des tournois n'a pas pu passer aux créneaux.
+Cause : {cause}
+Rien n'a été modifié dans la base ({base}).
+Démarrer sans cette étape afficherait un programme vide et des tournois
+disparus : LudoteX préfère s'arrêter.
+Que faire :
+  - revenir au code de la version précédente et redémarrer le service : la
+    base, intacte, est relue telle qu'avant ;
+  - la sauvegarde prise juste avant la mise à jour est dans {sauvegardes}
+    (fichier avant-mise-a-jour-….zip le plus récent), en cas de besoin ;
+  - transmettre ce message à la personne qui maintient LudoteX.
+Conduite détaillée : docs/deploiement.md, § 9 « En cas de problème ».\
+"""
+
+
+def message_refus_migration(exc: Exception) -> str:
+    """Le message de `MESSAGE_REFUS_MIGRATION`, rempli pour la base en cours."""
+    # Import ici : `app.sauvegarde` importe ce module (cycle à l'import).
+    try:
+        from app.sauvegarde import dossier_sauvegardes
+        sauvegardes = dossier_sauvegardes()
+    except Exception:  # le message doit sortir quoi qu'il arrive
+        sauvegardes = "le dossier « sauvegardes » à côté des bases"
+    return MESSAGE_REFUS_MIGRATION.format(
+        cause=exc, base=get_database_path(), sauvegardes=sauvegardes)
+
+
+def init_db(conn: sqlite3.Connection | None = None) -> dict:
     """
-    Crée les tables/index manquants de la base des tournois et applique les
-    migrations de colonnes. Idempotent : sans danger pour les données existantes.
+    Crée les tables manquantes de la base des tournois et, sur une base
+    d'avant les créneaux, la migre. Idempotent : sans danger pour les
+    données existantes.
+
+    ORDRE (lot creneaux-2), le même pour une base neuve, une base d'avant et
+    une sauvegarde d'avant restaurée :
+
+    1. les trois listes (`types_programme`, `publics_programme`,
+       `lieux_creneaux`), qu'aucune migration ne touche ;
+    2. base d'avant seulement (`inscriptions` sur `id_tournoi`) : les
+       anciennes tables qui lui manqueraient et les colonnes ajoutées au fil
+       des versions, que la migration lit
+       (`migration_creneaux.completer_base_d_avant`) ;
+    3. premiers remplissages des types et des publics (avec, sur une base
+       d'avant, la reprise de l'ancien texte libre `public_vise`, que la
+       migration recopie ensuite) ;
+    4. base d'avant seulement : `migrer_vers_creneaux`, tout ou rien ;
+    5. les tables et index des créneaux (`CREATE … IF NOT EXISTS` : sur une
+       base migrée, seules manquent les liaisons d'une base qui n'en avait
+       pas ; sur une base neuve, tout est créé ici).
+
+    Une base NEUVE ne crée plus les anciennes tables (`tournois`,
+    `programme`…) : elles ne servent qu'à la migration et au retour de
+    version d'une base d'avant.
 
     Args:
         conn: connexion existante (tests, base en mémoire). Si ``None``, une
             connexion est ouverte puis refermée ici.
+
+    Returns:
+        Le résumé de la migration (`faite = False` si rien n'était à migrer).
+
+    Raises:
+        migration_creneaux.MigrationCreneauxErreur: la migration a refusé ;
+            la base est restée exactement comme avant. L'appelant qui démarre
+            le service affiche `message_refus_migration` et s'arrête.
     """
     own_connection = conn is None
     if own_connection:
         conn = get_connection()
     try:
-        for statement in models.SCHEMA_STATEMENTS:
+        for statement in models.SCHEMA_LISTES:
             conn.executescript(statement)
         conn.commit()
-        _appliquer_migrations(conn)
+        base_d_avant = migration_creneaux.migration_a_faire(conn)
+        if base_d_avant:
+            migration_creneaux.completer_base_d_avant(conn)
         _seed_types_programme(conn)
-        _seed_publics_programme(conn)
+        _seed_publics_programme(conn, base_d_avant=base_d_avant)
+        resume = migration_creneaux.migrer_vers_creneaux(conn)
+        for statement in models.SCHEMA_CRENEAUX_TABLES:
+            conn.executescript(statement)
+        for index in models.INDEX_CRENEAUX:
+            conn.execute(index)
+        conn.commit()
+        return resume
     finally:
         if own_connection:
             conn.close()
 
 
-# Exécuté via « python -m app.tournoi.db ».
+def init_db_ou_arreter() -> dict:
+    """
+    `init_db()` pour qui DÉMARRE LudoteX (`app/main.py`, `python -m
+    app.tournoi.db`) : si la migration refuse, écrit le message en français
+    sur la sortie d'erreur et arrête le processus (code 1). Les autres
+    appelants (restauration, formation, tests) appellent `init_db` et
+    reçoivent l'exception.
+    """
+    try:
+        return init_db()
+    except migration_creneaux.MigrationCreneauxErreur as exc:
+        print(message_refus_migration(exc), file=sys.stderr, flush=True)
+        raise SystemExit(1) from exc
+
+
+def _resume_lisible(resume: dict) -> str:
+    """Le résumé chiffré de la migration, en français, sans aucun nom."""
+    return (
+        "Passage aux créneaux effectué : "
+        f"{resume['creneaux_tournois']} tournoi(s), "
+        f"{resume['creneaux_programme']} élément(s) de programme, "
+        f"{resume['inscriptions']} inscription(s), {resume['rencontres']} rencontre(s) "
+        f"recopiés ; {resume['inscriptions_ignorees']} inscription(s) et "
+        f"{resume['rencontres_ignorees']} rencontre(s) sans tournoi ignorées ; "
+        f"{resume['lieux_rattaches']} créneau(x) rattaché(s) à un lieu de la liste, "
+        f"{resume['textes_non_rattaches']} lieu(x) resté(s) en texte libre."
+    )
+
+
+# Exécuté via « python -m app.tournoi.db » (étape 4 de deploy/update.sh).
 if __name__ == "__main__":
-    init_db()
+    resume = init_db_ou_arreter()
+    if resume["faite"]:
+        print(_resume_lisible(resume))
     print(f"Base des tournois initialisée : {get_database_path()}")

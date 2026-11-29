@@ -345,8 +345,9 @@ def test_restaurer_migre_tournoi_ancien_sans_module_programme(bases, tmp_path):
     """
     Une sauvegarde de `tournoi.db` antérieure au module Programme doit être
     migrée à la restauration (mêmes raisons que pour la base de prêt, D5) :
-    les tables `types_programme`/`programme` doivent apparaître, avec le seed
-    des 5 types, sans perdre le tournoi déjà présent.
+    les tables `types_programme` et, depuis la série créneaux, `creneaux`
+    doivent apparaître, avec le seed des 5 types, sans perdre le tournoi déjà
+    présent.
     """
     from app import sauvegarde
 
@@ -366,10 +367,17 @@ def test_restaurer_migre_tournoi_ancien_sans_module_programme(bases, tmp_path):
         tables = {
             r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        assert {"types_programme", "programme"} <= tables
+        assert {"types_programme", "creneaux"} <= tables
         (nb_types,) = conn.execute("SELECT COUNT(*) FROM types_programme").fetchone()
         assert nb_types == 5
-        noms = [r[0] for r in conn.execute("SELECT nom FROM tournois")]
+    finally:
+        conn.close()
+    # Migrée vers les créneaux (série créneaux) : relue par les services.
+    from app.tournoi import db as tdb
+    from app.tournoi import services as tournoi_services
+    conn = tdb.get_connection()
+    try:
+        noms = [t["nom"] for t in tournoi_services.lister_tournois(conn, inclure_brouillons=True)]
         assert noms == ["Tournoi d'avant le module Programme"]
     finally:
         conn.close()

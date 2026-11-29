@@ -15,6 +15,14 @@ routeurs.
 
 RGPD : zéro donnée personnelle. `jauge` est un nombre indicatif (pas une liste
 d'inscrits), comme le veut la conception.
+
+CRÉNEAUX (lot creneaux-2) : un élément de programme est un créneau
+`est_tournoi = 0` de la table `creneaux` ; ses jeux et ses publics vivent dans
+`creneaux_jeux` et `creneaux_publics`. Les fonctions de ce module gardent
+leurs signatures et la forme de ce qu'elles renvoient (`id_element`, `lieu`,
+`jauge`…) : la traduction vit dans `app/tournoi/creneaux.py`
+(`ELEMENTS_SQL`, règle du lieu). L'identifiant d'un élément EST celui de son
+créneau ; une ancienne adresse est retrouvée par `creneaux.depuis_ancien_element`.
 """
 
 from __future__ import annotations
@@ -27,7 +35,7 @@ from datetime import date, datetime, time, timedelta
 # raison que dans `tournoi/services.py` : le réglage vit dans la base de PRÊT.
 from app.config import DOMAINE_UID_ICS, NOM_ASSOCIATION
 from app.services import FUSEAU_LOCAL, FUSEAU_UTC, maintenant, transaction
-from app.tournoi.creneau import (
+from app.tournoi.grille import (
     DUREE_DEFAUT_MIN,
     SLOT_MIN,
     _calculer_couloirs,
@@ -36,6 +44,7 @@ from app.tournoi.creneau import (
     bornes_bloc,
     label_jour,
 )
+from app.tournoi.creneaux import ELEMENTS_SQL, cle_nom_lieu, id_uid, lieu_saisi
 from app.tournoi.models import ETATS_PROGRAMME
 from app.tournoi.services import (_dans_periode, _ics_echappe, _ics_horodatage,
                                   tournois_imminents)
@@ -80,22 +89,18 @@ def _nettoyer_texte(texte: str | None) -> str | None:
 _LISTES = {
     "types": {
         "table": "types_programme", "cle": "id_type", "icone": True, "tables": False,
-        # Éléments qui pointent vers l'entrée `t` (sous-requête corrélée).
-        "usage": "SELECT COUNT(*) FROM programme p WHERE p.id_type = t.id_type",
+        # Créneaux qui pointent vers l'entrée `t` (sous-requête corrélée).
+        "usage": "SELECT COUNT(*) FROM creneaux c WHERE c.id_type = t.id_type",
     },
     "publics": {
         "table": "publics_programme", "cle": "id_public", "icone": False, "tables": False,
-        "usage": "SELECT COUNT(*) FROM programme_publics l WHERE l.id_public = t.id_public",
+        "usage": "SELECT COUNT(*) FROM creneaux_publics l WHERE l.id_public = t.id_public",
     },
     "lieux": {
         "table": "lieux_creneaux", "cle": "id_lieu", "icone": False, "tables": True,
-        # Aucun créneau n'existe encore : rien ne peut pointer vers un lieu, la
-        # suppression reste donc toujours permise. Le lot creneaux-2 remplace
-        # ce zéro par le compte des créneaux rattachés
-        # (`SELECT COUNT(*) FROM creneaux c WHERE c.id_lieu = t.id_lieu`).
-        # Les textes libres `tournois.emplacement` et `programme.lieu` ne sont
-        # PAS comptés : ils ne sont rattachés à aucun lieu.
-        "usage": "SELECT 0",
+        # Créneaux (tournois compris) rattachés au lieu. Un texte resté dans
+        # `lieu_libre` n'est rattaché à aucun lieu : il ne compte pas.
+        "usage": "SELECT COUNT(*) FROM creneaux c WHERE c.id_lieu = t.id_lieu",
     },
 }
 
@@ -133,24 +138,13 @@ def lire_nombre_tables(saisie: str | None) -> int | None:
     return nombre
 
 
-def cle_nom_lieu(texte: str | None) -> str:
-    """
-    Clé de comparaison d'un nom de lieu : espaces réduits, casse ignorée
-    (« Scène » et « scène  » donnent la même clé). Chaîne vide si rien.
-    Un seul domicile pour la règle : les suggestions de la page des lieux et
-    la migration vers les créneaux (`migration_creneaux.py`) rapprochent un
-    ancien texte d'un lieu avec elle.
-    """
-    return " ".join((texte or "").split()).casefold()
-
-
 def suggestions_lieux(conn: sqlite3.Connection) -> list[str]:
     """
-    Textes de lieu déjà saisis à la main (`tournois.emplacement`,
-    `programme.lieu`) qui ne correspondent encore à AUCUN lieu de la liste,
-    actif ou archivé : de quoi créer les lieux en un tap avant que la
-    migration vers les créneaux ne rattache chaque ancien texte au lieu de
-    même nom (sinon il finit dans `lieu_libre`).
+    Textes de lieu restés libres (`creneaux.lieu_libre` : saisis à la main,
+    ou repris d'avant les créneaux sans lieu de même nom) qui ne
+    correspondent encore à AUCUN lieu de la liste, actif ou archivé : de quoi
+    créer les lieux en un tap. Créer le lieu (ou renommer un lieu actif)
+    rattache les créneaux qui portaient ce texte (`_rattacher_textes_libres`).
 
     Dédoublonnés par `cle_nom_lieu` ; chaque suggestion est rendue avec ses
     espaces réduits, sous la première graphie rencontrée (ordre alphabétique
@@ -159,8 +153,8 @@ def suggestions_lieux(conn: sqlite3.Connection) -> list[str]:
     """
     connus = {cle_nom_lieu(r["nom"]) for r in conn.execute("SELECT nom FROM lieux_creneaux")}
     textes = conn.execute(
-        "SELECT emplacement AS texte FROM tournois WHERE emplacement IS NOT NULL "
-        "UNION SELECT lieu FROM programme WHERE lieu IS NOT NULL ORDER BY 1"
+        "SELECT DISTINCT lieu_libre AS texte FROM creneaux "
+        "WHERE lieu_libre IS NOT NULL ORDER BY 1"
     ).fetchall()
     retenus: dict[str, str] = {}
     for r in textes:
@@ -218,6 +212,7 @@ def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | No
             f"INSERT INTO {cfg['table']} (nom, tables, actif, ordre) VALUES (?, ?, 1, ?)",
             (nom_normalise, _verifier_tables(tables), max_ordre + 1),
         )
+        _rattacher_textes_libres(conn, int(cur.lastrowid), nom_normalise)
     else:
         cur = conn.execute(
             f"INSERT INTO {cfg['table']} (nom, actif, ordre) VALUES (?, 1, ?)",
@@ -225,6 +220,25 @@ def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | No
         )
     conn.commit()
     return int(cur.lastrowid)
+
+
+def _rattacher_textes_libres(conn: sqlite3.Connection, id_lieu: int, nom: str) -> None:
+    """
+    Rattache au lieu `id_lieu` les créneaux dont le texte libre porte le même
+    nom (`cle_nom_lieu`). C'est la règle de l'écriture d'un créneau (un texte
+    égal à un lieu actif est rattaché), appliquée quand le lieu arrive APRÈS
+    le texte : « Ajouter comme lieu » sur une suggestion rattache les créneaux
+    qui l'ont fait naître, au lieu de laisser la suggestion disparaître sur
+    des créneaux toujours détachés. Ne committe pas (l'appelant le fait).
+    """
+    cle = cle_nom_lieu(nom)
+    ids = [r[0] for r in conn.execute(
+        "SELECT id_creneau, lieu_libre FROM creneaux WHERE lieu_libre IS NOT NULL"
+    ) if cle_nom_lieu(r[1]) == cle]
+    conn.executemany(
+        "UPDATE creneaux SET id_lieu = ?, lieu_libre = NULL WHERE id_creneau = ?",
+        [(id_lieu, i) for i in ids],
+    )
 
 
 def _verifier_tables(tables: int | None) -> int | None:
@@ -255,6 +269,8 @@ def renommer_entree(conn: sqlite3.Connection, liste: str, id_entree: int,
             f"UPDATE {cfg['table']} SET nom = ?, tables = ? WHERE {cfg['cle']} = ?",
             (nom_normalise, _verifier_tables(tables), id_entree),
         )
+        if (get_entree(conn, liste, id_entree) or {}).get("actif"):
+            _rattacher_textes_libres(conn, id_entree, nom_normalise)
     else:
         conn.execute(
             f"UPDATE {cfg['table']} SET nom = ? WHERE {cfg['cle']} = ?", (nom_normalise, id_entree)
@@ -378,8 +394,8 @@ def publics_par_element(conn: sqlite3.Connection) -> dict[int, list[dict]]:
     resultat: dict[int, list[dict]] = {}
     for r in conn.execute(
         """
-        SELECT l.id_element, pu.id_public, pu.nom, pu.actif
-        FROM programme_publics l
+        SELECT l.id_creneau AS id_element, pu.id_public, pu.nom, pu.actif
+        FROM creneaux_publics l
         JOIN publics_programme pu ON pu.id_public = l.id_public
         ORDER BY pu.ordre, pu.nom COLLATE NOCASE
         """
@@ -410,9 +426,9 @@ def definir_publics(conn: sqlite3.Connection, id_element: int, ids_publics) -> N
         r[0] for r in conn.execute("SELECT id_public FROM publics_programme")
     }
     with transaction(conn):
-        conn.execute("DELETE FROM programme_publics WHERE id_element = ?", (id_element,))
+        conn.execute("DELETE FROM creneaux_publics WHERE id_creneau = ?", (id_element,))
         conn.executemany(
-            "INSERT OR IGNORE INTO programme_publics (id_element, id_public) VALUES (?, ?)",
+            "INSERT OR IGNORE INTO creneaux_publics (id_creneau, id_public) VALUES (?, ?)",
             [(id_element, i) for i in dict.fromkeys(ids_publics or []) if i in valides],
         )
 
@@ -425,7 +441,7 @@ def definir_publics(conn: sqlite3.Connection, id_element: int, ids_publics) -> N
 def jeux_element(conn: sqlite3.Connection, id_element: int) -> list[str]:
     """Références des jeux liés à un élément, dans l'ordre où ils ont été liés."""
     return [r[0] for r in conn.execute(
-        "SELECT reference_titre FROM programme_jeux WHERE id_element = ? ORDER BY rowid",
+        "SELECT reference_titre FROM creneaux_jeux WHERE id_creneau = ? ORDER BY rowid",
         (id_element,),
     )]
 
@@ -434,7 +450,7 @@ def jeux_par_element(conn: sqlite3.Connection) -> dict[int, list[str]]:
     """{id_element: [reference_titre, …]} pour toute la liste de gestion, en une requête."""
     resultat: dict[int, list[str]] = {}
     for id_element, ref in conn.execute(
-        "SELECT id_element, reference_titre FROM programme_jeux ORDER BY rowid"
+        "SELECT id_creneau, reference_titre FROM creneaux_jeux ORDER BY rowid"
     ):
         resultat.setdefault(id_element, []).append(ref)
     return resultat
@@ -450,7 +466,7 @@ def lier_jeu(conn: sqlite3.Connection, id_element: int, reference_titre: str) ->
     if not ref or get_element(conn, id_element) is None:
         return False
     cur = conn.execute(
-        "INSERT OR IGNORE INTO programme_jeux (id_element, reference_titre) VALUES (?, ?)",
+        "INSERT OR IGNORE INTO creneaux_jeux (id_creneau, reference_titre) VALUES (?, ?)",
         (id_element, ref),
     )
     conn.commit()
@@ -460,7 +476,7 @@ def lier_jeu(conn: sqlite3.Connection, id_element: int, reference_titre: str) ->
 def delier_jeu(conn: sqlite3.Connection, id_element: int, reference_titre: str) -> bool:
     """Retire un jeu d'un élément. False si ce lien n'existait pas."""
     cur = conn.execute(
-        "DELETE FROM programme_jeux WHERE id_element = ? AND reference_titre = ?",
+        "DELETE FROM creneaux_jeux WHERE id_creneau = ? AND reference_titre = ?",
         (id_element, reference_titre),
     )
     conn.commit()
@@ -489,28 +505,44 @@ def creer_element(
     jalon 2). `id_type` est nullable (aucun type choisi). `publics` : les
     identifiants des publics cochés (voir `definir_publics`).
     """
-    cur = conn.execute(
-        """
-        INSERT INTO programme
-            (intitule, description, id_type, date_heure, duree_min, lieu,
-             jauge, etat, date_creation)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'brouillon', ?)
-        """,
-        (intitule.strip(), _nettoyer_texte(description), id_type, date_heure,
-         duree_min, _nettoyer_texte(lieu), jauge, maintenant()),
+    id_element = _inserer_element(
+        conn, intitule.strip(), description=_nettoyer_texte(description),
+        id_type=id_type, date_heure=date_heure, duree_min=duree_min,
+        lieu=lieu_saisi(conn, lieu), jauge=jauge,
     )
-    conn.commit()
-    id_element = int(cur.lastrowid)
     if publics:
         definir_publics(conn, id_element, publics)
     return id_element
+
+
+def _inserer_element(conn: sqlite3.Connection, intitule: str, *, description, id_type,
+                     date_heure, duree_min, lieu: tuple[int | None, str | None],
+                     jauge) -> int:
+    """
+    Écrit un créneau hors tournoi en brouillon. `lieu` est le couple
+    `(id_lieu, lieu_libre)` déjà résolu (`creneaux.lieu_saisi`, ou recopié
+    tel quel par la duplication). Les colonnes PORTES (`responsables`,
+    `consigne_interne`, `gagnant`) ne sont jamais écrites ici.
+    """
+    cur = conn.execute(
+        """
+        INSERT INTO creneaux
+            (intitule, description, id_type, date_heure, duree_min, id_lieu,
+             lieu_libre, joueurs_max, etat, est_tournoi, date_creation)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'brouillon', 0, ?)
+        """,
+        (intitule, description, id_type, date_heure, duree_min, lieu[0], lieu[1],
+         jauge, maintenant()),
+    )
+    conn.commit()
+    return int(cur.lastrowid)
 
 
 def get_element(conn: sqlite3.Connection, id_element: int) -> dict | None:
     """Retourne l'élément de programme (dict) ou None s'il n'existe pas."""
     return _row(
         conn.execute(
-            "SELECT * FROM programme WHERE id_element = ?", (id_element,)
+            f"SELECT * FROM {ELEMENTS_SQL} e WHERE e.id_element = ?", (id_element,)
         ).fetchone()
     )
 
@@ -520,24 +552,37 @@ def modifier_element(conn: sqlite3.Connection, id_element: int, **champs) -> Non
     Met à jour les champs fournis d'un élément de programme (édition bénévole).
     Seules les colonnes connues sont prises en compte ; les autres sont ignorées.
     """
+    # Nom d'avant -> colonne du créneau. `lieu` est traité à part : le texte
+    # saisi devient un lieu rattaché ou un texte libre.
     colonnes = {
-        "intitule", "description", "id_type", "date_heure", "duree_min",
-        "lieu", "jauge",
+        "intitule": "intitule", "description": "description", "id_type": "id_type",
+        "date_heure": "date_heure", "duree_min": "duree_min", "jauge": "joueurs_max",
     }
-    maj = {c: v for c, v in champs.items() if c in colonnes}
+    maj = {colonnes[c]: v for c, v in champs.items() if c in colonnes}
+    if "lieu" in champs:
+        maj["id_lieu"], maj["lieu_libre"] = lieu_saisi(conn, champs["lieu"])
     if not maj:
         return
+    maj["date_modification"] = maintenant()
     assignations = ", ".join(f"{c} = ?" for c in maj)
     conn.execute(
-        f"UPDATE programme SET {assignations} WHERE id_element = ?",
+        f"UPDATE creneaux SET {assignations} WHERE id_creneau = ? AND est_tournoi = 0",
         (*maj.values(), id_element),
     )
     conn.commit()
 
 
 def supprimer_element(conn: sqlite3.Connection, id_element: int) -> None:
-    """Supprime un élément de programme. Action irréversible (double confirmation côté route)."""
-    conn.execute("DELETE FROM programme WHERE id_element = ?", (id_element,))
+    """
+    Supprime un élément de programme. Action irréversible (double confirmation
+    côté route). Sous `secure_delete`, comme la suppression d'un tournoi : un
+    créneau hors tournoi ne porte pas d'inscription aujourd'hui, mais la
+    cascade en emporterait, et rien ne doit en survivre dans le fichier.
+    """
+    conn.execute("PRAGMA secure_delete = ON")
+    conn.execute(
+        "DELETE FROM creneaux WHERE id_creneau = ? AND est_tournoi = 0", (id_element,)
+    )
     conn.commit()
 
 
@@ -558,7 +603,8 @@ def changer_etat(conn: sqlite3.Connection, id_element: int, nouvel_etat: str) ->
     if nouvel_etat not in TRANSITIONS_PROGRAMME.get(e["etat"], set()):
         return False
     conn.execute(
-        "UPDATE programme SET etat = ? WHERE id_element = ?", (nouvel_etat, id_element)
+        "UPDATE creneaux SET etat = ? WHERE id_creneau = ? AND est_tournoi = 0",
+        (nouvel_etat, id_element),
     )
     conn.commit()
     return True
@@ -587,7 +633,8 @@ def lister_elements(
     défaut.
     """
     lignes = conn.execute(
-        "SELECT * FROM programme ORDER BY (date_heure IS NULL), date_heure, intitule COLLATE NOCASE"
+        f"SELECT * FROM {ELEMENTS_SQL} e "
+        "ORDER BY (e.date_heure IS NULL), e.date_heure, e.intitule COLLATE NOCASE"
     ).fetchall()
     publics = publics_par_element(conn)
     resultat = []
@@ -630,7 +677,7 @@ def lieux_distincts(conn: sqlite3.Connection) -> list[str]:
     """
     vus: dict[str, str] = {}
     for (valeur,) in conn.execute(
-        "SELECT lieu FROM programme WHERE lieu IS NOT NULL ORDER BY id_element"
+        f"SELECT e.lieu FROM {ELEMENTS_SQL} e WHERE e.lieu IS NOT NULL ORDER BY e.id_element"
     ):
         cle = _cle_lieu(valeur)
         if cle and cle not in vus:
@@ -670,13 +717,13 @@ def changer_etat_en_lot(
     with transaction(conn):
         for id_element in dict.fromkeys(ids):
             r = conn.execute(
-                "SELECT * FROM programme WHERE id_element = ? AND etat = ?",
+                f"SELECT * FROM {ELEMENTS_SQL} e WHERE e.id_element = ? AND e.etat = ?",
                 (id_element, source),
             ).fetchone()
             if r is None:
                 continue
             conn.execute(
-                "UPDATE programme SET etat = ? WHERE id_element = ?",
+                "UPDATE creneaux SET etat = ? WHERE id_creneau = ? AND est_tournoi = 0",
                 (nouvel_etat, id_element),
             )
             changes.append(dict(r))
@@ -695,13 +742,17 @@ def dupliquer_element(
     e = get_element(conn, id_element)
     if e is None:
         return None
-    nouveau = creer_element(
+    # Le lieu est recopié tel quel (lieu rattaché, ou texte libre) : un lieu
+    # archivé depuis reste celui de la copie, comme le texte d'avant suivait.
+    lieu = conn.execute(
+        "SELECT id_lieu, lieu_libre FROM creneaux WHERE id_creneau = ?", (id_element,)
+    ).fetchone()
+    nouveau = _inserer_element(
         conn, e["intitule"],
         description=e["description"], id_type=e["id_type"], date_heure=date_heure,
-        duree_min=e["duree_min"], lieu=e["lieu"],
-        publics=[p["id_public"] for p in publics_element(conn, id_element)],
-        jauge=e["jauge"],
+        duree_min=e["duree_min"], lieu=(lieu[0], lieu[1]), jauge=e["jauge"],
     )
+    definir_publics(conn, nouveau, [p["id_public"] for p in publics_element(conn, id_element)])
     for ref in jeux_element(conn, id_element):
         lier_jeu(conn, nouveau, ref)
     return nouveau
@@ -788,7 +839,9 @@ def ical_element(conn: sqlite3.Connection, id_element: int,
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         "BEGIN:VEVENT",
-        f"UID:programme-{id_element}-{_ics_horodatage(debut)}@{DOMAINE_UID_ICS}",
+        # L'ancien identifiant quand il existe (`creneaux.id_uid`) : un
+        # abonné d'avant la migration ne voit pas l'événement en double.
+        f"UID:programme-{id_uid(conn, id_element)}-{_ics_horodatage(debut)}@{DOMAINE_UID_ICS}",
         f"DTSTAMP:{_ics_horodatage(datetime.now(FUSEAU_UTC))}",
         f"DTSTART:{_ics_horodatage(debut)}",
         f"DTEND:{_ics_horodatage(fin)}",
@@ -892,9 +945,9 @@ def imminents(
         fusion.append((dt, t["nom"], entree))
 
     lignes = conn.execute(
-        """
+        f"""
         SELECT p.*, tp.icone AS type_icone
-        FROM programme p
+        FROM {ELEMENTS_SQL} p
         LEFT JOIN types_programme tp ON tp.id_type = p.id_type
         WHERE p.etat != 'brouillon' AND p.date_heure IS NOT NULL
         """
@@ -931,7 +984,7 @@ def imminents(
 
 # ===========================================================================
 # Grille horaire publique (jalon 2, §6.1) — patron `tournoi.services.planning`,
-# mêmes mécaniques de couloirs/slots (creneau.py) donc le MÊME rendu CSS
+# mêmes mécaniques de couloirs/slots (grille.py) donc le MÊME rendu CSS
 # (grille sur grand écran, agenda empilé sous 640 px). Seuls les éléments
 # PUBLIÉS apparaissent : ni les brouillons (jamais publics), ni les annulés
 # (leur affichage barré est un besoin propre à l'écran de salle, hors périmètre
@@ -954,13 +1007,13 @@ def grille(
         clauses += " AND p.id_type = ?"
         params.append(id_type)
     if id_public is not None:
-        clauses += (" AND EXISTS (SELECT 1 FROM programme_publics l"
-                    " WHERE l.id_element = p.id_element AND l.id_public = ?)")
+        clauses += (" AND EXISTS (SELECT 1 FROM creneaux_publics l"
+                    " WHERE l.id_creneau = p.id_element AND l.id_public = ?)")
         params.append(id_public)
     lignes = conn.execute(
         f"""
         SELECT p.*, tp.nom AS type_nom, tp.icone AS type_icone
-        FROM programme p
+        FROM {ELEMENTS_SQL} p
         LEFT JOIN types_programme tp ON tp.id_type = p.id_type
         WHERE p.etat = 'publie' AND p.date_heure IS NOT NULL{clauses}
         ORDER BY p.date_heure ASC
@@ -1031,9 +1084,9 @@ def planning_fusionne(
 
     if avec_programme:
         lignes = conn.execute(
-            """
+            f"""
             SELECT p.*, tp.nom AS type_nom, tp.icone AS type_icone
-            FROM programme p
+            FROM {ELEMENTS_SQL} p
             LEFT JOIN types_programme tp ON tp.id_type = p.id_type
             WHERE p.etat = 'publie' AND p.date_heure IS NOT NULL
             ORDER BY p.date_heure ASC
@@ -1063,7 +1116,7 @@ def compter_publies(conn: sqlite3.Connection, debut: str | None = None,
     b = datetime.fromisoformat(debut) if debut else None
     f = datetime.fromisoformat(fin) if fin else None
     resultat = {"publies": 0, "sans_date": 0}
-    for l in conn.execute("SELECT date_heure FROM programme WHERE etat = 'publie'"):
+    for l in conn.execute(f"SELECT e.date_heure FROM {ELEMENTS_SQL} e WHERE e.etat = 'publie'"):
         dedans = _dans_periode(l["date_heure"], b, f)
         if dedans is None:
             resultat["sans_date"] += 1

@@ -2,6 +2,10 @@
 
 import pytest
 
+from app.tournoi import programme
+from app.tournoi import services as tournoi_services
+from app.tournoi.models import ETATS
+
 
 @pytest.fixture
 def bases(tmp_path, monkeypatch):
@@ -176,29 +180,22 @@ def test_peupler_tournoi_couvre_etats_et_modes(bases):
         resume = formation.peupler_tournoi(conn)
         assert resume == {"tournois": 7, "inscrits": 33}
 
-        nb_tournois = conn.execute("SELECT COUNT(*) FROM tournois").fetchone()[0]
-        nb_inscrits = conn.execute("SELECT COUNT(*) FROM inscriptions").fetchone()[0]
-        assert nb_tournois == 7
-        assert nb_inscrits == 33
+        # Lus par les services (série créneaux : les tournois vivent dans
+        # `creneaux`, le test n'a pas à le savoir).
+        tournois = tournoi_services.lister_tournois(conn, inclure_brouillons=True)
+        assert len(tournois) == 7
+        assert sum(t["nb_inscrits"] for t in tournois) == 33
 
         # Variété des états représentés.
-        etats = {r[0] for r in conn.execute("SELECT DISTINCT etat FROM tournois")}
-        assert {"brouillon", "inscriptions", "lance", "termine"} <= etats
+        etats = {t["etat"] for t in tournois}
+        assert set(ETATS) <= etats
 
         # Variété des modes de scoring des tournois lancés/terminés.
-        modes = {
-            r[0] for r in conn.execute(
-                "SELECT DISTINCT mode_scoring FROM tournois "
-                "WHERE mode_scoring IS NOT NULL"
-            )
-        }
+        modes = {t["mode_scoring"] for t in tournois if t["mode_scoring"]}
         assert {"high_score", "ronde_suisse", "elimination"} <= modes
 
         # Un tournoi par équipes existe.
-        nb_equipes = conn.execute(
-            "SELECT COUNT(*) FROM tournois WHERE par_equipes = 1"
-        ).fetchone()[0]
-        assert nb_equipes == 1
+        assert sum(1 for t in tournois if t["par_equipes"]) == 1
     finally:
         conn.close()
 
@@ -215,7 +212,8 @@ def test_peupler_tournoi_intitules_sans_redondance(bases):
     conn = get_connection()
     try:
         formation.peupler_tournoi(conn)
-        lignes = conn.execute("SELECT nom, jeu FROM tournois").fetchall()
+        lignes = [(t["nom"], t["jeu"]) for t in tournoi_services.lister_tournois(
+            conn, inclure_brouillons=True)]
     finally:
         conn.close()
 
@@ -245,11 +243,10 @@ def test_peupler_tournoi_idempotent(bases):
     try:
         formation.peupler_tournoi(conn)
         formation.peupler_tournoi(conn)
-        nb_tournois = conn.execute("SELECT COUNT(*) FROM tournois").fetchone()[0]
-        nb_inscrits = conn.execute("SELECT COUNT(*) FROM inscriptions").fetchone()[0]
+        tournois = tournoi_services.lister_tournois(conn, inclure_brouillons=True)
         # Pas d'accumulation : la base est vidée avant chaque passe.
-        assert nb_tournois == 7
-        assert nb_inscrits == 33
+        assert len(tournois) == 7
+        assert sum(t["nb_inscrits"] for t in tournois) == 33
     finally:
         conn.close()
 
@@ -313,9 +310,7 @@ def test_peupler_programme_couvre_etats_et_surfaces(bases):
     try:
         assert formation.peupler_programme(conn) == {"programme": 4}
 
-        lignes = conn.execute(
-            "SELECT intitule, etat, date_heure, id_type FROM programme"
-        ).fetchall()
+        lignes = programme.lister_elements(conn, inclure_brouillons=True)
         assert len(lignes) == 4
         # Les trois états sont représentés : ce que le public voit, ce qu'il ne
         # voit pas, et ce qui est annoncé mais annulé.
@@ -351,7 +346,7 @@ def test_peupler_programme_idempotent(bases):
         formation.peupler_programme(conn)
         formation.peupler_tournoi(conn)
         formation.peupler_programme(conn)
-        assert conn.execute("SELECT COUNT(*) FROM programme").fetchone()[0] == 4
+        assert len(programme.lister_elements(conn, inclure_brouillons=True)) == 4
         # Les types (configuration amorcée, pas des données d'exemple) ne sont
         # jamais vidés ni dupliqués par le peuplement.
         assert conn.execute("SELECT COUNT(*) FROM types_programme").fetchone()[0] == 5
@@ -370,7 +365,7 @@ def test_peupler_tournoi_vide_aussi_le_programme(bases):
     try:
         formation.peupler_programme(conn)
         formation.peupler_tournoi(conn)
-        assert conn.execute("SELECT COUNT(*) FROM programme").fetchone()[0] == 0
+        assert programme.lister_elements(conn, inclure_brouillons=True) == []
     finally:
         conn.close()
 
@@ -652,8 +647,8 @@ def test_peupler_complet_tire_les_tournois_du_catalogue_importe(
 
     conn_t = get_connection_tournoi()
     try:
-        jeux = {r[0] for r in conn_t.execute(
-            "SELECT jeu FROM tournois WHERE jeu IS NOT NULL")}
+        jeux = {t["jeu"] for t in tournoi_services.lister_tournois(
+            conn_t, inclure_brouillons=True) if t["jeu"]}
         assert jeux, "aucun tournoi d'exemple créé"
         assert jeux <= set(noms)
     finally:

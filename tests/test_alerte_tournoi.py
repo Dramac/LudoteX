@@ -58,12 +58,18 @@ def _tournoi_a_venir(conn_t, **kwargs) -> int:
     return tid
 
 
+def _deplacer_tous(conn_t, date_heure: str) -> None:
+    """Déplace tous les tournois à `date_heure`, par le service (série créneaux)."""
+    for t in tournoi_services.lister_tournois(conn_t, inclure_brouillons=True):
+        tournoi_services.modifier_tournoi(conn_t, t["id_tournoi"], date_heure=date_heure)
+
+
 # --- Délai calculé (D3/D4) ---
 def test_delai_plancher_pour_duree_courte(conn_t):
     # duree_min=5 -> 2*5=10, mais le plancher (15) l'emporte.
     _tournoi_a_venir(conn_t, jeu="Catan", duree_min=5, date_heure=_dans(15))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is not None
-    conn_t.execute("UPDATE tournois SET date_heure = ?", (_dans(16),))
+    _deplacer_tous(conn_t, _dans(16))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is None
 
 
@@ -71,7 +77,7 @@ def test_delai_deux_fois_la_duree_pour_duree_moyenne(conn_t):
     # duree_min=30 -> 2*30=60, entre plancher (15) et plafond (90).
     _tournoi_a_venir(conn_t, jeu="Catan", duree_min=30, date_heure=_dans(60))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is not None
-    conn_t.execute("UPDATE tournois SET date_heure = ?", (_dans(61),))
+    _deplacer_tous(conn_t, _dans(61))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is None
 
 
@@ -79,21 +85,21 @@ def test_delai_plafond_pour_duree_longue(conn_t):
     # duree_min=120 -> 2*120=240, mais le plafond (90) l'emporte.
     _tournoi_a_venir(conn_t, jeu="Catan", duree_min=120, date_heure=_dans(90))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is not None
-    conn_t.execute("UPDATE tournois SET date_heure = ?", (_dans(91),))
+    _deplacer_tous(conn_t, _dans(91))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is None
 
 
 def test_delai_plancher_si_duree_absente(conn_t):
     _tournoi_a_venir(conn_t, jeu="Catan", duree_min=None, date_heure=_dans(15))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is not None
-    conn_t.execute("UPDATE tournois SET date_heure = ?", (_dans(16),))
+    _deplacer_tous(conn_t, _dans(16))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is None
 
 
 def test_delai_plancher_si_duree_nulle(conn_t):
     _tournoi_a_venir(conn_t, jeu="Catan", duree_min=0, date_heure=_dans(15))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is not None
-    conn_t.execute("UPDATE tournois SET date_heure = ?", (_dans(16),))
+    _deplacer_tous(conn_t, _dans(16))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 15, 90) is None
 
 
@@ -162,7 +168,7 @@ def test_defensif_si_maxi_inferieur_a_mini(conn_t):
     resultat = tournoi_services.tournoi_a_annoncer(conn_t, 30, 10)
     assert resultat is not None
     assert resultat[1] == 25
-    conn_t.execute("UPDATE tournois SET date_heure = ?", (_dans(35),))
+    _deplacer_tous(conn_t, _dans(35))
     assert tournoi_services.tournoi_a_annoncer(conn_t, 30, 10) is None
 
 
@@ -241,7 +247,7 @@ def test_delais_par_defaut_utilises_si_non_regles(conn_p, conn_t):
     # duree_min=45 -> 2*45=90, pile le plafond par défaut.
     _tournoi_a_venir(conn_t, jeu="Catan", duree_min=45, date_heure=_dans(90))
     assert live.alerte_tournoi(conn_p, conn_t) == "Catan !"
-    conn_t.execute("UPDATE tournois SET date_heure = ?", (_dans(91),))
+    _deplacer_tous(conn_t, _dans(91))
     assert live.alerte_tournoi(conn_p, conn_t) is None
 
 

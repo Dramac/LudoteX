@@ -16,7 +16,18 @@ affichage/saisie en heure locale Europe/Paris) pour ne pas dupliquer la logique
 de fuseau.
 
 RGPD : aucune adresse e-mail n'est jamais stockée. Le code de désinscription est
-le seul jeton conservé (et affiché à l'écran à l'inscription).
+le seul jeton conservé (et affiché à l'écran à l'inscription). Effacer une
+inscription (désinscription, retrait par un bénévole, suppression du tournoi)
+se fait sous `PRAGMA secure_delete = ON` : le pseudo ne survit pas dans les
+pages libérées du fichier (arbitrage 19 de la série creneaux).
+
+CRÉNEAUX (lot creneaux-2) : un tournoi est un créneau `est_tournoi = 1` de la
+table `creneaux`, et ses inscriptions et rencontres pointent `id_creneau`. Les
+fonctions de ce module gardent leurs signatures et la forme de ce qu'elles
+renvoient (`id_tournoi`, `nom`, `etat`, `emplacement`, `nb_places`…) : la
+traduction vit dans `app/tournoi/creneaux.py` (`TOURNOIS_SQL`, états, lieu).
+L'identifiant d'un tournoi EST celui de son créneau (un tournoi migré garde
+son ancien identifiant).
 """
 
 from __future__ import annotations
@@ -36,6 +47,12 @@ from app.services import (  # helpers partagés avec le module de prêt
     FUSEAU_UTC,
     maintenant,
     transaction,
+)
+from app.tournoi.creneaux import (
+    ETATS_TOURNOI_VERS_CRENEAU,
+    TOURNOIS_SQL,
+    id_uid,
+    lieu_saisi,
 )
 from app.tournoi.models import ETATS
 
@@ -176,17 +193,40 @@ def creer_tournoi(
     fixe alors le nombre de membres attendus par équipe.
     `date_heure` est attendu en UTC ISO (la route convertit la saisie locale).
     """
+    return _inserer_tournoi(
+        conn, nom.strip(), jeu=(jeu or "").strip() or None,
+        age=(age or "").strip() or None, date_heure=date_heure,
+        duree_min=duree_min, nb_places=nb_places,
+        lieu=lieu_saisi(conn, emplacement),
+        inscription_en_ligne=inscription_en_ligne, bo3=bo3,
+        par_equipes=par_equipes, taille_equipe=taille_equipe,
+        restriction_nombre=restriction_nombre,
+    )
+
+
+def _inserer_tournoi(conn: sqlite3.Connection, nom: str, *, jeu, age, date_heure,
+                     duree_min, nb_places, lieu: tuple[int | None, str | None],
+                     inscription_en_ligne: bool, bo3: bool, par_equipes: bool,
+                     taille_equipe, restriction_nombre) -> int:
+    """
+    Écrit un créneau-tournoi en brouillon. `lieu` est le couple
+    `(id_lieu, lieu_libre)` déjà résolu (`creneaux.lieu_saisi`, ou recopié tel
+    quel par la duplication). Les colonnes PORTES (`responsables`,
+    `consigne_interne`, `gagnant`) ne sont jamais écrites ici.
+    """
+    etat, etat_tournoi = ETATS_TOURNOI_VERS_CRENEAU["brouillon"]
     cur = conn.execute(
         """
-        INSERT INTO tournois
-            (nom, jeu, age, date_heure, duree_min, nb_places, emplacement,
-             inscription_en_ligne, etat, bo3, par_equipes, taille_equipe,
-             restriction_nombre, date_creation)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'brouillon', ?, ?, ?, ?, ?)
+        INSERT INTO creneaux
+            (intitule, jeu, age, date_heure, duree_min, joueurs_max, id_lieu,
+             lieu_libre, inscription_en_ligne, etat, etat_tournoi, est_tournoi,
+             format, bo3, par_equipes, taille_equipe, restriction_nombre,
+             date_creation)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
         """,
-        (nom.strip(), (jeu or "").strip() or None, (age or "").strip() or None,
-         date_heure, duree_min, nb_places, (emplacement or "").strip() or None,
-         1 if inscription_en_ligne else 0, 1 if bo3 else 0,
+        (nom, jeu, age, date_heure, duree_min, nb_places, lieu[0], lieu[1],
+         1 if inscription_en_ligne else 0, etat, etat_tournoi,
+         "equipes" if par_equipes else None, 1 if bo3 else 0,
          1 if par_equipes else 0, taille_equipe if par_equipes else None,
          restriction_nombre, maintenant()),
     )
@@ -198,7 +238,7 @@ def get_tournoi(conn: sqlite3.Connection, id_tournoi: int) -> dict | None:
     """Retourne le tournoi (dict) ou None s'il n'existe pas."""
     return _row(
         conn.execute(
-            "SELECT * FROM tournois WHERE id_tournoi = ?", (id_tournoi,)
+            f"SELECT * FROM {TOURNOIS_SQL} t WHERE t.id_tournoi = ?", (id_tournoi,)
         ).fetchone()
     )
 
@@ -222,17 +262,24 @@ def dupliquer_tournoi(conn: sqlite3.Connection, id_tournoi: int,
     t = get_tournoi(conn, id_tournoi)
     if t is None:
         return None
-    return creer_tournoi(
+    # Le lieu est recopié tel quel (lieu rattaché, ou texte libre) : un lieu
+    # archivé depuis reste celui de la copie, comme le texte d'avant suivait.
+    lieu = conn.execute(
+        "SELECT id_lieu, lieu_libre FROM creneaux WHERE id_creneau = ?", (id_tournoi,)
+    ).fetchone()
+    return _inserer_tournoi(
         conn, t["nom"],
         jeu=t["jeu"],
         age=t["age"],
         date_heure=date_heure,
         duree_min=t["duree_min"],
         nb_places=t["nb_places"],
-        emplacement=t["emplacement"],
+        lieu=(lieu[0], lieu[1]),
         inscription_en_ligne=bool(t["inscription_en_ligne"]),
+        bo3=False,
         par_equipes=bool(t["par_equipes"]),
         taille_equipe=t["taille_equipe"],
+        restriction_nombre=None,
     )
 
 
@@ -242,17 +289,26 @@ def modifier_tournoi(conn: sqlite3.Connection, id_tournoi: int, **champs) -> Non
 
     Seules les colonnes connues sont prises en compte ; les autres sont ignorées.
     """
+    # Nom d'avant -> colonne du créneau. `emplacement` est traité à part : le
+    # texte saisi devient un lieu rattaché ou un texte libre.
     colonnes = {
-        "nom", "jeu", "age", "date_heure", "duree_min", "nb_places", "emplacement",
-        "inscription_en_ligne", "bo3", "par_equipes", "taille_equipe",
-        "restriction_nombre",
+        "nom": "intitule", "jeu": "jeu", "age": "age", "date_heure": "date_heure",
+        "duree_min": "duree_min", "nb_places": "joueurs_max",
+        "inscription_en_ligne": "inscription_en_ligne", "bo3": "bo3",
+        "par_equipes": "par_equipes", "taille_equipe": "taille_equipe",
+        "restriction_nombre": "restriction_nombre",
     }
-    maj = {c: v for c, v in champs.items() if c in colonnes}
+    maj = {colonnes[c]: v for c, v in champs.items() if c in colonnes}
+    if "emplacement" in champs:
+        maj["id_lieu"], maj["lieu_libre"] = lieu_saisi(conn, champs["emplacement"])
+    if "par_equipes" in champs:
+        maj["format"] = "equipes" if champs["par_equipes"] else None
     if not maj:
         return
+    maj["date_modification"] = maintenant()
     assignations = ", ".join(f"{c} = ?" for c in maj)
     conn.execute(
-        f"UPDATE tournois SET {assignations} WHERE id_tournoi = ?",
+        f"UPDATE creneaux SET {assignations} WHERE id_creneau = ? AND est_tournoi = 1",
         (*maj.values(), id_tournoi),
     )
     conn.commit()
@@ -262,8 +318,14 @@ def supprimer_tournoi(conn: sqlite3.Connection, id_tournoi: int) -> None:
     """
     Supprime un tournoi et, par cascade (FK ON DELETE CASCADE), ses inscriptions
     et rencontres. Action irréversible (la route impose une double confirmation).
+
+    Sous `secure_delete` : les pseudos des inscriptions emportées par la
+    cascade sont écrasés de zéros dans le fichier, pas seulement détachés.
     """
-    conn.execute("DELETE FROM tournois WHERE id_tournoi = ?", (id_tournoi,))
+    conn.execute("PRAGMA secure_delete = ON")
+    conn.execute(
+        "DELETE FROM creneaux WHERE id_creneau = ? AND est_tournoi = 1", (id_tournoi,)
+    )
     conn.commit()
 
 
@@ -282,12 +344,19 @@ def changer_etat(conn: sqlite3.Connection, id_tournoi: int, nouvel_etat: str) ->
         return False
     if nouvel_etat not in TRANSITIONS.get(t["etat"], set()):
         return False
-    conn.execute(
-        "UPDATE tournois SET etat = ? WHERE id_tournoi = ?",
-        (nouvel_etat, id_tournoi),
-    )
+    _ecrire_etat(conn, id_tournoi, nouvel_etat)
     conn.commit()
     return True
+
+
+def _ecrire_etat(conn: sqlite3.Connection, id_tournoi: int, etat_avant: str) -> None:
+    """Écrit un état d'avant (`ETATS`) dans les deux colonnes du créneau. Ne committe pas."""
+    etat, etat_tournoi = ETATS_TOURNOI_VERS_CRENEAU[etat_avant]
+    conn.execute(
+        "UPDATE creneaux SET etat = ?, etat_tournoi = ? "
+        "WHERE id_creneau = ? AND est_tournoi = 1",
+        (etat, etat_tournoi, id_tournoi),
+    )
 
 
 def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
@@ -299,9 +368,13 @@ def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
     jour ou sans date. Renvoie le nombre de tournois ouverts.
     """
     ids = []
+    # Un tournoi qui se présente en brouillon, sauf un créneau ANNULÉ (qui se
+    # présente aussi en brouillon, voir `creneaux.ETAT_TOURNOI_SQL`) : ouvrir
+    # d'un geste toute une journée ne doit jamais rouvrir un tournoi annulé.
     for r in conn.execute(
-        "SELECT id_tournoi, date_heure FROM tournois "
-        "WHERE etat = 'brouillon' AND date_heure IS NOT NULL"
+        f"SELECT t.id_tournoi, t.date_heure FROM {TOURNOIS_SQL} t "
+        "JOIN creneaux c ON c.id_creneau = t.id_tournoi "
+        "WHERE t.etat = 'brouillon' AND c.etat != 'annule' AND t.date_heure IS NOT NULL"
     ):
         try:
             if _local_naive(r["date_heure"]).date() == jour:
@@ -309,9 +382,7 @@ def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
         except (ValueError, TypeError):
             continue
     for tid in ids:
-        conn.execute(
-            "UPDATE tournois SET etat = 'inscriptions' WHERE id_tournoi = ?", (tid,)
-        )
+        _ecrire_etat(conn, tid, "inscriptions")
     conn.commit()
     return len(ids)
 
@@ -339,11 +410,11 @@ def lister_tournois(
             False pour le public (brouillons masqués).
     """
     lignes = conn.execute(
-        """
+        f"""
         SELECT t.*, (
-            SELECT COUNT(*) FROM inscriptions i WHERE i.id_tournoi = t.id_tournoi
+            SELECT COUNT(*) FROM inscriptions i WHERE i.id_creneau = t.id_tournoi
         ) AS nb_inscrits
-        FROM tournois t
+        FROM {TOURNOIS_SQL} t
         ORDER BY COALESCE(t.date_heure, t.date_creation) DESC
         """
     ).fetchall()
@@ -374,11 +445,11 @@ def tournois_imminents(
     maintenant_dt = datetime.now(FUSEAU_UTC)
     limite = maintenant_dt + timedelta(minutes=fenetre_minutes)
     lignes = conn.execute(
-        """
+        f"""
         SELECT t.*, (
-            SELECT COUNT(*) FROM inscriptions i WHERE i.id_tournoi = t.id_tournoi
+            SELECT COUNT(*) FROM inscriptions i WHERE i.id_creneau = t.id_tournoi
         ) AS nb_inscrits
-        FROM tournois t
+        FROM {TOURNOIS_SQL} t
         WHERE t.etat != 'brouillon' AND t.date_heure IS NOT NULL
         ORDER BY t.date_heure ASC
         """
@@ -453,6 +524,11 @@ def tournoi_a_annoncer(
 # ===========================================================================
 # Inscriptions / participants
 # ===========================================================================
+# Colonnes d'une inscription sous leurs noms d'avant (`id_tournoi`).
+_COLONNES_INSCRIPTION = ("id_inscription, id_creneau AS id_tournoi, pseudo, membres, "
+                         "code_desinscription, date_inscription")
+
+
 def lister_inscriptions(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]:
     """
     Liste les participants d'un tournoi (ordre d'inscription). Pour un tournoi par
@@ -460,7 +536,8 @@ def lister_inscriptions(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]
     """
     lignes = []
     for r in conn.execute(
-        "SELECT * FROM inscriptions WHERE id_tournoi = ? ORDER BY id_inscription",
+        f"SELECT {_COLONNES_INSCRIPTION} FROM inscriptions "
+        "WHERE id_creneau = ? ORDER BY id_inscription",
         (id_tournoi,),
     ):
         d = dict(r)
@@ -472,7 +549,7 @@ def lister_inscriptions(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]
 def compter_inscriptions(conn: sqlite3.Connection, id_tournoi: int) -> int:
     """Nombre de participants inscrits à un tournoi."""
     return conn.execute(
-        "SELECT COUNT(*) FROM inscriptions WHERE id_tournoi = ?", (id_tournoi,)
+        "SELECT COUNT(*) FROM inscriptions WHERE id_creneau = ?", (id_tournoi,)
     ).fetchone()[0]
 
 
@@ -509,7 +586,7 @@ def _inserer_inscription(conn: sqlite3.Connection, id_tournoi: int,
     membres_json = json.dumps(membres, ensure_ascii=False) if membres else None
     cur = conn.execute(
         """
-        INSERT INTO inscriptions (id_tournoi, pseudo, membres, code_desinscription, date_inscription)
+        INSERT INTO inscriptions (id_creneau, pseudo, membres, code_desinscription, date_inscription)
         VALUES (?, ?, ?, ?, ?)
         """,
         (id_tournoi, pseudo, membres_json, code, maintenant()),
@@ -596,7 +673,11 @@ def ajouter_participant(conn: sqlite3.Connection, id_tournoi: int,
 
 
 def supprimer_participant(conn: sqlite3.Connection, id_inscription: int) -> None:
-    """Retire un participant (suppression d'inscription) — action bénévole."""
+    """
+    Retire un participant (suppression d'inscription) — action bénévole. Sous
+    `secure_delete`, comme la désinscription.
+    """
+    conn.execute("PRAGMA secure_delete = ON")
     conn.execute(
         "DELETE FROM inscriptions WHERE id_inscription = ?", (id_inscription,)
     )
@@ -615,12 +696,15 @@ def desinscrire(conn: sqlite3.Connection, code: str) -> dict:
     if not code:
         return {"ok": False}
     row = conn.execute(
-        "SELECT id_inscription, id_tournoi, pseudo FROM inscriptions "
+        "SELECT id_inscription, id_creneau AS id_tournoi, pseudo FROM inscriptions "
         "WHERE code_desinscription = ?",
         (code,),
     ).fetchone()
     if row is None:
         return {"ok": False}
+    # Le pseudo est écrasé de zéros dans le fichier, pas seulement détaché
+    # (promesse de wiki/Rgpd.md, vérifiée sur les octets).
+    conn.execute("PRAGMA secure_delete = ON")
     conn.execute(
         "DELETE FROM inscriptions WHERE id_inscription = ?", (row["id_inscription"],)
     )
@@ -687,9 +771,10 @@ def lancer_tournoi(conn: sqlite3.Connection, id_tournoi: int,
     bo3_stocke = 1 if (bo3 and mode_scoring in
                        ("ronde_suisse", "round_robin", "elimination")) else 0
 
+    _ecrire_etat(conn, id_tournoi, "lance")
     conn.execute(
-        "UPDATE tournois SET etat = 'lance', mode_scoring = ?, nb_rondes = ?, bo3 = ? "
-        "WHERE id_tournoi = ?",
+        "UPDATE creneaux SET mode_scoring = ?, nb_rondes = ?, bo3 = ? "
+        "WHERE id_creneau = ? AND est_tournoi = 1",
         (mode_scoring, nb_rondes_stocke, bo3_stocke, id_tournoi),
     )
     if mode_scoring == "high_score":
@@ -714,16 +799,16 @@ def _init_high_score(conn: sqlite3.Connection, id_tournoi: int) -> None:
         """
         SELECT i.id_inscription
         FROM inscriptions i
-        WHERE i.id_tournoi = ?
+        WHERE i.id_creneau = ?
           AND NOT EXISTS (
             SELECT 1 FROM rencontres r
-            WHERE r.id_tournoi = i.id_tournoi AND r.participant_a = i.id_inscription
+            WHERE r.id_creneau = i.id_creneau AND r.participant_a = i.id_inscription
           )
         """,
         (id_tournoi,),
     ).fetchall()
     conn.executemany(
-        "INSERT INTO rencontres (id_tournoi, participant_a) VALUES (?, ?)",
+        "INSERT INTO rencontres (id_creneau, participant_a) VALUES (?, ?)",
         [(id_tournoi, r["id_inscription"]) for r in manquants],
     )
 
@@ -746,8 +831,8 @@ def lignes_high_score(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]:
             SELECT i.id_inscription, i.pseudo, r.score_a
             FROM inscriptions i
             LEFT JOIN rencontres r
-              ON r.id_tournoi = i.id_tournoi AND r.participant_a = i.id_inscription
-            WHERE i.id_tournoi = ?
+              ON r.id_creneau = i.id_creneau AND r.participant_a = i.id_inscription
+            WHERE i.id_creneau = ?
             ORDER BY i.pseudo COLLATE NOCASE
             """,
             (id_tournoi,),
@@ -765,7 +850,7 @@ def enregistrer_scores_high_score(conn: sqlite3.Connection, id_tournoi: int,
     for id_inscription, points in scores.items():
         conn.execute(
             "UPDATE rencontres SET score_a = ? "
-            "WHERE id_tournoi = ? AND participant_a = ?",
+            "WHERE id_creneau = ? AND participant_a = ?",
             (points, id_tournoi, id_inscription),
         )
     conn.commit()
@@ -785,8 +870,8 @@ def classement_high_score(conn: sqlite3.Connection, id_tournoi: int) -> list[dic
         SELECT i.pseudo, r.score_a
         FROM inscriptions i
         LEFT JOIN rencontres r
-          ON r.id_tournoi = i.id_tournoi AND r.participant_a = i.id_inscription
-        WHERE i.id_tournoi = ?
+          ON r.id_creneau = i.id_creneau AND r.participant_a = i.id_inscription
+        WHERE i.id_creneau = ?
         ORDER BY (r.score_a IS NULL), r.score_a DESC, i.pseudo COLLATE NOCASE
         """,
         (id_tournoi,),
@@ -824,7 +909,7 @@ def _participants(conn: sqlite3.Connection, id_tournoi: int) -> dict[int, str]:
     return {
         r["id_inscription"]: r["pseudo"]
         for r in conn.execute(
-            "SELECT id_inscription, pseudo FROM inscriptions WHERE id_tournoi = ? "
+            "SELECT id_inscription, pseudo FROM inscriptions WHERE id_creneau = ? "
             "ORDER BY id_inscription",
             (id_tournoi,),
         )
@@ -835,7 +920,7 @@ def points_suisse(conn: sqlite3.Connection, id_tournoi: int) -> dict[int, float]
     """Points cumulés par participant (victoire 1, nul 0,5, bye 1)."""
     pts: dict[int, float] = {pid: 0.0 for pid in _participants(conn, id_tournoi)}
     for r in conn.execute(
-        "SELECT participant_a, participant_b, resultat FROM rencontres WHERE id_tournoi = ?",
+        "SELECT participant_a, participant_b, resultat FROM rencontres WHERE id_creneau = ?",
         (id_tournoi,),
     ):
         a, b, res = r["participant_a"], r["participant_b"], r["resultat"]
@@ -858,7 +943,7 @@ def _adversaires_passes(conn: sqlite3.Connection, id_tournoi: int) -> dict[int, 
     adv: dict[int, set] = {pid: set() for pid in _participants(conn, id_tournoi)}
     for r in conn.execute(
         "SELECT participant_a, participant_b FROM rencontres "
-        "WHERE id_tournoi = ? AND participant_b IS NOT NULL",
+        "WHERE id_creneau = ? AND participant_b IS NOT NULL",
         (id_tournoi,),
     ):
         a, b = r["participant_a"], r["participant_b"]
@@ -875,7 +960,7 @@ def _ont_eu_un_bye(conn: sqlite3.Connection, id_tournoi: int) -> set:
         r["participant_a"]
         for r in conn.execute(
             "SELECT participant_a FROM rencontres "
-            "WHERE id_tournoi = ? AND participant_b IS NULL",
+            "WHERE id_creneau = ? AND participant_b IS NULL",
             (id_tournoi,),
         )
         if r["participant_a"] is not None
@@ -885,7 +970,7 @@ def _ont_eu_un_bye(conn: sqlite3.Connection, id_tournoi: int) -> set:
 def ronde_courante(conn: sqlite3.Connection, id_tournoi: int) -> int:
     """Numéro de la dernière ronde générée (0 si aucune)."""
     row = conn.execute(
-        "SELECT MAX(ronde) FROM rencontres WHERE id_tournoi = ?", (id_tournoi,)
+        "SELECT MAX(ronde) FROM rencontres WHERE id_creneau = ?", (id_tournoi,)
     ).fetchone()
     return row[0] or 0
 
@@ -894,7 +979,7 @@ def ronde_complete(conn: sqlite3.Connection, id_tournoi: int, ronde: int) -> boo
     """True si toutes les rencontres (hors byes) de la ronde ont un résultat saisi."""
     n = conn.execute(
         "SELECT COUNT(*) FROM rencontres "
-        "WHERE id_tournoi = ? AND ronde = ? AND participant_b IS NOT NULL "
+        "WHERE id_creneau = ? AND ronde = ? AND participant_b IS NOT NULL "
         "AND resultat IS NULL",
         (id_tournoi, ronde),
     ).fetchone()[0]
@@ -959,7 +1044,7 @@ def _generer_ronde_suisse(conn: sqlite3.Connection, id_tournoi: int, ronde: int)
     cree = 0
     for a, b in paires:
         conn.execute(
-            "INSERT INTO rencontres (id_tournoi, ronde, participant_a, participant_b) "
+            "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b) "
             "VALUES (?, ?, ?, ?)",
             (id_tournoi, ronde, a, b),
         )
@@ -967,7 +1052,7 @@ def _generer_ronde_suisse(conn: sqlite3.Connection, id_tournoi: int, ronde: int)
     if bye_player is not None:
         # Bye = victoire automatique : resultat 'a', participant_b NULL.
         conn.execute(
-            "INSERT INTO rencontres (id_tournoi, ronde, participant_a, participant_b, resultat) "
+            "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b, resultat) "
             "VALUES (?, ?, ?, NULL, 'a')",
             (id_tournoi, ronde, bye_player),
         )
@@ -981,7 +1066,7 @@ def rencontres_de_ronde(conn: sqlite3.Connection, id_tournoi: int,
     noms = _participants(conn, id_tournoi)
     lignes = []
     for r in conn.execute(
-        "SELECT * FROM rencontres WHERE id_tournoi = ? AND ronde = ? "
+        "SELECT * FROM rencontres WHERE id_creneau = ? AND ronde = ? "
         "ORDER BY id_rencontre",
         (id_tournoi, ronde),
     ):
@@ -1028,7 +1113,7 @@ def enregistrer_manches(conn: sqlite3.Connection, id_tournoi: int, ronde: int,
         resultat = _resultat_depuis_manches(a, b, autoriser_nul)
         conn.execute(
             "UPDATE rencontres SET score_a = ?, score_b = ?, resultat = ? "
-            "WHERE id_rencontre = ? AND id_tournoi = ? AND ronde = ? "
+            "WHERE id_rencontre = ? AND id_creneau = ? AND ronde = ? "
             "AND participant_b IS NOT NULL",
             (a, b, resultat, id_rencontre, id_tournoi, ronde),
         )
@@ -1055,7 +1140,7 @@ def enregistrer_resultats_suisse(conn: sqlite3.Connection, id_tournoi: int,
         valeur = res if res in RESULTATS else None
         conn.execute(
             "UPDATE rencontres SET resultat = ? "
-            "WHERE id_rencontre = ? AND id_tournoi = ? AND ronde = ? "
+            "WHERE id_rencontre = ? AND id_creneau = ? AND ronde = ? "
             "AND participant_b IS NOT NULL",
             (valeur, id_rencontre, id_tournoi, ronde),
         )
@@ -1129,13 +1214,13 @@ def _generer_round_robin(conn: sqlite3.Connection, id_tournoi: int) -> int:
             if a is None or b is None:                       # repos : victoire auto
                 reel = a if a is not None else b
                 conn.execute(
-                    "INSERT INTO rencontres (id_tournoi, ronde, participant_a, participant_b, resultat) "
+                    "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b, resultat) "
                     "VALUES (?, ?, ?, NULL, 'a')",
                     (id_tournoi, ronde, reel),
                 )
             else:
                 conn.execute(
-                    "INSERT INTO rencontres (id_tournoi, ronde, participant_a, participant_b) "
+                    "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b) "
                     "VALUES (?, ?, ?, ?)",
                     (id_tournoi, ronde, a, b),
                 )
@@ -1168,7 +1253,7 @@ def table_confrontations(conn: sqlite3.Connection, id_tournoi: int) -> dict:
     res: dict[tuple[int, int], dict] = {}
     for r in conn.execute(
         "SELECT participant_a, participant_b, resultat, score_a, score_b "
-        "FROM rencontres WHERE id_tournoi = ? AND participant_b IS NOT NULL",
+        "FROM rencontres WHERE id_creneau = ? AND participant_b IS NOT NULL",
         (id_tournoi,),
     ):
         a, b, resu, sa, sb = (r["participant_a"], r["participant_b"],
@@ -1273,13 +1358,13 @@ def _generer_premier_tour_elimination(conn: sqlite3.Connection, id_tournoi: int)
         autre = b if a is not None else a
         if present is not None and autre is not None:
             conn.execute(
-                "INSERT INTO rencontres (id_tournoi, ronde, participant_a, participant_b) "
+                "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b) "
                 "VALUES (?, 1, ?, ?)",
                 (id_tournoi, present, autre),
             )
         elif present is not None:           # bye : victoire automatique
             conn.execute(
-                "INSERT INTO rencontres (id_tournoi, ronde, participant_a, participant_b, resultat) "
+                "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b, resultat) "
                 "VALUES (?, 1, ?, NULL, 'a')",
                 (id_tournoi, present),
             )
@@ -1290,7 +1375,7 @@ def _gagnants_du_tour(conn: sqlite3.Connection, id_tournoi: int, tour: int) -> l
     gagnants = []
     for r in conn.execute(
         "SELECT participant_a, participant_b, resultat FROM rencontres "
-        "WHERE id_tournoi = ? AND ronde = ? ORDER BY id_rencontre",
+        "WHERE id_creneau = ? AND ronde = ? ORDER BY id_rencontre",
         (id_tournoi, tour),
     ):
         if r["participant_b"] is None:
@@ -1326,7 +1411,7 @@ def generer_tour_suivant(conn: sqlite3.Connection, id_tournoi: int) -> dict:
     for i in range(0, len(gagnants) - 1, 2):
         a, b = gagnants[i], gagnants[i + 1]
         conn.execute(
-            "INSERT INTO rencontres (id_tournoi, ronde, participant_a, participant_b) "
+            "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b) "
             "VALUES (?, ?, ?, ?)",
             (id_tournoi, suivant, a, b),
         )
@@ -1370,11 +1455,11 @@ def vainqueur(conn: sqlite3.Connection, id_tournoi: int) -> str | None:
 # Planning de l'événement (vue 2 jours, tournois en parallèle)
 # ===========================================================================
 # SLOT_MIN, DUREE_DEFAUT_MIN, label_jour, _local_naive, _calculer_couloirs sont
-# désormais définis dans app/tournoi/creneau.py (partagés avec le module
+# désormais définis dans app/tournoi/grille.py (partagés avec le module
 # Programme, voir docs/conception-programme.md §3/§5) et réimportés ici SANS
 # changement de signature : aucun test existant n'a à être modifié, ils
 # continuent d'appeler `services.label_jour`/`services.planning` comme avant.
-from app.tournoi.creneau import (  # noqa: E402
+from app.tournoi.grille import (  # noqa: E402
     DUREE_DEFAUT_MIN,
     SLOT_MIN,
     _calculer_couloirs,
@@ -1397,11 +1482,11 @@ def planning(conn: sqlite3.Connection, jours: list[date]) -> list[dict]:
     Renvoie une liste de dicts par jour (même ordre que `jours`).
     """
     lignes = conn.execute(
-        """
+        f"""
         SELECT t.*, (
-            SELECT COUNT(*) FROM inscriptions i WHERE i.id_tournoi = t.id_tournoi
+            SELECT COUNT(*) FROM inscriptions i WHERE i.id_creneau = t.id_tournoi
         ) AS nb_inscrits
-        FROM tournois t
+        FROM {TOURNOIS_SQL} t
         WHERE t.etat != 'brouillon' AND t.date_heure IS NOT NULL
         ORDER BY t.date_heure ASC
         """
@@ -1495,7 +1580,9 @@ def ical_tournoi(conn: sqlite3.Connection, id_tournoi: int,
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         "BEGIN:VEVENT",
-        f"UID:tournoi-{id_tournoi}-{_ics_horodatage(debut)}@{DOMAINE_UID_ICS}",
+        # L'ancien identifiant quand il existe (`creneaux.id_uid`) : un
+        # abonné d'avant la migration ne voit pas l'événement en double.
+        f"UID:tournoi-{id_uid(conn, id_tournoi)}-{_ics_horodatage(debut)}@{DOMAINE_UID_ICS}",
         f"DTSTAMP:{_ics_horodatage(datetime.now(FUSEAU_UTC))}",
         f"DTSTART:{_ics_horodatage(debut)}",
         f"DTEND:{_ics_horodatage(fin)}",
@@ -1561,11 +1648,11 @@ def bilan_periode(conn: sqlite3.Connection, debut: str | None = None,
     resultat = {"par_etat": {e: 0 for e in ETATS}, "total": 0, "sans_date": 0,
                 "inscrits": 0, "equipes": 0}
     lignes = conn.execute(
-        """
+        f"""
         SELECT t.etat, t.date_heure, t.par_equipes,
                (SELECT COUNT(*) FROM inscriptions i
-                WHERE i.id_tournoi = t.id_tournoi) AS nb_inscriptions
-        FROM tournois t
+                WHERE i.id_creneau = t.id_tournoi) AS nb_inscriptions
+        FROM {TOURNOIS_SQL} t
         """
     ).fetchall()
     for l in lignes:

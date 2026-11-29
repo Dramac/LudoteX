@@ -71,7 +71,7 @@ REGLES = {
 }
 
 # Les jours, du lundi (0) au dimanche (6), comme `date.weekday()`. Recopiés et
-# non importés de `app.tournoi.creneau` : ce module ne doit rien importer
+# non importés de `app.tournoi.grille` : ce module ne doit rien importer
 # d'une autre base, même une simple liste.
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MOIS = ("", "janvier", "février", "mars", "avril", "mai", "juin", "juillet",

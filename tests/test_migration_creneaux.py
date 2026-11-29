@@ -1,18 +1,24 @@
 """
-Migration de la base tournois vers les créneaux (lot creneaux-1) :
-`app/tournoi/migration_creneaux.py`, écrite et éprouvée ici, NON BRANCHÉE.
+Migration de la base tournois vers les créneaux :
+`app/tournoi/migration_creneaux.py`, écrite au lot creneaux-1, branchée au
+démarrage par `init_db` au lot creneaux-2 (les tests de `init_db`, des
+lecteurs et des adresses sont dans `tests/test_branchement_creneaux.py`).
 
-Les bases sont construites avec le schéma actuel puis peuplées par les
-services existants (pas par SQL à la main), pour rester fidèles à ce qu'une
-instance contient vraiment. Seules exceptions, dites sur place : les états
-qu'aucun service n'atteint sans passer par d'autres (aucune), et les
-anomalies volontaires des tests d'annulation.
+LA BASE D'AVANT EST CONSTRUITE PAR SQL, avec les anciens schémas gardés dans
+`models.py` (`SCHEMA_ANCIENNES_TABLES`) : depuis le lot creneaux-2, les
+services écrivent dans les créneaux et ne savent plus fabriquer une base
+d'avant. Les lignes reprennent ce que les services d'avant écrivaient
+(mêmes colonnes, mêmes états, rencontres d'une ronde suisse avec un bye et
+d'un high score). Les listes (lieux, types, publics) passent toujours par
+les services : elles n'ont pas changé.
 
 Voir docs/conception-creneaux.md §4.
 """
 
 from __future__ import annotations
 
+import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -21,8 +27,6 @@ import pytest
 from app.tournoi import db as tournoi_db
 from app.tournoi import migration_creneaux, models, programme
 from app.tournoi import services as tournoi_services
-
-RACINE = Path(__file__).resolve().parent.parent
 
 # Pseudos assez singuliers pour être cherchés dans les octets du fichier.
 PSEUDO_SEUL = "Zorglubette-XQ7"
@@ -41,20 +45,77 @@ def _ouvrir(chemin: Path) -> sqlite3.Connection:
     return c
 
 
-def _creer_base_actuelle(chemin: Path, *, avec_lieux: bool = True) -> sqlite3.Connection:
+# Index qu'une base d'avant portait (l'ancien `SCHEMA_INDEXES`, retiré du
+# démarrage au lot creneaux-2) : recopiés ici pour qu'elle soit fidèle.
+INDEX_D_AVANT = """
+CREATE INDEX IF NOT EXISTS idx_inscriptions_tournoi ON inscriptions (id_tournoi);
+CREATE INDEX IF NOT EXISTS idx_inscriptions_code    ON inscriptions (code_desinscription);
+CREATE INDEX IF NOT EXISTS idx_rencontres_tournoi   ON rencontres (id_tournoi);
+CREATE INDEX IF NOT EXISTS idx_programme_date_heure ON programme (date_heure);
+CREATE INDEX IF NOT EXISTS idx_programme_etat       ON programme (etat);
+CREATE INDEX IF NOT EXISTS idx_programme_publics_public ON programme_publics (id_public);
+"""
+
+CREE_LE = "2026-11-01T08:00:00+00:00"
+
+
+def creer_base_d_avant(chemin: Path, *, avec_lieux: bool = True) -> sqlite3.Connection:
     """
-    Base au schéma d'avant les créneaux. `avec_lieux=False` : exactement celui
-    d'avant ce lot (sans `lieux_creneaux`), pour éprouver `init_db`.
+    Base au schéma d'avant les créneaux, listes amorcées (types et publics par
+    défaut), sans aucune ligne de tournoi ni de programme. `avec_lieux=False` :
+    celle d'avant le lot creneaux-1 (sans `lieux_creneaux`). Partagée avec
+    `tests/test_branchement_creneaux.py`.
     """
     c = _ouvrir(chemin)
-    if avec_lieux:
-        tournoi_db.init_db(c)
-    else:
-        for instruction in models.SCHEMA_STATEMENTS:
-            if instruction is not models.SCHEMA_LIEUX_CRENEAUX:
-                c.executescript(instruction)
-        c.commit()
+    listes = models.SCHEMA_LISTES if avec_lieux else (
+        models.SCHEMA_TYPES_PROGRAMME, models.SCHEMA_PUBLICS_PROGRAMME)
+    for instruction in listes + models.SCHEMA_ANCIENNES_TABLES + (INDEX_D_AVANT,):
+        c.executescript(instruction)
+    tournoi_db._seed_types_programme(c)
+    tournoi_db._seed_publics_programme(c, base_d_avant=False)
+    c.commit()
     return c
+
+
+def tournoi_d_avant(c: sqlite3.Connection, nom: str, *, etat: str = "brouillon", **champs) -> int:
+    """Un tournoi écrit comme les services d'avant l'écrivaient."""
+    colonnes = {"nom": nom, "etat": etat, "date_creation": CREE_LE, **champs}
+    cur = c.execute(
+        f"INSERT INTO tournois ({', '.join(colonnes)}) "
+        f"VALUES ({', '.join('?' for _ in colonnes)})", tuple(colonnes.values()))
+    return int(cur.lastrowid)
+
+
+def inscription_d_avant(c: sqlite3.Connection, id_tournoi: int, pseudo: str,
+                        membres: list[str] | None = None, code: str | None = None) -> int:
+    cur = c.execute(
+        "INSERT INTO inscriptions (id_tournoi, pseudo, membres, code_desinscription, "
+        "date_inscription) VALUES (?, ?, ?, ?, ?)",
+        (id_tournoi, pseudo, json.dumps(membres, ensure_ascii=False) if membres else None,
+         code or f"code-{pseudo}", CREE_LE))
+    return int(cur.lastrowid)
+
+
+def rencontre_d_avant(c: sqlite3.Connection, id_tournoi: int, **champs) -> int:
+    colonnes = {"id_tournoi": id_tournoi, **champs}
+    cur = c.execute(
+        f"INSERT INTO rencontres ({', '.join(colonnes)}) "
+        f"VALUES ({', '.join('?' for _ in colonnes)})", tuple(colonnes.values()))
+    return int(cur.lastrowid)
+
+
+def element_d_avant(c: sqlite3.Connection, intitule: str, *, etat: str = "brouillon",
+                    publics: list[int] = (), jeux: list[str] = (), **champs) -> int:
+    colonnes = {"intitule": intitule, "etat": etat, "date_creation": CREE_LE, **champs}
+    cur = c.execute(
+        f"INSERT INTO programme ({', '.join(colonnes)}) "
+        f"VALUES ({', '.join('?' for _ in colonnes)})", tuple(colonnes.values()))
+    id_e = int(cur.lastrowid)
+    c.executemany("INSERT INTO programme_publics (id_element, id_public) VALUES (?, ?)",
+                  [(id_e, p) for p in publics])
+    c.executemany("INSERT INTO programme_jeux (id_element, reference_titre) VALUES (?, ?)",
+                  [(id_e, j) for j in jeux])
+    return id_e
 
 
 def _empreinte(c: sqlite3.Connection) -> tuple:
@@ -77,111 +138,98 @@ def _colonnes(c: sqlite3.Connection, table: str) -> list[str]:
     return [r[1] for r in c.execute(f"PRAGMA table_info({table})")]
 
 
-def _peupler(c: sqlite3.Connection) -> dict:
+def peupler_d_avant(c: sqlite3.Connection) -> dict:
     """
-    Une base d'édition réaliste, par les services : lieux, tournois de chaque
-    état (individuel, par équipes, sans date), inscrits, rencontres dont un
-    bye, éléments de programme de chaque état avec types, publics et jeux.
+    Une base d'édition réaliste d'avant les créneaux : lieux, tournois de
+    chaque état (individuel, par équipes, sans date), inscrits, rencontres
+    dont un bye, éléments de programme de chaque état avec types, publics et
+    jeux. Partagée avec `tests/test_branchement_creneaux.py`.
     """
     ids: dict = {}
-    ids["scene"] = programme.creer_entree(c, "lieux", "Scène", tables=4)
-    ids["archive"] = programme.creer_entree(c, "lieux", "Hall")
-    programme.archiver_entree(c, "lieux", ids["archive"])
+    # Lieux par SQL : depuis le lot creneaux-2, créer un lieu par le service
+    # rattache les créneaux de même texte, et une base d'avant n'en a pas.
+    ids["scene"] = c.execute("INSERT INTO lieux_creneaux (nom, tables, actif, ordre) "
+                             "VALUES ('Scène', 4, 1, 0)").lastrowid
+    ids["archive"] = c.execute("INSERT INTO lieux_creneaux (nom, tables, actif, ordre) "
+                               "VALUES ('Hall', NULL, 0, 1)").lastrowid
 
     # Tournoi en brouillon, sans date, lieu inconnu de la liste.
-    ids["t_brouillon"] = tournoi_services.creer_tournoi(
-        c, "Coupe brouillon", jeu="Jeu A", emplacement="  Table   9 ")
+    ids["t_brouillon"] = tournoi_d_avant(c, "Coupe brouillon", jeu="Jeu A",
+                                         emplacement="  Table   9 ")
     # Tournoi aux inscriptions ouvertes, lieu « scène » (casse et espaces).
-    ids["t_inscriptions"] = tournoi_services.creer_tournoi(
-        c, "Coupe ouverte", jeu="Jeu B", age="10+", date_heure="2026-11-14T13:00:00+00:00",
-        duree_min=90, nb_places=8, emplacement="scène  ", inscription_en_ligne=True)
-    tournoi_services.changer_etat(c, ids["t_inscriptions"], "inscriptions")
-    ids["code_seul"] = tournoi_services.inscrire(c, ids["t_inscriptions"], PSEUDO_SEUL)["code"]
+    ids["t_inscriptions"] = tournoi_d_avant(
+        c, "Coupe ouverte", etat="inscriptions", jeu="Jeu B", age="10+",
+        date_heure="2026-11-14T13:00:00+00:00", duree_min=90, nb_places=8,
+        emplacement="scène  ", inscription_en_ligne=1)
+    ids["code_seul"] = "code-seul-avant"
+    inscription_d_avant(c, ids["t_inscriptions"], PSEUDO_SEUL, code=ids["code_seul"])
     # Tournoi lancé en ronde suisse à trois joueurs : un bye.
-    ids["t_lance"] = tournoi_services.creer_tournoi(
-        c, "Coupe suisse", date_heure="2026-11-14T15:00:00+00:00", emplacement="Hall",
-        inscription_en_ligne=False, restriction_nombre=16)
-    tournoi_services.changer_etat(c, ids["t_lance"], "inscriptions")
-    for p in ("Joueur-1", "Joueur-2", "Joueur-3"):
-        tournoi_services.ajouter_participant(c, ids["t_lance"], p)
-    assert tournoi_services.lancer_tournoi(c, ids["t_lance"], "ronde_suisse", nb_rondes=2,
-                                           bo3=True)["ok"]
+    ids["t_lance"] = tournoi_d_avant(
+        c, "Coupe suisse", etat="lance", date_heure="2026-11-14T15:00:00+00:00",
+        emplacement="Hall", inscription_en_ligne=0, restriction_nombre=16,
+        mode_scoring="ronde_suisse", nb_rondes=2, bo3=1)
+    j1, j2, j3 = (inscription_d_avant(c, ids["t_lance"], p)
+                  for p in ("Joueur-1", "Joueur-2", "Joueur-3"))
+    rencontre_d_avant(c, ids["t_lance"], ronde=1, participant_a=j1, participant_b=j2)
+    rencontre_d_avant(c, ids["t_lance"], ronde=1, participant_a=j3, resultat="a")
     # Tournoi par équipes terminé, en high score.
-    ids["t_termine"] = tournoi_services.creer_tournoi(
-        c, "Coupe équipes", date_heure="2026-11-15T09:00:00+00:00",
-        par_equipes=True, taille_equipe=2)
-    tournoi_services.changer_etat(c, ids["t_termine"], "inscriptions")
-    ids["code_equipe"] = tournoi_services.inscrire(
-        c, ids["t_termine"], EQUIPE, [MEMBRE, "Membre-2"])["code"]
-    tournoi_services.ajouter_participant(c, ids["t_termine"], "Autre-equipe", ["A", "B"])
-    assert tournoi_services.lancer_tournoi(c, ids["t_termine"], "high_score")["ok"]
-    tournoi_services.changer_etat(c, ids["t_termine"], "termine")
+    ids["t_termine"] = tournoi_d_avant(
+        c, "Coupe équipes", etat="termine", date_heure="2026-11-15T09:00:00+00:00",
+        par_equipes=1, taille_equipe=2, mode_scoring="high_score")
+    ids["code_equipe"] = "code-equipe-avant"
+    e1 = inscription_d_avant(c, ids["t_termine"], EQUIPE, [MEMBRE, "Membre-2"],
+                             code=ids["code_equipe"])
+    e2 = inscription_d_avant(c, ids["t_termine"], "Autre-equipe", ["A", "B"])
+    rencontre_d_avant(c, ids["t_termine"], participant_a=e1, score_a=12)
+    rencontre_d_avant(c, ids["t_termine"], participant_a=e2, score_a=7)
 
     # Programme : un élément par état, types, publics, jeux.
-    types = {t["nom"]: t["id_type"] for t in programme.lister_types(c)}
-    publics = [p["id_public"] for p in programme.lister_publics(c)]
-    ids["e_brouillon"] = programme.creer_element(c, "Atelier brouillon", lieu="Loges")
-    ids["e_publie"] = programme.creer_element(
-        c, "Initiation", description="Pour débuter", id_type=types["Initiation"],
-        date_heure="2026-11-14T10:00:00+00:00", duree_min=60, lieu="SCÈNE",
-        publics=publics[:2], jauge=12)
-    programme.changer_etat(c, ids["e_publie"], "publie")
-    programme.lier_jeu(c, ids["e_publie"], "JEU-A")
-    programme.lier_jeu(c, ids["e_publie"], "JEU-B")
-    ids["e_annule"] = programme.creer_element(c, "Animation annulée", id_type=types["Animation"])
-    programme.changer_etat(c, ids["e_annule"], "publie")
-    programme.changer_etat(c, ids["e_annule"], "annule")
+    # Lus par SQL : le compte d'usage des listes lit `creneaux`, qu'une base
+    # d'avant n'a pas encore.
+    types = {r[0]: r[1] for r in c.execute("SELECT nom, id_type FROM types_programme")}
+    publics = [r[0] for r in c.execute("SELECT id_public FROM publics_programme ORDER BY ordre")]
+    ids["e_brouillon"] = element_d_avant(c, "Atelier brouillon", lieu="Loges")
+    ids["e_publie"] = element_d_avant(
+        c, "Initiation", etat="publie", description="Pour débuter",
+        id_type=types["Initiation"], date_heure="2026-11-14T10:00:00+00:00", duree_min=60,
+        lieu="SCÈNE", jauge=12, publics=publics[:2], jeux=["JEU-A", "JEU-B"])
+    ids["e_annule"] = element_d_avant(c, "Animation annulée", etat="annule",
+                                      id_type=types["Animation"])
+    c.commit()
     return ids
 
 
 @pytest.fixture
 def base(tmp_path):
     chemin = tmp_path / "tournoi.db"
-    c = _creer_base_actuelle(chemin)
-    ids = _peupler(c)
+    c = creer_base_d_avant(chemin)
+    ids = peupler_d_avant(c)
     yield chemin, c, ids
     c.close()
 
 
 # ===========================================================================
-# init_db : ce lot n'ajoute QUE lieux_creneaux
+# Le schéma de démarrage : les listes d'abord, les anciennes tables à part
 # ===========================================================================
-def test_init_db_ajoute_seulement_lieux_creneaux(tmp_path):
-    c = _creer_base_actuelle(tmp_path / "t.db", avec_lieux=False)
-    tournoi_db.init_db(c)  # premiers remplissages, comme un démarrage d'avant
-    c.execute("DROP TABLE lieux_creneaux")  # le démarrage d'avant ne l'avait pas
-    c.commit()
-    id_t = tournoi_services.creer_tournoi(c, "Coupe", emplacement="Scène")
-    tournoi_services.changer_etat(c, id_t, "inscriptions")
-    tournoi_services.inscrire(c, id_t, PSEUDO_SEUL)
-    programme.creer_element(c, "Atelier", lieu="Loges")
-    schema_avant, donnees_avant = _empreinte(c)
-    tables_avant = _tables(c)
-
-    tournoi_db.init_db(c)
-    assert _tables(c) == tables_avant | {"lieux_creneaux"}
-    schema_apres, donnees_apres = _empreinte(c)
-    # Rien d'autre n'a bougé : mêmes définitions, mêmes lignes.
-    nouveautes = {r[1] for r in schema_apres} - {r[1] for r in schema_avant}
-    assert nouveautes == {"lieux_creneaux"}
-    assert set(schema_avant) <= set(schema_apres)
-    assert set(donnees_avant) <= set(donnees_apres)
-    assert "id_tournoi" in _colonnes(c, "inscriptions")
-    assert not {"creneaux", "creneaux_jeux", "creneaux_publics"} & _tables(c)
-    assert programme.lister_liste(c, "lieux", actifs_seulement=False) == []
-
-    # Second appel sans effet.
-    empreinte = _empreinte(c)
-    tournoi_db.init_db(c)
-    assert _empreinte(c) == empreinte
-    c.close()
+def test_les_listes_ne_portent_ni_creneaux_ni_anciennes_tables():
+    """
+    `init_db` crée les listes AVANT la migration : elles ne doivent rien
+    créer de ce que la migration crée ou reconstruit, sinon une base d'avant
+    verrait une `inscriptions` neuve qui ne fait rien, ou un index sur
+    `inscriptions (id_creneau)` qui échoue.
+    """
+    listes = "\n".join(models.SCHEMA_LISTES)
+    for nom in ("EXISTS creneaux ", "creneaux_jeux", "creneaux_publics", "id_creneau",
+                "inscriptions", "rencontres", "EXISTS tournois", "EXISTS programme "):
+        assert nom not in listes, nom
 
 
-def test_aucune_table_des_creneaux_dans_le_schema_de_demarrage():
-    demarrage = "\n".join(models.SCHEMA_STATEMENTS)
-    assert "EXISTS creneaux " not in demarrage
-    for nom in ("creneaux_jeux", "creneaux_publics", "id_creneau"):
-        assert nom not in demarrage
+def test_le_schema_neuf_ne_cree_plus_les_anciennes_tables():
+    neuf = "\n".join(models.SCHEMA_STATEMENTS)
+    for ancienne in ("EXISTS tournois", "EXISTS programme ", "programme_jeux",
+                     "programme_publics"):
+        assert ancienne not in neuf, ancienne
+    assert not re.search(r"(?<!ancien_)id_tournoi", neuf)
 
 
 # ===========================================================================
@@ -200,8 +248,53 @@ def test_migration_nombres_et_resume(base):
         # « Table 9 », « Hall » (lieu archivé), « Loges ».
         "textes_non_rattaches": 3,
     }
-    assert nb_rencontres >= 3
+    assert nb_rencontres == 4
     assert c.execute("SELECT COUNT(*) FROM creneaux").fetchone()[0] == 7
+
+
+def test_un_tournoi_garde_son_identifiant(base):
+    _, c, ids = base
+    migration_creneaux.migrer_vers_creneaux(c)
+    for cle in ("t_brouillon", "t_inscriptions", "t_lance", "t_termine"):
+        (id_creneau,) = c.execute("SELECT id_creneau FROM creneaux WHERE ancien_id_tournoi = ?",
+                                  (ids[cle],)).fetchone()
+        assert id_creneau == ids[cle], cle
+
+
+def test_le_programme_passe_au_dela_de_tout_ancien_identifiant(base):
+    """
+    Les éléments recopiés, puis tout créneau neuf, ont un identifiant
+    supérieur au plus grand ancien identifiant, supprimés compris
+    (`sqlite_sequence`) : une ancienne adresse `/programme/<n>` ne peut
+    jamais désigner un créneau neuf.
+    """
+    _, c, ids = base
+    # Un élément créé puis supprimé : son identifiant ne doit jamais revenir.
+    perdu = element_d_avant(c, "Supprimé")
+    c.execute("DELETE FROM programme WHERE id_element = ?", (perdu,))
+    c.commit()
+    plus_grand = max(perdu, *(ids[k] for k in ids if k.startswith(("t_", "e_"))))
+    migration_creneaux.migrer_vers_creneaux(c)
+    recopies = [r[0] for r in c.execute(
+        "SELECT id_creneau FROM creneaux WHERE ancien_id_element IS NOT NULL")]
+    assert len(recopies) == 3 and min(recopies) > plus_grand
+    neuf = programme.creer_element(c, "Neuf")
+    assert neuf > max(recopies)
+
+
+def test_ancien_tournoi_7_et_ancien_element_7_coexistent(tmp_path):
+    c = creer_base_d_avant(tmp_path / "sept.db")
+    c.execute("INSERT INTO tournois (id_tournoi, nom, etat, date_creation) "
+              "VALUES (7, 'Tournoi sept', 'inscriptions', ?)", (CREE_LE,))
+    c.execute("INSERT INTO programme (id_element, intitule, etat, date_creation) "
+              "VALUES (7, 'Atelier sept', 'publie', ?)", (CREE_LE,))
+    c.commit()
+    migration_creneaux.migrer_vers_creneaux(c)
+    tournoi = c.execute("SELECT * FROM creneaux WHERE ancien_id_tournoi = 7").fetchone()
+    element = c.execute("SELECT * FROM creneaux WHERE ancien_id_element = 7").fetchone()
+    assert tournoi["id_creneau"] == 7 and tournoi["intitule"] == "Tournoi sept"
+    assert element["id_creneau"] > 7 and element["intitule"] == "Atelier sept"
+    c.close()
 
 
 def test_migration_champ_par_champ_des_tournois(base):
@@ -367,7 +460,8 @@ def test_tournois_et_programme_intacts(base):
 def test_compteur_autoincrement_reporte(base):
     """Un identifiant d'inscription supprimé n'est pas redonné après migration."""
     _, c, ids = base
-    tournoi_services.desinscrire(c, ids["code_seul"])
+    c.execute("DELETE FROM inscriptions WHERE code_desinscription = ?", (ids["code_seul"],))
+    c.commit()
     (plus_haut,) = c.execute("SELECT seq FROM sqlite_sequence WHERE name = 'inscriptions'"
                              ).fetchone()
     migration_creneaux.migrer_vers_creneaux(c)
@@ -428,7 +522,7 @@ def test_second_appel_sans_effet(base):
 
 
 def test_base_vide_migree_puis_sans_effet(tmp_path):
-    c = _creer_base_actuelle(tmp_path / "vide.db")
+    c = creer_base_d_avant(tmp_path / "vide.db")
     resume = migration_creneaux.migrer_vers_creneaux(c)
     assert resume["faite"] is True and resume["creneaux_tournois"] == 0
     assert "creneaux" in _tables(c)
@@ -510,20 +604,3 @@ def test_participant_disparu_remis_a_vide(base):
     assert c.execute("SELECT participant_b FROM rencontres WHERE id_rencontre = ?",
                      (id_r,)).fetchone()[0] is None
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
-
-
-# ===========================================================================
-# VERROU — à retirer au lot creneaux-2, qui branche la migration.
-#
-# Tant que les lecteurs de services.py et programme.py lisent l'ancien schéma,
-# appeler la migration au démarrage casserait l'application. Ce test échoue si
-# son nom apparaît dans un fichier qui démarre l'application.
-# ===========================================================================
-def test_verrou_migration_non_branchee():
-    fichiers = [RACINE / "app" / "tournoi" / "db.py", RACINE / "app" / "main.py",
-                RACINE / "app" / "formation.py", RACINE / "app" / "sauvegarde.py"]
-    fichiers += [f for f in (RACINE / "deploy").rglob("*") if f.is_file()]
-    for fichier in fichiers:
-        texte = fichier.read_text(encoding="utf-8", errors="ignore")
-        assert "migrer_vers_creneaux" not in texte, fichier
-        assert "migration_creneaux" not in texte, fichier

@@ -12,9 +12,23 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.tournoi import creneaux
 from app.tournoi import db as tournoi_db
 from app.tournoi import models, programme
 from app.tournoi import services as tournoi_services
+
+
+# Retrouver un élément PAR LE SERVICE (série créneaux, lot 2) plutôt que par
+# une requête sur une table : les éléments vivent dans `creneaux`, et le test
+# n'a pas à le savoir.
+def _ids_elements(conn) -> list[int]:
+    """Identifiants des éléments, brouillons et annulés compris."""
+    return [e["id_element"] for e in programme.lister_elements(conn, inclure_brouillons=True)]
+
+
+def _id_par_intitule(conn, intitule: str) -> int:
+    return next(e["id_element"] for e in programme.lister_elements(conn, inclure_brouillons=True)
+                if e["intitule"] == intitule)
 
 
 # ===========================================================================
@@ -35,7 +49,9 @@ def test_tables_programme_creees_sur_base_neuve(db_path):
         tables = {
             r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        assert {"types_programme", "programme"} <= tables
+        assert {"types_programme", "creneaux", "creneaux_jeux", "creneaux_publics"} <= tables
+        # Une base NEUVE ne crée plus les anciennes tables (série créneaux).
+        assert not tables & {"tournois", "programme", "programme_jeux", "programme_publics"}
     finally:
         conn.close()
 
@@ -65,8 +81,8 @@ def test_migrations_et_seed_idempotents(db_path):
     try:
         (nb,) = conn.execute("SELECT COUNT(*) FROM types_programme").fetchone()
         assert nb == 5
-        # Les tables tournoi existantes ne sont pas perturbées par le second passage.
-        colonnes = [r[1] for r in conn.execute("PRAGMA table_info(tournois)")]
+        # Les tables des créneaux ne sont pas perturbées par le second passage.
+        colonnes = [r[1] for r in conn.execute("PRAGMA table_info(creneaux)")]
         assert "nb_rondes" in colonnes
     finally:
         conn.close()
@@ -530,13 +546,9 @@ def test_creation_edition_publication_et_liste(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", ("Atelier peinture",)
-        ).fetchone()[0]
+        id_element = _id_par_intitule(conn, "Atelier peinture")
         # La durée est bien déduite du début/fin saisis (1h -> 60 min).
-        duree = conn.execute(
-            "SELECT duree_min FROM programme WHERE id_element = ?", (id_element,)
-        ).fetchone()[0]
+        duree = programme.get_element(conn, id_element)["duree_min"]
     finally:
         conn.close()
     assert duree == 60
@@ -570,7 +582,7 @@ def test_dupliquer_cree_un_brouillon_sans_date_et_ouvre_edition(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute("SELECT id_element FROM programme").fetchone()[0]
+        id_element = _ids_elements(conn)[0]
     finally:
         conn.close()
 
@@ -581,9 +593,7 @@ def test_dupliquer_cree_un_brouillon_sans_date_et_ouvre_edition(client):
 
     conn = tdb.get_connection()
     try:
-        copie = conn.execute(
-            "SELECT intitule, date_heure, etat FROM programme WHERE id_element = ?", (nouvel_id,)
-        ).fetchone()
+        copie = programme.get_element(conn, nouvel_id)
     finally:
         conn.close()
     assert copie["intitule"] == "Loto"
@@ -596,7 +606,7 @@ def test_suppression_double_confirmation(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute("SELECT id_element FROM programme").fetchone()[0]
+        id_element = _ids_elements(conn)[0]
     finally:
         conn.close()
 
@@ -692,9 +702,7 @@ def test_programme_page_affiche_seulement_les_publies(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", ("Loto public",)
-        ).fetchone()[0]
+        id_element = _id_par_intitule(conn, "Loto public")
     finally:
         conn.close()
     client.post(f"/programme/{id_element}/etat", data={"etat": "publie"})
@@ -712,9 +720,7 @@ def test_programme_page_filtre_jour_et_puces(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_j1 = conn.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", ("Jour 1",)
-        ).fetchone()[0]
+        id_j1 = _id_par_intitule(conn, "Jour 1")
     finally:
         conn.close()
     client.post(f"/programme/{id_j1}/etat", data={"etat": "publie"})
@@ -724,9 +730,7 @@ def test_programme_page_filtre_jour_et_puces(client):
     }, follow_redirects=False)
     conn = tdb.get_connection()
     try:
-        id_j2 = conn.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", ("Jour 2",)
-        ).fetchone()[0]
+        id_j2 = _id_par_intitule(conn, "Jour 2")
     finally:
         conn.close()
     client.post(f"/programme/{id_j2}/etat", data={"etat": "publie"})
@@ -767,7 +771,7 @@ def test_ics_programme(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute("SELECT id_element FROM programme").fetchone()[0]
+        id_element = _ids_elements(conn)[0]
     finally:
         conn.close()
 
@@ -785,7 +789,7 @@ def test_ics_programme_sans_date_404(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute("SELECT id_element FROM programme").fetchone()[0]
+        id_element = _ids_elements(conn)[0]
     finally:
         conn.close()
     assert client.get(f"/programme/{id_element}/agenda.ics").status_code == 404
@@ -829,9 +833,7 @@ def _element_publie(client, intitule: str, quand: str, **extra) -> int:
     client.post("/programme/nouveau", data=data, follow_redirects=False)
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", (intitule,)
-        ).fetchone()[0]
+        id_element = _id_par_intitule(conn, intitule)
     finally:
         conn.close()
     client.post(f"/programme/{id_element}/etat", data={"etat": "publie"})
@@ -944,9 +946,7 @@ def test_detail_element_publie(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", ("Peinture de figurines",)
-        ).fetchone()[0]
+        id_element = _id_par_intitule(conn, "Peinture de figurines")
     finally:
         conn.close()
     client.post(f"/programme/{id_element}/etat", data={"etat": "publie"})
@@ -970,9 +970,7 @@ def test_detail_element_sans_date_pas_de_bouton_agenda(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", ("Sans horaire",)
-        ).fetchone()[0]
+        id_element = _id_par_intitule(conn, "Sans horaire")
     finally:
         conn.close()
     client.post(f"/programme/{id_element}/etat", data={"etat": "publie"})
@@ -987,9 +985,7 @@ def test_detail_brouillon_404(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_element = conn.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", ("Encore un brouillon",)
-        ).fetchone()[0]
+        id_element = _id_par_intitule(conn, "Encore un brouillon")
     finally:
         conn.close()
     # Jamais public, quand bien même l'identifiant existe : même sort qu'un id inconnu.
@@ -1131,9 +1127,7 @@ def _creer_par_route(client, intitule, **champs):
     from app.tournoi import db as tdb
     c = tdb.get_connection()
     try:
-        return c.execute(
-            "SELECT id_element FROM programme WHERE intitule = ?", (intitule,)
-        ).fetchone()[0]
+        return _id_par_intitule(c, intitule)
     finally:
         c.close()
 
@@ -1291,15 +1285,19 @@ def test_seed_publics_programme(db_path):
 
 def _base_d_avant_les_publics(saisies: list[str | None]) -> list[int]:
     """
-    Simule le premier démarrage de la version qui introduit les publics sur une
-    base qui avait des saisies libres : tables de publics vides, `public_vise`
-    rempli. Renvoie les ids des éléments créés.
+    Une base d'AVANT la liste des publics (et d'avant les créneaux) : anciens
+    schémas, sans `programme_publics` ni liste des publics, `public_vise`
+    rempli. Construite par SQL, sans `init_db` (série créneaux : `init_db`
+    migre ; le premier démarrage reprend le texte libre AVANT la migration,
+    qui recopie ensuite les publics dans les créneaux). Renvoie les anciens
+    identifiants des éléments.
     """
-    tournoi_db.init_db()
     conn = tournoi_db.get_connection()
     try:
-        conn.execute("DELETE FROM programme_publics")
-        conn.execute("DELETE FROM publics_programme")
+        for schema in (models.SCHEMA_TOURNOIS, models.SCHEMA_INSCRIPTIONS,
+                       models.SCHEMA_RENCONTRES, models.SCHEMA_TYPES_PROGRAMME,
+                       models.SCHEMA_PROGRAMME):
+            conn.executescript(schema)
         ids = []
         for i, valeur in enumerate(saisies):
             cur = conn.execute(
@@ -1314,6 +1312,11 @@ def _base_d_avant_les_publics(saisies: list[str | None]) -> list[int]:
     return ids
 
 
+def _nouvel_id(conn, ancien: int) -> int:
+    """Le créneau issu de l'ancien élément `ancien` (après migration)."""
+    return creneaux.depuis_ancien_element(conn, ancien)
+
+
 def test_reprise_du_texte_libre(db_path):
     ids = _base_d_avant_les_publics(
         ["tout public", "  familles ", "8 ans et +", "8 ANS et +", None, "   "]
@@ -1321,14 +1324,18 @@ def test_reprise_du_texte_libre(db_path):
     tournoi_db.init_db()
     conn = tournoi_db.get_connection()
     try:
+        ids = [_nouvel_id(conn, i) for i in ids]
         noms = lambda i: [p["nom"] for p in programme.publics_element(conn, i)]  # noqa: E731
         assert noms(ids[0]) == PUBLICS_PAR_DEFAUT  # « tout public » : tout coché
         assert noms(ids[1]) == ["Familles"]
         assert noms(ids[2]) == noms(ids[3]) == ["8 ans et +"]  # une seule entrée créée
         assert noms(ids[4]) == noms(ids[5]) == []
         assert [p["nom"] for p in programme.lister_publics(conn)] == PUBLICS_PAR_DEFAUT + ["8 ans et +"]
-        # L'ancienne colonne n'est pas vidée : un retour de version la retrouve.
-        assert programme.get_element(conn, ids[1])["public_vise"] == "  familles "
+        # L'ancienne colonne n'est pas vidée : un retour de version la retrouve
+        # dans l'ancienne table, gardée et plus lue.
+        (texte,) = conn.execute(
+            "SELECT public_vise FROM programme WHERE intitule = 'E1'").fetchone()
+        assert texte == "  familles "
     finally:
         conn.close()
 
@@ -1338,6 +1345,7 @@ def test_reprise_ne_se_rejoue_pas(db_path):
     tournoi_db.init_db()
     conn = tournoi_db.get_connection()
     try:
+        ids = [_nouvel_id(conn, i) for i in ids]
         programme.definir_publics(conn, ids[0], [])  # le bureau décoche
     finally:
         conn.close()
@@ -1354,7 +1362,7 @@ def test_supprimer_element_supprime_ses_liens(conn):
     e = programme.creer_element(conn, "X", publics=[pu])
     assert programme.supprimer_entree(conn, "publics", pu) is False  # rattaché
     programme.supprimer_element(conn, e)
-    assert conn.execute("SELECT COUNT(*) FROM programme_publics").fetchone()[0] == 0
+    assert programme.publics_par_element(conn) == {}
     assert programme.supprimer_entree(conn, "publics", pu) is True
 
 
@@ -1404,7 +1412,7 @@ def test_saisie_des_publics_par_cases(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        id_e = conn.execute("SELECT id_element FROM programme WHERE intitule = 'Atelier'").fetchone()[0]
+        id_e = _id_par_intitule(conn, "Atelier")
     finally:
         conn.close()
     edition = client.get(f"/programme/{id_e}/editer").text
@@ -1435,7 +1443,7 @@ def test_filtre_public_sur_la_page_publique(client):
     from app.tournoi import db as tdb
     conn = tdb.get_connection()
     try:
-        for (id_e,) in conn.execute("SELECT id_element FROM programme").fetchall():
+        for id_e in _ids_elements(conn):
             programme.changer_etat(conn, id_e, "publie")
     finally:
         conn.close()

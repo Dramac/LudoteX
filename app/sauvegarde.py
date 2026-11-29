@@ -90,6 +90,7 @@ from app import db as pret_db
 from app import services
 from app.planning import db as planning_db
 from app.tournoi import db as tournoi_db
+from app.tournoi.migration_creneaux import MigrationCreneauxErreur
 from app.version import APP_VERSION
 
 # Noms FIXES utilisés DANS L'ARCHIVE (voir docstring du module). Ordre = ordre
@@ -325,6 +326,29 @@ def _extraire(zf: zipfile.ZipFile, nom: str, destination: Path) -> None:
         shutil.copyfileobj(source, cible)
 
 
+def _verifier_migration_tournois(extrait: Path) -> None:
+    """
+    Essaie, sur la COPIE extraite, la mise à jour de la base des tournois que
+    `restaurer_zip_sauvegarde` jouera après le remplacement (`init_db`, qui
+    migre une base d'avant les créneaux). Une archive d'avant les créneaux
+    que la migration refuserait est refusée ICI, avant de toucher quoi que ce
+    soit : remplacée puis non migrée, la base servirait un programme vide.
+    La copie est jetée ensuite.
+    """
+    conn = sqlite3.connect(extrait)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        tournoi_db.init_db(conn)
+    except MigrationCreneauxErreur as exc:
+        raise ZipInvalide(
+            "Cette sauvegarde date d'avant les créneaux et sa base des tournois ne "
+            f"peut pas être reprise par cette version ({exc}). Rien n'a été modifié."
+        ) from exc
+    finally:
+        conn.close()
+
+
 def valider_zip_sauvegarde(chemin_zip: Path) -> None:
     """
     Vérifie qu'un zip de sauvegarde est exploitable ; lève `ZipInvalide` sinon.
@@ -332,8 +356,10 @@ def valider_zip_sauvegarde(chemin_zip: Path) -> None:
     Contrôles, dans l'ordre : le fichier est bien une archive zip lisible,
     elle contient les 3 bases attendues (`NOMS_BASES`), leur taille une fois
     décompressées reste sous `TAILLE_MAX_BASES_DECOMPRESSEES` (vérifié AVANT
-    d'extraire), et chacune est un fichier SQLite valide (`PRAGMA
-    integrity_check`). Ne modifie rien.
+    d'extraire), chacune est un fichier SQLite valide (`PRAGMA
+    integrity_check`), et la base des tournois accepte la mise à jour que la
+    restauration lui fera passer (essayée sur la copie extraite, voir
+    `_verifier_migration_tournois`). Ne modifie rien.
     """
     try:
         zf = zipfile.ZipFile(chemin_zip)
@@ -369,6 +395,7 @@ def valider_zip_sauvegarde(chemin_zip: Path) -> None:
                     raise ZipInvalide(f"Archive corrompue (« {nom} » illisible).") from exc
                 if not _integrite_ok(extrait):
                     raise ZipInvalide(f"Base « {nom} » corrompue ou invalide dans l'archive.")
+            _verifier_migration_tournois(tmp_path / "tournoi.db")
 
 
 def dossier_sauvegardes() -> Path:

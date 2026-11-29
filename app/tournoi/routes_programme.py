@@ -69,7 +69,7 @@ from app.services import (
     nom_association,
 )
 from app.templating import templates
-from app.tournoi import programme
+from app.tournoi import creneaux, programme
 from app.tournoi.db import get_connection
 from app.tournoi.models import ETATS_PROGRAMME
 from app.tournoi.services import iso_utc_vers_datetime_local
@@ -217,7 +217,7 @@ def grille_publique(request: Request, jour: str = "", type: str = "", public: st
     finally:
         conn.close()
 
-    from app.tournoi.creneau import label_jour
+    from app.tournoi.grille import label_jour
 
     chips = _puces_filtres(jour_choisi, filtre_type, filtre_public)
     jours_options = [{"value": j.isoformat(), "label": label_jour(j)} for j in jours_evenement]
@@ -231,7 +231,7 @@ def grille_publique(request: Request, jour: str = "", type: str = "", public: st
 
 def _puces_filtres(jour_choisi, filtre_type, filtre_public=None) -> list[dict]:
     """Puces de retrait des filtres jour/type/public actifs (patron du catalogue)."""
-    from app.tournoi.creneau import label_jour
+    from app.tournoi.grille import label_jour
 
     actifs = {}
     if jour_choisi is not None:
@@ -261,6 +261,11 @@ def detail(request: Request, id_element: int):
     """
     conn = get_connection()
     try:
+        # Ancienne adresse d'un élément, ou adresse d'un tournoi : vers la
+        # bonne adresse du créneau (série créneaux), en 301.
+        ailleurs = creneaux.redirection(conn, "programme", id_element)
+        if ailleurs is not None:
+            return RedirectResponse(ailleurs, status_code=301)
         e = programme.get_element(conn, id_element)
         if e is not None and e["etat"] == "brouillon":
             e = None
@@ -297,6 +302,9 @@ def agenda_ics(request: Request, id_element: int):
     asso = nom_association()
     conn = get_connection()
     try:
+        ailleurs = creneaux.redirection(conn, "programme", id_element, "/agenda.ics")
+        if ailleurs is not None:
+            return RedirectResponse(ailleurs, status_code=301)
         ics = programme.ical_element(
             conn, id_element, nom_evenement=nom, nom_association=asso
         )

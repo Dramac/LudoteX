@@ -14,24 +14,14 @@
 {% block contenu %}
 <section class="carte">
   <h1>{{ cfg.titre }}</h1>
-  {% if cfg.compte_usage %}
   <p class="stats-note">
     {{ cfg.intro }} Renommer se répercute automatiquement sur tous les
-    éléments concernés. Archiver retire l'entrée des nouveaux formulaires
-    (réversible) sans toucher aux éléments déjà saisis ; la suppression
-    définitive n'est proposée que si plus aucun élément n'y est rattaché. La
+    {{ cfg.usage_des }} concernés. Archiver retire l'entrée des nouveaux formulaires
+    (réversible) sans toucher aux {{ cfg.usage_des }} déjà saisis ; la suppression
+    définitive n'est proposée que si plus aucun {{ cfg.usage_un }} n'y est rattaché. La
     saisie des éléments eux-mêmes se fait côté bénévole, depuis
     <a class="lien" href="/programme/gestion">la gestion du programme</a>.
   </p>
-  {% else %}
-  {# Liste qu'aucun élément n'utilise encore (les lieux) : rien à promettre
-     sur les éléments, seulement ce que la liste est et ce que font ses
-     boutons. #}
-  <p class="stats-note">
-    {{ cfg.intro }} Archiver met une entrée de côté (réversible) ;
-    Supprimer l'efface définitivement.
-  </p>
-  {% endif %}
   {% if message %}
     <p class="resultat resultat-ok">{{ message }}</p>
   {% endif %}
@@ -48,7 +38,7 @@
         <th>Nom</th>
         {% if cfg.tables %}<th>Nombre de tables</th>{% endif %}
         <th>Statut</th>
-        {% if cfg.compte_usage %}<th>Éléments</th>{% endif %}
+        <th>{{ cfg.usage_titre }}</th>
         <th>Ordre</th>
         <th>Actions</th>
       </tr>
@@ -84,9 +74,7 @@
             <span class="badge-attention">Archivé</span>
           {% endif %}
         </td>
-        {% if cfg.compte_usage %}
-        <td>{{ t.usage_count }} {{ pluriel(t.usage_count, 'élément', 'éléments') }}</td>
-        {% endif %}
+        <td>{{ t.usage_count }} {{ pluriel(t.usage_count, cfg.usage_un, cfg.usage_des) }}</td>
         <td class="rangement-ordre">
           <form method="post" action="{{ base }}/{{ id_entree }}/monter"
                 class="rangement-form-inline">

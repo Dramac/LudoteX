@@ -656,6 +656,33 @@ mise à jour ordinaire la met à jour, sans geste nginx.
 
 - **Le site ne répond pas** : `sudo systemctl status ludotex` puis
   `sudo journalctl -u ludotex -e` (dernières lignes de log).
+- **« LudoteX ne démarre pas : la base des tournois n'a pas pu passer aux
+  créneaux »** (sortie de l'étape 4 d'`update.sh`, ou journal du service) :
+  la migration de la base des tournois a refusé, et **n'a rien modifié**.
+  LudoteX refuse de démarrer plutôt que d'afficher un programme vide.
+  Si le message est apparu pendant `update.sh`, la mise à jour s'est arrêtée
+  avant le redémarrage : l'ancien service tourne encore, mais le code sur le
+  disque est déjà le nouveau, et un redémarrage (ou une panne) le ferait
+  échouer. L'instance de formation migre sa propre base à son démarrage :
+  le même message s'y lit par `sudo journalctl -u ludotex-formation -e`, et
+  l'étape 6 d'`update.sh` signale qu'elle n'est pas active. Dans tous les
+  cas :
+  1. revenir au code de la version qui tournait (son numéro se lit sur
+     `/apropos`, ou dans la sortie d'`update.sh`) et redémarrer :
+     ```bash
+     cd /opt/ludotex
+     sudo -u pretjeux git checkout vX.Y.Z      # la version d'avant
+     sudo systemctl restart ludotex
+     ```
+     *À voir :* `/sante` répond, avec l'ancienne version. La base, intacte,
+     est relue telle qu'avant ;
+  2. garder la sauvegarde `avant-mise-a-jour-….zip` prise à l'étape 1
+     d'`update.sh` (dossier des sauvegardes) : elle n'est pas nécessaire
+     puisque la base n'a pas changé, mais c'est le filet ;
+  3. transmettre le message complet (la ligne « Cause : ») à la personne qui
+     maintient LudoteX. Une fois le correctif publié, revenir sur la branche
+     (`sudo -u pretjeux git checkout main`) puis relancer
+     `sudo ./deploy/update.sh`.
 - **Erreur nginx** : `sudo nginx -t` (vérifie la configuration) puis
   `sudo systemctl reload nginx`.
 - **Certificat HTTPS manquant ou expiré** :

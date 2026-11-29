@@ -204,9 +204,7 @@ def test_ajout_par_un_benevole_est_bien_committe(base):
 
     autre = _connexion(chemin)          # connexion NEUVE : ne voit que ce qui est committé
     try:
-        assert autre.execute(
-            "SELECT COUNT(*) FROM inscriptions WHERE id_tournoi = ?", (id_tournoi,)
-        ).fetchone()[0] == 1
+        assert services.compter_inscriptions(autre, id_tournoi) == 1
     finally:
         autre.close()
 
@@ -222,8 +220,6 @@ def test_inscription_publique_bien_committee(base):
 
     autre = _connexion(chemin)
     try:
-        assert autre.execute(
-            "SELECT COUNT(*) FROM inscriptions WHERE id_tournoi = ?", (id_tournoi,)
-        ).fetchone()[0] == 1
+        assert services.compter_inscriptions(autre, id_tournoi) == 1
     finally:
         autre.close()

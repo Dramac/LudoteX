@@ -53,6 +53,7 @@ def client(tmp_path, monkeypatch):
     from app import admin_auth, db
     from app.planning import db as pdb
     from app.tournoi import db as tdb
+    from app.tournoi import programme
 
     monkeypatch.setattr(db, "get_database_path", lambda: tmp_path / "test.db")
     monkeypatch.setattr(tdb, "get_database_path", lambda: tmp_path / "tournoi.db")
@@ -102,12 +103,11 @@ def test_l_ics_d_un_element_de_programme_porte_le_domaine_du_produit(client):
                       "date_heure": "2026-08-15T10:00",
                       "heure_fin": "2026-08-15T11:00"})
     from app.tournoi import db as tdb
+    from app.tournoi import programme
 
     conn = tdb.get_connection()
     try:
-        eid = conn.execute(
-            "SELECT id_element FROM programme ORDER BY id_element DESC LIMIT 1"
-        ).fetchone()[0]
+        eid = max(e["id_element"] for e in programme.lister_elements(conn, inclure_brouillons=True))
     finally:
         conn.close()
     client.post(f"/programme/{eid}/etat", data={"etat": "publie"})

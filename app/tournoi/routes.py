@@ -43,7 +43,7 @@ from app.services import (
     pluriel,
 )
 from app.templating import templates
-from app.tournoi import services
+from app.tournoi import creneaux, services
 from app.tournoi.db import get_connection
 
 router = APIRouter(tags=["tournoi"])
@@ -231,6 +231,10 @@ def detail(request: Request, id_tournoi: int):
     au_comptoir = _inscription_au_comptoir(request)
     conn = get_connection()
     try:
+        # Un créneau hors tournoi s'affiche par /programme/<id> (série créneaux).
+        ailleurs = creneaux.redirection(conn, "tournoi", id_tournoi)
+        if ailleurs is not None:
+            return RedirectResponse(ailleurs, status_code=301)
         t = services.get_tournoi(conn, id_tournoi)
         if t is not None:
             participants = services.lister_inscriptions(conn, id_tournoi)
@@ -275,6 +279,9 @@ def agenda_ics(request: Request, id_tournoi: int):
     asso = nom_association()
     conn = get_connection()
     try:
+        ailleurs = creneaux.redirection(conn, "tournoi", id_tournoi, "/agenda.ics")
+        if ailleurs is not None:
+            return RedirectResponse(ailleurs, status_code=301)
         ics = services.ical_tournoi(
             conn, id_tournoi, nom_evenement=nom, nom_association=asso
         )

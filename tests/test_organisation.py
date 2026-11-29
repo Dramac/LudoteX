@@ -25,6 +25,7 @@ from markupsafe import escape
 
 from app import organisation, services
 from app.tournoi import db as tdb
+from app.tournoi.creneaux import ETATS_TOURNOI_VERS_CRENEAU
 from app.tournoi import programme as programme_services
 from app.tournoi import services as tournoi_services
 from tests.test_tombola import (  # noqa: F401 — fixtures partagées
@@ -363,10 +364,16 @@ def tournois(catalogue):
         ("Autre", "termine", "nimporte quoi", 0, 1),
         ("2025", "termine", "2025-11-15T14:00:00+00:00", 0, 6),
     ):
-        tid = _tournoi_sql("INSERT INTO tournois (nom, date_heure, etat, par_equipes, date_creation) "
-                           "VALUES (?, ?, ?, ?, '2026-11-01T00:00:00+00:00')", (nom, quand, etat, equipes))
+        # Par SQL dans `creneaux` (série créneaux) : une date illisible et un
+        # tournoi lancé sans rencontres ne s'obtiennent pas par les services.
+        # Le couple d'états vient de la correspondance qui fait foi.
+        etat_c, etat_t = ETATS_TOURNOI_VERS_CRENEAU[etat]
+        tid = _tournoi_sql("INSERT INTO creneaux (intitule, date_heure, etat, etat_tournoi, "
+                           "par_equipes, est_tournoi, date_creation) "
+                           "VALUES (?, ?, ?, ?, ?, 1, '2026-11-01T00:00:00+00:00')",
+                           (nom, quand, etat_c, etat_t, equipes))
         for k in range(n):
-            _tournoi_sql("INSERT INTO inscriptions (id_tournoi, pseudo, membres, code_desinscription, "
+            _tournoi_sql("INSERT INTO inscriptions (id_creneau, pseudo, membres, code_desinscription, "
                          "date_inscription) VALUES (?, ?, ?, ?, '2026-11-01T00:00:00+00:00')",
                          (tid, f"{SENTINELLE_PSEUDO}-{k}",
                           f'["{SENTINELLE_PSEUDO}-membre"]' if equipes else None, f"c{tid}-{k}"))
@@ -375,8 +382,8 @@ def tournois(catalogue):
                                   ("Brouillon", "brouillon", "2026-11-15T12:00:00+00:00"),
                                   ("Annulé", "annule", "2026-11-15T13:00:00+00:00"),
                                   ("Sans date", "publie", None)):
-        _tournoi_sql("INSERT INTO programme (intitule, date_heure, etat, date_creation) "
-                     "VALUES (?, ?, ?, '2026-11-01T00:00:00+00:00')", (intitule, quand, etat))
+        _tournoi_sql("INSERT INTO creneaux (intitule, date_heure, etat, est_tournoi, date_creation) "
+                     "VALUES (?, ?, ?, 0, '2026-11-01T00:00:00+00:00')", (intitule, quand, etat))
     return catalogue
 
 

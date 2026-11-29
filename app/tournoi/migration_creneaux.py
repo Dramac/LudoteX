@@ -1,30 +1,52 @@
 """
 Migration de la base tournois vers les CRÉNEAUX (docs/conception-creneaux.md §4).
 
-Une seule fonction publique, `migrer_vers_creneaux(conn)`, qui recopie les
-tournois et les éléments de programme en créneaux, puis recrée `inscriptions`
-et `rencontres` sur `id_creneau`.
+La fonction principale, `migrer_vers_creneaux(conn)`, recopie les tournois et
+les éléments de programme en créneaux, puis recrée `inscriptions` et
+`rencontres` sur `id_creneau`.
 
-NON BRANCHÉE (lot creneaux-1)
------------------------------
-Rien ne l'appelle encore : ni `init_db`, ni `app/main.py`, ni
-`app/formation.py`, ni `app/sauvegarde.py`, ni `deploy/`. Les lecteurs de
-`services.py` et `programme.py` lisent encore `tournois`, `programme` et les
-anciennes `inscriptions` : la brancher avant de les rebrancher casserait
-l'application. Le lot creneaux-2 fait les deux d'un coup. Un test le verrouille
-(`tests/test_migration_creneaux.py`, à retirer au lot creneaux-2).
+BRANCHÉE AU DÉMARRAGE (lot creneaux-2)
+--------------------------------------
+`app.tournoi.db.init_db` l'appelle sur une base d'avant les créneaux, donc au
+démarrage du service, par `python -m app.tournoi.db` (étape 4 de
+`deploy/update.sh`), par `app/formation.py` et après une restauration
+(`app/sauvegarde.py`, qui l'essaie d'abord sur une copie). L'ordre complet de
+`init_db` est écrit dans sa docstring. Si la migration refuse, `init_db` lève
+`MigrationCreneauxErreur` et le service refuse de démarrer avec un message en
+français (`db.MESSAGE_REFUS_MIGRATION`) : lire des créneaux vides sur une
+base non migrée afficherait un programme vide, sans un mot.
+
+LE SEUL DOMICILE DES ANCIENNES TABLES
+-------------------------------------
+Depuis le lot creneaux-2, plus rien ne lit `tournois`, `programme`,
+`programme_jeux`, `programme_publics` ni les anciennes `inscriptions` et
+`rencontres` hors de ce module et des schémas de `models.py` (un test le
+vérifie). Ce module porte donc aussi ce qu'une base d'avant doit recevoir
+AVANT d'être migrée : les anciennes tables qui lui manqueraient et les
+colonnes ajoutées au fil des versions (`completer_base_d_avant`), et la
+reprise de l'ancien texte libre `programme.public_vise`
+(`reprendre_publics_saisis`).
 
 POURQUOI UN MODULE À PART (plutôt que `db.py`)
 ----------------------------------------------
-- `db.py` porte ce qui tourne à CHAQUE démarrage (création, colonnes, premiers
+- `db.py` porte ce qui tourne à CHAQUE démarrage (création, premiers
   remplissages) ; cette migration est un geste unique, avec sa propre
   procédure de reconstruction, ses données personnelles à effacer et son
   résumé chiffré : elle mérite son domicile, et sa docstring.
-- Le verrou du lot creneaux-1 cherche le NOM de la fonction dans les fichiers
-  qui démarrent l'application, dont `db.py` : la définir là l'y ferait
-  trouver. Ici, le test peut rester une simple recherche de texte.
 - Le module n'importe rien d'`app.main` ni des routes : la migration se teste
   sur une connexion seule.
+
+IDENTIFIANTS ET ADRESSES (lot creneaux-2)
+-----------------------------------------
+- Un créneau issu d'un tournoi garde `id_creneau = ancien id_tournoi` :
+  `/tournoi/<n>`, les liens de désinscription et tout lien partagé restent
+  justes.
+- AVANT de recopier le programme, la séquence de `creneaux` est portée au plus
+  grand ancien identifiant (tournoi ou élément, existant ou déjà donné puis
+  supprimé, d'après `sqlite_sequence`) : tout créneau créé ensuite, élément
+  recopié compris, a un identifiant SUPÉRIEUR à tout ancien identifiant. Une
+  ancienne adresse `/programme/<n>` désigne donc sans ambiguïté l'ancien
+  élément `n` (`ancien_id_element`), et redirige vers son créneau.
 
 PROCÉDURE (reconstruction de tables SQLite)
 -------------------------------------------
@@ -43,10 +65,11 @@ Pourquoi ce critère plutôt que « la table `creneaux` existe » :
   coupure) ne laisse RIEN, ni `creneaux` ni nouvelle `inscriptions`. Il n'y a
   pas d'état intermédiaire à détecter (prouvé par un test qui provoque une
   erreur au milieu) ;
-- au lot creneaux-2, `SCHEMA_STATEMENTS` créera `creneaux` (vide) AVANT
-  l'appel : sa simple présence ne dirait plus rien, alors que la colonne
-  `id_creneau` d'`inscriptions` n'apparaît qu'avec la migration (ou sur une
-  base neuve, qui n'a rien à migrer) ;
+- `creneaux` peut exister vide avant l'appel (une base retouchée, un
+  démarrage interrompu entre deux étapes de `init_db`) : sa simple présence ne
+  dirait rien, alors que la colonne `id_creneau` d'`inscriptions`
+  n'apparaît qu'avec la migration (ou sur une base neuve, qui n'a rien à
+  migrer) ;
 - le critère est relu SOUS le verrou d'écriture : deux démarrages simultanés
   (le `python -m app.tournoi.db` d'update.sh et le service) ne migrent pas
   deux fois.
@@ -67,7 +90,7 @@ inscriptions (à écrire dans `docs/notes-de-deploiement.md` au lot creneaux-2).
 
 CORRESPONDANCE DES ÉTATS D'UN ANCIEN TOURNOI
 --------------------------------------------
-Établie dans le code (docs/conception-creneaux.md §4.2) : le public ne voit
+Établie dans le code (docs/conception-creneaux.md §4.3) : le public ne voit
 jamais un brouillon dans les listes (`/tournois`, frise et « ça commence »
 de l'accueil, `/live`, alerte) ; tout autre état y apparaît. La fiche et
 l'`.ics` répondent quel que soit l'état. D'où :
@@ -87,16 +110,9 @@ import sqlite3
 
 from app.services import transaction
 from app.tournoi import models
-from app.tournoi.programme import cle_nom_lieu
-
-# Correspondance ancien `tournois.etat` -> (`etat`, `etat_tournoi`) du créneau.
-# Voir la docstring du module et docs/conception-creneaux.md §4.2.
-ETATS_TOURNOI_VERS_CRENEAU = {
-    "brouillon": ("brouillon", models.ETAT_TOURNOI_DEFAUT),
-    "inscriptions": ("publie", "inscriptions"),
-    "lance": ("publie", "lance"),
-    "termine": ("publie", "termine"),
-}
+# Correspondance des états et règle du lieu : un seul domicile, partagé avec
+# l'écriture des tournois et du programme (voir `app/tournoi/creneaux.py`).
+from app.tournoi.creneaux import ETATS_TOURNOI_VERS_CRENEAU, lieux_actifs, rattacher_lieu
 
 
 # Tables que la migration écrit : `foreign_key_check` porte sur elles seules.
@@ -134,20 +150,6 @@ def _resume_vide(*, faite: bool) -> dict:
     }
 
 
-def _rattacher_lieu(texte: str | None, lieux: dict[str, int]) -> tuple[int | None, str | None]:
-    """
-    `(id_lieu, lieu_libre)` pour un ancien texte de lieu : le lieu ACTIF de
-    même nom (espaces réduits, casse ignorée), sinon le texte, espaces réduits,
-    dans `lieu_libre`. `(None, None)` si le texte est vide.
-    """
-    cle = cle_nom_lieu(texte)
-    if not cle:
-        return None, None
-    if cle in lieux:
-        return lieux[cle], None
-    return None, " ".join(texte.split())
-
-
 def _compter_lieu(resume: dict, id_lieu: int | None, lieu_libre: str | None) -> None:
     if id_lieu is not None:
         resume["lieux_rattaches"] += 1
@@ -155,44 +157,63 @@ def _compter_lieu(resume: dict, id_lieu: int | None, lieu_libre: str | None) -> 
         resume["textes_non_rattaches"] += 1
 
 
-def _lieux_actifs(conn: sqlite3.Connection) -> dict[str, int]:
-    """Clé de nom -> id_lieu des lieux actifs ; à nom égal, le premier dans l'ordre."""
-    lieux: dict[str, int] = {}
-    for r in conn.execute(
-        "SELECT id_lieu, nom FROM lieux_creneaux WHERE actif = 1 ORDER BY ordre, id_lieu"
-    ):
-        lieux.setdefault(cle_nom_lieu(r["nom"]), r["id_lieu"])
-    return lieux
-
-
 def _copier_tournois(conn: sqlite3.Connection, lieux: dict[str, int], resume: dict) -> None:
     for t in conn.execute("SELECT * FROM tournois ORDER BY id_tournoi").fetchall():
         etat, etat_tournoi = ETATS_TOURNOI_VERS_CRENEAU.get(
             t["etat"], ETATS_TOURNOI_VERS_CRENEAU["brouillon"])
-        id_lieu, lieu_libre = _rattacher_lieu(t["emplacement"], lieux)
+        id_lieu, lieu_libre = rattacher_lieu(t["emplacement"], lieux)
+        # `id_creneau` = ancien identifiant : les adresses restent justes.
         conn.execute(
             """
             INSERT INTO creneaux (
-                intitule, jeu, age, date_heure, duree_min, joueurs_max,
+                id_creneau, intitule, jeu, age, date_heure, duree_min, joueurs_max,
                 inscription_en_ligne, par_equipes, taille_equipe, mode_scoring,
                 nb_rondes, bo3, restriction_nombre, date_creation,
                 est_tournoi, format, etat, etat_tournoi, id_lieu, lieu_libre,
                 ancien_id_tournoi
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
             """,
-            (t["nom"], t["jeu"], t["age"], t["date_heure"], t["duree_min"], t["nb_places"],
-             t["inscription_en_ligne"], t["par_equipes"], t["taille_equipe"], t["mode_scoring"],
-             t["nb_rondes"], t["bo3"], t["restriction_nombre"], t["date_creation"],
-             "equipes" if t["par_equipes"] else None, etat, etat_tournoi, id_lieu, lieu_libre,
-             t["id_tournoi"]),
+            (t["id_tournoi"], t["nom"], t["jeu"], t["age"], t["date_heure"], t["duree_min"],
+             t["nb_places"], t["inscription_en_ligne"], t["par_equipes"], t["taille_equipe"],
+             t["mode_scoring"], t["nb_rondes"], t["bo3"], t["restriction_nombre"],
+             t["date_creation"], "equipes" if t["par_equipes"] else None, etat, etat_tournoi,
+             id_lieu, lieu_libre, t["id_tournoi"]),
         )
         resume["creneaux_tournois"] += 1
         _compter_lieu(resume, id_lieu, lieu_libre)
 
 
+def _plus_grand_ancien_id(conn: sqlite3.Connection) -> int:
+    """
+    Le plus grand identifiant qu'un tournoi ou un élément de programme a
+    porté : existant (`MAX`) ou déjà donné puis supprimé (`sqlite_sequence`,
+    qu'AUTOINCREMENT ne fait jamais redescendre). 0 si rien.
+    """
+    valeurs = [
+        conn.execute("SELECT COALESCE(MAX(id_tournoi), 0) FROM tournois").fetchone()[0],
+        conn.execute("SELECT COALESCE(MAX(id_element), 0) FROM programme").fetchone()[0],
+    ]
+    valeurs += [r[0] or 0 for r in conn.execute(
+        "SELECT seq FROM sqlite_sequence WHERE name IN ('tournois', 'programme')")]
+    return max(valeurs)
+
+
+def _porter_sequence(conn: sqlite3.Connection, table: str, valeur: int) -> None:
+    """Porte le compteur AUTOINCREMENT de `table` à au moins `valeur`."""
+    ligne = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = ?", (table,)).fetchone()
+    if ligne is None:
+        conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", (table, valeur))
+    elif (ligne[0] or 0) < valeur:
+        conn.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = ?", (valeur, table))
+
+
 def _copier_programme(conn: sqlite3.Connection, lieux: dict[str, int], resume: dict) -> None:
+    # AVANT la recopie : tout créneau créé à partir d'ici (élément recopié ou
+    # créneau neuf) a un identifiant supérieur à tout ancien identifiant (voir
+    # « IDENTIFIANTS ET ADRESSES »).
+    _porter_sequence(conn, "creneaux", _plus_grand_ancien_id(conn))
     for e in conn.execute("SELECT * FROM programme ORDER BY id_element").fetchall():
-        id_lieu, lieu_libre = _rattacher_lieu(e["lieu"], lieux)
+        id_lieu, lieu_libre = rattacher_lieu(e["lieu"], lieux)
         conn.execute(
             """
             INSERT INTO creneaux (
@@ -226,11 +247,7 @@ def _reporter_sequence(conn: sqlite3.Connection, ancienne: str, nouvelle: str) -
     ligne = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = ?", (ancienne,)).fetchone()
     if ligne is None:
         return
-    actuelle = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = ?", (nouvelle,)).fetchone()
-    if actuelle is None:
-        conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", (nouvelle, ligne[0]))
-    elif actuelle[0] < ligne[0]:
-        conn.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = ?", (ligne[0], nouvelle))
+    _porter_sequence(conn, nouvelle, ligne[0])
 
 
 def _recreer_inscriptions_et_rencontres(conn: sqlite3.Connection, resume: dict) -> None:
@@ -304,7 +321,7 @@ def migrer_vers_creneaux(conn: sqlite3.Connection) -> dict:
             (`PRAGMA foreign_keys` y serait sans effet).
 
     Returns:
-        Résumé chiffré, que le lot creneaux-2 journalisera : `faite`,
+        Résumé chiffré (affiché par `python -m app.tournoi.db`) : `faite`,
         `creneaux_tournois`, `creneaux_programme`, `inscriptions`,
         `rencontres`, `inscriptions_ignorees`, `rencontres_ignorees` (lignes
         sans tournoi), `lieux_rattaches` (créneaux rattachés à un lieu de la
@@ -331,7 +348,7 @@ def migrer_vers_creneaux(conn: sqlite3.Connection) -> dict:
                 conn.execute(models.SCHEMA_CRENEAUX)
                 conn.execute(models.SCHEMA_CRENEAUX_JEUX)
                 conn.execute(models.SCHEMA_CRENEAUX_PUBLICS)
-                lieux = _lieux_actifs(conn)
+                lieux = lieux_actifs(conn)
                 _copier_tournois(conn, lieux, resume)
                 _copier_programme(conn, lieux, resume)
                 _recreer_inscriptions_et_rencontres(conn, resume)
@@ -356,3 +373,83 @@ def migrer_vers_creneaux(conn: sqlite3.Connection) -> dict:
     # ne compromet pas la migration (le prochain checkpoint s'en chargera).
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     return resume
+
+
+# ===========================================================================
+# Préparer une base d'avant (appelé par `db.init_db` AVANT la migration)
+# ===========================================================================
+# Colonnes ajoutées aux anciennes tables après leur première mise en service
+# (ALTER TABLE ; les CREATE TABLE IF NOT EXISTS ne le font pas). Une très vieille
+# base doit les recevoir AVANT d'être migrée : la recopie les lit. Format :
+# (table, colonne, type_sql). Figée : plus rien n'évolue dans ces tables.
+COLONNES_AJOUTEES_D_AVANT: tuple[tuple[str, str, str], ...] = (
+    ("tournois", "nb_rondes", "INTEGER"),
+    ("tournois", "age", "TEXT"),
+    ("tournois", "par_equipes", "INTEGER NOT NULL DEFAULT 0"),
+    ("tournois", "taille_equipe", "INTEGER"),
+    ("inscriptions", "membres", "TEXT"),
+)
+
+
+def completer_base_d_avant(conn: sqlite3.Connection) -> None:
+    """
+    Donne à une base d'avant les créneaux tout ce que la migration lit : les
+    anciennes tables qui lui manqueraient (une base d'avant le programme, ou
+    d'avant la liste des publics) et les colonnes ajoutées au fil des
+    versions. Idempotent. Ne crée rien sur une base neuve ou déjà migrée :
+    l'appelant ne l'appelle que si `migration_a_faire`.
+    """
+    for instruction in models.SCHEMA_ANCIENNES_TABLES:
+        conn.executescript(instruction)
+    for table, colonne, type_sql in COLONNES_AJOUTEES_D_AVANT:
+        if colonne not in _colonnes(conn, table):
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {colonne} {type_sql}")
+    conn.commit()
+
+
+# Anciennes saisies libres qui voulaient dire « tous les publics » : reprises
+# en cochant TOUS les publics par défaut, ce que le filtre comprend (un élément
+# tout public doit sortir sous « Familles » comme sous « Ados »).
+_TOUT_PUBLIC = {"tout public", "tous publics", "tout-public", "tous public", "tout publics"}
+
+
+def reprendre_publics_saisis(conn: sqlite3.Connection, ids: dict[str, int], ordre: int) -> None:
+    """
+    Reprise de l'ancien texte libre `programme.public_vise` dans
+    `programme_publics`, au premier remplissage de la liste des publics
+    (`db._seed_publics_programme`, qui a déjà inséré les publics par défaut :
+    `ids` = nom en minuscules -> id_public, `ordre` = prochaine position).
+    Appelée SOUS la transaction de l'appelant, et seulement sur une base
+    d'avant : la migration recopie ensuite `programme_publics` dans
+    `creneaux_publics`.
+
+    Chaque valeur distincte (casse et espaces ignorés) est rattachée au public
+    par défaut de même nom, ou à TOUS les publics par défaut si elle voulait
+    dire « tout public », ou sinon devient un public de plus, en fin de liste.
+    La colonne `public_vise` n'est pas vidée : un retour à une version
+    précédente retrouve ses données intactes.
+    """
+    defaut = list(ids.values())
+    saisies = conn.execute(
+        "SELECT id_element, public_vise FROM programme WHERE public_vise IS NOT NULL"
+    ).fetchall()
+    for id_element, valeur in saisies:
+        texte = " ".join(valeur.split())
+        cle = texte.casefold()
+        if not cle:
+            continue
+        if cle in _TOUT_PUBLIC:
+            cibles = defaut
+        else:
+            if cle not in ids:
+                cur = conn.execute(
+                    "INSERT INTO publics_programme (nom, actif, ordre) VALUES (?, 1, ?)",
+                    (texte, ordre),
+                )
+                ids[cle] = cur.lastrowid
+                ordre += 1
+            cibles = [ids[cle]]
+        conn.executemany(
+            "INSERT OR IGNORE INTO programme_publics (id_element, id_public) VALUES (?, ?)",
+            [(id_element, i) for i in cibles],
+        )

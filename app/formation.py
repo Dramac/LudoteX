@@ -579,7 +579,12 @@ def _vider_base_tournoi(conn: sqlite3.Connection) -> None:
     bureau aurait renommé pendant sa formation, et le peuplement ci-dessous se
     rattache de toute façon aux entrées existantes sans en créer.
     """
-    for table in ("rencontres", "inscriptions", "tournois", "programme_publics", "programme"):
+    # Tournois et programme vivent dans `creneaux` (série créneaux) ; leurs
+    # liaisons partiraient par cascade, on les vide quand même en clair. Sous
+    # `secure_delete`, comme toute suppression d'inscription : pendant une
+    # formation, quelqu'un a pu taper un vrai pseudo.
+    conn.execute("PRAGMA secure_delete = ON")
+    for table in ("rencontres", "inscriptions", "creneaux_jeux", "creneaux_publics", "creneaux"):
         conn.execute(f"DELETE FROM {table}")
     conn.commit()
 

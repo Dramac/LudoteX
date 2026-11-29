@@ -4501,7 +4501,8 @@ _LISTES_PROGRAMME = {
     "types": {
         "chemin": "/programme-types", "titre": "Types de programme",
         "un": "Type", "ajouter": "un type", "icone": True, "tables": False,
-        "compte_usage": True, "suggestions": False, "action": "programme_type",
+        "suggestions": False, "action": "programme_type",
+        "usage_titre": "Éléments", "usage_un": "élément", "usage_des": "éléments",
         "exemple": "ex. Blind-test",
         "intro": ("La liste utilisée pour classer les éléments du programme du "
                   "week-end (animations, ateliers, initiations…)."),
@@ -4509,19 +4510,22 @@ _LISTES_PROGRAMME = {
     "publics": {
         "chemin": "/programme-publics", "titre": "Publics du programme",
         "un": "Public", "ajouter": "un public", "icone": False, "tables": False,
-        "compte_usage": True, "suggestions": False, "action": "programme_public",
+        "suggestions": False, "action": "programme_public",
+        "usage_titre": "Éléments", "usage_un": "élément", "usage_des": "éléments",
         "exemple": "ex. Joueurs débutants",
         "intro": ("La liste des publics visés que l'on coche sur chaque élément "
                   "du programme, et selon laquelle le public peut filtrer la "
                   "page Programme."),
     },
-    # Lieux : aucun élément ne s'y rattache encore (compte d'usage nul jusqu'au
-    # lot creneaux-2), d'où la colonne « Éléments » masquée et une
-    # introduction qui dit ce que la liste EST, sans rien promettre.
+    # Lieux : depuis le lot creneaux-2, tournois ET éléments s'y rattachent
+    # (un créneau porte la clé du lieu) ; le compte d'usage les compte tous,
+    # et la suppression d'un lieu utilisé est refusée comme pour les types.
     "lieux": {
         "chemin": "/programme-lieux", "titre": "Lieux du programme",
         "un": "Lieu", "ajouter": "un lieu", "icone": False, "tables": True,
-        "compte_usage": False, "suggestions": True, "action": "programme_lieu",
+        "suggestions": True, "action": "programme_lieu",
+        "usage_titre": "Utilisé par", "usage_un": "tournoi ou élément",
+        "usage_des": "tournois et éléments",
         "exemple": "ex. Scène",
         "intro": ("La liste des zones de la salle où se tiennent les activités "
                   "(une scène, une salle annexe, un coin enfants…), chacune "

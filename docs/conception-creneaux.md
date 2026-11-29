@@ -1,18 +1,27 @@
 # Conception — Créneaux : tournois et programme réunis
 
-**Statut (lot creneaux-1) :**
+**Statut (lot creneaux-2) :**
 
-- **Livré** : la liste des **lieux** (table `lieux_creneaux`, page
-  d'administration « Lieux du programme », nombre de tables, suggestions de
-  reprise des anciens textes de lieu) ; le **schéma** des créneaux, défini dans
-  `app/tournoi/models.py` mais pas créé au démarrage ; la **migration**
-  `migrer_vers_creneaux` (`app/tournoi/migration_creneaux.py`), écrite et
-  éprouvée sur des bases de test, **non branchée** (un test le verrouille).
-- **Pas encore livré** : l'appel de la migration au démarrage et le
-  rebranchement des pages existantes sur les créneaux (lot creneaux-2) ; la
-  fiche courte, l'import d'un tableur, les vues, le gagnant, les responsables
-  internes et la préparation des sorties de boîtes (lots suivants). Rien de
-  visible ne change pour le public ni pour les bénévoles.
+- **Livré au lot creneaux-1** : la liste des **lieux** (table
+  `lieux_creneaux`, page d'administration « Lieux du programme », nombre de
+  tables, suggestions de reprise des anciens textes de lieu) ; le **schéma**
+  des créneaux ; la **migration** `migrer_vers_creneaux`
+  (`app/tournoi/migration_creneaux.py`).
+- **Livré au lot creneaux-2** : la migration **branchée au démarrage**
+  (`init_db`, ordre au § 4.6) ; les **identifiants** des tournois gardés et
+  ceux du programme portés au-delà de tout ancien identifiant (§ 4.1) ;
+  **tout ce qui lisait ou écrivait** les tournois et le programme passe par
+  les créneaux, au travers d'un adaptateur qui garde signatures et clés
+  (§ 4.5) ; les **anciennes adresses** redirigées et les `UID` des `.ics`
+  stables (§ 4.4) ; le **refus de démarrer** si la migration refuse (§ 4.6) ;
+  le **compte d'usage des lieux** réel (§ 3.1) ; l'**effacement sur les
+  octets** des inscriptions (§ 9).
+- **Pas encore livré** : la fiche courte, l'import d'un tableur, les vues,
+  le gagnant, les responsables internes et la préparation des sorties de
+  boîtes (lots suivants). Pour le public et les bénévoles, rien ne change,
+  sinon l'adresse des éléments du programme (l'ancienne redirige) et le nom
+  d'un lieu tapé à la main, affiché sous le nom du lieu de la liste quand il
+  y a été rattaché.
 
 Les exemples sont génériques (« Scène », « Loges ») : les vrais lieux et le
 vrai programme d'une instance sont des données en base.
@@ -68,29 +77,31 @@ par le module ; le lien avec les jeux se fait par `reference_titre`, sans clé
 | `actif` | INTEGER NOT NULL DEFAULT 1 | archivage doux |
 | `ordre` | INTEGER NOT NULL DEFAULT 0 | ordre d'affichage |
 
-Créée au démarrage (`SCHEMA_STATEMENTS`), **sans premier remplissage** : les
+Créée au démarrage (`SCHEMA_LISTES`), **sans premier remplissage** : les
 lieux sont ceux d'une salle, donc d'une association. Même patron que
 `types_programme` (troisième liste de `programme._LISTES`, même gabarit
 d'administration) : renommer, archiver, réactiver, réordonner ; la
-suppression n'est refusée que sous un créneau rattaché. Tant qu'aucun créneau
-n'existe, le compte d'usage vaut zéro (le lot creneaux-2 le branche sur
-`creneaux.id_lieu`) : les anciens textes libres `tournois.emplacement` et
-`programme.lieu` ne sont rattachés à rien et ne comptent pas.
+suppression n'est refusée que sous un créneau rattaché. Le compte d'usage
+compte les créneaux (tournois et éléments) qui portent la clé du lieu
+(`creneaux.id_lieu`), affiché dans la colonne « Utilisé par » ; un texte
+resté dans `lieu_libre` n'est rattaché à rien et ne compte pas.
 
 Un nombre de tables de 0, négatif ou non numérique est refusé avec un
 message, la saisie gardée dans le formulaire ; il n'entre jamais dans le
 journal (le nom suffit, actions `programme_lieu_cree`, `_modifie`,
 `_supprime`).
 
-**Suggestions de reprise.** La page des lieux liste les textes distincts déjà
-tapés dans `tournois.emplacement` et `programme.lieu` (espaces réduits, casse
-ignorée) qui ne correspondent encore à aucun lieu de la liste, actif ou
-archivé, chacun avec un bouton « Ajouter comme lieu ». La règle de
-rapprochement (`programme.cle_nom_lieu`) est celle de la migration (§ 4) :
-saisir les lieux avant la migration, c'est faire rattacher les anciens
-textes.
+**Suggestions de reprise.** La page des lieux liste les textes distincts
+restés libres (`creneaux.lieu_libre`, espaces réduits, casse ignorée) qui ne
+correspondent encore à aucun lieu de la liste, actif ou archivé, chacun avec
+un bouton « Ajouter comme lieu ». La règle de rapprochement
+(`creneaux.cle_nom_lieu`) est celle de la migration (§ 4) et de l'écriture
+(§ 4.5). **Créer un lieu, ou renommer un lieu actif, rattache les créneaux
+dont le texte libre porte ce nom** : « Ajouter comme lieu » relie les
+créneaux qui ont fait naître la suggestion, au lieu de la faire disparaître
+sur des créneaux toujours détachés (arbitrage du lot creneaux-2).
 
-### 3.2 `creneaux` — définie, pas encore créée
+### 3.2 `creneaux` — créée au démarrage depuis le lot creneaux-2
 
 Une table large plutôt qu'une table de base et une extension « tournoi » : le
 tournoi n'ajoute que quelques colonnes, toutes nullables, et une seule table
@@ -124,7 +135,7 @@ DEFAULT SQL ne peut pas dépendre d'`est_tournoi`. Comme pour `tournois.etat`,
 aucune contrainte CHECK : les valeurs permises sont des constantes Python
 (`ETATS_CRENEAU`, `ETATS_TOURNOI_CRENEAU`, `FORMATS`).
 
-### 3.3 Liaisons — définies, pas encore créées
+### 3.3 Liaisons
 
 - `creneaux_jeux` (pendant de `programme_jeux`) et `creneaux_publics`
   (pendant de `programme_publics`), en cascade à la suppression du créneau.
@@ -138,13 +149,8 @@ aucune contrainte CHECK : les valeurs permises sont des constantes Python
 `CREATE INDEX IF NOT EXISTS` du même nom sur la nouvelle table ne ferait rien,
 sans erreur. Les nouvelles tables ont donc leurs propres noms
 (`idx_inscriptions_creneau`, `idx_inscriptions_creneau_code`,
-`idx_rencontres_creneau`). Au branchement, les anciennes instructions d'index
-sur `id_tournoi` devront quitter le schéma de démarrage.
-
-Ces instructions vivent hors de `SCHEMA_STATEMENTS` tant que les lecteurs
-(`services.py`, `programme.py`) lisent l'ancien schéma : les créer, ou migrer
-les données, les casserait. Le lot creneaux-2 les fait entrer dans le schéma
-de démarrage en même temps qu'il rebranche les lecteurs.
+`idx_rencontres_creneau`), et les anciennes instructions d'index sur
+`id_tournoi` ont quitté le schéma de démarrage au lot creneaux-2.
 
 ### 3.4 Format
 
@@ -166,13 +172,15 @@ NULL = format non précisé.
 base au schéma d'avant les créneaux :
 
 1. crée les tables du § 3 ;
-2. copie chaque tournoi en créneau : `nom` → `intitule`, `nb_places` →
+2. copie chaque tournoi en créneau, **sous son ancien identifiant**
+   (`id_creneau = id_tournoi`) : `nom` → `intitule`, `nb_places` →
    `joueurs_max`, les autres champs à l'identique (`jeu`, `age`,
    `date_heure`, `duree_min`, `inscription_en_ligne`, `par_equipes`,
    `taille_equipe`, `mode_scoring`, `nb_rondes`, `bo3`,
    `restriction_nombre`, `date_creation`) ; `est_tournoi = 1` ;
    `format = 'equipes'` si `par_equipes`, sinon NULL ; `ancien_id_tournoi` ;
-3. copie chaque élément de programme : `jauge` → `joueurs_max`, les autres à
+3. porte la séquence de `creneaux` au plus grand ancien identifiant
+   (§ 4.1), puis copie chaque élément de programme : `jauge` → `joueurs_max`, les autres à
    l'identique (`intitule`, `description`, `id_type`, `date_heure`,
    `duree_min`, `etat`, `date_creation`) ; `est_tournoi = 0` ;
    `ancien_id_element` ; liaisons jeux et publics recopiées ;
@@ -192,7 +200,21 @@ base au schéma d'avant les créneaux :
    inscriptions et rencontres recopiées ou ignorées, créneaux rattachés à un
    lieu, créneaux dont le texte est resté libre.
 
-### 4.1 Procédure
+### 4.1 Identifiants
+
+- Un créneau issu d'un tournoi garde **`id_creneau = ancien id_tournoi`** :
+  `/tournoi/<n>`, les liens de désinscription et tout lien déjà partagé
+  restent justes.
+- **Avant** de recopier le programme, la séquence de `creneaux` est portée
+  au plus grand ancien identifiant, tournoi ou élément, existant ou déjà
+  donné puis supprimé (`sqlite_sequence`) : tout créneau créé ensuite
+  (élément recopié ou créneau neuf) a un identifiant **supérieur à tout
+  ancien identifiant**. Un ancien tournoi 7 et un ancien élément 7
+  coexistent : le premier devient le créneau 7, le second un créneau au-delà.
+- Une ancienne adresse `/programme/<n>` désigne donc sans ambiguïté
+  l'ancien élément `n` (§ 4.4).
+
+### 4.2 Procédure
 
 `PRAGMA foreign_keys` est sans effet à l'intérieur d'une transaction : il est
 coupé **avant** de l'ouvrir, tout se fait sous une seule
@@ -209,7 +231,7 @@ la base exactement comme avant (prouvé par un test qui provoque l'erreur
 après la recopie). « La table `creneaux` existe » ne conviendrait pas : au
 branchement, le schéma de démarrage la créera, vide, avant l'appel.
 
-### 4.2 États d'un ancien tournoi
+### 4.3 États d'un ancien tournoi
 
 Établis dans le code : le public ne voit jamais un brouillon dans les listes
 (`/tournois`, frise et « ça commence » de l'accueil, écran de salle, alerte
@@ -223,25 +245,95 @@ branchement, le schéma de démarrage la créera, vide, avant l'appel.
 | `lance` | `publie` | `lance` |
 | `termine` | `publie` | `termine` |
 
-Chaque ancien tournoi reste ainsi visible exactement là où il l'était, à
-condition que le lot creneaux-2 traduise les filtres : « pas brouillon »
-devient « publié », « ouvrir les tournois du jour » passe de
-`brouillon` à `publie` + `inscriptions`, et le bilan par état des
-statistiques se recompose à partir des deux colonnes. Un état inconnu (base
-retouchée à la main) est traité comme un brouillon : masqué plutôt
-qu'exposé.
+Chaque ancien tournoi reste ainsi visible exactement là où il l'était :
+l'adaptateur (§ 4.5) recalcule l'état d'avant à partir des deux colonnes.
+Un état inconnu (base retouchée à la main) est traité comme un brouillon :
+masqué plutôt qu'exposé.
 
-### 4.3 Ce qui reste, ce qui part
+### 4.4 Ce qui reste, ce qui part
 
 - `tournois`, `programme`, `programme_jeux` et `programme_publics`
   **restent**, non lus (rien de personnel) : un retour de version retrouve le
   programme. Ce qui est créé après la migration ne leur revient pas.
 - Les anciennes `inscriptions` et `rencontres` **partent** (§ 9) : un retour
-  de version **perd les inscriptions**. À écrire dans
-  `docs/notes-de-deploiement.md` au lot qui branche la migration.
-- **Anciennes adresses** (lot creneaux-2) : `/tournoi/<id>` et
-  `/programme/<id>` retrouvent le créneau par `ancien_id_*` ; les `.ics` déjà
-  abonnés gardent un `UID` stable.
+  de version **perd les inscriptions**. Écrit dans
+  `docs/notes-de-deploiement.md`, avec le moyen de revenir proprement
+  (restaurer la sauvegarde prise par `update.sh` avant la mise à jour).
+- Une base **neuve** ne crée plus les anciennes tables : elles ne servent
+  qu'à la migration et au retour de version d'une base d'avant. Leur schéma
+  reste dans `models.py` (`SCHEMA_ANCIENNES_TABLES`), pour la seule migration.
+- **Anciennes adresses** : `/tournoi/<n>` est inchangée (même identifiant).
+  `/programme/<n>`, si `n` est l'ancien identifiant d'un élément, redirige
+  (301) vers l'adresse de son créneau ; sinon elle désigne le créneau `n`.
+  Un créneau-tournoi s'affiche par `/tournoi/<id>`, un autre par
+  `/programme/<id>` : une adresse de l'autre genre redirige vers la bonne
+  plutôt que de répondre « introuvable » (fiches publiques et `.ics` ;
+  `creneaux.redirection`). Les écrans bénévoles, eux, répondent
+  « introuvable » à un identifiant de l'autre genre, comme avant à un
+  identifiant inconnu.
+- **`UID` des `.ics`** : `tournoi-<id>-…` et `programme-<id>-…` portent
+  l'ancien identifiant quand le créneau en a un (`creneaux.id_uid`), et la
+  partie horodatée ne dépend que du début : un abonné ne voit pas
+  l'événement en double.
+
+### 4.5 Lire et écrire : l'adaptateur (lot creneaux-2)
+
+Les fonctions publiques de `tournoi/services.py` et `tournoi/programme.py`
+gardent leurs signatures et la forme de ce qu'elles renvoient
+(`t.id_tournoi`, `t.nom`, `t.emplacement`, `e.id_element`, `e.lieu`,
+`e.jauge`…) : routes, gabarits et modules hors du sous-paquet n'ont pas
+bougé. La traduction vit dans `app/tournoi/creneaux.py`, un seul domicile :
+
+- `TOURNOIS_SQL` et `ELEMENTS_SQL`, deux tables dérivées qui présentent les
+  créneaux `est_tournoi = 1` et `0` sous les colonnes d'avant ; toute écriture
+  vise aussi le bon genre (`… AND est_tournoi = 1`) ;
+- **états** : écriture par `ETATS_TOURNOI_VERS_CRENEAU` (§ 4.3), lecture par
+  `ETAT_TOURNOI_SQL`. Un créneau publié dont le déroulé est `inscriptions`,
+  `lance` ou `termine` reprend ce déroulé ; tout le reste se présente comme
+  un brouillon. La combinaison **`publie` + `prevu`**, qu'aucun écran ne fait
+  encore naître, se présente donc en brouillon (masquée des listes, fiche
+  joignable, ouvrable par « Ouvrir les inscriptions ») ; un tournoi
+  `annule` aussi, et « ouvrir les tournois du jour » ne le rouvre pas ;
+- **lieu** : lu comme le nom du lieu rattaché, sinon `lieu_libre` ; écrit en
+  rattachant le texte saisi au lieu actif de même nom, sinon dans
+  `lieu_libre` (même règle qu'à la migration) ;
+- **jauge, places** : `nb_places` et `jauge` lisent et écrivent
+  `joueurs_max` ;
+- **fiche d'un brouillon** : celle d'un tournoi répond, celle d'un élément
+  répond « introuvable », comme avant ;
+- **duplication** : recopie ce qu'elle recopiait (le lieu tel quel, rattaché
+  ou libre) ; les colonnes portes (`responsables`, `consigne_interne`,
+  `gagnant`) ne sont jamais recopiées, ni écrites par aucun chemin.
+
+Plus rien ne lit les anciennes tables hors de `migration_creneaux.py` et des
+schémas (un test le vérifie dans `app/` et `scripts/`).
+
+### 4.6 Au démarrage : l'ordre de `init_db`, et le refus
+
+`init_db` est appelé à l'import d'`app/main.py`, par `python -m
+app.tournoi.db` (étape 4 de `deploy/update.sh`), par `app/formation.py` et
+après une restauration. Même ordre pour une base neuve, une base d'avant et
+une sauvegarde d'avant restaurée :
+
+1. les trois listes (`SCHEMA_LISTES`), qu'aucune migration ne touche ;
+2. base d'avant seulement : les anciennes tables qui lui manqueraient et les
+   colonnes ajoutées au fil des versions, que la migration lit ;
+3. premiers remplissages des types et des publics (avec, sur une base
+   d'avant, la reprise de l'ancien texte libre `public_vise`) ;
+4. base d'avant seulement : la migration, tout ou rien ;
+5. les tables et index des créneaux.
+
+**Si la migration refuse**, la base reste exactement comme avant et
+LudoteX **refuse de démarrer**, avec un message en français sur la sortie
+d'erreur (donc dans le journal du service et dans la sortie d'`update.sh`)
+qui dit ce qui bloque et renvoie à la sauvegarde `avant-mise-a-jour-…` de
+l'étape 1 d'`update.sh`. Démarrer quand même afficherait un programme vide
+et des tournois disparus, sans un mot, à des bénévoles qui ne peuvent rien
+y faire ; un service arrêté se voit tout de suite, et sa base est intacte.
+La conduite à tenir est dans `docs/deploiement.md`, § 9. Une **restauration**
+essaie d'abord la migration sur la copie extraite de l'archive : une
+sauvegarde que la migration refuserait est refusée avant de toucher quoi que
+ce soit.
 
 Les § 5 à 8 (trame et import, capacité d'un lieu, vues, jour J) décrivent
 des lots non livrés : ils rejoindront ce document avec les lots qui les
@@ -272,6 +364,11 @@ pages libérées, puis vide le journal d'écriture (`wal_checkpoint(TRUNCATE)`).
 Un test le vérifie sur les **octets** du fichier, sans `VACUUM` : après
 migration, chaque pseudo n'y figure qu'une fois (la nouvelle table) ; après
 suppression de l'inscription, ou du créneau, sous `secure_delete`, plus du
-tout. **Écart à traiter au rebranchement** : la désinscription et la
-suppression d'un tournoi d'aujourd'hui (`tournoi/services.py`) ne posent pas
-`secure_delete` ; le lot creneaux-2, qui réécrit ces requêtes, l'ajoute.
+tout.
+
+**Effacer une inscription se fait sous `secure_delete`** depuis le lot
+creneaux-2 (arbitrage 19, écart relevé au lot creneaux-1) : désinscription,
+retrait d'un participant par un bénévole, suppression d'un tournoi ou d'un
+élément (la cascade emporte ses inscriptions), réinitialisation de la
+formation. Prouvé sur les octets du fichier, journal d'écriture compris,
+avec une contre-épreuve sans `secure_delete` où le pseudo reste lisible.

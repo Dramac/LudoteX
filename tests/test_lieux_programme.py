@@ -84,18 +84,24 @@ def test_archiver_reactiver_ordre_supprimer(conn):
     programme.reactiver_entree(conn, "lieux", a)
     programme.reordonner_liste(conn, "lieux", b, "haut")
     assert [l["nom"] for l in programme.lister_liste(conn, "lieux")] == ["Bravo", "Alpha"]
-    # Aucun créneau n'existe encore : usage nul, suppression permise.
+    # Aucun créneau ne s'y rattache : usage nul, suppression permise.
     assert programme.compteur_usage(conn, "lieux", a) == 0
     assert programme.supprimer_entree(conn, "lieux", a)
     assert programme.get_entree(conn, "lieux", a) is None
 
 
-def test_les_textes_libres_ne_comptent_pas_comme_usage(conn):
-    """Un tournoi « Scène » n'est rattaché à rien : le lieu reste supprimable."""
+def test_seuls_les_creneaux_rattaches_comptent_comme_usage(conn):
+    """
+    Depuis le lot creneaux-2, un texte égal à un lieu actif est rattaché à ce
+    lieu et compte (la suppression est alors refusée, comme pour les types) ;
+    un autre texte reste libre et ne compte pas.
+    """
     id_scene = programme.creer_entree(conn, "lieux", "Scène")
     tournoi_services.creer_tournoi(conn, "Coupe", emplacement="Scène")
     programme.creer_element(conn, "Atelier", lieu="Scène")
-    assert programme.compteur_usage(conn, "lieux", id_scene) == 0
+    programme.creer_element(conn, "Ailleurs", lieu="Buvette")
+    assert programme.compteur_usage(conn, "lieux", id_scene) == 2
+    assert programme.supprimer_entree(conn, "lieux", id_scene) is False
 
 
 # ===========================================================================
@@ -197,8 +203,8 @@ def test_page_vide_et_libelles(client):
     assert 'inputmode="numeric"' in page
     assert 'aria-describedby="tables-aide"' in page
     assert "Laisser vide si vous ne savez pas." in page
-    # Pas de colonne « Éléments » (aucun créneau ne s'y rattache encore).
-    assert "<th>Éléments</th>" not in page
+    # La colonne d'usage compte tournois et éléments (lot creneaux-2).
+    assert "<th>Utilisé par</th>" in page
     # Aucune suggestion sur une base vide : la section n'apparaît pas.
     assert "Ajouter comme lieu" not in page
 

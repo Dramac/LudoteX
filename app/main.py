@@ -48,7 +48,7 @@ from app.routes import (acces, admin, catalogue, images, jeux_demandes, live,
 from app.templating import templates
 from app.tournoi import routes as tournoi_routes
 from app.tournoi import routes_programme
-from app.tournoi.db import init_db as init_tournoi_db
+from app.tournoi.db import init_db_ou_arreter as init_tournoi_db
 from app.planning import routes as planning_routes
 from app.planning.db import init_db as init_planning_db
 from app.version import APP_VERSION
@@ -298,7 +298,10 @@ async def gestion_erreur(request, exc: Exception):
 # tables manquantes sur une base déjà existante (ex. nouvelle table `parametres`).
 init_db()
 # Base SÉPARÉE du module tournois (data/tournoi.db). Indépendante de la base de
-# prêt : son init est distinct mais lui aussi idempotent.
+# prêt : son init est distinct mais lui aussi idempotent. Sur une base d'avant
+# les créneaux, il la migre ; si la migration refuse, le service s'arrête avec
+# un message en français plutôt que de servir un programme vide
+# (`tournoi.db.init_db_ou_arreter`).
 init_tournoi_db()
 # Base SÉPARÉE du module planning bénévole (data/planning.db), idempotente elle aussi.
 init_planning_db()

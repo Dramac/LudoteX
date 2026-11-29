@@ -45,7 +45,7 @@ LONGUEUR_NOM = services.LONGUEUR_NOM_EVENEMENT
 
 # Un seul domicile pour les mois en français : la frise du programme les a
 # déjà. Le module ne lit aucune base : l'importer ne traverse rien.
-from app.tournoi.creneau import _MOIS_FR  # noqa: E402
+from app.tournoi.grille import _MOIS_FR  # noqa: E402
 
 # Messages de refus, par champ. Importés par les tests plutôt que recopiés.
 MESSAGE_PREMIER_VIDE = "Indiquez le premier jour de l'édition."

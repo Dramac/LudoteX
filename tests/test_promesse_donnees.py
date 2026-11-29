@@ -208,9 +208,7 @@ def test_une_archive_ne_contient_rien_de_ce_qui_a_ete_supprime_avant_elle(bases)
     conn = tdb.get_connection()
     try:
         id_tournoi = ts.creer_tournoi(conn, "Tournoi de test")
-        conn.execute("UPDATE tournois SET etat = 'inscriptions' WHERE id_tournoi = ?",
-                     (id_tournoi,))
-        conn.commit()
+        ts.changer_etat(conn, id_tournoi, "inscriptions")
         for i in range(30):
             ts.inscrire(conn, id_tournoi, f"{PSEUDO_TOURNOI}{i:02d}")
         conn.execute("PRAGMA secure_delete = OFF")

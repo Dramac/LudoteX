@@ -83,6 +83,32 @@ est installée.
 
 ---
 
+## À paraître
+
+### Tournois et programme réunis en créneaux : rien à faire à la mise à jour ; le retour arrière perd les inscriptions
+
+**À la mise à jour : aucun geste.** L'étape 4 d'`update.sh`
+(`python -m app.tournoi.db`) fait passer la base des tournois aux créneaux,
+une fois, tout ou rien, et affiche un résumé chiffré (« Passage aux créneaux
+effectué : … »). Si elle refuse, la mise à jour s'arrête **avant** le
+redémarrage avec un message qui commence par « LudoteX ne démarre pas » :
+la base n'a pas été modifiée ; suivre `docs/deploiement.md`, § 9.
+
+**En cas de retour arrière vers une version d'avant les créneaux : les
+inscriptions aux tournois sont perdues.** La migration supprime les
+anciennes tables d'inscriptions et de rencontres après les avoir recopiées
+(une copie des pseudos survivrait sinon à la désinscription). Une version
+d'avant retrouve les tournois et le programme tels qu'ils étaient à la mise
+à jour, sans aucun inscrit ni score, et sans ce qui a été créé depuis.
+
+Pour revenir proprement, restaurer, **après** avoir réinstallé l'ancienne
+version, la sauvegarde prise par `update.sh` juste avant la mise à jour :
+le fichier `avant-mise-a-jour-….zip` le plus récent du dossier des
+sauvegardes (`/var/lib/ludotex/sauvegardes/` sur une installation par
+défaut), depuis **Données & sauvegarde** de l'administration. Tout ce qui a
+été saisi entre la mise à jour et le retour arrière est alors perdu : le
+noter avant.
+
 ## 1.36.0 — 2026-11-17
 
 ### Statistiques réservées aux bénévoles : vérifier le réglage après la mise à jour — un clic, dans l'administration

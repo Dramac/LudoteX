@@ -42,11 +42,21 @@ en un seul objet, le créneau. Une table créée dès maintenant :
                       premier remplissage : les lieux sont propres à chaque
                       salle, donc à chaque instance.
 
-Le schéma des créneaux eux-mêmes (`creneaux`, `creneaux_jeux`,
-`creneaux_publics`, et les nouvelles `inscriptions` / `rencontres` sur
-`id_creneau`) est DÉFINI plus bas mais HORS de `SCHEMA_STATEMENTS` : seule la
-migration `app/tournoi/migration_creneaux.py` le crée, et elle n'est pas encore
-branchée (lot creneaux-2, en même temps que les lecteurs).
+Depuis le lot creneaux-2, les créneaux eux-mêmes (`creneaux`,
+`creneaux_jeux`, `creneaux_publics`, et les nouvelles `inscriptions` /
+`rencontres` sur `id_creneau`) sont LE domicile des tournois et du programme :
+`app/tournoi/db.py` les crée au démarrage (`SCHEMA_CRENEAUX_TABLES`,
+`INDEX_CRENEAUX`), après avoir migré une base d'avant
+(`app/tournoi/migration_creneaux.py`).
+
+LES ANCIENNES TABLES (`tournois`, `inscriptions` et `rencontres` sur
+`id_tournoi`, `programme`, `programme_publics`, `programme_jeux`) gardent
+leur schéma ici, dans `SCHEMA_ANCIENNES_TABLES`, pour la seule migration :
+une base NEUVE ne les crée plus ; une base d'avant les garde (sauf les
+anciennes inscriptions et rencontres, supprimées après recopie), non lues,
+pour qu'un retour de version retrouve le programme. Les descriptions
+ci-dessous (tournois, programme…) décrivent donc des tables d'avant ; leurs
+colonnes vivent aujourd'hui dans `creneaux` (docs/conception-creneaux.md §3).
 """
 
 # Réglages de connexion (identiques à la base de prêt) : intégrité des FK +
@@ -146,8 +156,8 @@ CREATE TABLE IF NOT EXISTS rencontres (
 # types_programme — liste configurable des types d'éléments de programme
 # (docs/conception-programme.md §4.1). Patron identique à
 # `emplacements_rangement` (app/models.py) : archivage doux (`actif`), jamais de
-# suppression sous un élément déjà rattaché. Doit précéder `programme` dans
-# SCHEMA_STATEMENTS : celle-ci la référence en FK (nullable, sans cascade).
+# suppression sous un élément déjà rattaché. Créée avant `programme` et
+# `creneaux` (SCHEMA_LISTES) : elles la référencent en FK (nullable, sans cascade).
 # ---------------------------------------------------------------------------
 SCHEMA_TYPES_PROGRAMME = """
 CREATE TABLE IF NOT EXISTS types_programme (
@@ -254,55 +264,47 @@ CREATE TABLE IF NOT EXISTS lieux_creneaux (
 """
 
 # ---------------------------------------------------------------------------
-# Index — requêtes fréquentes.
+# Tables créées à CHAQUE démarrage, AVANT la migration : les trois listes
+# administrables, qu'aucune migration ne touche. Les index des anciennes tables
+# (`idx_inscriptions_tournoi`, `idx_rencontres_tournoi`, `idx_programme_*`) ne
+# sont plus posés : ceux d'`inscriptions` et `rencontres` sont partis avec
+# les anciennes tables à la migration, ceux de `programme` restent sur une
+# table qui n'est plus lue (sans effet).
 # ---------------------------------------------------------------------------
-SCHEMA_INDEXES = """
-CREATE INDEX IF NOT EXISTS idx_inscriptions_tournoi ON inscriptions (id_tournoi);
-CREATE INDEX IF NOT EXISTS idx_inscriptions_code    ON inscriptions (code_desinscription);
-CREATE INDEX IF NOT EXISTS idx_rencontres_tournoi   ON rencontres (id_tournoi);
-CREATE INDEX IF NOT EXISTS idx_programme_date_heure ON programme (date_heure);
-CREATE INDEX IF NOT EXISTS idx_programme_etat       ON programme (etat);
-CREATE INDEX IF NOT EXISTS idx_programme_publics_public ON programme_publics (id_public);
-"""
+SCHEMA_LISTES = (
+    SCHEMA_TYPES_PROGRAMME,
+    SCHEMA_PUBLICS_PROGRAMME,
+    SCHEMA_LIEUX_CRENEAUX,
+)
 
-# Ordre imposé par les FK : tournois (référencé) avant inscriptions/rencontres ;
-# types_programme (référencé) avant programme.
-SCHEMA_STATEMENTS = (
+# Les anciennes tables, pour la seule migration (`migration_creneaux.
+# completer_base_d_avant`, qui ne les crée que sur une base d'avant qui en
+# manquerait). Ordre imposé par les FK : tournois avant inscriptions et
+# rencontres, programme avant ses liaisons.
+SCHEMA_ANCIENNES_TABLES = (
     SCHEMA_TOURNOIS,
     SCHEMA_INSCRIPTIONS,
     SCHEMA_RENCONTRES,
-    SCHEMA_TYPES_PROGRAMME,
     SCHEMA_PROGRAMME,
-    SCHEMA_PUBLICS_PROGRAMME,
     SCHEMA_PROGRAMME_PUBLICS,
     SCHEMA_PROGRAMME_JEUX,
-    SCHEMA_LIEUX_CRENEAUX,
-    SCHEMA_INDEXES,
 )
 
 
 # ===========================================================================
-# SCHÉMA DES CRÉNEAUX — défini, PAS créé au démarrage.
-#
-# Ces instructions sont VOLONTAIREMENT hors de `SCHEMA_STATEMENTS` : recréer
-# `inscriptions` et `rencontres` sur `id_creneau` casserait les lecteurs de
-# `services.py` et `programme.py`, qui lisent encore `tournois` et
-# `programme`. Le lot creneaux-2 les fera entrer dans `SCHEMA_STATEMENTS` en
-# même temps qu'il rebranche ces lecteurs et appelle la migration. D'ici là,
-# seule `app/tournoi/migration_creneaux.py` les exécute (sur des bases de
-# test).
+# SCHÉMA DES CRÉNEAUX — créé au démarrage par `db.init_db`, APRÈS la migration
+# d'une base d'avant (sur une base d'avant, `inscriptions` existe déjà sur
+# `id_tournoi` : la créer plus tôt ne ferait rien, et l'index sur
+# `inscriptions (id_creneau)` échouerait).
 #
 # Une instruction par chaîne : la migration les exécute une à une DANS sa
 # transaction (`executescript` committerait ce qui précède).
 #
 # PIÈGE DES NOMS D'INDEX : `idx_inscriptions_tournoi` et
-# `idx_rencontres_tournoi` restent attachés à l'ancienne table tant qu'elle
-# existe ; un `CREATE INDEX IF NOT EXISTS` du même nom sur la nouvelle table ne
-# ferait RIEN, sans erreur. Les index des nouvelles tables portent donc des
-# noms neufs. Corollaire pour creneaux-2 : les anciennes instructions de
-# `SCHEMA_INDEXES` sur `inscriptions (id_tournoi)` et `rencontres
-# (id_tournoi)` devront sortir de `SCHEMA_STATEMENTS` (la colonne n'existera
-# plus).
+# `idx_rencontres_tournoi` restaient attachés à l'ancienne table tant qu'elle
+# existait ; un `CREATE INDEX IF NOT EXISTS` du même nom sur la nouvelle table
+# n'aurait RIEN fait, sans erreur. Les index des nouvelles tables portent donc
+# des noms neufs, et les anciennes instructions ont quitté le démarrage.
 # ===========================================================================
 
 # creneaux — une table large (docs/conception-creneaux.md §3.2) : le tournoi
@@ -314,8 +316,9 @@ SCHEMA_STATEMENTS = (
 #
 # PORTES (docs/conception-creneaux.md §9) : `responsables`, `consigne_interne`
 # et `gagnant` sont des textes libres où quelqu'un finira par taper un nom.
-# Aucun écran ne les écrit dans ce lot ; chacun sera ouvert par son lot, avec
-# sa consigne sous le champ, sa purge et sa ligne dans wiki/Rgpd.md.
+# Créées au démarrage depuis le lot creneaux-2, mais AUCUN chemin ne les écrit
+# (un test le vérifie) ; chacune sera ouverte par son lot, avec sa consigne
+# sous le champ, sa purge et sa ligne dans wiki/Rgpd.md.
 SCHEMA_CRENEAUX = """
 CREATE TABLE IF NOT EXISTS creneaux (
     id_creneau            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -426,7 +429,7 @@ INDEX_CRENEAUX = (
 )
 
 # Tables des créneaux, dans l'ordre imposé par les FK (lieux_creneaux, déjà
-# dans SCHEMA_STATEMENTS, et types/publics avant creneaux ; creneaux avant ses
+# dans SCHEMA_LISTES, et types/publics avant creneaux ; creneaux avant ses
 # liaisons ; inscriptions avant rencontres).
 SCHEMA_CRENEAUX_TABLES = (
     SCHEMA_CRENEAUX,
@@ -435,3 +438,10 @@ SCHEMA_CRENEAUX_TABLES = (
     SCHEMA_INSCRIPTIONS_CRENEAUX,
     SCHEMA_RENCONTRES_CRENEAUX,
 )
+
+# SCHÉMA COMPLET D'UNE BASE NEUVE, dans l'ordre imposé par les FK : les listes,
+# puis les créneaux et leurs index. Exécutable tel quel sur une base vide (les
+# tests le font sur une base en mémoire). `db.init_db` ne l'exécute PAS d'un
+# bloc : sur une base d'avant, il glisse la migration entre les listes et les
+# créneaux (voir sa docstring).
+SCHEMA_STATEMENTS = SCHEMA_LISTES + SCHEMA_CRENEAUX_TABLES + INDEX_CRENEAUX

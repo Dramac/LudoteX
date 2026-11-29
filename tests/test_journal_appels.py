@@ -645,9 +645,8 @@ def test_tournoi_lance_echec_puis_succes_sans_fuite_de_pseudo(client, _journal_i
     from app.tournoi.db import get_connection as get_tournoi_connection
     conn = get_tournoi_connection()
     try:
-        insc = conn.execute(
-            "SELECT id_inscription FROM inscriptions WHERE id_tournoi = ?", (id_tournoi,)
-        ).fetchone()
+        from app.tournoi import services as tournoi_services
+        insc = [tournoi_services.lister_inscriptions(conn, id_tournoi)[0]["id_inscription"]]
     finally:
         conn.close()
     client.post(f"/tournoi/{id_tournoi}/participant/{insc[0]}/supprimer")

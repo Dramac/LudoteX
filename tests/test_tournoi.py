@@ -139,7 +139,7 @@ def test_lancer_high_score_cree_les_lignes(conn):
     t = services.get_tournoi(conn, tid)
     assert t["etat"] == "lance" and t["mode_scoring"] == "high_score"
     # Une ligne de score par participant.
-    assert conn.execute("SELECT COUNT(*) FROM rencontres WHERE id_tournoi = ?",
+    assert conn.execute("SELECT COUNT(*) FROM rencontres WHERE id_creneau = ?",
                         (tid,)).fetchone()[0] == 3
 
 
@@ -192,7 +192,7 @@ def _ids(conn, tid):
     return {l: i for i, l in
             ((r["id_inscription"], r["pseudo"])
              for r in conn.execute(
-                 "SELECT id_inscription, pseudo FROM inscriptions WHERE id_tournoi=?", (tid,)))}
+                 "SELECT id_inscription, pseudo FROM inscriptions WHERE id_creneau=?", (tid,)))}
 
 
 def _jouer_ronde(conn, tid, ronde, gagnant="a"):
@@ -587,7 +587,7 @@ def _paires_jouees(conn, tid):
     return [frozenset((r["participant_a"], r["participant_b"]))
             for r in conn.execute(
                 "SELECT participant_a, participant_b FROM rencontres "
-                "WHERE id_tournoi = ? AND participant_b IS NOT NULL", (tid,))]
+                "WHERE id_creneau = ? AND participant_b IS NOT NULL", (tid,))]
 
 
 def test_round_robin_refus_moins_de_3(conn):
@@ -603,7 +603,7 @@ def test_round_robin_pair_toutes_les_paires_une_fois(conn):
     assert services.get_tournoi(conn, tid)["nb_rondes"] == 3      # n-1
     paires = _paires_jouees(conn, tid)
     assert len(paires) == 6 and len(set(paires)) == 6            # C(4,2), chacune 1 fois
-    byes = conn.execute("SELECT COUNT(*) FROM rencontres WHERE id_tournoi=? "
+    byes = conn.execute("SELECT COUNT(*) FROM rencontres WHERE id_creneau=? "
                         "AND participant_b IS NULL", (tid,)).fetchone()[0]
     assert byes == 0                                             # effectif pair : aucun repos
 
@@ -614,7 +614,7 @@ def test_round_robin_impair_repos_equilibres(conn):
     paires = _paires_jouees(conn, tid)
     assert len(paires) == 10 and len(set(paires)) == 10          # C(5,2)
     byes = [r["participant_a"] for r in conn.execute(
-        "SELECT participant_a FROM rencontres WHERE id_tournoi=? AND participant_b IS NULL", (tid,))]
+        "SELECT participant_a FROM rencontres WHERE id_creneau=? AND participant_b IS NULL", (tid,))]
     assert len(byes) == 5 and len(set(byes)) == 5               # chacun exactement un repos
 
 
@@ -649,7 +649,7 @@ def test_round_robin_route_complet(client):
     from app.tournoi import db as tdb
     c = tdb.get_connection()
     r1 = [row["id_rencontre"] for row in c.execute(
-        "SELECT id_rencontre FROM rencontres WHERE id_tournoi=? AND ronde=1 "
+        "SELECT id_rencontre FROM rencontres WHERE id_creneau=? AND ronde=1 "
         "AND participant_b IS NOT NULL", (tid,))]
     c.close()
     client.post(f"/tournoi/{tid}/rondes/1/resultats", data={f"res_{i}": "a" for i in r1})
@@ -751,7 +751,7 @@ def test_elim_route_complet(client):
     from app.tournoi import db as tdb
     c = tdb.get_connection()
     r1 = [row["id_rencontre"] for row in c.execute(
-        "SELECT id_rencontre FROM rencontres WHERE id_tournoi=? AND ronde=1 "
+        "SELECT id_rencontre FROM rencontres WHERE id_creneau=? AND ronde=1 "
         "AND participant_b IS NOT NULL", (tid,))]
     c.close()
     client.post(f"/tournoi/{tid}/arbre/1/resultats", data={f"res_{i}": "a" for i in r1})
@@ -760,7 +760,7 @@ def test_elim_route_complet(client):
 
     c = tdb.get_connection()
     fin = [row["id_rencontre"] for row in c.execute(
-        "SELECT id_rencontre FROM rencontres WHERE id_tournoi=? AND ronde=2", (tid,))]
+        "SELECT id_rencontre FROM rencontres WHERE id_creneau=? AND ronde=2", (tid,))]
     c.close()
     final = client.post(f"/tournoi/{tid}/arbre/2/resultats", data={f"res_{fin[0]}": "a"})
     assert "Vainqueur" in final.text
@@ -791,7 +791,7 @@ def test_bo3_ignore_en_high_score(conn):
 def test_bo3_manches_deduit_le_vainqueur_suisse(conn):
     tid = _tournoi_suisse(conn, ["A", "B"], 1)  # lancé sans bo3
     # On force le mode BO3 pour le test de saisie des manches.
-    conn.execute("UPDATE tournois SET bo3=1 WHERE id_tournoi=?", (tid,)); conn.commit()
+    services.modifier_tournoi(conn, tid, bo3=1)
     m = [x for x in services.rencontres_de_ronde(conn, tid, 1) if not x["bye"]][0]
     services.enregistrer_manches(conn, tid, 1, {m["id_rencontre"]: (2, 1)},
                                  autoriser_nul=True)
@@ -821,7 +821,7 @@ def test_bo3_route_elimination_saisie_manches(client):
 
     from app.tournoi import db as tdb
     c = tdb.get_connection()
-    rid = c.execute("SELECT id_rencontre FROM rencontres WHERE id_tournoi=? AND ronde=1",
+    rid = c.execute("SELECT id_rencontre FROM rencontres WHERE id_creneau=? AND ronde=1",
                     (tid,)).fetchone()["id_rencontre"]
     c.close()
     # Saisie en manches : 2–1 -> A gagne la finale (arbre de 2 = 1 tour).
@@ -850,7 +850,7 @@ def test_suisse_route_complet(client):
     from app.tournoi import db as tdb
     c = tdb.get_connection()
     rencs = [row["id_rencontre"] for row in c.execute(
-        "SELECT id_rencontre FROM rencontres WHERE id_tournoi=? AND ronde=1 "
+        "SELECT id_rencontre FROM rencontres WHERE id_creneau=? AND ronde=1 "
         "AND participant_b IS NOT NULL", (tid,))]
     c.close()
     client.post(f"/tournoi/{tid}/rondes/1/resultats",
@@ -971,7 +971,7 @@ def test_inscription_bouton_copier_code(client):
     conn = tdb.get_connection()
     try:
         code = conn.execute(
-            "SELECT code_desinscription FROM inscriptions WHERE id_tournoi = ?", (int(tid),)
+            "SELECT code_desinscription FROM inscriptions WHERE id_creneau = ?", (int(tid),)
         ).fetchone()[0]
     finally:
         conn.close()
@@ -1069,7 +1069,7 @@ def test_high_score_route_complet(client):
     from app.tournoi import db as tdb
     c = tdb.get_connection()
     ids = {row["pseudo"]: row["id_inscription"] for row in
-           c.execute("SELECT id_inscription, pseudo FROM inscriptions WHERE id_tournoi = ?", (tid,))}
+           c.execute("SELECT id_inscription, pseudo FROM inscriptions WHERE id_creneau = ?", (tid,))}
     c.close()
 
     save = client.post(f"/tournoi/{tid}/scores", data={
