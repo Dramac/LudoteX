@@ -52,6 +52,16 @@
         <button type="submit" class="rangement-quitter">Quitter</button>
       </form>
     </div>
+    {# Le cookie vaut pour l'autre contexte (un rendez-vous a commencé ou
+       fini depuis, lot soirees-3) : rien ne se range, on le dit. #}
+    {% elif rgt.incoherent %}
+    <div class="rangement-bandeau-global">
+      <span>🗄️ Mode rangement en pause — <a class="rangement-choisir" href="/scanner#rangement">choisir un emplacement</a></span>
+      <form method="post" action="/scanner/rangement/quitter">
+        <input type="hidden" name="retour" value="{{ request.url.path }}">
+        <button type="submit" class="rangement-quitter">Quitter</button>
+      </form>
+    </div>
     {% endif %}
     <header class="bandeau">
       <a class="bandeau-titre" href="/">{{ nom_association }}</a>

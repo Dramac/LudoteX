@@ -14,6 +14,11 @@ RENDEZ-VOUS hors événement — page publique, calendrier et écrans du bureau
   le total saisi sur la fiche ; le bilan `/admin/rendez-vous/bilan` et ses
   exports Excel et PDF. Rien de tout cela n'est public : ni la page
   `/rendez-vous` ni les `.ics` ne lisent ces chiffres.
+- Jeux (lot 3, `app/jeux_rendez_vous.py`) : les emplacements d'un rendez-vous
+  (celui du lieu, plus des ajouts), « Joué ce soir » au scan (le bouton vit
+  sur `/pret/{id}` et `/jeu/{id}`, le geste ici), la liste à cocher de fin de
+  rendez-vous, « Le ranger à … », et la section « Jeux » du bilan. Après
+  « Joué ce soir », retour au SCANNER, caméra prête.
 
 LA GARDE UNIQUE (`_garde`)
 --------------------------
@@ -40,7 +45,8 @@ l'ouvrir au public.
 
 JOURNAL : un geste et un identifiant (`ref`), un nombre en `objet` au plus ;
 jamais un nom de lieu, un intitulé ni un motif d'annulation. Le compteur
-« + » / « − » n'est pas journalisé (voir `journal.ACTIONS`).
+« + » / « − » n'est pas journalisé, ni « Joué ce soir » et son annulation
+(gestes répétés, voir `journal.ACTIONS`).
 """
 
 from __future__ import annotations
@@ -51,7 +57,8 @@ from urllib.parse import quote, urlencode
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import admin_auth, exports, frequentation, journal, rendez_vous, services
+from app import (admin_auth, exports, frequentation, jeux_rendez_vous, journal, rendez_vous,
+                 services)
 from app.db import get_connection
 from app.modules import lire_etat_module
 from app.templating import templates
@@ -107,6 +114,10 @@ MESSAGES = {
     "rien": "Rien n'a changé.",
     "disparu": ("Ce rendez-vous n'existe plus (il a sans doute été supprimé depuis une "
                 "autre page)."),
+    "emplacement_ajoute": "Emplacement ajouté : ses jeux sont disponibles à ce rendez-vous.",
+    "emplacement_deja": "Cet emplacement est déjà celui de ce rendez-vous : rien n'a changé.",
+    "emplacement_inconnu": "Cet emplacement n'est plus proposé : choisissez-en un autre.",
+    "emplacement_retire": "Emplacement retiré : ses jeux ne sont plus listés ici (les jeux déjà notés restent).",
 }
 
 
@@ -492,6 +503,7 @@ def _page_rdv(request: Request, *, rdv=None, saisie=None, erreurs=None,
     conn = get_connection()
     try:
         lieux = rendez_vous.lister_lieux(conn, actifs_seulement=True)
+        jeux = _contexte_jeux(request, conn, rdv) if rdv is not None else {}
     finally:
         conn.close()
     if rdv is not None and not rdv["lieu_actif"]:
@@ -513,7 +525,7 @@ def _page_rdv(request: Request, *, rdv=None, saisie=None, erreurs=None,
              {"presents": rdv["presents"], "premieres_venues": rdv["premieres_venues"]}
              if rdv is not None else {}),
          "erreurs_frequentation": erreurs_frequentation or {},
-         **_contexte_compteur(request)},
+         **jeux, **_contexte_compteur(request)},
         status_code=status_code)
 
 
@@ -761,9 +773,10 @@ def _bilan(request: Request, raccourci, du, au) -> dict:
     conn = get_connection()
     try:
         chiffres = frequentation.bilan(conn, periode["du"], periode["au"], jour)
+        jeux = jeux_rendez_vous.bilan(conn, periode["du"], periode["au"])
     finally:
         conn.close()
-    return {"periode": periode, "bilan": chiffres, "jour": jour,
+    return {"periode": periode, "bilan": chiffres, "jour": jour, "jeux": jeux,
             "raccourcis": frequentation.raccourcis(jour),
             "geo": frequentation.geometrie(chiffres["par_mois"])}
 
@@ -784,7 +797,7 @@ def admin_bilan(request: Request, raccourci: str | None = None, du: str | None =
     e = _bilan(request, raccourci, du, au)
     return templates.TemplateResponse(
         request, "admin_rendez_vous_bilan.html",
-        {**e, "f": frequentation, "titre": TITRE_BILAN,
+        {**e, "f": frequentation, "j": jeux_rendez_vous, "titre": TITRE_BILAN,
          "requete": _requete_periode(e["periode"])})
 
 
@@ -800,7 +813,7 @@ def admin_bilan_xlsx(request: Request, raccourci: str | None = None, du: str | N
         return garde
     e = _bilan(request, raccourci, du, au)
     contenu = exports.frequentation_xlsx(e["bilan"], e["periode"]["libelle"],
-                                         services.nom_association())
+                                         services.nom_association(), jeux=e["jeux"])
     journal.journaliser(request, MODULE, "frequentation_exportee", objet="xlsx")
     return Response(
         content=contenu,
@@ -823,3 +836,168 @@ def admin_bilan_pdf(request: Request, raccourci: str | None = None, du: str | No
         content=contenu, media_type="application/pdf",
         headers={"Content-Disposition":
                  f'attachment; filename="{_nom_fichier(e["periode"], "pdf")}"'})
+
+
+# ---------------------------------------------------------------------------
+# Bureau — les jeux d'un rendez-vous (lot 3, `app/jeux_rendez_vous.py`)
+# ---------------------------------------------------------------------------
+def _contexte_jeux(request: Request, conn, rdv) -> dict:
+    """Les sections « Jeux disponibles » et « Jeux joués » de la fiche."""
+    ident = rdv["id_rendez_vous"]
+    code = request.query_params.get("joue", "")
+    try:
+        ajoutes = int(request.query_params.get("ajoutes", "0"))
+        retires = int(request.query_params.get("retires", "0"))
+    except ValueError:
+        ajoutes = retires = 0
+    liste_phrase = (jeux_rendez_vous.phrase_liste(ajoutes, retires)
+                    if request.query_params.get("liste") == "enregistre" else None)
+    liste_refus = PHRASES_LISTE.get(request.query_params.get("liste", ""))
+    return {
+        "j": jeux_rendez_vous,
+        "emplacements_rdv": jeux_rendez_vous.emplacements(conn, ident),
+        "emplacements_a_ajouter": jeux_rendez_vous.emplacements_a_ajouter(conn, ident),
+        "liste_de_fin": jeux_rendez_vous.liste_de_fin(conn, ident),
+        "refus_liste": frequentation.refus_comptage(rdv),
+        "nb_notes": jeux_rendez_vous.nombre_notes(conn, ident),
+        "confirmation_joue": (jeux_rendez_vous.confirmation(
+            conn, code, ident, request.query_params.get("ex", ""), retour="fiche")
+            if code else None),
+        "liste_phrase": liste_phrase, "liste_refus": liste_refus,
+        # Le message d'un geste sur les emplacements s'affiche DANS sa section
+        # (la redirection y est ancrée), pas en tête de page.
+        "message_emplacement": (MESSAGES.get(request.query_params.get("ok", ""))
+                                if request.query_params.get("ok", "").startswith("emplacement_")
+                                else None),
+    }
+
+
+PHRASES_LISTE = {
+    "annule": ("Ce rendez-vous est annulé : la liste ne s'enregistre pas. S'il a eu lieu, "
+               "rétablissez-le."),
+    "futur": "Ce rendez-vous n'a pas encore eu lieu : la liste s'ouvre le jour même.",
+}
+
+
+def _vers_joue(id_rendez_vous: int, code: str, id_exemplaire: str, retour: str):
+    """Après un geste au scan : le scanner, caméra prête ; ou la fiche, à « Jeux joués »."""
+    if retour == "fiche":
+        requete = urlencode({"joue": code, "ex": id_exemplaire})
+        return RedirectResponse(f"{ACCUEIL}/{id_rendez_vous}?{requete}#jeux", status_code=303)
+    requete = urlencode({"joue": code, "rdv": id_rendez_vous, "ex": id_exemplaire})
+    return RedirectResponse(f"/scanner?{requete}", status_code=303)
+
+
+@router_admin.post("/{id_rendez_vous:int}/joue")
+def admin_rdv_joue(request: Request, id_rendez_vous: int, id_exemplaire: str = Form(""),
+                   retour: str = Form("scanner")):
+    """
+    « Joué ce soir » : note la boîte comme jouée, puis retour au scanner.
+    Non journalisé : un geste répété boîte après boîte (`journal.ACTIONS`).
+    """
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        code = jeux_rendez_vous.noter(conn, id_rendez_vous, id_exemplaire.strip())
+    finally:
+        conn.close()
+    return _vers_joue(id_rendez_vous, code, id_exemplaire.strip(), retour)
+
+
+@router_admin.post("/{id_rendez_vous:int}/joue/annuler")
+def admin_rdv_joue_annuler(request: Request, id_rendez_vous: int,
+                           id_exemplaire: str = Form(""), retour: str = Form("scanner")):
+    """Défait une note faite par erreur, en un geste. Non journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        code = jeux_rendez_vous.annuler_note(conn, id_rendez_vous, id_exemplaire.strip())
+    finally:
+        conn.close()
+    return _vers_joue(id_rendez_vous, code, id_exemplaire.strip(), retour)
+
+
+@router_admin.post("/{id_rendez_vous:int}/ranger")
+def admin_rdv_ranger(request: Request, id_rendez_vous: int, id_exemplaire: str = Form("")):
+    """
+    « Le ranger à … » : la boîte notée hors des emplacements du rendez-vous
+    est rangée à celui du lieu, en un geste, sans passer par le mode
+    rangement. Comme le rangement au scanner, non journalisé.
+    """
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        code = jeux_rendez_vous.ranger_au_lieu(conn, id_rendez_vous, id_exemplaire.strip())
+    finally:
+        conn.close()
+    return _vers_joue(id_rendez_vous, code, id_exemplaire.strip(), "scanner")
+
+
+@router_admin.post("/{id_rendez_vous:int}/jeux")
+async def admin_rdv_jeux(request: Request, id_rendez_vous: int):
+    """
+    La liste à cocher de fin de rendez-vous : cocher ajoute, décocher retire.
+    Seule la différence avec l'affichage s'écrit (`avant` : les cases
+    cochées à l'affichage). Journalisé : `objet` = les deux nombres.
+    """
+    if (garde := _garde(request)):
+        return garde
+    formulaire = await request.form()
+    coches = [str(v) for v in formulaire.getlist("joue")][:2000]
+    avant = [str(v) for v in formulaire.getlist("avant")][:2000]
+    conn = get_connection()
+    try:
+        b = jeux_rendez_vous.enregistrer_liste(conn, id_rendez_vous, coches, avant)
+    finally:
+        conn.close()
+    if b["code"] == "disparu":
+        return _vers(ACCUEIL, "disparu")
+    if b["code"] == "enregistre":
+        journal.journaliser(
+            request, MODULE, "jeux_joues_enregistres", ref=str(id_rendez_vous),
+            objet=f"{b['ajoutes']} {services.pluriel(b['ajoutes'], 'ajouté', 'ajoutés')}, "
+                  f"{b['retires']} {services.pluriel(b['retires'], 'retiré', 'retirés')}")
+    requete = urlencode({"liste": "enregistre" if b["code"] in ("enregistre", "rien")
+                         else b["code"], "ajoutes": b["ajoutes"], "retires": b["retires"]})
+    return RedirectResponse(f"{ACCUEIL}/{id_rendez_vous}?{requete}#jeux", status_code=303)
+
+
+@router_admin.post("/{id_rendez_vous:int}/emplacements")
+def admin_rdv_emplacement_ajouter(request: Request, id_rendez_vous: int,
+                                  id_emplacement: str = Form("")):
+    """Ajoute un emplacement (une valise…) à ce rendez-vous. Journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        code = jeux_rendez_vous.ajouter_emplacement(conn, id_rendez_vous, id_emplacement)
+    finally:
+        conn.close()
+    if code == "disparu":
+        return _vers(ACCUEIL, "disparu")
+    if code == "ajoute":
+        journal.journaliser(request, MODULE, "rendez_vous_emplacement_ajoute",
+                            ref=str(id_rendez_vous), objet=id_emplacement.strip())
+    return RedirectResponse(f"{ACCUEIL}/{id_rendez_vous}?ok=emplacement_{code}#disponibles",
+                            status_code=303)
+
+
+@router_admin.post("/{id_rendez_vous:int}/emplacements/{id_emplacement:int}/retirer")
+def admin_rdv_emplacement_retirer(request: Request, id_rendez_vous: int, id_emplacement: int):
+    """Retire un emplacement ajouté (celui du lieu se change sur l'écran des lieux). Journalisé."""
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        code = jeux_rendez_vous.retirer_emplacement(conn, id_rendez_vous, id_emplacement)
+    finally:
+        conn.close()
+    if code == "retire":
+        journal.journaliser(request, MODULE, "rendez_vous_emplacement_retire",
+                            ref=str(id_rendez_vous), objet=str(id_emplacement))
+    return RedirectResponse(
+        f"{ACCUEIL}/{id_rendez_vous}?ok={'emplacement_retire' if code == 'retire' else 'rien'}"
+        "#disponibles", status_code=303)

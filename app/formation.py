@@ -367,8 +367,13 @@ def _vider_base_pret(conn: sqlite3.Connection) -> None:
     Leur FRÉQUENTATION (série soirees, lot 2 : `presents`, `premieres_venues`),
     elle, n'est pas un réglage mais ce qu'on a compté pendant l'exercice : elle
     revient à « pas encore compté » (NULL), les rendez-vous restent.
+    Leurs JEUX JOUÉS (lot 3, `rendez_vous_jeux_joues`) suivent la même règle :
+    des données, vidées — et AVANT `exemplaires`, vers qui leur clé est sans
+    cascade. Les emplacements ajoutés à un rendez-vous sont un réglage du
+    bureau : gardés, comme les rendez-vous.
     """
-    for table in ("prets", "pochettes", "signalements", "exemplaires", "titres",
+    for table in ("prets", "pochettes", "signalements", "rendez_vous_jeux_joues",
+                  "exemplaires", "titres",
                   "categories_jeu", "fiches_bgg"):
         conn.execute(f"DELETE FROM {table}")
     # La tombola (série tombola) : ses trois tables, dans l'ordre de leurs

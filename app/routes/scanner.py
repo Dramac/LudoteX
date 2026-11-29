@@ -23,6 +23,19 @@ admin) : texte libre en contexte "evenement", id d'emplacement en contexte
 (contexte changé, emplacement archivé/supprimé entre-temps) est traitée comme
 "mode inactif", jamais une erreur.
 
+PENDANT UN RENDEZ-VOUS HORS ÉVÉNEMENT (série soirees, lot 3)
+------------------------------------------------------------
+Le mode rangement vise le LOCAL quelle que soit la bascule
+(`services.rangement_contexte_effectif`) : activation, lecture du cookie et
+affectation passent toutes par `services.etat_rangement`. Le menu propose
+d'abord les emplacements du rendez-vous en cours. Le cookie porte son
+contexte (« local:3 ») : posé pour l'autre contexte, il n'affecte rien et
+l'écran demande de choisir un emplacement (« Mode rangement en pause »).
+
+Après « Joué ce soir » (`routes/rendez_vous.py`), le bureau revient ICI,
+caméra prête : `GET /scanner?joue=…` affiche la confirmation, pour une
+session admin seulement.
+
 Ces surfaces sont protégées par le jeton bénévole, comme /pret.
 """
 
@@ -31,7 +44,7 @@ import re
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
-from app import services
+from app import admin_auth, jeux_rendez_vous, services
 from app.auth import exiger_jeton
 from app.db import get_connection
 from app.templating import templates
@@ -93,9 +106,16 @@ def _contexte_scanner(conn, request: Request, etat: dict, **extra) -> dict:
     ouvert, aucun cookie) : rien ne s'affiche, plutôt qu'un « non renseigné ».
     """
     emplacements = services.emplacements_actifs(conn) if etat["contexte"] == "local" else []
+    # Pendant un rendez-vous : ses emplacements en tête du menu (lot soirees-3).
+    ids_rdv = []
+    for ident in etat.get("rendez_vous", []):
+        ids_rdv += [i for i in jeux_rendez_vous.ids_emplacements(conn, ident) if i not in ids_rdv]
+    emplacements_rdv = [e for e in emplacements if e["id_emplacement"] in ids_rdv]
     ctx = {
         "rangement": etat,
         "emplacements_locaux": emplacements,
+        "emplacements_rdv": emplacements_rdv,
+        "emplacements_autres": [e for e in emplacements if e["id_emplacement"] not in ids_rdv],
         "appareil": services.appareil_de(request),
         # Mode diagnostic du scanner : FAUX par défaut pour toutes les routes
         # qui rendent scanner.html (saisie manuelle, retour de rangement).
@@ -115,8 +135,8 @@ def _contexte_scanner(conn, request: Request, etat: dict, **extra) -> dict:
 
 
 @router.get("/scanner")
-def scanner(request: Request, debug: str = "", lettres: str = "",
-            _=Depends(exiger_jeton)):
+def scanner(request: Request, debug: str = "", lettres: str = "", joue: str = "",
+            rdv: str = "", ex: str = "", _=Depends(exiger_jeton)):
     """
     Page du scanner caméra.
 
@@ -139,11 +159,18 @@ def scanner(request: Request, debug: str = "", lettres: str = "",
     même rigueur (`services.clavier_lettres_demande`). Le paramètre est déclaré
     ici pour être documenté et validé ; c'est `_contexte_scanner` qui le lit,
     puisque les trois routes rendant cet écran doivent le porter à l'identique.
+
+    `joue`, `rdv`, `ex` : le retour après « Joué ce soir » (lot soirees-3) —
+    un CODE fermé et deux identifiants, jamais un texte. La phrase est
+    recomposée en base, et seulement pour une session admin.
     """
     conn = get_connection()
     try:
         etat = _etat_rangement(conn, request)
-        ctx = _contexte_scanner(conn, request, etat, scan_debug=debug == "1")
+        confirmation = (jeux_rendez_vous.confirmation(conn, joue, rdv, ex, retour="scanner")
+                        if joue and admin_auth.admin_connecte(request) else None)
+        ctx = _contexte_scanner(conn, request, etat, scan_debug=debug == "1",
+                                confirmation_joue=confirmation)
     finally:
         conn.close()
     return templates.TemplateResponse(request, "scanner.html", ctx)
@@ -314,7 +341,8 @@ def rangement_activer(
     """
     conn = get_connection()
     try:
-        contexte = services.rangement_contexte(conn)
+        # Le contexte EFFECTIF : le local pendant un rendez-vous en cours.
+        contexte = services.rangement_contexte_effectif(conn)
         if contexte == "local":
             valeur = emplacement_id.strip()
             if valeur:
@@ -329,7 +357,8 @@ def rangement_activer(
     reponse = RedirectResponse("/scanner", status_code=303)
     if valeur:
         reponse.set_cookie(
-            COOKIE_RANGEMENT, valeur, max_age=DUREE_COOKIE_RANGEMENT,
+            COOKIE_RANGEMENT, services.valeur_cookie_rangement(contexte, valeur),
+            max_age=DUREE_COOKIE_RANGEMENT,
             httponly=True, samesite="lax", secure=(request.url.scheme == "https"),
         )
     return reponse

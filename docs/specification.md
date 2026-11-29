@@ -409,7 +409,9 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   apparaît. `docs/conception-alerte-tournoi.md`.
 - **Rangement** — où ranger chaque boîte, selon deux contextes
   interchangeables (l'événement, le local de l'association), affectation par
-  scan ou en lot. `docs/conception-rangement.md`.
+  scan ou en lot. Pendant un rendez-vous hors événement en cours, le mode
+  rangement au scanner range au local, quelle que soit la bascule.
+  `docs/conception-rangement.md`.
 - **Carnet de maintenance** — signalements d'état des boîtes (pièce
   manquante, livret abîmé), rappelés au prêt suivant, consultables par les
   bénévoles et traités par le bureau ; jamais public.
@@ -442,9 +444,16 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   toujours corrigeable ; un rendez-vous pas encore compté n'est jamais pris
   pour 0. Bilan du bureau par période, par mois, par lieu réel, par
   rendez-vous régulier et par type, exports Excel et PDF, séparé des
-  statistiques de l'événement. Aucun prêt, aucune donnée personnelle — des
-  totaux, jamais une personne ; tout ce qui écrit, et la fréquentation, est
-  réservé à l'administration. `docs/conception-rendez-vous.md`.
+  statistiques de l'événement. Les **jeux** d'un rendez-vous sont ceux de ses
+  emplacements (celui du lieu, plus une valise qu'on ajoute) ; le bureau
+  note ceux qui ont servi en scannant la boîte (« Joué ce soir », à la place
+  des actions de prêt, pour une session admin pendant le rendez-vous) ou par
+  une liste à cocher en fin de rendez-vous. Le bilan dit les jeux les plus
+  joués et, par emplacement, ceux qui ne l'ont jamais été ; la fiche d'un jeu
+  met côte à côte ses prêts à l'événement et ses rendez-vous. Aucun prêt,
+  aucune donnée personnelle — des totaux et des boîtes, jamais une
+  personne ; tout ce qui écrit, et la fréquentation, est réservé à
+  l'administration. `docs/conception-rendez-vous.md`.
 - **Journal d'activité** — qui a fait quoi, à quel appareil près, jamais à
   quelle personne. `docs/conception-journal.md`.
 - **Administration** — mot de passe distinct du jeton bénévole : catalogue

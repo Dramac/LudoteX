@@ -32,7 +32,8 @@ from fastapi.routing import APIRoute
 
 from app import (admin_auth, auth, bgg, bgg_api, bgg_recherche, carnet,
                  categories_jeu, classement, editions, envois, exports, formation,
-                 journal, logo, sauvegarde, services, supervision, vignettes)
+                 jeux_rendez_vous, journal, logo, sauvegarde, services, supervision,
+                 vignettes)
 from app.auth import secondes_avant_essai, trop_de_tentatives  # limite de débit
 from app.config import MODE_FORMATION
 from app.db import get_connection
@@ -694,6 +695,9 @@ def _rendre_fiche(request: Request, reference_titre: str, *, message=None,
         suivant = (services.jeu_suivant_a_relier(conn, reference_titre)
                    if titre and enchainer else None)
         homonymes = services.homonymes(conn, reference_titre) if titre else []
+        # Vue commune (série soirees, lot 3) : prêts à l'événement et parties
+        # en rendez-vous, côte à côte. Deux nombres et une date.
+        vue_commune = jeux_rendez_vous.vue_commune(conn, reference_titre) if titre else None
         cherche = rattacher.strip()
         trouves = ([j for j in services.lister_catalogue(conn, q=cherche)
                     if j["reference_titre"] != reference_titre]
@@ -741,6 +745,7 @@ def _rendre_fiche(request: Request, reference_titre: str, *, message=None,
             "cases_categories": categories_jeu.cases_a_cocher(
                 vocabulaire, saisie.get("categories_cochees") or []),
             "types_jeu": services.TYPES_JEU,
+            "vue_commune": vue_commune,
             "message": message,
             "message_reprise": message_reprise,
             "message_bgg": MESSAGES_BGG_FICHE.get(bgg_echec),

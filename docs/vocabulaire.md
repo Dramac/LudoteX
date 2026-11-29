@@ -21,6 +21,7 @@ le même mot.
 | Occurrence datée, quel que soit son type ; menus « Nos rendez-vous » | **rendez-vous** | module Rendez-vous |
 | Les trois types d'un rendez-vous | **Soirée**, **Intervention**, **Événement extérieur** | module Rendez-vous |
 | Récurrence identifiée (lieu par défaut, règle de date, horaire) | **rendez-vous régulier** | module Rendez-vous |
+| Jeu qui a servi à un rendez-vous, noté au scan ou sur la liste de fin ; jamais un prêt | **jeu joué** (« Joué ce soir », « Joué aujourd'hui ») | module Rendez-vous |
 | Place d'une boîte de jeu, à l'événement ou au local | **rangement**, et **emplacement** pour une place nommée de la liste | module Rangement |
 
 ## Règles

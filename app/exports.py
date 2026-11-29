@@ -1412,12 +1412,17 @@ def _cellules_frequentation(ligne: dict) -> list:
             round(ligne["part"], 3) if ligne["part"] is not None else None]
 
 
-def frequentation_xlsx(b: dict, periode_txt: str, nom_asso: str) -> bytes:
+def frequentation_xlsx(b: dict, periode_txt: str, nom_asso: str, jeux: dict | None = None) -> bytes:
     """
     Le bilan de fréquentation en classeur : synthèse, par mois, par lieu,
     par rendez-vous régulier, par type, et la liste des rendez-vous de la
     période (annulés compris, avec leur état). Une cellule vide = rien de
     compté ; la part des premières venues est au format pourcentage.
+
+    `jeux` (série soirees, lot 3 ; `jeux_rendez_vous.bilan`) : deux feuilles
+    de plus, une par liste (`FEUILLES_JEUX`) — les jeux les plus joués et,
+    par emplacement, ceux qui ne l'ont jamais été sur la période. Le PDF,
+    lui, n'en dit rien : c'est la pièce d'un dossier de fréquentation.
     """
     from openpyxl import Workbook
     from openpyxl.styles import Font
@@ -1480,9 +1485,42 @@ def frequentation_xlsx(b: dict, periode_txt: str, nom_asso: str) -> bytes:
                                  frequentation.LIBELLE_PONCTUELS, r["etat_txt"],
                                  r["presents"], r["premieres_venues"]), start=1):
             ecrire_cellule(f, i, col, v)
+    if jeux is not None:
+        _feuilles_jeux(wb, jeux, periode_txt, gras)
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+FEUILLES_JEUX = ("Jeux les plus joués", "Jeux jamais joués")
+
+
+def _feuilles_jeux(wb, jeux: dict, periode_txt: str, gras) -> None:
+    """Les deux feuilles du bilan des jeux (série soirees, lot 3)."""
+    from app import jeux_rendez_vous
+
+    f = wb.create_sheet(FEUILLES_JEUX[0])
+    _en_tete_feuille(f, FEUILLES_JEUX[0], periode_txt, gras)
+    for col, e in enumerate(("Jeu", "Rendez-vous où il a été joué", "Dernière fois"), start=1):
+        f.cell(row=4, column=col, value=e).font = gras
+    for i, j in enumerate(jeux["plus_joues"], start=5):
+        for col, v in enumerate((j["nom"], j["rendez_vous"], j["dernier"]), start=1):
+            ecrire_cellule(f, i, col, v)
+    ecrire_cellule(f, 5 + len(jeux["plus_joues"]) + 1, 1, jeux_rendez_vous.phrase_bilan(jeux))
+    f.column_dimensions["A"].width = 36
+
+    f = wb.create_sheet(FEUILLES_JEUX[1])
+    _en_tete_feuille(f, FEUILLES_JEUX[1], periode_txt, gras)
+    for col, e in enumerate(("Emplacement", "Jeu"), start=1):
+        f.cell(row=4, column=col, value=e).font = gras
+    ligne = 5
+    for g in jeux["jamais_joues"]:
+        for j in g["jeux"]:
+            ecrire_cellule(f, ligne, 1, g["emplacement"]["nom"])
+            ecrire_cellule(f, ligne, 2, j["nom"])
+            ligne += 1
+    f.column_dimensions["A"].width = 30
+    f.column_dimensions["B"].width = 36
 
 
 def graphique_frequentation(geo: dict, largeur_dispo: float, couleur_trait: str,

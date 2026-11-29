@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_saisie_manuelle.html" import saisie_manuelle %}
+{% from "_rdv_joue.html" import confirmation_joue as confirmation_joue_macro %}
 {% block titre %}Scanner — {{ nom_association }}{% endblock %}
 {# Drapeaux lus par scanner.js.
    - data-rangement : tant qu'il est posé, un QR détecté redirige vers
@@ -27,6 +28,17 @@
 <section class="carte">
   <h1>Scanner un jeu</h1>
 
+  {# Retour après « Joué ce soir » (lot soirees-3) : la caméra repart pour
+     la boîte suivante, la phrase dit ce qui vient d'être noté. #}
+  {% if confirmation_joue %}{{ confirmation_joue_macro(confirmation_joue) }}{% endif %}
+  {% if rangement.incoherent %}
+    {# Un cookie posé pour l'autre contexte : rien ne se range, le menu est
+       ouvert juste en dessous (lot soirees-3). #}
+    <p class="resultat resultat-attention" role="alert">🗄️ <strong>Mode rangement en pause.</strong>
+      {% if rangement.pendant_rendez_vous %}Un rendez-vous est en cours : on range au local.
+      Choisissez un emplacement du local ci-dessous.{% else %}L'emplacement choisi valait pour
+      le rendez-vous, qui est fini. Choisissez un emplacement ci-dessous, ou quittez le mode.{% endif %}</p>
+  {% endif %}
   {% if confirmation_rangement %}
     {# Icône plutôt qu'un « ✓ » générique : c'est celle du bandeau de mode,
        pour qu'une confirmation de RANGEMENT ne puisse pas se lire comme une
@@ -54,8 +66,11 @@
   </p>
 
   {% if not rangement.actif %}
-  <details class="recherche">
+  <details class="recherche"{% if rangement.incoherent %} id="rangement" open{% endif %}>
     <summary>🗄️ Activer le mode rangement</summary>
+    {% if rangement.pendant_rendez_vous %}
+    <p class="stats-note">Un rendez-vous est en cours : le mode rangement range au local.</p>
+    {% endif %}
     {% include "_rangement_formulaire.html" %}
   </details>
   {% endif %}

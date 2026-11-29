@@ -8,12 +8,25 @@
       <label for="emplacement_id">Emplacement</label>
       <select id="emplacement_id" name="emplacement_id" required>
         <option value="" disabled {% if not rangement.actif %}selected{% endif %}>— Choisir —</option>
-        {% for e in emplacements_locaux %}
+        {# Pendant un rendez-vous (lot soirees-3) : ses emplacements d'abord. #}
+        {% if emplacements_rdv %}
+        <optgroup label="Ce rendez-vous">
+          {% for e in emplacements_rdv %}
+          <option value="{{ e.id_emplacement }}"
+                  {% if rangement.actif and e.id_emplacement == rangement.valeur %}selected{% endif %}>
+            {{ e.nom }}
+          </option>
+          {% endfor %}
+        </optgroup>
+        <optgroup label="Autres emplacements">
+        {% endif %}
+        {% for e in (emplacements_autres if emplacements_rdv else emplacements_locaux) %}
         <option value="{{ e.id_emplacement }}"
                 {% if rangement.actif and e.id_emplacement == rangement.valeur %}selected{% endif %}>
           {{ e.nom }}
         </option>
         {% endfor %}
+        {% if emplacements_rdv %}</optgroup>{% endif %}
       </select>
     </div>
   {% else %}

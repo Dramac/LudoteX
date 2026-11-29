@@ -108,7 +108,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
-from app import admin_auth, carnet, journal, services
+from app import admin_auth, carnet, jeux_rendez_vous, journal, services
 from app.auth import exiger_jeton
 from app.db import get_connection
 from app.templating import templates
@@ -223,7 +223,7 @@ _AUTO = object()
 
 def _rendu(request: Request, id_exemplaire: str, resultat: dict | None = None,
            status: int = 200, emplacement_rangement=_AUTO,
-           arrivee_par_saisie: bool = False):
+           arrivee_par_saisie: bool = False, jeux_rdv: bool = False):
     """
     Rend l'écran prêt/retour avec l'état COURANT de l'exemplaire.
 
@@ -253,6 +253,10 @@ def _rendu(request: Request, id_exemplaire: str, resultat: dict | None = None,
             paramètres de la requête — un POST n'en porte pas, mais s'en
             remettre à cette absence serait un raisonnement fragile à la
             première URL d'action qui en porterait un.
+        jeux_rdv: True pour le seul affichage (GET) de `ecran` : propose
+            « Joué ce soir » (série soirees, lot 3) À LA PLACE des actions de
+            prêt quand l'appareil a une session admin ET qu'un rendez-vous
+            est en cours. Faux par défaut, donc après toute action de prêt.
 
     Returns:
         La page pret.html.
@@ -279,6 +283,11 @@ def _rendu(request: Request, id_exemplaire: str, resultat: dict | None = None,
         # Boîte éphémère jamais sortie (lot comptoir-8a) : « Corriger le nom ».
         nom_corrigeable = bool(info) and services.nom_ephemere_corrigeable(
             conn, id_exemplaire, par_le_bureau=admin_auth.admin_connecte(request))
+        # « Joué ce soir » (lot soirees-3) : session ADMIN en plus de la garde
+        # de l'écran — le jeton seul ne voit rien. Liste vide hors rendez-vous
+        # en cours : l'écran est alors exactement celui d'avant.
+        boutons_joue = (jeux_rendez_vous.propositions(conn, id_exemplaire)
+                        if jeux_rdv and info and admin_auth.admin_connecte(request) else [])
     finally:
         conn.close()
     # QR éphémère encore VIERGE (lot comptoir-8a) : au lieu de « Exemplaire
@@ -295,7 +304,7 @@ def _rendu(request: Request, id_exemplaire: str, resultat: dict | None = None,
          "emplacement_rangement": emplacement_rangement,
          "signalements_ouverts": signalements_ouverts,
          "arrivee_par_saisie": arrivee_par_saisie,
-         "nom_corrigeable": nom_corrigeable},
+         "nom_corrigeable": nom_corrigeable, "jeux_rdv": boutons_joue},
         status_code=status if info else 404,
     )
 
@@ -352,7 +361,7 @@ def _sans_conflit(conn, id_exemplaire: str, ecrire) -> dict:
 
 
 @router.get("/{id_exemplaire}")
-def ecran(request: Request, id_exemplaire: str, saisi: str = "",
+def ecran(request: Request, id_exemplaire: str, saisi: str = "", pret: str = "",
           _=Depends(exiger_jeton)):
     """
     Affiche l'écran prêt/retour (GET).
@@ -367,11 +376,16 @@ def ecran(request: Request, id_exemplaire: str, saisi: str = "",
     drapeau ne déclenche aucune écriture, et le bandeau ne masque ni ne
     conditionne aucun bouton.
 
+    Pendant un rendez-vous hors événement en cours, pour une session admin
+    (série soirees, lot 3) : « Joué ce soir » en action principale ; `?pret=1`
+    (le lien « Prêt et retour » de cet écran) redonne l'écran habituel.
+
     Le paramètre `_=Depends(exiger_jeton)` applique la protection par jeton ; sa
     valeur n'est pas utilisée (d'où le nom `_`).
     """
     return _rendu(request, id_exemplaire,
-                  arrivee_par_saisie=services.arrivee_par_saisie(saisi))
+                  arrivee_par_saisie=services.arrivee_par_saisie(saisi),
+                  jeux_rdv=pret != "1")
 
 
 @router.post("/{id_exemplaire}/preter")

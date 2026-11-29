@@ -175,5 +175,44 @@
   {% if bilan.par_type %}{{ tableau("Type", bilan.par_type, "Par type") }}{% else %}<p>Aucun rendez-vous sur la période.</p>{% endif %}
 </section>
 
+{# Les jeux (série soirees, lot 3 ; app/jeux_rendez_vous.py) : sur les seuls
+   rendez-vous où au moins un jeu a été noté — un rendez-vous où personne
+   n'a rien noté ne dit pas qu'aucun jeu n'a servi. #}
+<section class="carte" id="jeux">
+  <h2>Jeux</h2>
+  <p>{{ j.phrase_bilan(jeux) }}</p>
+  {% if jeux.rendez_vous_notes %}
+  <h3>Les plus joués</h3>
+  <div class="rdv-tableau-defile" tabindex="0" role="region" aria-label="Les plus joués, défilement horizontal">
+    <table class="rdv-tableau">
+      <caption class="sr-only">Les jeux les plus joués</caption>
+      <thead><tr><th scope="col">Jeu</th><th scope="col">Rendez-vous où il a été joué</th><th scope="col">Dernière fois</th></tr></thead>
+      <tbody>
+        {% for jeu in jeux.plus_joues[:j.NB_PLUS_JOUES_PAGE] %}
+        <tr><th scope="row">{{ jeu.nom }}</th><td>{{ jeu.rendez_vous }}</td><td>{{ jeu.dernier_txt }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if jeux.plus_joues | length > j.NB_PLUS_JOUES_PAGE %}
+  <p class="stats-note">Les {{ jeux.plus_joues | length - j.NB_PLUS_JOUES_PAGE }} autres jeux joués sont dans l'export Excel.</p>
+  {% endif %}
+  <h3>Jamais joués</h3>
+  <p class="stats-note">Par emplacement de ces rendez-vous : les jeux qui y sont rangés aujourd'hui et qu'aucun n'a notés.</p>
+  {% for g in jeux.jamais_joues %}
+    <h4 class="rdv-jamais-titre">{{ g.emplacement.nom }}{% if not g.emplacement.actif %} (archivé){% endif %}</h4>
+    {% if not g.nb_jeux %}
+    <p class="stats-note">Aucune boîte n'y est rangée aujourd'hui.</p>
+    {% elif g.jeux %}
+    <p>{% for jeu in g.jeux %}{{ jeu.nom }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% else %}
+    <p class="stats-note">Tous ses jeux ont été joués au moins une fois.</p>
+    {% endif %}
+  {% else %}
+    <p class="stats-note">Aucun emplacement relié à ces rendez-vous.</p>
+  {% endfor %}
+  {% endif %}
+</section>
+
 <p class="lien-fiche"><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
 {% endblock %}

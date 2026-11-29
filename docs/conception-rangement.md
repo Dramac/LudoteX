@@ -138,6 +138,23 @@ sortie** est permis (on enregistre son étagère d'origine pour son retour) et
 
 Protégé par le jeton bénévole (déjà le cas de tout `/scanner*`).
 
+**Pendant un rendez-vous hors événement (série soirees, lot 3).** Au lieu
+d'une soirée, on range au **local** : le mode rangement suit le contexte
+EFFECTIF, `services.rangement_contexte_effectif` — « local » pendant un
+rendez-vous en cours (`frequentation.rendez_vous_en_cours`), sinon la
+bascule. Il remplace la lecture de la bascule **seulement** pour le mode
+rangement au scanner : activation, lecture du cookie (`etat_rangement`),
+donc affectation au scan et bandeau. L'emplacement affiché au retour d'un
+prêt, les boîtes non rangées et les écrans du bureau suivent toujours la
+bascule (inventaire figé par `tests/test_jeux_rendez_vous.py`). Le menu
+propose d'abord les emplacements du rendez-vous en cours.
+
+Le cookie porte depuis ce lot **son contexte** (`local:3`,
+`evenement:Étagère 2`) : posé avant un rendez-vous et lu pendant, ou
+l'inverse, il n'affecte **jamais** rien au mauvais contexte. Le mode est
+alors « en pause » : le bandeau le dit, le scanner ouvre le menu du bon
+contexte. Un cookie d'avant ce lot, sans préfixe, vaut pour la bascule.
+
 ### 4.b Import / export CSV
 
 Deux colonnes ajoutées aux en-têtes du catalogue (`EN_TETES_CATALOGUE` +

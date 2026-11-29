@@ -18,7 +18,8 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Query, Request
 
-from app import auth, bgg, bgg_api, categories_jeu, services, vignettes
+from app import (admin_auth, auth, bgg, bgg_api, categories_jeu, jeux_rendez_vous, services,
+                 vignettes)
 from app.db import get_connection
 from app.modules import module_visible
 from app.templating import templates
@@ -219,6 +220,7 @@ def fiche(request: Request, id_exemplaire: str):
         categories = []
         boites = []
         autre_boite = None
+        jeux_rdv = []
         if info is not None and info["retiree_le"]:
             # Boîte RETIRÉE (lot comptoir-6) : son QR est peut-être encore
             # collé. Jamais un 404 : la page le dit, et mène au jeu s'il lui
@@ -251,6 +253,11 @@ def fiche(request: Request, id_exemplaire: str):
             # (jamais de « non renseigné » anxiogène).
             if services.rangement_visible(request):
                 emplacement = services.emplacement_actuel(conn, id_exemplaire)
+            # « Joué ce soir » (série soirees, lot 3) : le QR ouvert par
+            # l'appareil photo mène ici, pas à /pret. Session ADMIN pendant un
+            # rendez-vous en cours seulement ; le public ne voit jamais rien.
+            if admin_auth.admin_connecte(request):
+                jeux_rdv = jeux_rendez_vous.propositions(conn, id_exemplaire)
     finally:
         conn.close()
 
@@ -269,7 +276,7 @@ def fiche(request: Request, id_exemplaire: str):
          "total": total, "disponible": disponible, "emplacement": emplacement,
          "lien_bgg": lien_bgg, "image_boite": image_boite,
          "liens_categories": liens_categories, "boites": boites,
-         "autre_boite": autre_boite,
+         "autre_boite": autre_boite, "jeux_rdv": jeux_rdv,
          "ephemere_vierge": info is None and services.est_code_ephemere(id_exemplaire)},
         status_code=200 if info else 404,
     )

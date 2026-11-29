@@ -32,6 +32,8 @@ docs/conception-signalements.md) :
     lieux_rendez_vous       lieux des rendez-vous hors événement, tenus par le bureau.
     rendez_vous_reguliers   rendez-vous réguliers : lieu par défaut, horaire, règle de date.
     rendez_vous             rendez-vous datés, créés à l'avance ou ajoutés à la main.
+    rendez_vous_emplacements  emplacements AJOUTÉS à un rendez-vous (une valise…).
+    rendez_vous_jeux_joues  jeux notés comme joués à un rendez-vous.
 
 LES DEUX CLÉS NON NÉGOCIABLES (stables même si le CSV évolue, voir spec §3.1) :
 
@@ -834,6 +836,38 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_rendez_vous_prevu
 CREATE INDEX IF NOT EXISTS idx_rendez_vous_date ON rendez_vous (date);
 """
 
+# LES JEUX D'UN RENDEZ-VOUS (série soirees, lot 3 ; app/jeux_rendez_vous.py).
+# On n'y prête jamais : rien ici ne touche `prets` ni `pochettes`.
+#
+# EMPLACEMENTS D'UN RENDEZ-VOUS — les seuls AJOUTS (une valise, une armoire de
+# plus). Celui du LIEU n'y est pas recopié : il se lit à chaque fois sur
+# `lieux_rendez_vous.id_emplacement`, si bien que relier un lieu à un autre
+# emplacement suit pour tous ses rendez-vous.
+#
+# JEUX JOUÉS — une ligne par (rendez-vous, boîte) : on veut savoir QUELS jeux
+# servent, pas compter les parties ; un double scan ne compte pas deux fois.
+# Ni état ni pochette : un jeu joué n'est jamais « sorti ». `note_le` (UTC
+# ISO) : quand la note a été faite, rien de plus.
+#
+# Supprimer un rendez-vous emporte ses ajouts et ses notes (CASCADE) ; une
+# boîte et un emplacement, eux, ne partent jamais sous une note (sans
+# cascade : une boîte se retire, un emplacement s'archive). Aucune donnée
+# personnelle, aucun texte libre.
+SCHEMA_JEUX_RENDEZ_VOUS = """
+CREATE TABLE IF NOT EXISTS rendez_vous_emplacements (
+    id_rendez_vous  INTEGER NOT NULL REFERENCES rendez_vous (id_rendez_vous) ON DELETE CASCADE,
+    id_emplacement  INTEGER NOT NULL REFERENCES emplacements_rangement (id_emplacement),
+    PRIMARY KEY (id_rendez_vous, id_emplacement)
+);
+CREATE TABLE IF NOT EXISTS rendez_vous_jeux_joues (
+    id_rendez_vous  INTEGER NOT NULL REFERENCES rendez_vous (id_rendez_vous) ON DELETE CASCADE,
+    id_exemplaire   TEXT NOT NULL REFERENCES exemplaires (id_exemplaire),
+    note_le         TEXT NOT NULL,   -- UTC ISO
+    PRIMARY KEY (id_rendez_vous, id_exemplaire)
+);
+CREATE INDEX IF NOT EXISTS idx_jeux_joues_exemplaire ON rendez_vous_jeux_joues (id_exemplaire);
+"""
+
 SCHEMA_STATEMENTS = (
     SCHEMA_TITRES,
     SCHEMA_CATEGORIES_JEU,
@@ -855,5 +889,6 @@ SCHEMA_STATEMENTS = (
     SCHEMA_LIEUX_RENDEZ_VOUS,
     SCHEMA_RENDEZ_VOUS_REGULIERS,
     SCHEMA_RENDEZ_VOUS,
+    SCHEMA_JEUX_RENDEZ_VOUS,
     SCHEMA_INDEXES,
 )

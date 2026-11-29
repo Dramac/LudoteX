@@ -103,6 +103,24 @@
     </form>
   </section>
 
+  {# Vue commune (série soirees, lot 3) : l'événement et les rendez-vous hors
+     événement, côte à côte. Deux écrans de bilan séparés, un seul endroit où
+     les voir ensemble pour un jeu. Sans graphique. #}
+  {% if vue_commune %}
+  <section class="carte rdv-ancre" id="vue-commune">
+    <h2>Prêts et rendez-vous</h2>
+    <dl class="rdv-vue-commune">
+      <div><dt>À l'événement</dt>
+        <dd>{{ vue_commune.prets }} {{ pluriel(vue_commune.prets, 'prêt', 'prêts') }}
+          <span class="stats-note">toutes éditions, hors tournois et démonstrations</span></dd></div>
+      <div><dt>En rendez-vous</dt>
+        <dd>{% if vue_commune.rendez_vous %}Joué à {{ vue_commune.rendez_vous }} {{ pluriel(vue_commune.rendez_vous, 'rendez-vous', 'rendez-vous') }}
+          <span class="stats-note">la dernière fois le {{ vue_commune.dernier_txt }}</span>
+          {% else %}Jamais noté comme joué{% endif %}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+
   {# Relier à BoardGameGeek (série « fiche », lot 3) : seulement pour un jeu
      SANS fiche BGG. Tout ici lit la base : les candidats sont la copie gardée
      par la recherche (leurs identifiants seuls viennent de l'URL). Seul

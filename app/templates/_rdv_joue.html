@@ -1,0 +1,61 @@
+{# « Joué ce soir » (série soirees, lot 3 ; app/jeux_rendez_vous.py).
+
+   Affiché sur l'écran du jeu au scan (/pret/<id>) et sur la fiche publique
+   (/jeu/<id>, cible du QR ouvert par l'appareil photo), SEULEMENT pour une
+   session admin pendant un rendez-vous en cours : la route ne remplit
+   `jeux_rdv` qu'à ces deux conditions. Le public et le bénévole qui n'a que
+   le jeton ne voient rien.
+
+   Un bouton par rendez-vous en cours : deux en même temps (rare), et l'écran
+   demande lequel en un geste — chaque bouton nomme le sien. Le geste est
+   répété boîte après boîte, à une main : bouton pleine largeur, au-delà des
+   44 px. Après l'appui, retour au scanner, caméra prête. #}
+{% macro joue_ce_soir(info, jeux_rdv) %}
+<div class="rdv-joue">
+  {% if jeux_rdv | length > 1 %}
+    <p class="rdv-joue-question">Deux rendez-vous sont en cours : choisissez le vôtre.</p>
+  {% endif %}
+  {% for r in jeux_rdv %}
+    <form method="post" action="/admin/rendez-vous/{{ r.id_rendez_vous }}/joue" class="rdv-joue-form">
+      <input type="hidden" name="id_exemplaire" value="{{ info.id_exemplaire }}">
+      <button class="bouton bouton-principal rdv-joue-bouton" type="submit">
+        {{ r.libelle }}
+        <span class="bouton-sous">{{ r.titre }} · {{ r.lieu_nom }}</span>
+      </button>
+    </form>
+    {% if r.deja %}
+      <p class="rdv-joue-deja">Déjà noté comme joué {{ r.moment }}{% if jeux_rdv | length > 1 %} à « {{ r.titre }} »{% endif %}.</p>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# La confirmation, sur le scanner (retour après « Joué ce soir ») ou sur la
+   fiche du rendez-vous. `c` vient de `jeux_rendez_vous.confirmation` : une
+   phrase, et au plus deux gestes en un tap chacun — annuler la note, ranger
+   la boîte à l'emplacement du lieu quand elle n'y est pas. Succès en
+   `role="status"`, refus en `role="alert"`. #}
+{% macro confirmation_joue(c) %}
+<div class="resultat {% if c.alerte %}resultat-attention{% else %}resultat-info{% endif %} rdv-joue-confirmation"
+     role="{% if c.alerte %}alert{% else %}status{% endif %}">
+  <p>🎲 {{ c.phrase }}</p>
+  {% if c.hors %}<p>{{ c.hors }}</p>{% endif %}
+  {% if c.ranger or c.annuler %}
+  <div class="rdv-joue-gestes">
+    {% if c.ranger %}
+    <form method="post" action="/admin/rendez-vous/{{ c.id_rendez_vous }}/ranger">
+      <input type="hidden" name="id_exemplaire" value="{{ c.id_exemplaire }}">
+      <button type="submit" class="bouton-filtrer">Le ranger à « {{ c.ranger.nom }} »</button>
+    </form>
+    {% endif %}
+    {% if c.annuler %}
+    <form method="post" action="/admin/rendez-vous/{{ c.id_rendez_vous }}/joue/annuler">
+      <input type="hidden" name="id_exemplaire" value="{{ c.id_exemplaire }}">
+      <input type="hidden" name="retour" value="{{ c.retour }}">
+      <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">Annuler cette note</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}

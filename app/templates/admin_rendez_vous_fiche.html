@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_rdv_compteur.html" import compteur %}
+{% from "_rdv_joue.html" import confirmation_joue as confirmation_joue_macro %}
 {% block titre %}{% if rdv %}Rendez-vous{% else %}Ajouter un rendez-vous{% endif %} — Administration — {{ nom_association }}{% endblock %}
 
 {% macro erreur(cle, ident) %}
@@ -10,7 +11,7 @@
 {% block contenu %}
 <section class="carte">
   <h1>{% if rdv %}{{ rdv.titre }}{% else %}Ajouter un rendez-vous{% endif %}</h1>
-  {% if message %}<p class="resultat resultat-ok" role="status">{{ message }}</p>{% endif %}
+  {% if message and not message_emplacement %}<p class="resultat resultat-ok" role="status">{{ message }}</p>{% endif %}
   {% if rdv %}
     <p class="rdv-quand"><strong>{{ rdv.date_txt | capitalize }}</strong>, {{ rdv.heures_txt }} · {{ rdv.lieu_nom }}{% if not rdv.lieu_actif %} (lieu archivé){% endif %}</p>
     <p class="rdv-etiquettes">
@@ -79,6 +80,94 @@
     </form>
   {% endif %}
   <p><a class="lien rdv-cible" href="/admin/rendez-vous/bilan">Bilan de fréquentation</a></p>
+</section>
+
+{# Les jeux (série soirees, lot 3 ; app/jeux_rendez_vous.py). Les jeux
+   disponibles sont ceux des emplacements du rendez-vous : celui de son lieu
+   (rappelé, il se change sur l'écran des lieux) et ceux qu'on ajoute ici. #}
+<section class="carte rdv-ancre" id="disponibles">
+  <h2>{{ j.TITRE_EMPLACEMENTS }}</h2>
+  {% if message_emplacement %}<p class="resultat {% if 'inconnu' in request.query_params.get('ok', '') %}resultat-attention" role="alert{% else %}resultat-ok" role="status{% endif %}">{{ message_emplacement }}</p>{% endif %}
+  {% if emplacements_rdv %}
+  <ul class="rdv-emplacements">
+    {% for e in emplacements_rdv %}
+    <li>
+      <span><strong>{{ e.nom }}</strong>{% if not e.actif %} (archivé){% endif %}
+        {% if e.du_lieu %}<span class="stats-note">— l'emplacement du lieu</span>{% endif %}</span>
+      {% if not e.du_lieu %}
+      <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/emplacements/{{ e.id_emplacement }}/retirer">
+        <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">Retirer <span class="sr-only">{{ e.nom }}</span></button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if not emplacements_rdv or not emplacements_rdv[0].du_lieu %}
+  <p>Ce lieu n'est relié à aucun emplacement : ses jeux sur place ne sont pas listés.
+     <a class="lien rdv-cible" href="/admin/rendez-vous/lieux">Relier le lieu à un emplacement</a></p>
+  {% endif %}
+  {% if emplacements_a_ajouter %}
+  <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/emplacements" class="recherche-form rdv-formulaire">
+    <div class="champ">
+      <label for="id_emplacement_ajout">Ajouter un emplacement</label>
+      <select id="id_emplacement_ajout" name="id_emplacement" required aria-describedby="ajout-aide">
+        <option value="" disabled selected>— Choisir —</option>
+        {% for e in emplacements_a_ajouter %}<option value="{{ e.id_emplacement }}">{{ e.nom }}</option>{% endfor %}
+      </select>
+      <small class="stats-note" id="ajout-aide">Une valise, une armoire de plus : ses jeux s'ajoutent à la liste de fin.</small>
+    </div>
+    <div class="recherche-actions"><button type="submit" class="bouton-filtrer">Ajouter</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="carte rdv-ancre" id="jeux">
+  <h2>{{ j.TITRE_LISTE }}</h2>
+  {% if confirmation_joue %}{{ confirmation_joue_macro(confirmation_joue) }}{% endif %}
+  {% if liste_phrase %}<p class="resultat resultat-ok" role="status">{{ liste_phrase }}</p>{% endif %}
+  {% if liste_refus %}<p class="resultat resultat-attention" role="alert">{{ liste_refus }}</p>{% endif %}
+  {% if refus_liste == "futur" %}
+    <p>La liste s'ouvre le jour du rendez-vous. Pendant le rendez-vous, scannez une boîte :
+       l'écran propose « {{ j.libelle_joue(rdv) }} ».</p>
+  {% elif refus_liste == "annule" %}
+    <p>Ce rendez-vous est annulé : on n'y note pas de jeux.{% if nb_notes %} {{ nb_notes }}
+       {{ pluriel(nb_notes, 'jeu avait été noté', 'jeux avaient été notés') }} : ils restent hors du bilan tant qu'il est annulé.{% endif %}</p>
+  {% else %}
+    <p class="stats-note">Cochez les jeux qui ont servi, puis enregistrez. Cocher ajoute, décocher
+       retire. Pendant le rendez-vous, le plus simple est de scanner chaque boîte :
+       « {{ j.libelle_joue(rdv) }} ».</p>
+    {% set l = liste_de_fin %}
+    {% if not l.groupes and not l.hors %}
+      <p>Aucun jeu à cocher : ce rendez-vous n'a pas d'emplacement, et aucun jeu n'y a été noté au scan.</p>
+    {% else %}
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/jeux" class="rdv-formulaire rdv-liste-jeux">
+      {% for g in l.groupes %}
+      <fieldset>
+        <legend>{{ g.emplacement.nom }}{% if not g.emplacement.actif %} (archivé){% endif %}</legend>
+        {% for jeu in g.jeux %}
+          {% if jeu.joue %}<input type="hidden" name="avant" value="{{ jeu.id_exemplaire }}">{% endif %}
+          <label class="rdv-jeu-case" for="jeu-{{ jeu.id_exemplaire }}"><input type="checkbox" id="jeu-{{ jeu.id_exemplaire }}" name="joue" value="{{ jeu.id_exemplaire }}"{% if jeu.joue %} checked{% endif %}>
+            <span>{{ jeu.nom }} <span class="stats-note">{{ jeu.id_exemplaire }}</span></span></label>
+        {% else %}
+          <p class="stats-note">Aucune boîte rangée ici.</p>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+      {% if l.hors %}
+      <fieldset>
+        <legend>{{ j.LIBELLE_HORS }}</legend>
+        {% for jeu in l.hors %}
+          <input type="hidden" name="avant" value="{{ jeu.id_exemplaire }}">
+          <label class="rdv-jeu-case" for="jeu-{{ jeu.id_exemplaire }}"><input type="checkbox" id="jeu-{{ jeu.id_exemplaire }}" name="joue" value="{{ jeu.id_exemplaire }}" checked>
+            <span>{{ jeu.nom }} <span class="stats-note">{{ jeu.id_exemplaire }}</span></span></label>
+        {% endfor %}
+      </fieldset>
+      {% endif %}
+      <div class="recherche-actions"><button type="submit" class="bouton-filtrer">Enregistrer</button></div>
+    </form>
+    {% endif %}
+  {% endif %}
 </section>
 {% endif %}
 
@@ -178,9 +267,13 @@
   <p class="resultat resultat-info">Ce rendez-vous est compté ({{ rdv.frequentation_txt }}) :
      ces chiffres partent avec lui et sortent du bilan.</p>
   {% endif %}
+  {% if nb_notes %}
+  <p class="resultat resultat-info">{{ nb_notes }} {{ pluriel(nb_notes, 'jeu noté comme joué', 'jeux notés comme joués') }} :
+     ces notes partent avec lui et sortent du bilan des jeux.</p>
+  {% endif %}
   {% if erreur_suppression %}<p class="resultat resultat-attention" role="alert">{{ erreur_suppression }}</p>{% endif %}
   <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/supprimer" class="recherche-form rdv-formulaire">
-    <label class="case"><input type="checkbox" name="confirmation" value="oui" required> Je confirme la suppression de ce rendez-vous{% if rdv.compte %} et de sa fréquentation{% endif %}</label>
+    <label class="case"><input type="checkbox" name="confirmation" value="oui" required> Je confirme la suppression de ce rendez-vous{% if rdv.compte %} et de sa fréquentation{% endif %}{% if nb_notes %}{{ ',' if rdv.compte else '' }} et de ses jeux joués{% endif %}</label>
     <div class="recherche-actions">
       <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">Supprimer le rendez-vous</button>
     </div>

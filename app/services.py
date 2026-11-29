@@ -3118,7 +3118,7 @@ def liberer_code_ephemere(conn: sqlite3.Connection, code: str, *,
 # test compare cette liste à `PRAGMA foreign_key_list` de toutes les tables :
 # une table nouvelle qui pointe une boîte fera échouer la libération en test,
 # pas en production.
-TABLES_CODE_DE_BOITE = ("prets", "signalements")
+TABLES_CODE_DE_BOITE = ("prets", "signalements", "rendez_vous_jeux_joues")
 
 
 def apercu_liberation(conn: sqlite3.Connection, *,
@@ -5124,6 +5124,29 @@ def rangement_contexte(conn: sqlite3.Connection) -> str:
     return lire_parametre(conn, "rangement_contexte", RANGEMENT_CONTEXTE_DEFAUT)
 
 
+def rangement_contexte_effectif(conn: sqlite3.Connection, instant=None) -> str:
+    """
+    Le contexte du MODE RANGEMENT AU SCANNER, et de lui seul (série soirees,
+    lot 3) : « local » pendant un rendez-vous hors événement EN COURS
+    (`frequentation.rendez_vous_en_cours`, réutilisée), sinon la bascule
+    `rangement_contexte`. Au lieu, on range au local : les jeux y vivent
+    entre deux soirées, quelle que soit la bascule laissée sur « événement ».
+
+    Les autres lectures de la bascule (emplacement affiché au retour d'un
+    prêt, boîtes non rangées, écrans du bureau) ne passent PAS par ici :
+    inventaire classé au compte rendu du lot soirees-3, figé par un test.
+    """
+    return _rendez_vous_et_contexte(conn, instant)[1]
+
+
+def _rendez_vous_et_contexte(conn: sqlite3.Connection, instant=None) -> tuple[list, str]:
+    """(rendez-vous en cours, contexte effectif du mode rangement)."""
+    from app import frequentation  # import local : frequentation importe services
+
+    en_cours = frequentation.rendez_vous_en_cours(conn, instant)
+    return en_cours, ("local" if en_cours else rangement_contexte(conn))
+
+
 def ecrire_rangement_contexte(conn: sqlite3.Connection, contexte: str) -> None:
     if contexte not in RANGEMENT_CONTEXTES:
         raise ValueError(f"Contexte de rangement invalide : {contexte!r}")
@@ -5272,9 +5295,18 @@ def compteur_usage_emplacement_rangement(conn: sqlite3.Connection, id_emplacemen
 def supprimer_emplacement_rangement(conn: sqlite3.Connection, id_emplacement: int) -> bool:
     """
     Suppression DURE (§5) : refusée (False, rien n'est modifié) si au moins
-    une boîte pointe encore vers cet emplacement — jamais de FK orpheline.
+    une boîte, un lieu ou un rendez-vous pointe encore vers cet emplacement
+    — jamais de FK orpheline.
     """
     if compteur_usage_emplacement_rangement(conn, id_emplacement) > 0:
+        return False
+    # Un lieu ou un rendez-vous qui le porte (série soirees) : refusé aussi,
+    # sans quoi la clé étrangère levait une erreur brute.
+    if conn.execute(
+        "SELECT 1 FROM lieux_rendez_vous WHERE id_emplacement = ? "
+        "UNION ALL SELECT 1 FROM rendez_vous_emplacements WHERE id_emplacement = ?",
+        (id_emplacement, id_emplacement),
+    ).fetchone():
         return False
     conn.execute(
         "DELETE FROM emplacements_rangement WHERE id_emplacement = ?",
@@ -5354,13 +5386,41 @@ def affecter_emplacement(
 COOKIE_RANGEMENT = "rangement_actif"
 
 
+def valeur_cookie_rangement(contexte: str, valeur) -> str:
+    """
+    La valeur du cookie : le CONTEXTE, deux-points, puis le texte libre ou
+    l'`id_emplacement` (« local:3 », « evenement:Étagère 2 »). Le contexte y
+    est écrit depuis le lot soirees-3 : un cookie posé pendant un rendez-vous
+    (local) et lu le lendemain (bascule sur « événement ») aurait sinon rangé
+    les boîtes à un emplacement d'événement nommé « 3 », et inversement un
+    texte « 12 » aurait désigné l'emplacement local n° 12.
+    """
+    return f"{contexte}:{valeur}"
+
+
+def _lire_cookie_rangement(brut: str, bascule: str) -> tuple[str, str]:
+    """
+    (contexte, valeur) d'un cookie. Un cookie d'avant le lot soirees-3, sans
+    préfixe, valait pour la bascule de l'époque : on le lit pour elle.
+    """
+    contexte, sep, reste = brut.partition(":")
+    if sep and contexte in RANGEMENT_CONTEXTES:
+        return contexte, reste
+    return bascule, brut
+
+
 def etat_rangement(conn: sqlite3.Connection, request) -> dict:
     """
-    Résout le cookie `rangement_actif` par rapport au CONTEXTE courant.
+    Résout le cookie `rangement_actif` par rapport au contexte EFFECTIF du
+    mode rangement (`rangement_contexte_effectif` : le local pendant un
+    rendez-vous en cours, sinon la bascule).
 
-    Toujours résilient : une valeur devenue invalide (contexte changé,
-    emplacement archivé ou supprimé entre-temps) est traitée comme « mode
-    inactif », jamais comme une erreur.
+    Toujours résilient : une valeur devenue invalide (emplacement archivé ou
+    supprimé entre-temps) est traitée comme « mode inactif », jamais comme
+    une erreur. Un cookie posé pour l'AUTRE contexte (un texte libre posé
+    avant un rendez-vous et lu pendant, un emplacement local posé pendant et
+    lu après) n'affecte jamais rien : mode inactif, `incoherent` vrai, et
+    l'écran demande de choisir un emplacement du bon contexte.
 
     Args:
         conn: connexion SQLite ouverte.
@@ -5369,29 +5429,39 @@ def etat_rangement(conn: sqlite3.Connection, request) -> dict:
     Returns:
         dict avec :
         - "actif": bool — un emplacement est-il sélectionné pour ce contexte ?
-        - "contexte": "evenement" ou "local".
+        - "contexte": "evenement" ou "local" (le contexte effectif).
         - "label": libellé à afficher (nom d'emplacement ou texte libre), ou None.
         - "valeur": valeur à passer à `affecter_emplacement`, ou None.
+        - "incoherent": bool — un cookie est là, mais pour l'autre contexte.
+        - "pendant_rendez_vous": bool — un rendez-vous est en cours.
+        - "rendez_vous": les identifiants des rendez-vous en cours.
     """
-    contexte = rangement_contexte(conn)
+    en_cours, contexte = _rendez_vous_et_contexte(conn)
     brut = request.cookies.get(COOKIE_RANGEMENT)
-    inactif = {"actif": False, "contexte": contexte, "label": None, "valeur": None}
+    inactif = {"actif": False, "contexte": contexte, "label": None, "valeur": None,
+               "incoherent": False, "pendant_rendez_vous": bool(en_cours),
+               "rendez_vous": [r["id_rendez_vous"] for r in en_cours]}
     if not brut:
+        return inactif
+    contexte_cookie, valeur = _lire_cookie_rangement(brut, rangement_contexte(conn))
+    if contexte_cookie != contexte:
+        return {**inactif, "incoherent": True}
+    if not valeur:
         return inactif
 
     if contexte == "local":
         try:
-            id_emplacement = int(brut)
+            id_emplacement = int(valeur)
         except ValueError:
             return inactif
         emplacement = get_emplacement_rangement(conn, id_emplacement)
         if emplacement is None:
             return inactif
-        return {"actif": True, "contexte": contexte, "label": emplacement["nom"],
+        return {**inactif, "actif": True, "label": emplacement["nom"],
                 "valeur": id_emplacement}
 
     # Contexte "evenement" : texte libre, la valeur du cookie EST le libellé.
-    return {"actif": True, "contexte": contexte, "label": brut, "valeur": brut}
+    return {**inactif, "actif": True, "label": valeur, "valeur": valeur}
 
 
 def rangement_actif(request) -> dict:
@@ -5418,7 +5488,8 @@ def rangement_actif(request) -> dict:
     from app.db import get_connection
 
     if not auth.peut_ecrire(request):
-        return {"actif": False, "contexte": None, "label": None, "valeur": None}
+        return {"actif": False, "contexte": None, "label": None, "valeur": None,
+                "incoherent": False, "pendant_rendez_vous": False, "rendez_vous": []}
     conn = get_connection()
     try:
         return etat_rangement(conn, request)

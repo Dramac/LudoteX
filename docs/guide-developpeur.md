@@ -137,6 +137,18 @@ Ne jamais renommer/retyper ces deux colonnes : le reste du schéma peut évoluer
   atomique (`COALESCE(presents, 0) + 1` sous `services.transaction`).
   Clôture : intactes ; formation : rendez-vous gardés, comptages remis à
   NULL. `docs/conception-rendez-vous.md`.
+- `rendez_vous_emplacements` et `rendez_vous_jeux_joues` (série soirees,
+  lot 3, `app/jeux_rendez_vous.py`) : les emplacements **ajoutés** à un
+  rendez-vous (celui du lieu n'y est pas recopié, il se lit sur
+  `lieux_rendez_vous`) et les jeux notés joués, clé primaire sur
+  `(id_rendez_vous, id_exemplaire)`. Cascade depuis `rendez_vous`, aucune
+  depuis `exemplaires` ni `emplacements_rangement` : la seconde figure dans
+  `services.TABLES_CODE_DE_BOITE` (libération d'un QR éphémère), et
+  `formation._vider_base_pret` la vide **avant** `exemplaires`. Jamais la
+  table `prets`. Le mode rangement au scanner lit
+  `services.rangement_contexte_effectif` (le local pendant un rendez-vous en
+  cours), toutes les autres lectures la bascule `rangement_contexte` ; son
+  cookie porte le contexte (« local:3 »).
 - `categories_jeu` (vocabulaire, `cle` UNIQUE) et `titres_categories`
   (liaison ordonnée par `rang`) : les catégories de jeu en liste. Découpage
   d'une case et clé de rapprochement dans `app/categories_jeu.py`, module pur ;

@@ -55,8 +55,7 @@ des portes (règle du projet). Le motif porte sous son champ la consigne
 - **`lieux_rendez_vous`** — `nom`, `adresse` (facultative), `actif`, `ordre`
   (patron d'`emplacements_rangement` : archivage doux, pas de suppression), et
   `id_emplacement` (clé nullable vers `emplacements_rangement`) : **où sont
-  rangés les jeux de ce lieu**. Ce lot l'enregistre et l'affiche ; le lot 3 s'en
-  servira.
+  rangés les jeux de ce lieu** (servi au lot 3, § 10).
 - **`rendez_vous_reguliers`** — `nom`, `id_lieu`, `type`, `heure_debut`,
   `heure_fin`, `regle` (`chaque_semaine` ou `nieme_du_mois`), `jour_semaine`
   (0 = lundi), `rang` (1 à 4, ou −1 pour « dernier » ; règle mensuelle
@@ -68,6 +67,8 @@ des portes (règle du projet). Le motif porte sous son champ la consigne
   un ponctuel), `retouche`, `annule`, `motif_annulation`,
   `annonce_publique`, `version`, et la fréquentation (§ 9) : `presents`,
   `premieres_venues`.
+- **`rendez_vous_emplacements`** et **`rendez_vous_jeux_joues`** — les
+  jeux (§ 10).
 
 Heures en **heure locale** `HH:MM` (Europe/Paris, comme les jours des
 éditions) : 20 h reste 20 h au passage à l'heure d'été ; seul le `.ics`
@@ -311,18 +312,116 @@ couleur sont lus par la route.
 - Accès : garde unique du module, admins seulement. Ni la page publique ni
   les `.ics` ne lisent ces chiffres.
 
-## 10. Ce que le module ne fait pas
+## 10. Les jeux d'un rendez-vous (lot 3)
+
+On n'y prête jamais : les jeux rangés sur place sont joués sur place. Le
+bureau veut savoir **quels jeux sont disponibles** à un rendez-vous et
+**lesquels y ont servi**. Code : `app/jeux_rendez_vous.py`.
+
+### 10.1 Le modèle
+
+- **`rendez_vous_emplacements`** `(id_rendez_vous, id_emplacement)`, clé
+  primaire sur le couple : les emplacements **ajoutés** (une valise, une
+  armoire de plus). Celui du **lieu n'y est pas recopié** : il se lit à
+  chaque fois sur `lieux_rendez_vous.id_emplacement`. Relier un lieu à un
+  autre emplacement suit donc pour tous ses rendez-vous, et la table ne
+  porte que les ajouts. Recopier à la création aurait figé la liste : un
+  lieu relié après coup n'aurait rien changé à ses rendez-vous déjà créés
+  (trois mois d'avance). Une seule fonction dit « les emplacements de ce
+  rendez-vous » (`emplacements`) : celui du lieu d'abord, puis les ajouts ;
+  un emplacement archivé y reste affiché.
+- **`rendez_vous_jeux_joues`** `(id_rendez_vous, id_exemplaire, note_le)`,
+  clé primaire sur le couple : on veut savoir **quels** jeux servent, pas
+  compter les parties ; un double scan ne compte pas deux fois. Ni état ni
+  pochette : **jamais la table `prets`**, aucune statistique de l'événement
+  ne bouge (`/stats` identique, testé).
+- Clés étrangères : `ON DELETE CASCADE` depuis `rendez_vous` (supprimer un
+  rendez-vous emporte ses ajouts et ses notes ; la confirmation le dit) ;
+  sans cascade vers `exemplaires` et `emplacements_rangement` (une boîte se
+  retire, un emplacement s'archive ; supprimer définitivement un emplacement
+  porté par un lieu ou un rendez-vous est refusé avec une phrase).
+
+Les jeux **disponibles** sont les boîtes au parc rangées (contexte local) à
+l'un de ces emplacements.
+
+### 10.2 Noter un jeu joué
+
+- **Au scan.** Le bureau scanne une boîte avec le scanner de LudoteX et
+  arrive sur `/pret/{id}`. Pour une **session admin** pendant un
+  **rendez-vous en cours** (§ 9.2, `frequentation.rendez_vous_en_cours`,
+  réutilisée), l'écran propose **« Joué ce soir »** en action principale, à
+  la place des actions de prêt ; **« Prêt et retour »** (lien secondaire,
+  `?pret=1`) redonne l'écran habituel. Le libellé dit **« Joué
+  aujourd'hui »** quand le rendez-vous commence avant 17 h : il se règle sur
+  l'**heure**, pas sur le type (une intervention qui commence à 20 h se dit
+  « ce soir »). Deux rendez-vous en cours : un bouton chacun, l'écran
+  demande lequel. Le jeton seul ne voit rien de neuf, et le geste
+  (`POST /admin/rendez-vous/{id}/joue`) est derrière la garde unique.
+- Après le geste, **retour au scanner**, caméra prête, avec la phrase
+  `role="status"` (« « Catan » noté comme joué ce soir. »). Entre deux
+  boîtes : un scan, un appui, deux écrans. Déjà noté : la phrase le dit,
+  rien ne change. **Annuler cette note**, en un geste, depuis la
+  confirmation. Un jeu rangé dans aucun emplacement du rendez-vous est
+  **accepté** ; la phrase ajoute « Ce jeu n'est pas rangé à ce lieu. » et
+  propose **« Le ranger à « … » »** (l'emplacement du lieu), un bouton
+  direct plutôt qu'un détour par le mode rangement.
+- **Le QR ouvert par l'appareil photo** mène à `/jeu/{id}` : le même bouton
+  y paraît, pour la même session admin, au-dessus de « Prêter / rendre ce
+  jeu » ; le public ne voit jamais rien de plus.
+- **En fin de rendez-vous**, sur sa fiche, **Jeux joués** : les jeux de ses
+  emplacements, un `<fieldset>` par emplacement, une case par boîte (cochée
+  si déjà notée), puis les boîtes **notées hors de ses emplacements** ; et
+  **Enregistrer**. Formulaire sans JS : cocher ajoute, décocher retire. Seule
+  la **différence** avec l'affichage s'écrit (le formulaire porte les cases
+  cochées à l'affichage) : une boîte notée au scan par un autre téléphone
+  pendant qu'on remplit la liste n'est pas décochée. La liste se remplit le
+  jour même et après ; pas pour un rendez-vous futur ni annulé. Une boîte
+  retirée du parc n'y paraît plus, ses notes passées restent.
+- **Jeux disponibles**, sur la fiche : l'emplacement du lieu (rappelé, il se
+  change sur l'écran des lieux), les emplacements ajoutés (**Retirer**), et
+  **Ajouter un emplacement** (les actifs). Un lieu sans emplacement : la
+  phrase le dit et renvoie à l'écran des lieux.
+
+### 10.3 Le mode rangement pendant un rendez-vous
+
+Il range au **local**, quelle que soit la bascule `rangement_contexte` :
+`docs/conception-rangement.md` § 4.a. Ordre du scan inchangé : mode
+rangement actif → le scan affecte ; sinon `/pret/{id}`, où paraît « Joué ce
+soir ».
+
+### 10.4 Le bilan des jeux et la vue commune
+
+- Bilan des rendez-vous, section **Jeux**, même période : **les plus joués**
+  (nombre de rendez-vous où le jeu l'a été, date du dernier ; vingt à
+  l'écran, tous dans l'Excel) et, par emplacement de ces rendez-vous, les
+  jeux **jamais joués**. Seulement les rendez-vous non annulés où au moins
+  un jeu a été noté : un rendez-vous où personne n'a rien noté ne dit pas
+  qu'aucun jeu n'a servi, et la page le dit. Excel : deux feuilles, « Jeux
+  les plus joués » et « Jeux jamais joués ». **Le PDF n'en dit rien** : c'est
+  la pièce d'un dossier de fréquentation, d'une page.
+- **Vue commune** sur la fiche d'un jeu côté bureau (`/admin/jeu/…`, bloc
+  « Prêts et rendez-vous ») : ses prêts à l'événement (toutes éditions, ni
+  tournoi, ni démo, ni erreur de prêt : la règle des statistiques) et le
+  nombre de rendez-vous où il a été joué, avec la date du dernier. Sans
+  graphique.
+
+### 10.5 Journal, formation, clôture
+
+- Journal : ajout et retrait d'un emplacement (`objet` = son identifiant),
+  enregistrement de la liste (`objet` = les deux nombres). Pas « Joué ce
+  soir », ni son annulation : gestes répétés, comme le compteur.
+- Formation : les jeux joués sont des données, vidés ; les emplacements
+  ajoutés sont un réglage du bureau, gardés. Clôture : rien ne bouge.
+
+## 11. Ce que le module ne fait pas
 
 - Aucun prêt, aucune pochette.
 - Aucune liste nominative, aucune donnée personnelle : la fréquentation est
   un total par rendez-vous, jamais une personne.
 - Aucun envoi d'e-mail, aucune publication automatique sur un réseau social.
 
-## 11. À venir (série soirees)
+## 12. À venir (série soirees)
 
-- **Lot 3 — Jeux joués** : les emplacements d'un rendez-vous (celui du lieu,
-  plus les valises), « Joué ce soir » au scan et liste de fin de soirée,
-  hors de la table des prêts.
 - **Lot 4 — Valises** : sortie datée à part, contenu figé au départ, contrôle
   au retour, manquants vers le carnet de maintenance.
 - **Lot 5 — Kit de publication** : visuel d'un rendez-vous et du programme du

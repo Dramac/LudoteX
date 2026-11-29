@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_vignette_bgg.html" import vignette_bgg %}
+{% from "_rdv_joue.html" import joue_ce_soir %}
 {% block titre %}{{ info.nom if info else ("QR éphémère " ~ id_exemplaire if ephemere_vierge else "Jeu inconnu") }} — {{ nom_association }}{% endblock %}
 
 {% block contenu %}
@@ -63,8 +64,10 @@
        caractéristiques — il n'est pas là pour lire le descriptif. Sert de
        repli quand la caméra embarquée refuse de démarrer et que le scan passe
        par l'appareil photo natif : le QR mène ici, pas à /pret. #}
+    {# « Joué ce soir » (série soirees, lot 3) : admin, rendez-vous en cours. #}
+    {% if jeux_rdv %}{{ joue_ce_soir(info, jeux_rdv) }}{% endif %}
     {% if est_benevole(request) %}
-      <a class="bouton bouton-principal" href="/pret/{{ info.id_exemplaire }}">
+      <a class="bouton {{ 'bouton-secondaire' if jeux_rdv else 'bouton-principal' }}" href="/pret/{{ info.id_exemplaire }}{% if jeux_rdv %}?pret=1{% endif %}">
         📷 Prêter / rendre ce jeu
       </a>
     {% endif %}

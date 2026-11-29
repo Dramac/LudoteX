@@ -359,6 +359,15 @@ ACTIONS = {
     "frequentation_saisie",
     "frequentation_effacee",
     "frequentation_exportee",
+    # Les jeux d'un rendez-vous (série soirees, lot 3 ; app/jeux_rendez_vous.py).
+    # Journalisés : l'ajout et le retrait d'un emplacement (`ref` = le
+    # rendez-vous, `objet` = l'identifiant de l'emplacement, jamais son nom)
+    # et l'enregistrement de la liste de fin (`objet` = « 3 ajoutés, 1
+    # retiré »). PAS « Joué ce soir », ni son annulation, ni « Le ranger à… » :
+    # gestes répétés boîte après boîte, même motif que le compteur ci-dessus.
+    "rendez_vous_emplacement_ajoute",
+    "rendez_vous_emplacement_retire",
+    "jeux_joues_enregistres",
 }
 
 # Longueurs de troncature (§3.3) : assainissement obligatoire, pas défensif.

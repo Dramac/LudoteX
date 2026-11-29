@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_pochette_oubliee.html" import verifier_pochette, pochette_pas_vide %}
 {% from "_pochette_ecartee.html" import bouton_remettre, confirmation_remise %}
+{% from "_rdv_joue.html" import joue_ce_soir %}
 {% block titre %}{{ info.nom if info else "Inconnu" }} — Prêt / retour — {{ nom_association }}{% endblock %}
 
 {# Changer le numéro de pochette proposé (retour terrain, 1.34) : replié par
@@ -384,6 +385,16 @@
   <section class="carte">
     <h1>{{ info.nom }}</h1>
 
+    {# « Joué ce soir » (série soirees, lot 3) : session admin pendant un
+       rendez-vous en cours SEULEMENT (la route ne remplit `jeux_rdv` qu'à
+       ces conditions). Il prend la place des actions de prêt — on ne prête
+       jamais en rendez-vous —, qui restent à un lien : ne jamais bloquer. #}
+    {% if jeux_rdv %}
+      {{ joue_ce_soir(info, jeux_rdv) }}
+      <a class="bouton bouton-secondaire" href="/pret/{{ info.id_exemplaire }}?pret=1">
+        Prêt et retour <span class="bouton-sous">l'écran habituel du comptoir</span>
+      </a>
+    {% else %}
     {% set sans_pochette = sortie_sans_pochette(pret_actuel.motif) if pret_actuel else none %}
     {% if sans_pochette %}
       <p class="etat etat-sorti">Sorti — {{ sans_pochette.nom }}</p>
@@ -453,6 +464,7 @@
         </button>
       </form>
       {% endfor %}
+    {% endif %}
     {% endif %}
 
     <p class="lien-fiche">

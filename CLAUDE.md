@@ -167,7 +167,10 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
   réguliers, rendez-vous créés trois mois à l'avance et retouchés un à un,
   page publique et `.ics` ; fréquentation en totaux anonymes (compteur,
   total saisi, NULL = pas encore compté) et bilan du bureau
-  (`/admin/rendez-vous/bilan`, exports) ; garde unique réservée à l'admin.
+  (`/admin/rendez-vous/bilan`, exports) ; jeux disponibles (emplacements du
+  lieu et ajouts), « Joué ce soir » au scan et liste de fin, hors `prets` ;
+  mode rangement qui vise le local pendant un rendez-vous ; garde unique
+  réservée à l'admin.
 - **Rangement**, **carnet de maintenance** (`/maintenance`,
   `/admin/signalements`), **tombola** (désactivée par défaut), **journal
   d'activité** (`/admin/journal`, `scripts/journal.py`).
