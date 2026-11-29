@@ -6,6 +6,21 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 1.38.0 — 2026-11-29
+
+- **Nouveau module « Nos rendez-vous », désactivé au départ : activez-le dans Fonctionnalités.** Il sert aux rendez-vous hors événement ; le bureau peut tout préparer avant, depuis l'administration, sous **Hors événement**.
+- **Préparer le calendrier** : enregistrez vos lieux et vos rendez-vous réguliers (« chaque mardi », « le 1er jeudi du mois ») ; les rendez-vous des trois prochains mois se créent tout seuls. **Ajouter un rendez-vous** sert aux dates ponctuelles, annoncées au public ou non.
+- **Déplacer, annuler ou rétablir un rendez-vous**, sans toucher aux autres : annoncé puis annulé, il reste sur la page publique, barré, avec son motif si vous en donnez un.
+- **Une page publique « Nos rendez-vous »**, avec **Ajouter à mon agenda** pour une date et **S'abonner à l'agenda**, qui suit les déplacements et les annulations.
+- **Compter qui vient, en nombres et jamais en noms** : le rendez-vous en cours s'affiche en tête de l'écran du bureau, sous **En ce moment**, avec **+ 1 présent** et **+ 1 première venue** ; le total se saisit aussi après coup.
+- **Noter les jeux joués** : connecté à l'administration pendant un rendez-vous, scannez une boîte et appuyez sur **Joué ce soir** (**Joué aujourd'hui** s'il commence avant 17 h) ; **Prêt et retour** reste accessible. La liste **Jeux joués** du rendez-vous se complète ensuite à la main.
+- **Ranger pendant un rendez-vous** : pour les bénévoles aussi, le mode rangement du scanner propose alors les emplacements du local, ceux du rendez-vous en tête.
+- **Suivre une valise** : **Faire partir une valise** note son contenu, et **Imprimer la liste** donne la page qui l'accompagne. Au retour, **Contrôler le retour** a son propre scanner et montre ce qui manque ; un manquant se note **Retrouvé** ou se signale au carnet de maintenance. Ces jeux ne sont pas des prêts.
+- **Un bilan des rendez-vous** : présents et premières venues par période, par mois, par lieu, par rendez-vous régulier et par type, en PDF et en Excel ; à l'écran et dans l'Excel, les jeux les plus joués ou jamais joués et le suivi des valises.
+- **Annoncer un rendez-vous** : la section **Publier** prépare une image à vos couleurs et à votre logo, en carré ou en vertical, avec **Copier le texte**, un texte alternatif et **Partager l'image** (ou **Télécharger l'image**). LudoteX ne publie rien et n'envoie aucun e-mail. Pour un rendez-vous annulé, un texte permet de prévenir.
+- **Programme du mois** : les rendez-vous annoncés réunis en une ou plusieurs images, et une section **Pour la lettre** avec le programme et les liens de la page et de l'agenda.
+- **Retour à la bonne page** : quand le mot de passe de l'administration est à ressaisir sur une page des rendez-vous, vous revenez ensuite à cette page.
+
 ## 1.37.0 — 2026-11-25
 
 - **Échanger depuis le jeu que le visiteur veut emporter** : sur un jeu disponible, appuyez sur **Échanger contre un jeu rendu**, scannez le jeu qu'il rapporte et confirmez ; sa pièce d'identité reste dans sa pochette. Si le jeu rapporté n'est pas noté sorti, ou revient d'un tournoi ou d'une démo, l'écran propose de prêter le jeu voulu en un tap ou de scanner un autre jeu.
