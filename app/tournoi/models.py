@@ -87,6 +87,15 @@ ETAT_TOURNOI_DEFAUT = "prevu"
 # en déduire des comportements. NULL = format non précisé.
 FORMATS = ("un_contre_un", "equipes", "chacun_pour_soi", "initiation")
 
+# Libellés à l'écran des formats (fiche courte, lot creneaux-3), dans l'ordre de
+# FORMATS. Un seul domicile : la fiche et, plus tard, la trame les lisent ici.
+LIBELLES_FORMATS = {
+    "un_contre_un": "1 contre 1",
+    "equipes": "Équipes",
+    "chacun_pour_soi": "Chacun pour soi",
+    "initiation": "Initiation",
+}
+
 # ---------------------------------------------------------------------------
 # tournois — un enregistrement par tournoi.
 # ---------------------------------------------------------------------------

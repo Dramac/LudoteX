@@ -1912,14 +1912,21 @@ def test_d3_mot_emplacement_absent_des_ecrans_de_pret(client):
 
 
 def test_d3_libelle_lieu_pour_un_tournoi(client):
-    """Le champ de saisie d'un tournoi dit « Lieu », plus « Emplacement »."""
+    """
+    Le champ de saisie d'un tournoi dit « Lieu », plus « Emplacement ».
+
+    Depuis le lot creneaux-3, l'ancienne adresse mène à la fiche courte, commune
+    aux tournois et au programme : son champ s'appelle « Lieu » (la liste des
+    lieux de la salle est proposée) et son nom de champ est celui de l'ancien
+    formulaire du programme, `lieu`. L'ancien POST, lui, accepte toujours
+    `emplacement`.
+    """
     _connecter(client)
     r = client.get("/tournoi/nouveau")
     assert r.status_code == 200
-    assert "Lieu / table" in r.text
-    assert "Emplacement / table" not in r.text
-    # Le NOM du champ, lui, n'a pas bougé (renommer casserait les données).
-    assert 'name="emplacement"' in r.text
+    assert '<label for="lieu">Lieu</label>' in r.text
+    assert "emplacement" not in r.text.lower()
+    assert 'name="lieu"' in r.text
 
 
 # ---------------------------------------------------------------------------

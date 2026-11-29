@@ -13,12 +13,15 @@ CONVENTIONS (alignées sur le reste de l'app)
 CARTE DES URL
 -------------
     /tournois                              liste publique
-    /tournoi/nouveau            [bénévole] formulaire de création
+    /tournoi/nouveau            [bénévole] → fiche courte /creneaux/nouveau?tournoi=1
+                                           (GET redirigé, ancien POST accepté)
     /tournoi/desinscription                désinscription par code (?code=…)
     /tournoi/{id}                          page publique (suivi + inscription)
     /tournoi/{id}/inscription              formulaire + POST d'inscription
     /tournoi/{id}/gerer         [bénévole] tableau de gestion
-    /tournoi/{id}/editer        [bénévole] formulaire d'édition + POST
+    /tournoi/{id}/editer        [bénévole] → /creneaux/{id}/modifier (GET redirigé,
+                                           ancien POST accepté)
+    /tournoi/{id}/dupliquer     [bénévole] → /creneaux/{id}/dupliquer (idem)
     /tournoi/{id}/etat          [bénévole] transition d'état (POST)
     /tournoi/{id}/participant   [bénévole] ajout manuel (POST)
     /tournoi/{id}/participant/{id_inscription}/supprimer [bénévole] (POST)
@@ -43,7 +46,7 @@ from app.services import (
     pluriel,
 )
 from app.templating import templates
-from app.tournoi import creneaux, services
+from app.tournoi import creneaux, fiche, routes_creneaux, services
 from app.tournoi.db import get_connection
 
 router = APIRouter(tags=["tournoi"])
@@ -56,37 +59,6 @@ def _int_ou_none(v: str) -> int | None:
     """Convertit une saisie en entier positif, ou None si vide/non numérique."""
     v = (v or "").strip()
     return int(v) if v.isdigit() else None
-
-
-def _intitule(jeu: str, titre: str) -> str:
-    """
-    Intitulé à stocker en base (colonne `nom`) à partir des deux champs du
-    formulaire : le titre spécifique s'il est renseigné, sinon le nom du jeu.
-
-    Un tournoi porte presque toujours le nom du jeu ; le titre spécifique ne
-    sert qu'aux cas particuliers (« Coupe des familles », tournoi multi-jeux).
-    Stocker le résultat dans `nom` évite de toucher aux dizaines d'écrans,
-    exports, `.ics` et lignes de journal qui affichent déjà cette colonne.
-    """
-    return (titre or "").strip() or (jeu or "").strip()
-
-
-def _champs_nom(t: dict | None) -> tuple[str, str]:
-    """
-    Décompose un tournoi stocké en (nom du jeu, titre spécifique) pour
-    pré-remplir le formulaire d'édition.
-
-    Cas d'un tournoi créé AVANT ce formulaire (intitulé saisi, champ `jeu`
-    laissé vide) : son intitulé tient lieu de nom de jeu, pour que l'édition
-    n'exige pas une ressaisie et que l'affichage reste inchangé.
-    """
-    if t is None:
-        return "", ""
-    jeu = (t["jeu"] or "").strip()
-    nom = (t["nom"] or "").strip()
-    if not jeu:
-        return nom, ""
-    return jeu, ("" if nom == jeu else nom)
 
 
 def _inscription_au_comptoir(request: Request) -> bool:
@@ -370,14 +342,32 @@ async def inscription_action(request: Request, id_tournoi: int,
 # ===========================================================================
 # BÉNÉVOLE — création, édition, gestion (protégé par le jeton)
 # ===========================================================================
+# Création et modification passent par la FICHE COURTE d'un créneau depuis le
+# lot creneaux-3 (`routes_creneaux.py`). Les anciennes adresses restent :
+# - GET : redirection (303) vers la fiche, paramètres compris ;
+# - POST : acceptés (un formulaire ouvert pendant une mise à jour ne perd pas
+#   sa saisie), par le même code d'enregistrement que la fiche
+#   (`fiche.enregistrer`), avec leurs seuls champs et leurs réponses d'avant.
+# À retirer dans une version ultérieure.
+def _saisie_ancien_formulaire(jeu, titre, age, date_heure, duree_min, nb_places,
+                              emplacement, inscription_en_ligne, par_equipes,
+                              taille_equipe) -> fiche.Saisie:
+    """Les champs de l'ancien formulaire de tournoi, traduits en saisie de fiche."""
+    return fiche.Saisie(
+        jeu=jeu, titre=titre, age=age, date_heure=date_heure, duree_min=duree_min,
+        joueurs_max=nb_places, lieu=emplacement,
+        inscription_en_ligne=bool(inscription_en_ligne), par_equipes=bool(par_equipes),
+        taille_equipe=taille_equipe, est_tournoi=True,
+        fournis=frozenset({"jeu", "titre", "age", "date_heure", "joueurs_max", "lieu",
+                           "inscription_en_ligne", "taille_equipe"}),
+    )
+
+
 @router.get("/tournoi/nouveau")
 def nouveau_formulaire(request: Request, _=Depends(exiger_jeton)):
-    """Formulaire de création d'un tournoi."""
-    return templates.TemplateResponse(
-        request, "tournoi_form.html",
-        {"t": None, "valeur_date": "", "valeur_jeu": "", "valeur_titre": "",
-         "erreur": None},
-    )
+    """Ancienne adresse : la fiche courte, case « C'est un tournoi » cochée."""
+    return RedirectResponse(routes_creneaux.url_avec_parametres(
+        "/creneaux/nouveau", request, tournoi="1"), status_code=303)
 
 
 @router.post("/tournoi/nouveau")
@@ -395,40 +385,20 @@ def nouveau_creer(
     par_equipes: str = Form(""),
     taille_equipe: str = Form(""),
 ):
-    """Crée le tournoi (état 'brouillon') puis ouvre son tableau de gestion.
-
-    Le format BO3 n'est PAS choisi ici : il se décide au lancement (voir
-    lancer_action), car il ne concerne que les modes à base de matchs.
-    """
-    nom = _intitule(jeu, titre)
-    if not nom:
-        return templates.TemplateResponse(
-            request, "tournoi_form.html",
-            {"t": None, "valeur_date": date_heure,
-             "valeur_jeu": jeu, "valeur_titre": titre,
-             "erreur": "Indiquez au moins le nom du jeu."},
-            status_code=400,
-        )
+    """Ancien formulaire : crée le tournoi (brouillon) puis ouvre sa gestion, comme avant."""
+    saisie = _saisie_ancien_formulaire(jeu, titre, age, date_heure, duree_min, nb_places,
+                                       emplacement, inscription_en_ligne, par_equipes,
+                                       taille_equipe)
     conn = get_connection()
     try:
-        id_tournoi = services.creer_tournoi(
-            conn, nom,
-            jeu=jeu,
-            age=age,
-            date_heure=local_vers_utc_iso(date_heure.strip() or None),
-            duree_min=_int_ou_none(duree_min),
-            nb_places=_int_ou_none(nb_places),
-            emplacement=emplacement,
-            inscription_en_ligne=bool(inscription_en_ligne),
-            par_equipes=bool(par_equipes),
-            taille_equipe=_int_ou_none(taille_equipe),
-        )
+        res = fiche.enregistrer(conn, None, saisie, genre_attendu=True)
     finally:
         conn.close()
-    journal.journaliser(
-        request, "tournois", "tournoi_cree", objet=nom, ref=str(id_tournoi),
-    )
-    return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
+    if not res.ok:
+        return routes_creneaux.rendre_refus_ancien(request, None, saisie, res.erreurs,
+                                                   arrivee_tournoi=True)
+    routes_creneaux.journaliser_enregistrement(request, res)
+    return RedirectResponse(f"/tournoi/{res.id_creneau}/gerer", status_code=303)
 
 
 @router.get("/tournoi/{id_tournoi:int}/gerer")
@@ -459,21 +429,9 @@ def gerer(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
 
 @router.get("/tournoi/{id_tournoi:int}/editer")
 def editer_formulaire(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
-    """Formulaire d'édition pré-rempli."""
-    conn = get_connection()
-    try:
-        t = services.get_tournoi(conn, id_tournoi)
-    finally:
-        conn.close()
-    if t is None:
-        return RedirectResponse("/tournois", status_code=303)
-    valeur_jeu, valeur_titre = _champs_nom(t)
-    return templates.TemplateResponse(
-        request, "tournoi_form.html",
-        {"t": t, "valeur_date": services.iso_utc_vers_datetime_local(t["date_heure"]),
-         "valeur_jeu": valeur_jeu, "valeur_titre": valeur_titre,
-         "erreur": None},
-    )
+    """Ancienne adresse : la fiche courte du créneau."""
+    return RedirectResponse(routes_creneaux.url_avec_parametres(
+        f"/creneaux/{id_tournoi}/modifier", request), status_code=303)
 
 
 @router.post("/tournoi/{id_tournoi:int}/editer")
@@ -492,77 +450,52 @@ def editer_action(
     par_equipes: str = Form(""),
     taille_equipe: str = Form(""),
 ):
-    """Applique les modifications d'un tournoi puis revient à la gestion."""
-    nom = _intitule(jeu, titre)
-    if not nom:
-        conn = get_connection()
-        try:
-            t = services.get_tournoi(conn, id_tournoi)
-        finally:
-            conn.close()
-        return templates.TemplateResponse(
-            request, "tournoi_form.html",
-            {"t": t, "valeur_date": date_heure,
-             "valeur_jeu": jeu, "valeur_titre": titre,
-             "erreur": "Indiquez au moins le nom du jeu."},
-            status_code=400,
-        )
+    """
+    Ancien formulaire : applique les modifications puis revient à la gestion,
+    comme avant. Un identifiant qui n'est pas celui d'un tournoi ne modifie
+    rien (lot creneaux-2, arbitrage 5).
+    """
+    saisie = _saisie_ancien_formulaire(jeu, titre, age, date_heure, duree_min, nb_places,
+                                       emplacement, inscription_en_ligne, par_equipes,
+                                       taille_equipe)
     conn = get_connection()
     try:
-        services.modifier_tournoi(
-            conn, id_tournoi,
-            nom=nom,
-            jeu=(jeu or "").strip() or None,
-            age=(age or "").strip() or None,
-            date_heure=local_vers_utc_iso(date_heure.strip() or None),
-            duree_min=_int_ou_none(duree_min),
-            nb_places=_int_ou_none(nb_places),
-            emplacement=(emplacement or "").strip() or None,
-            inscription_en_ligne=1 if inscription_en_ligne else 0,
-            par_equipes=1 if par_equipes else 0,
-            taille_equipe=_int_ou_none(taille_equipe) if par_equipes else None,
-        )
+        res = fiche.enregistrer(conn, id_tournoi, saisie, genre_attendu=True)
     finally:
         conn.close()
-    journal.journaliser(
-        request, "tournois", "tournoi_modifie", objet=nom, ref=str(id_tournoi),
-    )
+    if res.erreurs:
+        return routes_creneaux.rendre_refus_ancien(request, id_tournoi, saisie, res.erreurs)
+    if res.ok:
+        routes_creneaux.journaliser_enregistrement(request, res)
     return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
 
 
 @router.get("/tournoi/{id_tournoi:int}/dupliquer")
 def dupliquer_formulaire(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
-    """Formulaire de duplication : seul l'horaire change (le reste est recopié)."""
-    conn = get_connection()
-    try:
-        t = services.get_tournoi(conn, id_tournoi)
-    finally:
-        conn.close()
-    if t is None:
-        return RedirectResponse("/tournois", status_code=303)
-    return templates.TemplateResponse(
-        request, "tournoi_dupliquer.html",
-        {"t": t, "valeur_date": services.iso_utc_vers_datetime_local(t["date_heure"])},
-    )
+    """Ancienne adresse : la page « Dupliquer » de la fiche courte."""
+    return RedirectResponse(routes_creneaux.url_avec_parametres(
+        f"/creneaux/{id_tournoi}/dupliquer", request), status_code=303)
 
 
 @router.post("/tournoi/{id_tournoi:int}/dupliquer")
 def dupliquer_action(request: Request, id_tournoi: int,
                      _=Depends(exiger_jeton), date_heure: str = Form("")):
-    """Crée la copie au nouvel horaire (état brouillon) puis ouvre sa gestion."""
+    """
+    Ancien formulaire : la copie au nouvel horaire (brouillon), puis sa
+    gestion, comme avant ; même duplication que la fiche (`fiche.dupliquer`).
+    """
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)
-        nouveau = services.dupliquer_tournoi(
+        nouveau = fiche.dupliquer(
             conn, id_tournoi, local_vers_utc_iso(date_heure.strip() or None)
-        )
+        ) if t else None
     finally:
         conn.close()
     if nouveau is None:
         return RedirectResponse("/tournois", status_code=303)
     journal.journaliser(
-        request, "tournois", "tournoi_cree",
-        objet=t["nom"] if t else None, ref=str(nouveau),
+        request, "tournois", "tournoi_cree", objet=t["nom"], ref=str(nouveau),
     )
     return RedirectResponse(f"/tournoi/{nouveau}/gerer", status_code=303)
 

@@ -16,7 +16,8 @@ le même mot.
 | Objet | Nom à l'écran | Où |
 |---|---|---|
 | Casier numéroté où est déposée la pièce d'identité pendant un prêt | **pochette** | écrans bénévole (`/pret`, `/scanner`, `/sortis`) et page d'aide |
-| Lieu où se tient un tournoi ou un élément du programme ; en administration, une zone de la salle de la liste « Lieux du programme », avec son nombre de tables | **lieu** (« Lieu / table ») | partout |
+| Lieu où se tient un tournoi ou un élément du programme ; en administration, une zone de la salle de la liste « Lieux du programme », avec son nombre de tables | **lieu** (champ « Lieu » de la fiche) | partout |
+| Activité datée dans un lieu, tournoi ou non (table `creneaux`) | **créneau** dans l'administration et les adresses (`/creneaux/…`) ; à l'écran des bénévoles, **tournoi** ou **élément du programme** | fiche courte, gestion des tournois et du programme |
 | Endroit où se tient un rendez-vous hors événement (un bar, une médiathèque, une école) | **lieu** | module Rendez-vous |
 | Occurrence datée, quel que soit son type ; menus « Nos rendez-vous » | **rendez-vous** | module Rendez-vous |
 | Les trois types d'un rendez-vous | **Soirée**, **Intervention**, **Événement extérieur** | module Rendez-vous |
@@ -70,7 +71,16 @@ le même mot.
    rendez-vous du type « Événement extérieur » est l'événement d'une AUTRE
    structure, et le mot ne s'emploie qu'avec cet adjectif.
 
-5. **« Sortie » d'une valise n'est jamais « sorti » du comptoir** (série
+5. **La fiche courte ne dit pas « créneau »** (série creneaux, lot 3). Les
+   bénévoles arrivent par « + Nouveau tournoi » ou « + Nouvel élément » : la
+   page s'intitule **Nouveau tournoi** ou **Nouvel élément du programme**
+   selon l'adresse d'arrivée, et en modification **Modifier le tournoi** ou
+   **Modifier l'élément du programme** selon ce qui est enregistré. Ce qui
+   fait un tournoi est la case **C'est un tournoi**, pas le type. « Créneau »
+   reste le mot de l'administration et des adresses ; le public voit
+   « Programme » et « Tournois ».
+
+6. **« Sortie » d'une valise n'est jamais « sorti » du comptoir** (série
    soirees, lot 4). Au comptoir, un jeu **sorti** a un prêt en cours et une
    pochette ; une boîte partie en valise n'a ni l'un ni l'autre, et l'écran
    de prêt l'ignore. Le nom complet est **sortie de valise** (ou, sur les

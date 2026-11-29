@@ -265,6 +265,44 @@ def garde_module(nom: str):
     return Depends(_dep)
 
 
+def modules_actifs(*noms: str) -> dict[str, bool]:
+    """{nom: True si le module n'est pas désactivé}, en une connexion."""
+    conn = get_connection()
+    try:
+        return {nom: lire_etat_module(conn, nom) != "desactive" for nom in noms}
+    finally:
+        conn.close()
+
+
+def garde_un_des_modules(*noms: str):
+    """
+    Variante de `garde_module` pour une page qui sert PLUSIEURS modules : elle
+    répond si AU MOINS UN d'entre eux n'est pas désactivé. Premier emploi : la
+    fiche courte d'un créneau (lot creneaux-3), qui sert le programme et les
+    tournois (arbitrage 14 de la série creneaux : deux clés gardées).
+
+      - tous désactivés → ModuleDesactive(premier nom) ;
+      - aucun ouvert à ce visiteur (désactivé ou "benevoles" sans jeton) → 403 ;
+      - sinon laisse passer. La route décide ensuite de ce que la page montre
+        selon chaque module (`modules_actifs`).
+
+    Même avertissement que `garde_module` : c'est la VISIBILITÉ ; une route qui
+    exige un jeton porte son `Depends(exiger_jeton)` en propre.
+    """
+    async def _dep(request: Request):
+        conn = get_connection()
+        try:
+            etats = [lire_etat_module(conn, nom) for nom in noms]
+        finally:
+            conn.close()
+        if all(e == "desactive" for e in etats):
+            raise ModuleDesactive(noms[0])
+        if all(e in ("desactive", "benevoles") for e in etats) and not auth.peut_ecrire(request):
+            raise HTTPException(status_code=403)
+
+    return Depends(_dep)
+
+
 # ---------------------------------------------------------------------------
 # Visibilité dans les gabarits Jinja2
 # ---------------------------------------------------------------------------

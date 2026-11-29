@@ -1,6 +1,6 @@
 # Conception — Créneaux : tournois et programme réunis
 
-**Statut (lot creneaux-2) :**
+**Statut (lot creneaux-3) :**
 
 - **Livré au lot creneaux-1** : la liste des **lieux** (table
   `lieux_creneaux`, page d'administration « Lieux du programme », nombre de
@@ -16,12 +16,16 @@
   stables (§ 4.4) ; le **refus de démarrer** si la migration refuse (§ 4.6) ;
   le **compte d'usage des lieux** réel (§ 3.1) ; l'**effacement sur les
   octets** des inscriptions (§ 9).
-- **Pas encore livré** : la fiche courte, l'import d'un tableur, les vues,
+- **Livré au lot creneaux-3** : la **fiche courte** (§ 5.3) : un seul écran
+  pour créer, modifier et dupliquer un tournoi ou un élément du programme,
+  la case « C'est un tournoi », la duplication en chaîne ; les anciens
+  formulaires redirigent vers elle.
+- **Pas encore livré** : l'import d'un tableur, les vues,
   le gagnant, les responsables internes et la préparation des sorties de
-  boîtes (lots suivants). Pour le public et les bénévoles, rien ne change,
-  sinon l'adresse des éléments du programme (l'ancienne redirige) et le nom
-  d'un lieu tapé à la main, affiché sous le nom du lieu de la liste quand il
-  y a été rattaché.
+  boîtes (lots suivants). Pour le public, rien ne change, sinon l'adresse
+  des éléments du programme (l'ancienne redirige) et le nom d'un lieu tapé à
+  la main, affiché sous le nom du lieu de la liste quand il y a été
+  rattaché.
 
 Les exemples sont génériques (« Scène », « Loges ») : les vrais lieux et le
 vrai programme d'une instance sont des données en base.
@@ -335,9 +339,112 @@ essaie d'abord la migration sur la copie extraite de l'archive : une
 sauvegarde que la migration refuserait est refusée avant de toucher quoi que
 ce soit.
 
-Les § 5 à 8 (trame et import, capacité d'un lieu, vues, jour J) décrivent
-des lots non livrés : ils rejoindront ce document avec les lots qui les
-livrent.
+## 5. Préparer le week-end
+
+Les § 5.1 et 5.2 (trame et import) décrivent un lot non livré, comme les § 6
+à 8 (capacité d'un lieu, vues, jour J) : ils rejoindront ce document avec les
+lots qui les livrent.
+
+### 5.3 La fiche courte (lot creneaux-3)
+
+Le bureau a jugé la préparation d'un tournoi « peu intuitive » et sa
+modification « peu pratique ». Réponse : **une seule fiche, courte**, pour
+n'importe quel créneau ; le tournoi n'y est qu'une case.
+
+**Adresses** (jeton bénévole en propre, arbitrage 4) : `/creneaux/nouveau`
+(`?tournoi=1` coche la case), `/creneaux/<id>/modifier`,
+`/creneaux/<id>/dupliquer` (`app/tournoi/routes_creneaux.py`). Tout le chemin
+d'enregistrement vit dans `app/tournoi/fiche.py`, qui écrit dans `creneaux`
+directement.
+
+**Visibilité, deux clés** (arbitrage 14). La fiche répond si au moins un des
+modules `programme` et `tournois` n'est pas désactivé
+(`modules.garde_un_des_modules`, posé sur le routeur). La case « C'est un
+tournoi » n'apparaît que si `tournois` n'est pas désactivé ; si seul
+`tournois` est actif, elle est cochée et fixe. Un créneau dont le module est
+désactivé ne s'ouvre pas par la fiche (tournoi sans `tournois`, élément sans
+`programme`) : page « module indisponible ».
+
+**Titre de la page.** Sans JavaScript, le titre ne peut pas suivre la case :
+il suit l'adresse d'arrivée pour une fiche neuve (« Nouveau tournoi » par
+« + Nouveau tournoi », « Nouvel élément du programme » par « + Nouvel
+élément ») et le genre enregistré en modification (« Modifier le tournoi »,
+« Modifier l'élément du programme »). Le mot « créneau » ne s'affiche pas :
+c'est celui de l'administration et des adresses (`docs/vocabulaire.md`).
+
+**Champs**, en quatre groupes (`<fieldset>`), dans l'ordre d'un téléphone :
+
+| Groupe | Champs |
+| --- | --- |
+| Quoi | Jeu, Titre (facultatif), Type, Format (§ 3.4, « — » = non précisé), Description |
+| Quand, où | Jour et heure de début (`datetime-local`), Fin (`time`), Lieu (texte + liste des lieux actifs) |
+| Pour qui, combien | Joueurs max (vide = illimité ; limite des inscriptions d'un tournoi), Boîtes, Âge, Publics |
+| Tournoi | C'est un tournoi ; repliées dessous : Inscription en ligne, Membres par équipe |
+
+- **Jeu et titre.** `intitule` = le titre s'il est saisi, sinon le jeu ;
+  `jeu` = le jeu, ou NULL (`creneaux.intitule_et_jeu`). C'est la règle de
+  l'ancien formulaire de tournoi ; un créneau sans jeu (élément d'avant,
+  animation, tournoi d'avant le champ « Nom du jeu ») se pré-remplit avec
+  son intitulé dans « Titre », quel que soit son genre : cocher la case ne
+  déplace rien. À valeurs égales, les
+  listes publiques affichent exactement ce qu'elles affichaient.
+- **Fin** : une heure. Plus tôt que le début, c'est le lendemain (même règle
+  que la trame, arbitrage 7) ; égale au début, refusée. La durée se calcule
+  en UTC (une nuit de changement d'heure compte pour ce qu'elle dure). Après
+  enregistrement, la fiche affiche la date réelle de fin.
+- **Lieu** : rattaché au lieu actif de même nom, sinon texte libre
+  (`creneaux.lieu_saisi`, arbitrage 21).
+- **Format Équipes = tournoi par équipes.** La case « par équipes » de
+  l'ancien formulaire disparaît : le format Équipes l'allume, tout autre
+  format l'éteint. Des membres par équipe sans le format Équipes sont
+  **refusés** (choisir Équipes ou vider le champ), pour ne pas créer en
+  silence un tournoi individuel dont l'inscription ne demanderait pas
+  d'équipe.
+- **Pas dans la fiche** : `responsables`, `consigne_interne`, `gagnant`
+  (portes, lots 6 et 7), les états (pages de gestion), les jeux liés (page
+  existante, lien depuis la fiche d'un élément en modification).
+
+**Cocher, décocher « C'est un tournoi ».**
+
+- Un élément devient tournoi : inscriptions à zéro, publication gardée,
+  déroulé `prevu`. Un élément **publié** devient donc `publie` + `prevu`, qui
+  se présente en brouillon (§ 4.5) et **quitte le programme public** jusqu'à
+  l'ouverture des inscriptions. Arbitrage du lot : la fiche le dit **avant**
+  d'enregistrer (aide reliée à la case) et **après** (bandeau avec le bouton
+  **Ouvrir les inscriptions**, un tap). Rendre `publie` + `prevu` visible
+  aurait demandé un nouvel état d'avant (`models.ETATS`, `TRANSITIONS`,
+  `phase`) et une décision dans chacun de ses lecteurs (`lister_tournois`
+  pour `/tournois` et `/live`, `tournois_imminents`, `planning` pour la frise
+  de l'accueil, `tournoi_a_annoncer` pour l'alerte, `ouvrir_tournois_du_jour`,
+  libellés d'état des gabarits) : écarté.
+- Un tournoi redevient élément s'il n'a **ni inscription ni rencontre** ;
+  sinon refus, saisie gardée, avec le geste à faire (retirer les inscrits
+  depuis « Gérer le tournoi »). Ses colonnes de tournoi sont remises à zéro.
+- L'adresse publique suit le genre ; l'ancienne redirige (§ 4.4).
+
+**Dupliquer** : une page qui ne demande que le nouveau début (pré-rempli avec
+le début suivant : début + durée). La copie recopie tout ce qui décrit le
+créneau, publics et jeux liés compris, le lieu tel quel ; elle naît en
+brouillon, sans inscription ni rencontre, sans scoring, jamais avec les
+portes. Après chaque copie, la page se rouvre avec le début suivant et un
+lien vers la copie : quatre séances, quatre taps.
+
+**Refus.** Jeu et titre vides, début ou fin illisibles, fin égale au début,
+fin sans début, nombre négatif, nul ou illisible (joueurs, boîtes, membres),
+membres sans le format Équipes, case décochée avec des inscrits : rien n'est
+écrit, la saisie est gardée, chaque champ fautif porte `aria-invalid` et son
+message (`aria-describedby`), le premier reprend le focus.
+
+**Anciennes adresses.** Les `GET` de `/tournoi/nouveau`, `/tournoi/<id>/editer`,
+`/tournoi/<id>/dupliquer`, `/programme/nouveau` et `/programme/<id>/editer`
+redirigent (303) vers la fiche, paramètres compris. Les `POST` restent
+acceptés, par le même `fiche.enregistrer` avec leurs seuls champs (un champ
+qu'ils ne connaissent pas n'est jamais effacé) et leurs réponses d'avant ; à
+retirer dans une version ultérieure.
+
+**Journal** : vocabulaire existant, selon le genre après enregistrement
+(`tournoi_cree` / `programme_cree`, `tournoi_modifie` / `programme_modifie`) ;
+un changement de genre est une modification du nouveau genre.
 
 ## 9. Données personnelles
 

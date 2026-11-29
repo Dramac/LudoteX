@@ -22,7 +22,9 @@ domicile :
   sinon il va dans `lieu_libre` (la migration suit la même règle) ;
 - les adresses : un créneau-tournoi s'affiche par `/tournoi/<id>`, un autre
   par `/programme/<id>` ; une ancienne adresse d'élément de programme est
-  retrouvée par `ancien_id_element`.
+  retrouvée par `ancien_id_element` ;
+- la règle de l'INTITULÉ et du JEU (lot creneaux-3, fiche courte) : ce que
+  les champs « Jeu » et « Titre » écrivent, et comment ils se pré-remplissent.
 
 Ce module ne lit QUE la base tournois (invariant des trois bases) et n'importe
 rien des autres modules du sous-paquet : `services.py`, `programme.py` et
@@ -146,6 +148,42 @@ def rattacher_lieu(texte: str | None, lieux: dict[str, int]) -> tuple[int | None
 def lieu_saisi(conn: sqlite3.Connection, texte: str | None) -> tuple[int | None, str | None]:
     """`rattacher_lieu` contre les lieux actifs du moment (écriture d'un créneau)."""
     return rattacher_lieu(texte, lieux_actifs(conn))
+
+
+# ---------------------------------------------------------------------------
+# Intitulé et jeu : ce qu'on lit en grand (lot creneaux-3, fiche courte)
+# ---------------------------------------------------------------------------
+# La fiche courte a deux champs, « Jeu » et « Titre (facultatif) » ; le
+# créneau garde deux colonnes, `intitule` (ce que TOUTES les listes publiques
+# affichent en grand : `t.nom` d'un tournoi, `e.intitule` d'un élément) et
+# `jeu` (texte, montré en plus seulement s'il diffère de l'intitulé).
+#
+# ÉCRITURE : `intitule` = le titre s'il est saisi, sinon le jeu ; `jeu` = le
+# jeu saisi, ou NULL. C'est exactement ce que faisait l'ancien formulaire
+# de tournoi (jeu + titre spécifique), et l'ancien élément de programme n'avait
+# que son intitulé, sans jeu : saisi dans « Titre », il donne le même
+# `intitule` et le même `jeu` NULL. Les listes publiques affichent donc, à
+# valeurs égales, exactement ce qu'elles affichaient.
+#
+# LECTURE pour pré-remplir la fiche : un jeu renseigné va dans « Jeu », et le
+# titre n'est rempli que s'il diffère du jeu. Sans jeu (élément d'avant la
+# fiche, tournoi d'avant le champ « Nom du jeu », animation sans jeu),
+# l'intitulé va dans « Titre », quel que soit le genre : réenregistrer sans
+# rien toucher redonne le même `intitule` et le même `jeu` NULL, et cocher ou
+# décocher « C'est un tournoi » ne déplace pas le texte d'un champ à l'autre.
+def intitule_et_jeu(jeu: str | None, titre: str | None) -> tuple[str, str | None]:
+    """`(intitule, jeu)` à écrire depuis les champs « Jeu » et « Titre » (voir plus haut)."""
+    jeu_net = (jeu or "").strip()
+    return (titre or "").strip() or jeu_net, jeu_net or None
+
+
+def champs_jeu_et_titre(intitule: str | None, jeu: str | None) -> tuple[str, str]:
+    """`(Jeu, Titre)` pour pré-remplir la fiche d'un créneau enregistré (voir plus haut)."""
+    jeu_net = (jeu or "").strip()
+    intitule_net = (intitule or "").strip()
+    if not jeu_net:
+        return "", intitule_net
+    return jeu_net, ("" if intitule_net == jeu_net else intitule_net)
 
 
 # ---------------------------------------------------------------------------

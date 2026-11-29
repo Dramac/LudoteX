@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{#- Dupliquer un créneau (lot creneaux-3) : un seul champ, le nouveau début.
+    Après chaque copie, la page se rouvre pré-remplie avec le début suivant
+    (début de la copie + durée) : quatre séances, quatre taps. -#}
+{% set tournoi = c.est_tournoi %}
+{% block titre %}Dupliquer — {{ c.intitule }} — {{ "Tournois" if tournoi else "Programme" }} — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Dupliquer {{ "le tournoi" if tournoi else "l'élément" }}</h1>
+
+  {% if copie %}
+    <div class="resultat resultat-ok" role="status">
+      <p><strong>Copie créée en brouillon</strong>{% if copie_debut %} : {{ copie_debut }}{% if copie_fin %} – {{ copie_fin }}{% endif %}{% endif %}.</p>
+      <p><a class="lien" href="/creneaux/{{ copie.id_creneau }}/modifier">Ouvrir la copie</a></p>
+    </div>
+  {% endif %}
+
+  <p class="dispo-titre">
+    Une copie de « {{ c.intitule }} » à un autre horaire. Tout est repris, la fin
+    suit (même durée) ; la copie part en <strong>brouillon</strong>{% if tournoi %}, sans inscrits{% endif %}.
+  </p>
+
+  <dl class="caracteristiques">
+    {% if c.jeu and c.jeu != c.intitule %}<dt>Jeu</dt><dd>{{ c.jeu }}</dd>{% endif %}
+    {% if c.duree_min %}<dt>Durée</dt><dd>{{ c.duree_min }} min</dd>{% endif %}
+    {% if lieu %}<dt>Lieu</dt><dd>{{ lieu }}</dd>{% endif %}
+    {% if c.joueurs_max %}<dt>Joueurs max</dt><dd>{{ c.joueurs_max }}</dd>{% endif %}
+    {% if tournoi %}<dt>Inscription en ligne</dt><dd>{{ "oui" if c.inscription_en_ligne else "non" }}</dd>{% endif %}
+  </dl>
+
+  <form method="post" action="/creneaux/{{ c.id_creneau }}/dupliquer" class="recherche-form">
+    {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
+    <div class="champ">
+      <label for="date_heure">Nouveau début</label>
+      <input type="datetime-local" id="date_heure" name="date_heure" value="{{ valeur_debut }}"
+             {%- if erreur %} aria-invalid="true" aria-describedby="date_heure-erreur" autofocus{% endif %}>
+      {% if erreur %}<p class="resultat resultat-attention champ-erreur" id="date_heure-erreur">{{ erreur }}</p>{% endif %}
+    </div>
+    <button type="submit" class="bouton bouton-principal">Dupliquer</button>
+  </form>
+
+  <p class="lien-fiche">
+    {% if tournoi %}
+      <a class="lien" href="/tournoi/{{ c.id_creneau }}/gerer">Retour au tournoi</a>
+    {% else %}
+      <a class="lien" href="{{ url_programme }}">Retour au programme</a>
+    {% endif %}
+  </p>
+</section>
+{% endblock %}

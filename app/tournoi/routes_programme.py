@@ -27,10 +27,13 @@ CARTE DES URL
     /programme/gestion/en-lot  [bénévole]  « Tout publier » / « Tout dépublier »
                                            sur la liste filtrée : confirmation
                                            (GET) + POST
-    /programme/nouveau         [bénévole]  formulaire de création
-    /programme/{id}/editer     [bénévole]  formulaire d'édition + POST
+    /programme/nouveau         [bénévole]  → fiche courte /creneaux/nouveau (GET
+                                           redirigé, ancien POST accepté)
+    /programme/{id}/editer     [bénévole]  → /creneaux/{id}/modifier (idem)
     /programme/{id}/etat       [bénévole]  transition d'état (POST)
-    /programme/{id}/dupliquer  [bénévole]  copie en brouillon, sans date (POST)
+    /programme/{id}/dupliquer  [bénévole]  ancien bouton : copie en brouillon, sans
+                                           date (POST accepté) ; le bouton mène
+                                           désormais à /creneaux/{id}/dupliquer
     /programme/{id}/jeux       [bénévole]  jeux du catalogue liés : recherche (GET),
                                            lier / délier (POST)
     /programme/{id}/supprimer  [bénévole]  page de confirmation (GET) + POST
@@ -69,10 +72,9 @@ from app.services import (
     nom_association,
 )
 from app.templating import templates
-from app.tournoi import creneaux, programme
+from app.tournoi import creneaux, fiche, programme, routes_creneaux
 from app.tournoi.db import get_connection
 from app.tournoi.models import ETATS_PROGRAMME
-from app.tournoi.services import iso_utc_vers_datetime_local
 
 router = APIRouter(tags=["programme"])
 
@@ -507,20 +509,33 @@ def en_lot_action(request: Request, _=Depends(exiger_jeton), vers: str = Form(""
     return RedirectResponse(_url_gestion(filtres, fait=vers, nb=str(len(changes))), status_code=303)
 
 
+# Création et modification passent par la FICHE COURTE d'un créneau depuis le
+# lot creneaux-3 (`routes_creneaux.py`). Les anciennes adresses restent :
+# - GET : redirection (303) vers la fiche, paramètres (`retour`) compris ;
+# - POST : acceptés (un formulaire ouvert pendant une mise à jour ne perd pas
+#   sa saisie), par le même code d'enregistrement que la fiche
+#   (`fiche.enregistrer`), avec leurs seuls champs et leurs réponses d'avant.
+# À retirer dans une version ultérieure.
+def _saisie_ancien_formulaire(intitule, description, id_type, date_heure, heure_fin,
+                              lieu, publics, jauge) -> fiche.Saisie:
+    """Les champs de l'ancien formulaire du programme, traduits en saisie de fiche.
+
+    L'intitulé va dans « Titre » : un élément d'avant n'a pas de jeu (règle du
+    jeu et du titre, `creneaux.intitule_et_jeu`).
+    """
+    return fiche.Saisie(
+        titre=intitule, description=description, id_type=id_type, date_heure=date_heure,
+        fin=heure_fin, lieu=lieu, publics=list(publics), joueurs_max=jauge,
+        fournis=frozenset({"titre", "description", "id_type", "date_heure", "fin",
+                           "lieu", "publics", "joueurs_max"}),
+    )
+
+
 @router.get("/programme/nouveau")
 def nouveau_formulaire(request: Request, _=Depends(exiger_jeton)):
-    """Formulaire de création d'un élément de programme."""
-    conn = get_connection()
-    try:
-        types = _types_pour_formulaire(conn, None)
-        publics = _publics_pour_formulaire(conn, [])
-    finally:
-        conn.close()
-    return templates.TemplateResponse(
-        request, "programme_form.html",
-        {"e": None, "types": types, "publics": publics,
-         "valeur_date": "", "valeur_fin": "", "erreur": None},
-    )
+    """Ancienne adresse : la fiche courte, case « C'est un tournoi » décochée."""
+    return RedirectResponse(routes_creneaux.url_avec_parametres("/creneaux/nouveau", request),
+                            status_code=303)
 
 
 @router.post("/programme/nouveau")
@@ -536,66 +551,25 @@ def nouveau_creer(
     publics: list[str] = Form([]),
     jauge: str = Form(""),
 ):
-    """Crée l'élément (état 'brouillon') puis ouvre la liste de gestion."""
+    """Ancien formulaire : crée l'élément (brouillon) puis ouvre la liste de gestion, comme avant."""
+    saisie = _saisie_ancien_formulaire(intitule, description, id_type, date_heure,
+                                       heure_fin, lieu, publics, jauge)
     conn = get_connection()
     try:
-        if not intitule.strip():
-            types = _types_pour_formulaire(conn, _int_ou_none(id_type))
-            return templates.TemplateResponse(
-                request, "programme_form.html",
-                {"e": None, "types": types,
-                 "publics": _publics_pour_formulaire(conn, _ids(publics)),
-                 "valeur_date": date_heure, "valeur_fin": heure_fin,
-                 "erreur": "L'intitulé est obligatoire."},
-                status_code=400,
-            )
-        debut_utc = local_vers_utc_iso(date_heure.strip() or None)
-        fin_utc = local_vers_utc_iso(heure_fin.strip() or None)
-        duree_min = programme.duree_depuis_fin(debut_utc, fin_utc)
-        id_element = programme.creer_element(
-            conn, intitule.strip(),
-            description=description,
-            id_type=_int_ou_none(id_type),
-            date_heure=debut_utc,
-            duree_min=duree_min,
-            lieu=lieu,
-            publics=_ids(publics),
-            jauge=_int_ou_none(jauge),
-        )
+        res = fiche.enregistrer(conn, None, saisie, genre_attendu=False)
     finally:
         conn.close()
-    journal.journaliser(
-        request, "programme", "programme_cree",
-        objet=intitule.strip(), ref=str(id_element),
-    )
+    if not res.ok:
+        return routes_creneaux.rendre_refus_ancien(request, None, saisie, res.erreurs)
+    routes_creneaux.journaliser_enregistrement(request, res)
     return RedirectResponse("/programme/gestion", status_code=303)
 
 
 @router.get("/programme/{id_element:int}/editer")
-def editer_formulaire(request: Request, id_element: int, _=Depends(exiger_jeton),
-                      retour: str = ""):
-    """Formulaire d'édition pré-rempli (début + fin déduite de la durée stockée)."""
-    filtres = _filtres_depuis_retour(retour)
-    conn = get_connection()
-    try:
-        e = programme.get_element(conn, id_element)
-        types = _types_pour_formulaire(conn, e["id_type"] if e else None)
-        publics = _publics_pour_formulaire(
-            conn, [p["id_public"] for p in programme.publics_element(conn, id_element)])
-        nb_jeux = len(programme.jeux_element(conn, id_element))
-    finally:
-        conn.close()
-    if e is None:
-        return RedirectResponse(_url_gestion(filtres), status_code=303)
-    fin_utc = programme.fin_iso(e["date_heure"], e["duree_min"])
-    return templates.TemplateResponse(
-        request, "programme_form.html",
-        {"e": e, "types": types, "publics": publics, "nb_jeux": nb_jeux,
-         "valeur_date": iso_utc_vers_datetime_local(e["date_heure"]),
-         "valeur_fin": iso_utc_vers_datetime_local(fin_utc),
-         "erreur": None,
-         "retour": urlencode(filtres), "url_gestion": _url_gestion(filtres)},
-    )
+def editer_formulaire(request: Request, id_element: int, _=Depends(exiger_jeton)):
+    """Ancienne adresse : la fiche courte du créneau (filtres de la gestion compris)."""
+    return RedirectResponse(routes_creneaux.url_avec_parametres(
+        f"/creneaux/{id_element}/modifier", request), status_code=303)
 
 
 @router.post("/programme/{id_element:int}/editer")
@@ -613,44 +587,24 @@ def editer_action(
     jauge: str = Form(""),
     retour: str = Form(""),
 ):
-    """Applique les modifications d'un élément puis revient à la liste de gestion (filtres compris)."""
+    """
+    Ancien formulaire : applique les modifications puis revient à la liste de
+    gestion (filtres compris), comme avant. Un identifiant qui n'est pas
+    celui d'un élément ne modifie rien (lot creneaux-2, arbitrage 5).
+    """
     filtres = _filtres_depuis_retour(retour)
+    saisie = _saisie_ancien_formulaire(intitule, description, id_type, date_heure,
+                                       heure_fin, lieu, publics, jauge)
     conn = get_connection()
     try:
-        e = programme.get_element(conn, id_element)
-        if e is None:
-            return RedirectResponse(_url_gestion(filtres), status_code=303)
-        if not intitule.strip():
-            types = _types_pour_formulaire(conn, _int_ou_none(id_type))
-            return templates.TemplateResponse(
-                request, "programme_form.html",
-                {"e": e, "types": types,
-                 "publics": _publics_pour_formulaire(conn, _ids(publics)),
-                 "valeur_date": date_heure, "valeur_fin": heure_fin,
-                 "erreur": "L'intitulé est obligatoire.",
-                 "retour": urlencode(filtres), "url_gestion": _url_gestion(filtres)},
-                status_code=400,
-            )
-        debut_utc = local_vers_utc_iso(date_heure.strip() or None)
-        fin_utc = local_vers_utc_iso(heure_fin.strip() or None)
-        duree_min = programme.duree_depuis_fin(debut_utc, fin_utc)
-        programme.modifier_element(
-            conn, id_element,
-            intitule=intitule.strip(),
-            description=(description or "").strip() or None,
-            id_type=_int_ou_none(id_type),
-            date_heure=debut_utc,
-            duree_min=duree_min,
-            lieu=(lieu or "").strip() or None,
-            jauge=_int_ou_none(jauge),
-        )
-        programme.definir_publics(conn, id_element, _ids(publics))
+        res = fiche.enregistrer(conn, id_element, saisie, genre_attendu=False)
     finally:
         conn.close()
-    journal.journaliser(
-        request, "programme", "programme_modifie",
-        objet=intitule.strip(), ref=str(id_element),
-    )
+    if res.erreurs:
+        return routes_creneaux.rendre_refus_ancien(request, id_element, saisie, res.erreurs,
+                                                   retour=urlencode(filtres))
+    if res.ok:
+        routes_creneaux.journaliser_enregistrement(request, res)
     return RedirectResponse(_url_gestion(filtres), status_code=303)
 
 
@@ -686,7 +640,8 @@ def dupliquer_action(request: Request, id_element: int, _=Depends(exiger_jeton),
     conn = get_connection()
     try:
         e = programme.get_element(conn, id_element)
-        nouveau = programme.dupliquer_element(conn, id_element, date_heure=None)
+        # Même duplication que la fiche courte (`fiche.dupliquer`), sans date.
+        nouveau = fiche.dupliquer(conn, id_element, None) if e else None
     finally:
         conn.close()
     filtres = _filtres_depuis_retour(retour)

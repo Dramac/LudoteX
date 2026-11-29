@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{#- Fiche courte d'un créneau (lot creneaux-3) : créer ou modifier un tournoi
+    ou un élément du programme en un écran, sans JavaScript.
+
+    Quatre groupes (<fieldset> + <legend>) dans l'ordre d'un téléphone :
+    Quoi, Quand et où, Pour qui et combien, Tournoi. Après un refus, chaque
+    champ fautif porte `aria-invalid` et son message, relié par
+    `aria-describedby` ; le PREMIER (ordre `fiche.ORDRE_CHAMPS`) reprend le
+    focus (`autofocus`). Les aides permanentes sont reliées de la même façon.
+
+    `name="jeu" value=…` et `name="titre" value=…` restent collés : des tests
+    les cherchent tels quels. -#}
+{% block titre %}{{ titre_page }} — {{ "Tournois" if genre_tournoi else "Programme" }} — {{ nom_association }}{% endblock %}
+
+{%- macro attributs(champ, aides=()) -%}
+  {%- set decrit = [] -%}
+  {%- if champ in erreurs %}{% set _ = decrit.append(champ ~ "-erreur") %}{% endif -%}
+  {%- for a in aides %}{% set _ = decrit.append(a) %}{% endfor -%}
+  {%- if champ in erreurs %} aria-invalid="true"{% endif -%}
+  {%- if decrit %} aria-describedby="{{ decrit | join(' ') }}"{% endif -%}
+  {%- if champ == premier_fautif %} autofocus{% endif -%}
+{%- endmacro -%}
+{%- macro erreur(champ) -%}
+  {%- if champ in erreurs %}
+      <p class="resultat resultat-attention champ-erreur" id="{{ champ }}-erreur">{{ erreurs[champ] }}</p>
+  {%- endif -%}
+{%- endmacro -%}
+
+{% block contenu %}
+<section class="carte fiche-creneau">
+  <h1>{{ titre_page }}</h1>
+
+  {% if fait and actuel %}
+    <div class="resultat resultat-ok" role="status">
+      <p><strong>{{ "Tournoi" if actuel.est_tournoi else "Élément du programme" }} {{ "créé" if fait == "cree" else "enregistré" }}.</strong>
+        {% if debut_reel and fin_reelle %}Du {{ debut_reel }} au {{ fin_reelle }}.
+        {% elif debut_reel %}Début : {{ debut_reel }}.{% endif %}</p>
+      {% if prevu_masque %}
+        <p>Ce tournoi est publié mais n'apparaît au programme public qu'une fois
+          ses inscriptions ouvertes.</p>
+        <form method="post" action="/tournoi/{{ id_creneau }}/etat">
+          <input type="hidden" name="etat" value="inscriptions">
+          <button type="submit" class="bouton bouton-principal">Ouvrir les inscriptions</button>
+        </form>
+      {% endif %}
+      <p class="lien-fiche">
+        {% if actuel.est_tournoi %}
+          <a class="lien" href="/tournoi/{{ id_creneau }}/gerer">Gérer le tournoi</a>
+        {% else %}
+          <a class="lien" href="{{ url_programme }}">Retour au programme</a>
+        {% endif %}
+        &nbsp;·&nbsp;
+        <a class="lien" href="/creneaux/{{ id_creneau }}/dupliquer{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Dupliquer</a>
+      </p>
+    </div>
+  {% endif %}
+
+  {% if erreurs %}
+    <div class="resultat resultat-attention" role="alert">
+      <p>Rien n'est enregistré : corrigez {{ "le champ signalé" if erreurs | length == 1 else "les champs signalés" }}, votre saisie est gardée.</p>
+    </div>
+  {% endif %}
+
+  <form method="post"
+        action="{{ '/creneaux/' ~ id_creneau ~ '/modifier' if actuel else '/creneaux/nouveau' }}"
+        class="recherche-form">
+    {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
+    {% if not actuel and genre_tournoi %}<input type="hidden" name="arrivee_tournoi" value="1">{% endif %}
+
+    {# --- 1. Quoi ---------------------------------------------------------- #}
+    <fieldset class="fiche-groupe">
+      <legend>Quoi</legend>
+      <div class="champ">
+        <label for="jeu">Jeu</label>
+        <input type="text" id="jeu" name="jeu" value="{{ v.jeu }}" placeholder="ex. Carcassonne"
+               {{- attributs("jeu", ["jeu-aide"]) }}>
+        <p class="aide-champ" id="jeu-aide">Ce qu'on lit en grand si le titre est vide.</p>
+        {{ erreur("jeu") }}
+      </div>
+      <div class="champ">
+        <label for="titre">Titre <small>(facultatif)</small></label>
+        <input type="text" id="titre" name="titre" value="{{ v.titre }}"
+               placeholder="ex. Coupe des familles, Atelier peinture"
+               {{- attributs("titre", ["titre-aide"]) }}>
+        <p class="aide-champ" id="titre-aide">Pour un tournoi à thème ou une animation sans jeu.</p>
+        {{ erreur("titre") }}
+      </div>
+      <div class="champ">
+        <label for="id_type">Type</label>
+        <select id="id_type" name="id_type"{{ attributs("id_type") }}>
+          <option value="">— Aucun —</option>
+          {% for t in types %}
+            <option value="{{ t.id_type }}" {{ 'selected' if v.id_type == t.id_type | string else '' }}>
+              {{ t.icone ~ ' ' if t.icone }}{{ t.nom }}{% if not t.actif %} (archivé){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="champ">
+        <label for="format">Format</label>
+        <select id="format" name="format"{{ attributs("format", ["format-aide"]) }}>
+          <option value="">—</option>
+          {% for cle, libelle in formats %}
+            <option value="{{ cle }}" {{ 'selected' if v.format == cle else '' }}>{{ libelle }}</option>
+          {% endfor %}
+        </select>
+        <p class="aide-champ" id="format-aide">Équipes : l'inscription demande un nom d'équipe et ses membres.</p>
+        {{ erreur("format") }}
+      </div>
+      <div class="champ">
+        <label for="description">Description <small>(facultative)</small></label>
+        <textarea id="description" name="description" rows="3"
+                  {{- attributs("description") }}>{{ v.description }}</textarea>
+      </div>
+    </fieldset>
+
+    {# --- 2. Quand, où ----------------------------------------------------- #}
+    <fieldset class="fiche-groupe">
+      <legend>Quand, où</legend>
+      <div class="champ">
+        <label for="date_heure">Jour et heure de début</label>
+        <input type="datetime-local" id="date_heure" name="date_heure" value="{{ v.date_heure }}"
+               {{- attributs("date_heure") }}>
+        {{ erreur("date_heure") }}
+      </div>
+      <div class="champ">
+        <label for="fin">Fin <small>(heure)</small></label>
+        <input type="time" id="fin" name="fin" value="{{ v.fin }}"
+               {{- attributs("fin", ["fin-aide"]) }}>
+        <p class="aide-champ" id="fin-aide">Plus tôt que le début : le lendemain (22:00 → 01:30).
+          {%- if actuel and fin_reelle and not erreurs %} Fin enregistrée : {{ fin_reelle }}.{% endif %}</p>
+        {{ erreur("fin") }}
+      </div>
+      <div class="champ">
+        <label for="lieu">Lieu</label>
+        <input type="text" id="lieu" name="lieu" value="{{ v.lieu }}" list="lieux-actifs"
+               autocomplete="off"{{ attributs("lieu", ["lieu-aide"]) }}>
+        {% if lieux %}
+        <datalist id="lieux-actifs">
+          {% for nom in lieux %}<option value="{{ nom }}">{% endfor %}
+        </datalist>
+        {% endif %}
+        <p class="aide-champ" id="lieu-aide">Choisissez un lieu de la liste, ou tapez un autre endroit.</p>
+      </div>
+    </fieldset>
+
+    {# --- 3. Pour qui, combien --------------------------------------------- #}
+    <fieldset class="fiche-groupe">
+      <legend>Pour qui, combien</legend>
+      <div class="champ">
+        <label for="joueurs_max">Joueurs max</label>
+        <input type="number" id="joueurs_max" name="joueurs_max" min="1" inputmode="numeric"
+               value="{{ v.joueurs_max }}"{{ attributs("joueurs_max", ["joueurs_max-aide"]) }}>
+        <p class="aide-champ" id="joueurs_max-aide">Vide = illimité. Pour un tournoi, c'est aussi la limite des inscriptions.</p>
+        {{ erreur("joueurs_max") }}
+      </div>
+      <div class="champ">
+        <label for="boites">Boîtes</label>
+        <input type="number" id="boites" name="boites" min="1" inputmode="numeric"
+               value="{{ v.boites }}"{{ attributs("boites", ["boites-aide"]) }}>
+        <p class="aide-champ" id="boites-aide">Exemplaires du jeu à prévoir ; chacun occupe une table du lieu.</p>
+        {{ erreur("boites") }}
+      </div>
+      <div class="champ">
+        <label for="age">Âge</label>
+        <input type="text" id="age" name="age" value="{{ v.age }}"
+               placeholder="ex. 10+, tout public"{{ attributs("age") }}>
+      </div>
+      {% if publics %}
+      {# Mêmes cases que l'ancien formulaire du programme (deux colonnes dès
+         375 px) ; la liste se règle en administration. #}
+      <fieldset class="champ champ-groupe">
+        <legend>Publics</legend>
+        <div class="cases-categories">
+          {% for p in publics %}
+          <label class="case case-categorie"><input type="checkbox" name="publics" value="{{ p.id_public }}"{% if p.coche %} checked{% endif %}> {{ p.nom }}{% if not p.actif %} (archivé){% endif %}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endif %}
+    </fieldset>
+
+    {# --- 4. Tournoi ------------------------------------------------------- #}
+    {% if case_visible %}
+    <fieldset class="fiche-groupe">
+      <legend>Tournoi</legend>
+      {% set aides_case = [] %}
+      {% if case_fixe %}{% set _ = aides_case.append("est_tournoi-fixe") %}{% endif %}
+      {% if actuel and not actuel.est_tournoi and publie and not case_fixe %}{% set _ = aides_case.append("est_tournoi-publie") %}{% endif %}
+      {% if actuel and actuel.est_tournoi and nb_inscrits %}{% set _ = aides_case.append("est_tournoi-inscrits") %}{% endif %}
+      {% if case_fixe %}
+        <input type="hidden" name="est_tournoi" value="1">
+        <label class="case case-fiche">
+          <input type="checkbox" checked disabled aria-describedby="est_tournoi-fixe">
+          C'est un tournoi
+        </label>
+        <p class="aide-champ" id="est_tournoi-fixe">Le module Programme est désactivé : cette fiche ne crée que des tournois.</p>
+      {% else %}
+        <label class="case case-fiche">
+          <input type="checkbox" id="est_tournoi" name="est_tournoi" value="1"
+                 {{- ' checked' if v.est_tournoi }}{{ attributs("est_tournoi", aides_case) }}>
+          C'est un tournoi
+        </label>
+        {% if "est_tournoi-publie" in aides_case %}
+          <p class="aide-champ" id="est_tournoi-publie">Cet élément est publié. Devenu tournoi, il quittera
+            le programme public jusqu'à ce que vous ouvriez ses inscriptions.</p>
+        {% endif %}
+        {% if "est_tournoi-inscrits" in aides_case %}
+          <p class="aide-champ" id="est_tournoi-inscrits">{{ nb_inscrits }} {{ pluriel(nb_inscrits, "inscrit", "inscrits") }} :
+            il ne redeviendra un élément du programme qu'une fois les inscrits retirés.</p>
+        {% endif %}
+        {{ erreur("est_tournoi") }}
+        {% if "est_tournoi" in erreurs and actuel %}
+          <p class="lien-fiche"><a class="lien" href="/tournoi/{{ id_creneau }}/gerer">Gérer le tournoi</a></p>
+        {% endif %}
+      {% endif %}
+
+      {% set options_ouvertes = v.est_tournoi or "taille_equipe" in erreurs %}
+      <details class="recherche fiche-options"{{ ' open' if options_ouvertes }}>
+        <summary>Options du tournoi</summary>
+        <label class="case case-fiche">
+          <input type="checkbox" name="inscription_en_ligne" value="1"
+                 {{- ' checked' if v.inscription_en_ligne }}{{ attributs("inscription_en_ligne") }}>
+          Inscription en ligne
+        </label>
+        <div class="champ">
+          <label for="taille_equipe">Membres par équipe</label>
+          <input type="number" id="taille_equipe" name="taille_equipe" min="1" inputmode="numeric"
+                 value="{{ v.taille_equipe }}" placeholder="ex. 2"
+                 {{- attributs("taille_equipe", ["taille_equipe-aide"]) }}>
+          <p class="aide-champ" id="taille_equipe-aide">Avec le format Équipes seulement.</p>
+          {{ erreur("taille_equipe") }}
+        </div>
+      </details>
+    </fieldset>
+    {% endif %}
+
+    {% if actuel and not actuel.est_tournoi and programme_actif %}
+    <p class="champ">
+      <span>Jeux liés : {{ nb_jeux or "aucun" }}</span><br>
+      <a class="lien" href="/programme/{{ id_creneau }}/jeux{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Choisir les jeux liés</a>
+      <small>(enregistrez d'abord vos modifications)</small>
+    </p>
+    {% endif %}
+
+    <button type="submit" class="bouton bouton-principal">
+      {{ "Enregistrer" if actuel else ("Créer le tournoi" if genre_tournoi else "Créer l'élément") }}
+    </button>
+  </form>
+
+  <p class="lien-fiche">
+    {% if actuel and actuel.est_tournoi %}
+      <a class="lien" href="/tournoi/{{ id_creneau }}/gerer">Annuler</a>
+    {% elif actuel %}
+      <a class="lien" href="{{ url_programme }}">Annuler</a>
+    {% elif genre_tournoi %}
+      <a class="lien" href="/tournois">Annuler</a>
+    {% else %}
+      <a class="lien" href="{{ url_programme }}">Annuler</a>
+    {% endif %}
+  </p>
+</section>
+{% endblock %}

@@ -833,3 +833,15 @@ mois ».
 | `visuel(ident, url, nom_fichier, alt)` — `.kit-visuel`, `.kit-partager` | L'aperçu d'une image générée et son lien. | Le lien est un vrai `<a download>` (« Télécharger l'image ») ; le script le change en « Partager l'image » seulement si `navigator.canShare({files})` accepte le fichier déjà récupéré. L'`alt` de l'aperçu est le texte alternatif proposé. |
 | `formats(...)` — `.kit-formats`, `.kit-format`, `.kit-format--actif` | Un choix exclusif par **liens** (format d'image, mois). | Pas de bouton radio ni de script : chaque choix est une adresse, le choix courant porte `aria-current="true"`, `--primaire-fond` et `--primaire-lisible` ; contour `--bord-champ` sinon. 44 px de haut. |
 | `gestes()` — `.kit-gestes` | Les trois gestes dans l'ordre (copier, partager, coller). | Toujours au-dessus du texte : un réseau social ignore le texte d'un partage. |
+
+## 22. Formulaire en groupes — `.fiche-groupe`, `.aide-champ` (lot creneaux-3)
+
+Premier emploi : la fiche courte d'un créneau (`creneau_fiche.html`).
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `<fieldset class="fiche-groupe">` + `<legend>` | Un groupe de champs d'un long formulaire (« Quoi », « Quand, où »…). | La légende se lit comme un intertitre (`--texte`, gras) ; un filet `--bord` sépare deux groupes, aucun sur le premier. Les `.champ` gardent leur forme. Un groupe de cases à l'intérieur reste un `fieldset.champ-groupe` (§ 4). |
+| `<p class="aide-champ" id="<champ>-aide">` | L'aide permanente sous un champ. | Toujours reliée au champ (`aria-describedby`), `--gris` 0,85 rem (6,1:1 sur blanc). Pas `.stats-note`, réservée aux notes de bas de bloc. |
+| `<p class="resultat resultat-attention champ-erreur" id="<champ>-erreur">` | Le message d'un champ refusé. | Le champ porte `aria-invalid="true"` et ajoute l'identifiant du message à son `aria-describedby` ; le premier champ fautif seul reçoit `autofocus` (patron de `_champs_jeu.html`). Un bandeau `role="alert"` en tête dit que rien n'est enregistré. |
+| `.case-fiche` | Une case seule d'un formulaire (« C'est un tournoi »). | 44 px de haut, case de 1,25 rem. |
+| `<details class="recherche fiche-options">` | Les options d'une case (« Options du tournoi »). | `<summary>` natif, sans JS, 44 px de haut ; ouvert à l'affichage quand la case est cochée ou qu'une option est refusée. |

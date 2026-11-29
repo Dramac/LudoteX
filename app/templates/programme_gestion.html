@@ -12,7 +12,7 @@
     accueil) qu'une fois <strong>publié</strong>.
   </p>
   <p>
-    <a class="bouton bouton-principal" href="/programme/nouveau">+ Nouvel élément</a>
+    <a class="bouton bouton-principal" href="/creneaux/nouveau">+ Nouvel élément</a>
   </p>
   <p><a class="lien" href="/programme/aide">❓ Aide</a></p>
 
@@ -138,7 +138,7 @@
               {{ libelles_etat.get(e.etat, e.etat) }}</span>
           </td>
           <td class="rangement-actions">
-            <a class="bouton-filtrer" href="/programme/{{ e.id_element }}/editer{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Modifier</a>
+            <a class="bouton-filtrer" href="/creneaux/{{ e.id_element }}/modifier{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Modifier</a>
             <a class="bouton-filtrer" href="/programme/{{ e.id_element }}" title="Ce que voit le public (404 tant que l'élément n'est pas publié)">Page publique</a>
             {% if "publie" in possibles %}
               <form method="post" action="/programme/{{ e.id_element }}/etat" class="rangement-form-inline">
@@ -162,10 +162,7 @@
                 <button type="submit" class="bouton-filtrer">Annuler</button>
               </form>
             {% endif %}
-            <form method="post" action="/programme/{{ e.id_element }}/dupliquer" class="rangement-form-inline">
-              {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
-              <button type="submit" class="bouton-filtrer">Dupliquer</button>
-            </form>
+            <a class="bouton-filtrer" href="/creneaux/{{ e.id_element }}/dupliquer{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Dupliquer</a>
             <a class="bouton-filtrer" href="/programme/{{ e.id_element }}/supprimer{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Supprimer</a>
           </td>
         </tr>

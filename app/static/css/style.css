@@ -1947,3 +1947,26 @@ body.mode-formation::after {
 .kit-actions .bouton-filtrer { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
 .kit-copiable { margin: 12px 0; }
 .kit-copiable textarea, .kit-copiable input { width: 100%; box-sizing: border-box; }
+
+/* Fiche courte d'un créneau (lot creneaux-3, creneau_fiche.html). Quatre
+   groupes <fieldset> dont la <legend> se lit comme un intertitre ; un filet
+   (--bord, décoratif) les sépare. Aides sous les champs en --gris (6,1:1 sur
+   blanc), reliées par aria-describedby. Cases et `summary` : cibles de 44 px
+   à 375 px ; le focus reprend la règle globale (--primaire-lisible, 3:1 au
+   moins sur le blanc de la carte). Aucune couleur en dur. */
+.fiche-groupe { border: 0; border-top: 1px solid var(--bord); padding: 12px 0 0; margin: 0;
+                min-width: 0; display: grid; gap: 12px; }
+.fiche-groupe:first-of-type { border-top: 0; padding-top: 0; }
+.fiche-groupe > legend { padding: 0; font-weight: 700; font-size: 1.05rem; color: var(--texte); }
+.aide-champ { color: var(--gris); font-size: 0.85rem; margin: 0; }
+.champ-erreur { margin: 4px 0 0; }
+.case-fiche { min-height: 44px; }
+.case-fiche input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; }
+.fiche-options > summary { padding-block: 10px; line-height: 24px; }
+.fiche-options[open] > summary { margin-bottom: 4px; }
+.fiche-options > * + * { margin-top: 12px; }
+/* Cibles de 44 px à 375 px sur la fiche : les champs communs (.champ input)
+   mesurent 40 à 43 px selon leur type, les cases de publics 43 px. */
+.fiche-creneau .champ input,
+.fiche-creneau .champ select { min-height: 44px; box-sizing: border-box; }
+.fiche-creneau .case-categorie { min-height: 44px; }

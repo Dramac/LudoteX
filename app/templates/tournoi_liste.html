@@ -42,7 +42,7 @@
   {% endif %}
 
   {% if est_benevole(request) %}
-    <p><a class="bouton bouton-principal" href="/tournoi/nouveau">+ Nouveau tournoi</a></p>
+    <p><a class="bouton bouton-principal" href="/creneaux/nouveau?tournoi=1">+ Nouveau tournoi</a></p>
     <form method="post" action="/tournoi/ouvrir-aujourdhui"
           onsubmit="return confirm('Ouvrir les inscriptions de tous les tournois du jour ?');">
       <button type="submit" class="bouton bouton-secondaire">Ouvrir tous les tournois du jour</button>

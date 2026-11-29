@@ -41,13 +41,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import auth, envois, journal, services
 from app.db import get_connection, init_db
-from app.modules import ModuleDesactive, garde_module
+from app.modules import ModuleDesactive, garde_module, garde_un_des_modules
 from app.routes import (acces, admin, catalogue, images, jeux_demandes, live,
                         maintenance, pret, rendez_vous, scanner, sortis,
                         stats, tombola)
 from app.templating import templates
 from app.tournoi import routes as tournoi_routes
-from app.tournoi import routes_programme
+from app.tournoi import routes_creneaux, routes_programme
 from app.tournoi.db import init_db_ou_arreter as init_tournoi_db
 from app.planning import routes as planning_routes
 from app.planning.db import init_db as init_planning_db
@@ -92,6 +92,11 @@ app.include_router(rendez_vous.router_admin)                                   #
 app.include_router(live.router,             dependencies=[garde_module("live")])       # /live, /live/data
 app.include_router(tournoi_routes.router,   dependencies=[garde_module("tournois")])   # /tournois, /tournoi/*
 app.include_router(routes_programme.router, dependencies=[garde_module("programme")])  # /programme, /programme/*
+# Fiche courte d'un créneau (série creneaux, lot 3) : elle sert le programme ET
+# les tournois, deux clés de visibilité gardées (arbitrage 14). Elle répond si
+# l'un des deux n'est pas désactivé ; la route règle ensuite la case « Tournoi ».
+app.include_router(routes_creneaux.router,
+                   dependencies=[garde_un_des_modules("programme", "tournois")])  # /creneaux/* (bénévole)
 app.include_router(planning_routes.router,  dependencies=[garde_module("planning")])   # /planning, /planning/*
 
 

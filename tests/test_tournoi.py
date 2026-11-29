@@ -1107,9 +1107,11 @@ def test_routes_benevole_protegees(client, monkeypatch):
 # les deux sont identiques, les écrans ne répètent plus le jeu sous l'intitulé.
 # ===========================================================================
 def test_form_champs_jeu_et_titre(client):
+    # Depuis le lot creneaux-3, l'ancienne adresse mène à la fiche courte, dont
+    # les deux champs s'appellent « Jeu » et « Titre (facultatif) ».
     page = client.get("/tournoi/nouveau").text
-    assert 'name="jeu"' in page and "Nom du jeu" in page
-    assert 'name="titre"' in page and "Titre spécifique du tournoi" in page
+    assert 'name="jeu"' in page and '<label for="jeu">Jeu</label>' in page
+    assert 'name="titre"' in page and '<label for="titre">Titre <small>(facultatif)</small>' in page
     # L'ancien champ « Nom du tournoi » a disparu (le jeu tient ce rôle).
     assert 'name="nom"' not in page
 
@@ -1203,9 +1205,13 @@ def test_edition_tournoi_ancien_sans_jeu(client):
     finally:
         conn.close()
 
+    # Depuis le lot creneaux-3, la fiche courte : sans jeu, l'intitulé va dans
+    # « Titre » (même règle pour les deux genres, `creneaux.champs_jeu_et_titre`) ;
+    # la fiche renvoyée telle quelle ne change ni l'intitulé ni le jeu (voir
+    # tests/test_fiche_creneau.py). L'ancien POST ci-dessous garde son effet.
     page = client.get(f"/tournoi/{tid}/editer").text
-    assert 'name="jeu" value="Tournoi historique"' in page
-    assert 'name="titre" value=""' in page
+    assert 'name="jeu" value=""' in page
+    assert 'name="titre" value="Tournoi historique"' in page
 
     # Réenregistrer tel quel conserve l'intitulé (et remplit le champ jeu).
     client.post(f"/tournoi/{tid}/editer", data={"jeu": "Tournoi historique"})
