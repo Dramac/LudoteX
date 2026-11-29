@@ -4477,34 +4477,55 @@ def rangement_emplacement_descendre(request: Request, id_emplacement: int):
 
 
 # ---------------------------------------------------------------------------
-# Programme du week-end : CRUD des deux LISTES administrables, les TYPES et les
-# PUBLICS visés (docs/conception-programme.md §4.1/§6.3), groupe « Événement »
-# du tableau de bord. Patron EXACT du rangement ci-dessus (même style de table,
-# mêmes actions, message en query string) : seule différence, ces listes vivent
-# dans la base SÉPARÉE des tournois (`data/tournoi.db`), d'où
-# `get_tournoi_connection` au lieu de `get_connection`. La saisie des ÉLÉMENTS
-# eux-mêmes reste bénévole (jeton), voir `app/tournoi/routes_programme.py`.
+# Programme du week-end : CRUD des trois LISTES administrables, les TYPES, les
+# PUBLICS visés (docs/conception-programme.md §4.1/§6.3) et les LIEUX
+# (docs/conception-creneaux.md §3.1), groupe « Événement » du tableau de bord.
+# Patron EXACT du rangement ci-dessus (même style de table, mêmes actions,
+# message en query string) : seule différence, ces listes vivent dans la base
+# SÉPARÉE des tournois (`data/tournoi.db`), d'où `get_tournoi_connection` au
+# lieu de `get_connection`. La saisie des ÉLÉMENTS eux-mêmes reste bénévole
+# (jeton), voir `app/tournoi/routes_programme.py`.
 #
-# Une seule série de routes, déclarée deux fois par `_routes_liste_programme`,
-# plutôt que deux copies : seuls l'adresse, les libellés et les actions de
-# journal diffèrent. Archiver, réactiver et réordonner restent hors journal
+# Une seule série de routes, déclarée trois fois par `_routes_liste_programme`,
+# plutôt que trois copies : seuls l'adresse, les libellés, la colonne en plus
+# (icône des types, nombre de tables des lieux) et les actions de journal
+# diffèrent. Archiver, réactiver et réordonner restent hors journal
 # (ajustements de présentation, voir le vocabulaire de `app/journal.py`).
+#
+# Le NOMBRE DE TABLES d'un lieu est le seul champ qui peut être refusé : la
+# page est alors rendue directement (400), message en tête et saisie gardée
+# dans le formulaire concerné, plutôt qu'une redirection qui la perdrait.
+# Il n'entre jamais dans le journal : le nom suffit.
 # ---------------------------------------------------------------------------
 _LISTES_PROGRAMME = {
     "types": {
         "chemin": "/programme-types", "titre": "Types de programme",
-        "un": "Type", "icone": True, "action": "programme_type",
+        "un": "Type", "ajouter": "un type", "icone": True, "tables": False,
+        "compte_usage": True, "suggestions": False, "action": "programme_type",
         "exemple": "ex. Blind-test",
         "intro": ("La liste utilisée pour classer les éléments du programme du "
                   "week-end (animations, ateliers, initiations…)."),
     },
     "publics": {
         "chemin": "/programme-publics", "titre": "Publics du programme",
-        "un": "Public", "icone": False, "action": "programme_public",
+        "un": "Public", "ajouter": "un public", "icone": False, "tables": False,
+        "compte_usage": True, "suggestions": False, "action": "programme_public",
         "exemple": "ex. Joueurs débutants",
         "intro": ("La liste des publics visés que l'on coche sur chaque élément "
                   "du programme, et selon laquelle le public peut filtrer la "
                   "page Programme."),
+    },
+    # Lieux : aucun élément ne s'y rattache encore (compte d'usage nul jusqu'au
+    # lot creneaux-2), d'où la colonne « Éléments » masquée et une
+    # introduction qui dit ce que la liste EST, sans rien promettre.
+    "lieux": {
+        "chemin": "/programme-lieux", "titre": "Lieux du programme",
+        "un": "Lieu", "ajouter": "un lieu", "icone": False, "tables": True,
+        "compte_usage": False, "suggestions": True, "action": "programme_lieu",
+        "exemple": "ex. Scène",
+        "intro": ("La liste des zones de la salle où se tiennent les activités "
+                  "(une scène, une salle annexe, un coin enfants…), chacune "
+                  "avec le nombre de jeux qui peuvent s'y jouer en même temps."),
     },
 }
 
@@ -4512,30 +4533,54 @@ _LISTES_PROGRAMME = {
 def _routes_liste_programme(liste: str) -> None:
     cfg = _LISTES_PROGRAMME[liste]
     base = "/admin" + cfg["chemin"]
+    cle = programme_services.cle_liste(liste)
 
     def _vers_liste(msg: str | None = None):
         return RedirectResponse(base + ("?msg=" + quote(msg) if msg else ""), status_code=303)
 
-    def page(request: Request):
-        if (garde := _garde(request)):
-            return garde
+    def _rendre(request: Request, *, message: str | None = None, erreur: str | None = None,
+                saisie: dict | None = None, status_code: int = 200):
+        """
+        La page de la liste. `erreur` + `saisie` : une saisie refusée (nombre
+        de tables), rendue dans le formulaire d'où elle vient (`saisie["id"]`,
+        None pour l'ajout).
+        """
         conn = get_tournoi_connection()
         try:
             entrees = programme_services.lister_liste(conn, liste, actifs_seulement=False)
+            suggestions = (programme_services.suggestions_lieux(conn)
+                           if cfg["suggestions"] else [])
         finally:
             conn.close()
         return templates.TemplateResponse(
             request, "admin_programme_liste.html",
-            {"entrees": entrees, "cfg": cfg, "base": base,
-             "message": request.query_params.get("msg")},
+            {"entrees": entrees, "cfg": cfg, "base": base, "cle": cle,
+             "message": message, "erreur": erreur, "saisie": saisie,
+             "suggestions": suggestions},
+            status_code=status_code,
         )
 
-    def creer(request: Request, nom: str = Form(""), icone: str = Form("")):
+    def _lire_tables(tables: str) -> int | None:
+        """Nombre de tables d'un lieu ; None pour les autres listes."""
+        return programme_services.lire_nombre_tables(tables) if cfg["tables"] else None
+
+    def page(request: Request):
         if (garde := _garde(request)):
             return garde
+        return _rendre(request, message=request.query_params.get("msg"))
+
+    def creer(request: Request, nom: str = Form(""), icone: str = Form(""),
+              tables: str = Form("")):
+        if (garde := _garde(request)):
+            return garde
+        try:
+            nombre = _lire_tables(tables)
+        except programme_services.NombreTablesInvalide as refus:
+            return _rendre(request, erreur=str(refus), status_code=400,
+                           saisie={"id": None, "nom": nom, "tables": tables})
         conn = get_tournoi_connection()
         try:
-            cree = programme_services.creer_entree(conn, liste, nom, icone)
+            cree = programme_services.creer_entree(conn, liste, nom, icone, nombre)
         finally:
             conn.close()
         journal.journaliser(
@@ -4546,12 +4591,18 @@ def _routes_liste_programme(liste: str) -> None:
         return _vers_liste(f"{cfg['un']} ajouté." if cree is not None
                            else "Nom manquant : rien n'a été ajouté.")
 
-    def renommer(request: Request, id_entree: int, nom: str = Form(""), icone: str = Form("")):
+    def renommer(request: Request, id_entree: int, nom: str = Form(""), icone: str = Form(""),
+                 tables: str = Form("")):
         if (garde := _garde(request)):
             return garde
+        try:
+            nombre = _lire_tables(tables)
+        except programme_services.NombreTablesInvalide as refus:
+            return _rendre(request, erreur=str(refus), status_code=400,
+                           saisie={"id": id_entree, "nom": nom, "tables": tables})
         conn = get_tournoi_connection()
         try:
-            ok = programme_services.renommer_entree(conn, liste, id_entree, nom, icone)
+            ok = programme_services.renommer_entree(conn, liste, id_entree, nom, icone, nombre)
         finally:
             conn.close()
         journal.journaliser(
@@ -4559,7 +4610,8 @@ def _routes_liste_programme(liste: str) -> None:
             objet=nom.strip() or None, ref=str(id_entree), ok=ok,
             detail=None if ok else "nom_manquant",
         )
-        return _vers_liste(f"{cfg['un']} renommé." if ok else "Nom manquant : rien n'a été modifié.")
+        fait = f"{cfg['un']} enregistré." if cfg["tables"] else f"{cfg['un']} renommé."
+        return _vers_liste(fait if ok else "Nom manquant : rien n'a été modifié.")
 
     def archiver(request: Request, id_entree: int):
         if (garde := _garde(request)):
@@ -4627,6 +4679,7 @@ def _routes_liste_programme(liste: str) -> None:
 
 _routes_liste_programme("types")
 _routes_liste_programme("publics")
+_routes_liste_programme("lieux")
 
 
 # ---------------------------------------------------------------------------

@@ -1,5 +1,9 @@
 # Note de conception — Module « Tournois »
 
+> **Série creneaux :** tournois et éléments de programme se réunissent en un
+> seul objet, le créneau ; ce qui change ou va changer est décrit dans
+> `docs/conception-creneaux.md`.
+
 **Statut :** proposition à valider par le CA. Hors périmètre de la v1 « prêt »
 (qui part en déploiement d'abord). Ce document fige le périmètre et les
 décisions avant tout développement ; il ne code rien.

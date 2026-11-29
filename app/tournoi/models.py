@@ -32,6 +32,21 @@ documenté ici plutôt que renommé.
                       supprimé n'efface jamais un élément déjà saisi.
 
 ÉTATS D'UN ÉLÉMENT DE PROGRAMME (§4.2) : brouillon | publie | annule.
+
+SÉRIE « CRÉNEAUX » (docs/conception-creneaux.md) — tournois et programme réunis
+en un seul objet, le créneau. Une table créée dès maintenant :
+
+    lieux_creneaux    liste fermée des zones de la salle (« Scène »…), avec un
+                      nombre de tables facultatif. Même patron que
+                      `types_programme` (archivage doux, ordre), mais AUCUN
+                      premier remplissage : les lieux sont propres à chaque
+                      salle, donc à chaque instance.
+
+Le schéma des créneaux eux-mêmes (`creneaux`, `creneaux_jeux`,
+`creneaux_publics`, et les nouvelles `inscriptions` / `rencontres` sur
+`id_creneau`) est DÉFINI plus bas mais HORS de `SCHEMA_STATEMENTS` : seule la
+migration `app/tournoi/migration_creneaux.py` le crée, et elle n'est pas encore
+branchée (lot creneaux-2, en même temps que les lecteurs).
 """
 
 # Réglages de connexion (identiques à la base de prêt) : intégrité des FK +
@@ -48,6 +63,19 @@ ETATS = ("brouillon", "inscriptions", "lance", "termine")
 # États d'un élément de programme (docs/conception-programme.md §4.2) — machine
 # à états distincte de celle des tournois (pas d'inscriptions à gérer).
 ETATS_PROGRAMME = ("brouillon", "publie", "annule")
+
+# --- Série créneaux (docs/conception-creneaux.md §3) -------------------------
+# Publication d'un créneau : les trois états du programme, repris tels quels.
+ETATS_CRENEAU = ETATS_PROGRAMME
+
+# Déroulé d'un créneau TOURNOI (`etat_tournoi`, NULL hors tournoi). `prevu` est
+# le défaut : publié mais pas encore ouvert aux inscriptions.
+ETATS_TOURNOI_CRENEAU = ("prevu", "inscriptions", "lance", "termine")
+ETAT_TOURNOI_DEFAUT = "prevu"
+
+# Formats d'un créneau (§3.3) : liste FERMÉE en code, pas en base, pour pouvoir
+# en déduire des comportements. NULL = format non précisé.
+FORMATS = ("un_contre_un", "equipes", "chacun_pour_soi", "initiation")
 
 # ---------------------------------------------------------------------------
 # tournois — un enregistrement par tournoi.
@@ -207,6 +235,25 @@ CREATE TABLE IF NOT EXISTS programme_jeux (
 """
 
 # ---------------------------------------------------------------------------
+# lieux_creneaux — zones de la salle où se tiennent les créneaux (« Scène »,
+# « Loges »…), docs/conception-creneaux.md §3.1. `tables` dit combien de jeux
+# peuvent s'y jouer en même temps : entier >= 1, ou NULL quand on ne sait pas
+# (aucune alerte de capacité ne sera calculée). Même patron que
+# `types_programme` : archivage doux, ordre, jamais supprimé sous un créneau.
+# AUCUN premier remplissage : les lieux sont ceux d'une salle, donc d'une
+# association (rien de propre à une instance dans le code).
+# ---------------------------------------------------------------------------
+SCHEMA_LIEUX_CRENEAUX = """
+CREATE TABLE IF NOT EXISTS lieux_creneaux (
+    id_lieu    INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom        TEXT NOT NULL,               -- « Scène », « Loges »…
+    tables     INTEGER,                     -- capacité ; NULL = inconnue, pas d'alerte
+    actif      INTEGER NOT NULL DEFAULT 1,  -- 0 = archivé (retrait doux)
+    ordre      INTEGER NOT NULL DEFAULT 0   -- ordre d'affichage (et des lignes du Gantt)
+);
+"""
+
+# ---------------------------------------------------------------------------
 # Index — requêtes fréquentes.
 # ---------------------------------------------------------------------------
 SCHEMA_INDEXES = """
@@ -229,5 +276,162 @@ SCHEMA_STATEMENTS = (
     SCHEMA_PUBLICS_PROGRAMME,
     SCHEMA_PROGRAMME_PUBLICS,
     SCHEMA_PROGRAMME_JEUX,
+    SCHEMA_LIEUX_CRENEAUX,
     SCHEMA_INDEXES,
+)
+
+
+# ===========================================================================
+# SCHÉMA DES CRÉNEAUX — défini, PAS créé au démarrage.
+#
+# Ces instructions sont VOLONTAIREMENT hors de `SCHEMA_STATEMENTS` : recréer
+# `inscriptions` et `rencontres` sur `id_creneau` casserait les lecteurs de
+# `services.py` et `programme.py`, qui lisent encore `tournois` et
+# `programme`. Le lot creneaux-2 les fera entrer dans `SCHEMA_STATEMENTS` en
+# même temps qu'il rebranche ces lecteurs et appelle la migration. D'ici là,
+# seule `app/tournoi/migration_creneaux.py` les exécute (sur des bases de
+# test).
+#
+# Une instruction par chaîne : la migration les exécute une à une DANS sa
+# transaction (`executescript` committerait ce qui précède).
+#
+# PIÈGE DES NOMS D'INDEX : `idx_inscriptions_tournoi` et
+# `idx_rencontres_tournoi` restent attachés à l'ancienne table tant qu'elle
+# existe ; un `CREATE INDEX IF NOT EXISTS` du même nom sur la nouvelle table ne
+# ferait RIEN, sans erreur. Les index des nouvelles tables portent donc des
+# noms neufs. Corollaire pour creneaux-2 : les anciennes instructions de
+# `SCHEMA_INDEXES` sur `inscriptions (id_tournoi)` et `rencontres
+# (id_tournoi)` devront sortir de `SCHEMA_STATEMENTS` (la colonne n'existera
+# plus).
+# ===========================================================================
+
+# creneaux — une table large (docs/conception-creneaux.md §3.2) : le tournoi
+# n'ajoute que des colonnes nullables. Deux états : `etat` (publication, voir
+# ETATS_CRENEAU) et `etat_tournoi` (déroulé, NULL hors tournoi, voir
+# ETATS_TOURNOI_CRENEAU ; le défaut `prevu` est posé par le code, un DEFAULT
+# SQL ne peut pas dépendre d'`est_tournoi`). Pas de CHECK, comme pour
+# `tournois.etat` : les valeurs permises sont des constantes Python.
+#
+# PORTES (docs/conception-creneaux.md §9) : `responsables`, `consigne_interne`
+# et `gagnant` sont des textes libres où quelqu'un finira par taper un nom.
+# Aucun écran ne les écrit dans ce lot ; chacun sera ouvert par son lot, avec
+# sa consigne sous le champ, sa purge et sa ligne dans wiki/Rgpd.md.
+SCHEMA_CRENEAUX = """
+CREATE TABLE IF NOT EXISTS creneaux (
+    id_creneau            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ref                   TEXT UNIQUE,                   -- « Réf » de la trame (lot creneaux-4) ; NULL sinon
+    intitule              TEXT NOT NULL,                 -- ce qui s'affiche en grand
+    jeu                   TEXT,                          -- jeu concerné (texte libre)
+    description           TEXT,
+    id_type               INTEGER,                       -- FK -> types_programme, nullable, sans cascade
+    format                TEXT,                          -- NULL ou une valeur de FORMATS
+    date_heure            TEXT,                          -- début, ISO 8601 UTC ; nullable
+    duree_min             INTEGER,
+    id_lieu               INTEGER,                       -- FK -> lieux_creneaux, nullable, sans cascade
+    lieu_libre            TEXT,                          -- ancien texte de lieu non rattaché à un lieu
+    boites                INTEGER,                       -- exemplaires nécessaires = tables occupées
+    joueurs_max           INTEGER,                       -- NULL = sans limite
+    age                   TEXT,                          -- âge conseillé (texte libre, ex. « 10+ »)
+    consigne_interne      TEXT,                          -- PORTE (§9) : jamais public ni journalisé
+    responsables          TEXT,                          -- PORTE (§9) : jamais public ni journalisé
+    etat                  TEXT NOT NULL DEFAULT 'brouillon', -- brouillon | publie | annule
+    est_tournoi           INTEGER NOT NULL DEFAULT 0,    -- 0/1 : la case « Tournoi »
+    inscription_en_ligne  INTEGER NOT NULL DEFAULT 0,    -- 0/1 (tournoi seulement)
+    par_equipes           INTEGER NOT NULL DEFAULT 0,    -- 0/1 (tournoi seulement)
+    taille_equipe         INTEGER,
+    etat_tournoi          TEXT,                          -- NULL hors tournoi ; prevu | inscriptions | lance | termine
+    mode_scoring          TEXT,
+    nb_rondes             INTEGER,
+    bo3                   INTEGER NOT NULL DEFAULT 0,
+    restriction_nombre    INTEGER,
+    gagnant               TEXT,                          -- PORTE (§9) : pseudo ou nom d'équipe, public
+    ancien_id_tournoi     INTEGER,                       -- origine (redirections) ; unique quand renseigné
+    ancien_id_element     INTEGER,                       -- origine (redirections) ; unique quand renseigné
+    date_creation         TEXT NOT NULL,
+    date_modification     TEXT,
+    FOREIGN KEY (id_type) REFERENCES types_programme (id_type),
+    FOREIGN KEY (id_lieu) REFERENCES lieux_creneaux (id_lieu)
+);
+"""
+
+# creneaux_jeux — pendant de `programme_jeux` : `reference_titre` de la base de
+# PRÊT, sans FK (invariant des trois bases).
+SCHEMA_CRENEAUX_JEUX = """
+CREATE TABLE IF NOT EXISTS creneaux_jeux (
+    id_creneau       INTEGER NOT NULL,
+    reference_titre  TEXT NOT NULL,     -- titres.reference_titre de la base de prêt (sans FK)
+    PRIMARY KEY (id_creneau, reference_titre),
+    FOREIGN KEY (id_creneau) REFERENCES creneaux (id_creneau) ON DELETE CASCADE
+);
+"""
+
+# creneaux_publics — pendant de `programme_publics`.
+SCHEMA_CRENEAUX_PUBLICS = """
+CREATE TABLE IF NOT EXISTS creneaux_publics (
+    id_creneau  INTEGER NOT NULL,
+    id_public   INTEGER NOT NULL,
+    PRIMARY KEY (id_creneau, id_public),
+    FOREIGN KEY (id_creneau) REFERENCES creneaux (id_creneau) ON DELETE CASCADE,
+    FOREIGN KEY (id_public) REFERENCES publics_programme (id_public)
+);
+"""
+
+# inscriptions (nouvelle) — mêmes colonnes et même RGPD minimal que
+# `SCHEMA_INSCRIPTIONS`, rattachées au créneau. Cascade : supprimer un créneau
+# supprime ses inscriptions.
+SCHEMA_INSCRIPTIONS_CRENEAUX = """
+CREATE TABLE IF NOT EXISTS inscriptions (
+    id_inscription        INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_creneau            INTEGER NOT NULL,              -- FK -> creneaux.id_creneau
+    pseudo                TEXT NOT NULL,                 -- pseudo OU nom d'équipe
+    membres               TEXT,                          -- liste JSON des pseudos membres (équipes) ; NULL sinon
+    code_desinscription   TEXT NOT NULL,                 -- jeton aléatoire (pas d'e-mail !)
+    date_inscription      TEXT NOT NULL,                 -- horodatage (ISO 8601 UTC)
+    FOREIGN KEY (id_creneau) REFERENCES creneaux (id_creneau) ON DELETE CASCADE
+);
+"""
+
+# rencontres (nouvelle) — mêmes colonnes et cascades que `SCHEMA_RENCONTRES`.
+SCHEMA_RENCONTRES_CRENEAUX = """
+CREATE TABLE IF NOT EXISTS rencontres (
+    id_rencontre          INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_creneau            INTEGER NOT NULL,              -- FK -> creneaux.id_creneau
+    ronde                 INTEGER,
+    participant_a         INTEGER,                       -- FK -> inscriptions.id_inscription
+    participant_b         INTEGER,                       -- FK -> inscriptions ; NULL = bye
+    score_a               INTEGER,
+    score_b               INTEGER,
+    resultat              TEXT,                          -- 'a' / 'b' / 'nul', nullable
+    FOREIGN KEY (id_creneau)    REFERENCES creneaux (id_creneau)          ON DELETE CASCADE,
+    FOREIGN KEY (participant_a) REFERENCES inscriptions (id_inscription) ON DELETE SET NULL,
+    FOREIGN KEY (participant_b) REFERENCES inscriptions (id_inscription) ON DELETE SET NULL
+);
+"""
+
+# Index des créneaux, un par chaîne. Noms NEUFS pour les nouvelles
+# `inscriptions` et `rencontres` (piège ci-dessus).
+INDEX_CRENEAUX = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_creneaux_ancien_tournoi "
+    "ON creneaux (ancien_id_tournoi) WHERE ancien_id_tournoi IS NOT NULL;",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_creneaux_ancien_element "
+    "ON creneaux (ancien_id_element) WHERE ancien_id_element IS NOT NULL;",
+    "CREATE INDEX IF NOT EXISTS idx_creneaux_date_heure ON creneaux (date_heure);",
+    "CREATE INDEX IF NOT EXISTS idx_creneaux_etat ON creneaux (etat);",
+    "CREATE INDEX IF NOT EXISTS idx_creneaux_lieu ON creneaux (id_lieu);",
+    "CREATE INDEX IF NOT EXISTS idx_creneaux_publics_public ON creneaux_publics (id_public);",
+    "CREATE INDEX IF NOT EXISTS idx_inscriptions_creneau ON inscriptions (id_creneau);",
+    "CREATE INDEX IF NOT EXISTS idx_inscriptions_creneau_code "
+    "ON inscriptions (code_desinscription);",
+    "CREATE INDEX IF NOT EXISTS idx_rencontres_creneau ON rencontres (id_creneau);",
+)
+
+# Tables des créneaux, dans l'ordre imposé par les FK (lieux_creneaux, déjà
+# dans SCHEMA_STATEMENTS, et types/publics avant creneaux ; creneaux avant ses
+# liaisons ; inscriptions avant rencontres).
+SCHEMA_CRENEAUX_TABLES = (
+    SCHEMA_CRENEAUX,
+    SCHEMA_CRENEAUX_JEUX,
+    SCHEMA_CRENEAUX_PUBLICS,
+    SCHEMA_INSCRIPTIONS_CRENEAUX,
+    SCHEMA_RENCONTRES_CRENEAUX,
 )

@@ -1,7 +1,12 @@
-{# Écran commun aux deux listes administrables du programme : les types et
-   les publics visés (`_LISTES_PROGRAMME` dans app/routes/admin.py). Seuls
-   l'adresse, les libellés et la colonne « Icône » (types seulement)
-   diffèrent. #}
+{# Écran commun aux trois listes administrables du programme : les types,
+   les publics visés et les lieux (`_LISTES_PROGRAMME` dans
+   app/routes/admin.py). Seuls l'adresse, les libellés, la colonne « Icône »
+   (types), la colonne « Nombre de tables » et les suggestions de reprise
+   (lieux) diffèrent ; le rendu des types et des publics ne doit pas bouger
+   quand on touche aux lieux.
+
+   `saisie` : une saisie refusée (nombre de tables), rendue telle quelle dans
+   le formulaire d'où elle vient (`saisie.id`, none pour l'ajout). #}
 {% extends "base.html" %}
 {% block titre %}{{ cfg.titre }} — Administration — {{ nom_association }}{% endblock %}
 {% block conteneur_extra %}contenu-large{% endblock %}
@@ -9,6 +14,7 @@
 {% block contenu %}
 <section class="carte">
   <h1>{{ cfg.titre }}</h1>
+  {% if cfg.compte_usage %}
   <p class="stats-note">
     {{ cfg.intro }} Renommer se répercute automatiquement sur tous les
     éléments concernés. Archiver retire l'entrée des nouveaux formulaires
@@ -17,8 +23,20 @@
     saisie des éléments eux-mêmes se fait côté bénévole, depuis
     <a class="lien" href="/programme/gestion">la gestion du programme</a>.
   </p>
+  {% else %}
+  {# Liste qu'aucun élément n'utilise encore (les lieux) : rien à promettre
+     sur les éléments, seulement ce que la liste est et ce que font ses
+     boutons. #}
+  <p class="stats-note">
+    {{ cfg.intro }} Archiver met une entrée de côté (réversible) ;
+    Supprimer l'efface définitivement.
+  </p>
+  {% endif %}
   {% if message %}
     <p class="resultat resultat-ok">{{ message }}</p>
+  {% endif %}
+  {% if erreur %}
+    <p class="resultat resultat-attention" role="status" id="saisie-erreur">{{ erreur }}</p>
   {% endif %}
 </section>
 
@@ -28,25 +46,35 @@
       <tr>
         {% if cfg.icone %}<th>Icône</th>{% endif %}
         <th>Nom</th>
+        {% if cfg.tables %}<th>Nombre de tables</th>{% endif %}
         <th>Statut</th>
-        <th>Éléments</th>
+        {% if cfg.compte_usage %}<th>Éléments</th>{% endif %}
         <th>Ordre</th>
         <th>Actions</th>
       </tr>
     </thead>
     <tbody>
       {% for t in entrees %}
-      {% set id_entree = t.id_type if cfg.icone else t.id_public %}
+      {% set id_entree = t[cle] %}
+      {% set refusee = saisie and saisie.id == id_entree %}
+      {% set colonnes = 1 + (1 if cfg.icone else 0) + (1 if cfg.tables else 0) %}
       <tr>
-        <td{% if cfg.icone %} colspan="2"{% endif %}>
+        <td{% if colonnes > 1 %} colspan="{{ colonnes }}"{% endif %}>
           <form method="post" action="{{ base }}/{{ id_entree }}/renommer"
                 class="rangement-form-inline">
             {% if cfg.icone %}
             <input type="text" name="icone" value="{{ t.icone or '' }}" size="3" placeholder="🎉"
                    maxlength="4" aria-label="Icône">
             {% endif %}
-            <input type="text" name="nom" value="{{ t.nom }}" required aria-label="Nom">
-            <button type="submit" class="bouton-filtrer">Renommer</button>
+            <input type="text" name="nom" value="{{ saisie.nom if refusee else t.nom }}" required aria-label="Nom">
+            {% if cfg.tables %}
+            <input type="text" name="tables" inputmode="numeric" size="4"
+                   value="{{ saisie.tables if refusee else (t.tables if t.tables is not none else '') }}"
+                   aria-label="Nombre de tables de {{ t.nom }}"
+                   aria-describedby="{% if refusee %}saisie-erreur {% endif %}tables-aide"
+                   {%- if refusee %} aria-invalid="true" autofocus{% endif %}>
+            {% endif %}
+            <button type="submit" class="bouton-filtrer">{{ 'Enregistrer' if cfg.tables else 'Renommer' }}</button>
           </form>
         </td>
         <td>
@@ -56,7 +84,9 @@
             <span class="badge-attention">Archivé</span>
           {% endif %}
         </td>
+        {% if cfg.compte_usage %}
         <td>{{ t.usage_count }} {{ pluriel(t.usage_count, 'élément', 'éléments') }}</td>
+        {% endif %}
         <td class="rangement-ordre">
           <form method="post" action="{{ base }}/{{ id_entree }}/monter"
                 class="rangement-form-inline">
@@ -99,13 +129,48 @@
       <input type="text" id="icone-nouveau" name="icone" maxlength="4" placeholder="🎉">
     </div>
     {% endif %}
+    {% set ajout_refuse = saisie and saisie.id is none %}
     <div class="champ">
-      <label for="nom-nouveau">Ajouter {{ 'un type' if cfg.icone else 'un public' }}</label>
-      <input type="text" id="nom-nouveau" name="nom" placeholder="{{ cfg.exemple }}" required>
+      <label for="nom-nouveau">Ajouter {{ cfg.ajouter }}</label>
+      <input type="text" id="nom-nouveau" name="nom" placeholder="{{ cfg.exemple }}" required
+             {%- if ajout_refuse %} value="{{ saisie.nom }}"{% endif %}>
     </div>
+    {% if cfg.tables %}
+    <div class="champ">
+      <label for="tables-nouveau">Nombre de tables</label>
+      <input type="text" id="tables-nouveau" name="tables" inputmode="numeric" size="4"
+             aria-describedby="{% if ajout_refuse %}saisie-erreur {% endif %}tables-aide"
+             {%- if ajout_refuse %} value="{{ saisie.tables }}" aria-invalid="true" autofocus{% endif %}>
+      <p class="stats-note" id="tables-aide">Combien de jeux peuvent s'y jouer en même
+         temps. Laisser vide si vous ne savez pas.</p>
+    </div>
+    {% endif %}
     <p><button type="submit" class="bouton bouton-principal">Ajouter</button></p>
   </form>
 </section>
+
+{% if suggestions %}
+<section class="carte">
+  <h2>Lieux déjà écrits dans les tournois et le programme</h2>
+  <p class="stats-note">
+    Ces noms ont été tapés à la main dans des tournois ou des éléments du
+    programme, et ne correspondent encore à aucun lieu de la liste. Ajoutez
+    ceux qui désignent bien une zone de la salle.
+  </p>
+  <ul class="admin-menu">
+    {% for texte in suggestions %}
+    <li>
+      <form method="post" action="{{ base }}" class="rangement-form-inline">
+        <input type="hidden" name="nom" value="{{ texte }}">
+        <span>{{ texte }}</span>
+        <button type="submit" class="bouton-filtrer"
+                aria-label="Ajouter « {{ texte }} » comme lieu">Ajouter comme lieu</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <p class="lien-fiche"><a class="lien" href="/admin">← Retour à l'administration</a></p>
 {% endblock %}

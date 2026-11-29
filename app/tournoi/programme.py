@@ -67,30 +67,112 @@ def _nettoyer_texte(texte: str | None) -> str | None:
 
 
 # ===========================================================================
-# Les deux LISTES administrables du programme : types et publics visés
-# (conception §4.1). Patron identique à `app.services` (emplacements de
-# rangement) : liste, création, renommage propagé (clé, aucune duplication à
-# gérer ailleurs), archivage doux, réordonnancement, suppression refusée si
-# utilisée. Une seule implémentation, paramétrée par `_LISTES`, plutôt que
-# deux copies qui finiraient par diverger ; les fonctions `*_type` restent
-# comme raccourcis pour les appelants existants.
+# Les trois LISTES administrables du programme : types, publics visés
+# (conception §4.1) et lieux (docs/conception-creneaux.md §3.1). Patron
+# identique à `app.services` (emplacements de rangement) : liste, création,
+# renommage propagé (clé, aucune duplication à gérer ailleurs), archivage doux,
+# réordonnancement, suppression refusée si utilisée. Une seule implémentation,
+# paramétrée par `_LISTES`, plutôt que trois copies qui finiraient par
+# diverger ; les fonctions `*_type` restent comme raccourcis pour les
+# appelants existants. `icone` et `tables` disent quelle colonne facultative
+# la liste porte en plus du nom.
 # ===========================================================================
 _LISTES = {
     "types": {
-        "table": "types_programme", "cle": "id_type", "icone": True,
+        "table": "types_programme", "cle": "id_type", "icone": True, "tables": False,
         # Éléments qui pointent vers l'entrée `t` (sous-requête corrélée).
         "usage": "SELECT COUNT(*) FROM programme p WHERE p.id_type = t.id_type",
     },
     "publics": {
-        "table": "publics_programme", "cle": "id_public", "icone": False,
+        "table": "publics_programme", "cle": "id_public", "icone": False, "tables": False,
         "usage": "SELECT COUNT(*) FROM programme_publics l WHERE l.id_public = t.id_public",
+    },
+    "lieux": {
+        "table": "lieux_creneaux", "cle": "id_lieu", "icone": False, "tables": True,
+        # Aucun créneau n'existe encore : rien ne peut pointer vers un lieu, la
+        # suppression reste donc toujours permise. Le lot creneaux-2 remplace
+        # ce zéro par le compte des créneaux rattachés
+        # (`SELECT COUNT(*) FROM creneaux c WHERE c.id_lieu = t.id_lieu`).
+        # Les textes libres `tournois.emplacement` et `programme.lieu` ne sont
+        # PAS comptés : ils ne sont rattachés à aucun lieu.
+        "usage": "SELECT 0",
     },
 }
 
 
+def cle_liste(liste: str) -> str:
+    """Nom de la colonne clé d'une liste (`id_type`, `id_public`, `id_lieu`)."""
+    return _LISTES[liste]["cle"]
+
+
+class NombreTablesInvalide(ValueError):
+    """Nombre de tables refusé : le message est prêt à afficher tel quel."""
+
+
+MESSAGE_TABLES_INVALIDE = (
+    "Le nombre de tables doit être un nombre entier, 1 ou plus. "
+    "Laissez la case vide si vous ne savez pas."
+)
+
+
+def lire_nombre_tables(saisie: str | None) -> int | None:
+    """
+    Lit le nombre de tables saisi pour un lieu : entier >= 1, ou None si la
+    case est vide (capacité inconnue). Lève `NombreTablesInvalide` pour 0, un
+    négatif ou un texte non numérique : la route affiche le message et garde
+    la saisie, jamais une erreur brute.
+    """
+    texte = (saisie or "").strip()
+    if not texte:
+        return None
+    if not texte.isdigit() or not texte.isascii():
+        raise NombreTablesInvalide(MESSAGE_TABLES_INVALIDE)
+    nombre = int(texte)
+    if nombre < 1:
+        raise NombreTablesInvalide(MESSAGE_TABLES_INVALIDE)
+    return nombre
+
+
+def cle_nom_lieu(texte: str | None) -> str:
+    """
+    Clé de comparaison d'un nom de lieu : espaces réduits, casse ignorée
+    (« Scène » et « scène  » donnent la même clé). Chaîne vide si rien.
+    Un seul domicile pour la règle : les suggestions de la page des lieux et
+    la migration vers les créneaux (`migration_creneaux.py`) rapprochent un
+    ancien texte d'un lieu avec elle.
+    """
+    return " ".join((texte or "").split()).casefold()
+
+
+def suggestions_lieux(conn: sqlite3.Connection) -> list[str]:
+    """
+    Textes de lieu déjà saisis à la main (`tournois.emplacement`,
+    `programme.lieu`) qui ne correspondent encore à AUCUN lieu de la liste,
+    actif ou archivé : de quoi créer les lieux en un tap avant que la
+    migration vers les créneaux ne rattache chaque ancien texte au lieu de
+    même nom (sinon il finit dans `lieu_libre`).
+
+    Dédoublonnés par `cle_nom_lieu` ; chaque suggestion est rendue avec ses
+    espaces réduits, sous la première graphie rencontrée (ordre alphabétique
+    des textes bruts, pour un affichage stable). Triées sans casse. Lecture
+    dans la base tournois seule.
+    """
+    connus = {cle_nom_lieu(r["nom"]) for r in conn.execute("SELECT nom FROM lieux_creneaux")}
+    textes = conn.execute(
+        "SELECT emplacement AS texte FROM tournois WHERE emplacement IS NOT NULL "
+        "UNION SELECT lieu FROM programme WHERE lieu IS NOT NULL ORDER BY 1"
+    ).fetchall()
+    retenus: dict[str, str] = {}
+    for r in textes:
+        cle = cle_nom_lieu(r["texte"])
+        if cle and cle not in connus and cle not in retenus:
+            retenus[cle] = " ".join(r["texte"].split())
+    return sorted(retenus.values(), key=str.casefold)
+
+
 def lister_liste(conn: sqlite3.Connection, liste: str, *, actifs_seulement: bool = True) -> list[dict]:
     """
-    Entrées d'une liste (`"types"` ou `"publics"`), triées par ordre puis nom,
+    Entrées d'une liste (`"types"`, `"publics"` ou `"lieux"`), triées par ordre puis nom,
     avec `usage_count` (nombre d'éléments rattachés — décide si la
     suppression dure est proposée). `actifs_seulement` exclut les archivées.
     """
@@ -115,8 +197,12 @@ def get_entree(conn: sqlite3.Connection, liste: str, id_entree: int) -> dict | N
     ).fetchone())
 
 
-def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | None = None) -> int | None:
-    """Ajoute une entrée en fin de liste (ordre = max + 1). None si `nom` est vide."""
+def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | None = None,
+                 tables: int | None = None) -> int | None:
+    """
+    Ajoute une entrée en fin de liste (ordre = max + 1). None si `nom` est vide.
+    `tables` (lieux seulement) est déjà lu par `lire_nombre_tables`.
+    """
     cfg = _LISTES[liste]
     nom_normalise = _nettoyer_texte(nom)
     if not nom_normalise:
@@ -127,6 +213,11 @@ def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | No
             f"INSERT INTO {cfg['table']} (nom, icone, actif, ordre) VALUES (?, ?, 1, ?)",
             (nom_normalise, _nettoyer_texte(icone), max_ordre + 1),
         )
+    elif cfg["tables"]:
+        cur = conn.execute(
+            f"INSERT INTO {cfg['table']} (nom, tables, actif, ordre) VALUES (?, ?, 1, ?)",
+            (nom_normalise, _verifier_tables(tables), max_ordre + 1),
+        )
     else:
         cur = conn.execute(
             f"INSERT INTO {cfg['table']} (nom, actif, ordre) VALUES (?, 1, ?)",
@@ -136,11 +227,19 @@ def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | No
     return int(cur.lastrowid)
 
 
+def _verifier_tables(tables: int | None) -> int | None:
+    """Dernier rempart du service : un nombre de tables est None ou >= 1."""
+    if tables is not None and (not isinstance(tables, int) or tables < 1):
+        raise NombreTablesInvalide(MESSAGE_TABLES_INVALIDE)
+    return tables
+
+
 def renommer_entree(conn: sqlite3.Connection, liste: str, id_entree: int,
-                    nom: str, icone: str | None = None) -> bool:
+                    nom: str, icone: str | None = None, tables: int | None = None) -> bool:
     """
     Renomme une entrée (répercuté partout, les éléments ne portent que la clé)
-    et, pour les types, met à jour l'icône. False si `nom` est vide.
+    et, pour les types, met à jour l'icône ; pour les lieux, le nombre de
+    tables. False si `nom` est vide.
     """
     cfg = _LISTES[liste]
     nom_normalise = _nettoyer_texte(nom)
@@ -150,6 +249,11 @@ def renommer_entree(conn: sqlite3.Connection, liste: str, id_entree: int,
         conn.execute(
             f"UPDATE {cfg['table']} SET nom = ?, icone = ? WHERE {cfg['cle']} = ?",
             (nom_normalise, _nettoyer_texte(icone), id_entree),
+        )
+    elif cfg["tables"]:
+        conn.execute(
+            f"UPDATE {cfg['table']} SET nom = ?, tables = ? WHERE {cfg['cle']} = ?",
+            (nom_normalise, _verifier_tables(tables), id_entree),
         )
     else:
         conn.execute(

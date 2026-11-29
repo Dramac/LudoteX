@@ -16,7 +16,7 @@ le même mot.
 | Objet | Nom à l'écran | Où |
 |---|---|---|
 | Casier numéroté où est déposée la pièce d'identité pendant un prêt | **pochette** | écrans bénévole (`/pret`, `/scanner`, `/sortis`) et page d'aide |
-| Lieu où se tient un tournoi | **lieu** (« Lieu / table ») | partout |
+| Lieu où se tient un tournoi ou un élément du programme ; en administration, une zone de la salle de la liste « Lieux du programme », avec son nombre de tables | **lieu** (« Lieu / table ») | partout |
 | Endroit où se tient un rendez-vous hors événement (un bar, une médiathèque, une école) | **lieu** | module Rendez-vous |
 | Occurrence datée, quel que soit son type ; menus « Nos rendez-vous » | **rendez-vous** | module Rendez-vous |
 | Les trois types d'un rendez-vous | **Soirée**, **Intervention**, **Événement extérieur** | module Rendez-vous |
@@ -62,7 +62,11 @@ le même mot.
    l'endroit d'un tournoi (base des tournois, « Lieu / table ») et celui
    d'un rendez-vous hors événement (base de prêt, `lieux_rendez_vous`). Le
    mot est gardé : il dit la même chose, et les deux ne se croisent sur
-   aucun écran. « Événement » reste réservé à l'événement annuel : un
+   aucun écran. La liste « Lieux du programme » (série creneaux, base des
+   tournois, `lieux_creneaux`) n'ouvre pas une troisième portée : c'est le
+   lieu d'un tournoi ou d'un élément du programme, devenu une zone nommée de
+   la salle avec un **nombre de tables** (combien de jeux peuvent s'y jouer
+   en même temps), là où l'on tapait jusqu'ici un texte libre. « Événement » reste réservé à l'événement annuel : un
    rendez-vous du type « Événement extérieur » est l'événement d'une AUTRE
    structure, et le mot ne s'emploie qu'avec cet adjectif.
 

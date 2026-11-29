@@ -262,6 +262,11 @@ ACTIONS = {
     "programme_public_cree",
     "programme_public_modifie",
     "programme_public_supprime",
+    # Liste des lieux du programme (série créneaux) : mêmes trois verbes ;
+    # l'objet est le nom du lieu, jamais son nombre de tables.
+    "programme_lieu_cree",
+    "programme_lieu_modifie",
+    "programme_lieu_supprime",
     "planning_questionnaire_ferme",
     "planning_genere",
     "planning_publie",

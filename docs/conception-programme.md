@@ -1,5 +1,9 @@
 # Conception — Module « Programme du week-end »
 
+> **Série creneaux :** tournois et éléments de programme se réunissent en un
+> seul objet, le créneau ; ce qui change ou va changer est décrit dans
+> `docs/conception-creneaux.md`.
+
 **Objet :** élément de programme hors tournoi (animation, atelier, initiation,
 temps fort, intervention partenaire), saisi dans l'application et annoncé sur
 l'écran de salle, la page d'accueil et une page publique dédiée.
