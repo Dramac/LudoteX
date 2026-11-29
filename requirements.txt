@@ -20,6 +20,11 @@ python-multipart==0.0.20
 
 # --- Génération des QR codes / étiquettes (scripts/generate_qr.py) ---
 qrcode[pil]==8.0
+# Pillow arrivait seul par `qrcode[pil]` ; il est épinglé depuis que l'application
+# en dépend directement (logo, vignettes, étiquettes, visuels du kit de
+# publication des rendez-vous) : une mise à jour de qrcode ne doit pas changer
+# la version qui dessine. `update.sh` l'installe avec le reste.
+Pillow==12.3.0
 reportlab==4.5.1
 
 # --- Exports de statistiques (Excel) ---

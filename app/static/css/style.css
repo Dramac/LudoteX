@@ -1926,3 +1926,24 @@ body.mode-formation::after {
   background: var(--primaire-fond-leger); overflow: hidden; margin: 0 0 12px; max-width: 30rem;
 }
 .valise-barre span { display: block; height: 100%; background: var(--vert); }
+
+/* ===== Kit de publication des rendez-vous (série soirees, lot 5) =====
+   Aucune couleur en dur : choix de format en --primaire-fond porté par
+   --primaire-lisible (couple garanti à 4,5:1, § 18 de ui-composants.md),
+   contour --bord-champ (3:1 au moins) pour qu'un choix inactif se voie. */
+.kit-formats { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.kit-format {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 2px solid var(--bord-champ); border-radius: 12px;
+  color: var(--texte); background: transparent; text-decoration: none; font-weight: 600;
+}
+.kit-format:hover { border-color: var(--primaire-lisible); }
+.kit-format--actif { background: var(--primaire-fond); color: var(--primaire-lisible); border-color: var(--primaire-lisible); }
+.kit-gestes { margin: 8px 0 4px; padding-left: 1.4rem; }
+.kit-gestes li { margin: 2px 0; }
+.kit-visuel { margin: 12px 0 8px; }
+.kit-visuel img { display: block; width: 100%; max-width: 26rem; height: auto; border: 1px solid var(--bord-champ); border-radius: 8px; }
+.kit-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.kit-actions .bouton-filtrer { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+.kit-copiable { margin: 12px 0; }
+.kit-copiable textarea, .kit-copiable input { width: 100%; box-sizing: border-box; }

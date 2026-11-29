@@ -456,7 +456,13 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   l'accompagne, et au retour un écran de contrôle avec son propre scanner
   dit ce qui manque ; chaque manquant est retrouvé ou signalé au carnet de
   maintenance (texte écrit par l'application). Une boîte partie en valise
-  n'est pas « sortie » au comptoir. Aucun prêt,
+  n'est pas « sortie » au comptoir. Pour annoncer ses rendez-vous, le
+  bureau dispose d'un **kit de publication** : un visuel PNG aux couleurs et
+  au logo de l'instance (un rendez-vous, ou le programme du mois), le texte
+  de l'annonce à copier, son texte alternatif, « Partager l'image » par le
+  partage du téléphone, et pour la lettre d'information le programme et les
+  liens de la page et de l'agenda. LudoteX ne publie rien lui-même (§ 11).
+  Aucun prêt,
   aucune donnée personnelle — des totaux et des boîtes, jamais une
   personne ; tout ce qui écrit, et la fréquentation, est réservé à
   l'administration. `docs/conception-rendez-vous.md`.
@@ -882,7 +888,13 @@ compromettre :
   sur l'appareil du visiteur**, sans rien côté serveur.
 - **Fonctionnement hors ligne** au comptoir (§10).
 - **Envoi d'e-mails** par l'application (code de désinscription d'un tournoi,
-  rappels du planning) : le code s'affiche à l'écran, rien ne part.
+  rappels du planning, lettre d'information) : le code s'affiche à l'écran,
+  rien ne part. Le kit de publication des rendez-vous prépare le texte de la
+  lettre ; c'est le bureau qui l'envoie, avec son propre outil.
+- **Publication automatique sur un réseau social** : aucune API, aucun jeton
+  tiers, aucune application à faire valider par un réseau social (chaque
+  association reprenant LudoteX devrait obtenir la sienne). Le kit de
+  publication prépare l'image et le texte ; le bureau publie lui-même.
 - **Prêts longue durée aux adhérents** : ils exigeraient de savoir *qui* a
   emprunté, donc une donnée personnelle dans le prêt — contraire au §9.1.
 - **Plusieurs associations sur une même instance** : une instance sert une

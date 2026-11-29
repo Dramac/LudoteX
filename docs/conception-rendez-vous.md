@@ -554,14 +554,114 @@ intercepté : l'écran de prêt reste inchangé.
 - Formation : les sorties sont des données, vidées (avant `signalements` et
   `exemplaires`). Clôture : rien ne bouge.
 
-## 12. Ce que le module ne fait pas
+## 12. Le kit de publication (lot 5)
+
+`app/kit_publication.py` (dessin et textes, sans connexion), routes dans
+`app/routes/rendez_vous.py`, gabarits `_kit_publication.html` (macros),
+`_kit_script.html` (script) et `admin_rendez_vous_publier.html`.
+
+Le bureau annonce ses rendez-vous sur un réseau social et dans sa lettre
+d'information. **Le kit prépare, le bureau publie** : aucune API de réseau
+social, aucun jeton tiers, aucun envoi d'e-mail. Une API de réseau social
+demanderait une application validée par la plateforme et un jeton par
+association : incompatible avec un outil que d'autres associations
+reprennent.
+
+### 12.1 Ce qu'il propose
+
+- Sur la **fiche d'un rendez-vous**, section « Publier » : les trois gestes
+  dans l'ordre (copier le texte, partager l'image, coller le texte), le
+  texte de l'annonce, le choix du format, l'aperçu du visuel, « Partager
+  l'image » (ou « Télécharger l'image »), le texte alternatif.
+- **Programme du mois** (`/admin/rendez-vous/publier?mois=AAAA-MM&format=`) :
+  mois courant et suivant proposés (tout mois jusqu'à l'horizon de trois
+  mois est accepté ; au-delà, retour au mois courant avec une phrase). Les
+  rendez-vous publics **non annulés**, à partir d'aujourd'hui ; la page dit
+  combien sont écartés (annulés, non annoncés).
+- **Pour la lettre** : le programme avec ses deux liens (page publique,
+  abonnement `.ics`), et chaque lien seul, copiables.
+
+Selon l'état du rendez-vous (`kit_publication.etat_kit`, dans cet ordre) :
+**passé**, une phrase ; **non annoncé**, une phrase et **Annoncer
+publiquement** (le formulaire de modification existant, pré-rempli, en un
+geste) ; **annulé**, un texte « Annulé » à copier, **sans visuel** (une
+affiche se partage et se lit comme une annonce) ; sinon le kit entier. Le
+rendez-vous du jour s'annonce encore.
+
+### 12.2 Les visuels
+
+PNG dessinés par Pillow **à la demande et en mémoire** (`Visuel.png`, un
+`BytesIO`) : rien n'est écrit sur disque, testé. Deux formats : **carré
+1080 × 1080** (publication, affichée entière dans le fil) et **vertical
+1080 × 1920** (story). Servis derrière `_garde`, `Cache-Control: private,
+max-age=300` : l'aperçu et le bouton de partage, qui récupère la même
+adresse, ne la dessinent qu'une fois.
+
+- **Couleurs** : toutes dérivées de la couleur de thème (`Palette`) —
+  bandeau à la couleur choisie, nom de l'association en
+  `couleur_texte_sur`, corps en `fond_leger`, texte en noir ou blanc
+  calculé, dates et type en `lisible`. Un bandeau qui se confond avec le
+  corps (thème blanc ou très pâle, moins de 1,5:1) reçoit un filet à la
+  couleur d'accent. Contrastes mesurés sur six thèmes limites (blanc, noir,
+  jaune pâle, très sombre, rouge vif, défaut) : 4,5:1 au moins partout.
+- **Mise en page** : retour à la ligne aux espaces (un mot trop long est
+  coupé au caractère), puis réduction **bornée** de toute l'image (de 100 %
+  à 60 %, par pas de 5 %), puis points de suspension. Les boîtes
+  englobantes de chaque ligne posée sont vérifiées par les tests.
+- **Police** : `app/polices/DejaVuSans.ttf`, la seule versionnée, sans gras :
+  la hiérarchie se fait par la taille. Un caractère qu'elle ne dessine pas
+  (la plupart des émojis) est **retiré** du texte de l'image, jamais un
+  carré vide (`texte_dessinable` compare son dessin à celui d'un point de
+  code non attribué). Le texte à copier, lui, le garde.
+- **Logo** : celui que le bureau a déposé (`logo.logo_regle()`), réduit
+  dans un cadre fixe en gardant ses proportions. **Sans logo déposé, aucun
+  logo** : le meeple de LudoteX laisserait croire que le logiciel organise
+  le rendez-vous ; le nom de l'association, en tête, signe l'image.
+- **Programme** : pour chaque rendez-vous, le jour et les heures sur une
+  ligne, puis le type, le lieu et l'intitulé sur deux lignes au plus — le
+  lieu avant l'intitulé, pour qu'un intitulé long ne l'efface pas ; points
+  de suspension au besoin. Au-delà de quatre
+  rendez-vous en carré et de sept en vertical (`PAR_IMAGE`), le programme se
+  découpe en plusieurs images : une image de 1080 px s'affiche sur environ
+  400 px dans un fil de téléphone, rapetisser le texte le rendrait
+  illisible. Mois vide : pas d'image, une phrase.
+- **Coût** : de 50 à 300 ms par image selon le format et la longueur des
+  textes, sur un poste de développement ; pas de cache.
+
+### 12.3 Les textes et le partage
+
+Textes générés (annonce, annulation, programme, lettre, texte alternatif),
+sans mot-dièse ni émoji imposé. Affichés dans des zones **modifiables qui
+n'appartiennent à aucun formulaire** et n'ont pas d'attribut `name` : rien
+ne revient au serveur, ce n'est donc pas une porte.
+
+Script inline, sans dépendance (`_kit_script.html`) ; la page fonctionne
+sans lui (lien de téléchargement, texte à sélectionner à la main) :
+
+- **Copier** : `navigator.clipboard.writeText` ; refusé, le texte se
+  sélectionne et une phrase dit d'appuyer longuement (`role="alert"`) ;
+  succès « Texte copié. » en `role="status"`.
+- **Partager** : l'image est récupérée **dès l'affichage** (`fetch`, même
+  origine, permis par `connect-src 'self'`), parce que `navigator.share`
+  doit être appelé dans le geste même sur iPhone. Si
+  `navigator.canShare({files})` l'accepte, le lien « Télécharger l'image »
+  devient « Partager l'image ». Partage annulé : rien. Refusé : le lien
+  redevient « Télécharger l'image », avec une phrase. Le texte ne part pas
+  avec l'image (un réseau social ignore le texte prérempli d'un partage),
+  d'où le bouton de copie et l'ordre des trois gestes.
+- Aucun changement de nginx : la CSP de production permet `fetch` et les
+  scripts inline, et aucun `Permissions-Policy` ne bride le partage.
+
+### 12.4 Journal, bases
+
+Rien n'est journalisé : des lectures. La route lit la couleur de thème, le
+nom de l'association, le logo et `BASE_URL`, et les transmet au module, qui
+n'ouvre aucune base (testé).
+
+## 13. Ce que le module ne fait pas
 
 - Aucun prêt, aucune pochette.
 - Aucune liste nominative, aucune donnée personnelle : la fréquentation est
   un total par rendez-vous, jamais une personne.
-- Aucun envoi d'e-mail, aucune publication automatique sur un réseau social.
-
-## 13. À venir (série soirees)
-
-- **Lot 5 — Kit de publication** : visuel d'un rendez-vous et du programme du
-  mois, texte à copier, partage natif ; aucune API tierce.
+- Aucun envoi d'e-mail, aucune publication automatique sur un réseau social :
+  le kit de publication (§ 12) prépare, le bureau publie.

@@ -819,3 +819,17 @@ bulle le dit) : jamais une barre à 0 pour « pas encore compté ». Au-delà de
 `MAX_MOIS_GRAPHIQUE` mois, la phrase et le tableau. Le PDF
 (`exports.graphique_frequentation`) le redessine depuis la même géométrie,
 les premières venues en barres blanches à contour hachuré.
+
+## 21. Texte à copier et image à partager — kit de publication (lot soirees-5)
+
+Macros de `app/templates/_kit_publication.html`, script unique
+`_kit_script.html` (inclus une fois par page, en bas). Premier emploi : la
+section « Publier » d'une fiche de rendez-vous et l'écran « Programme du
+mois ».
+
+| Macro / classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `copiable(ident, libelle, valeur, aide, lignes, bouton)` — `.kit-copiable` | Un texte **modifiable à l'écran** et un bouton « Copier le texte » (ou « Copier le lien »). | La zone (`<textarea>`, ou `<input>` pour `lignes=1`) n'est dans **aucun formulaire** et n'a **pas de `name`** : rien ne revient au serveur. Le bouton est `hidden` sans script (le texte se sélectionne à la main). Succès dans `#<ident>-ok` (`role="status"`), refus dans `#<ident>-refus` (`role="alert"`, le texte est alors sélectionné). Le nom accessible du bouton porte le libellé du champ (`sr-only`). |
+| `visuel(ident, url, nom_fichier, alt)` — `.kit-visuel`, `.kit-partager` | L'aperçu d'une image générée et son lien. | Le lien est un vrai `<a download>` (« Télécharger l'image ») ; le script le change en « Partager l'image » seulement si `navigator.canShare({files})` accepte le fichier déjà récupéré. L'`alt` de l'aperçu est le texte alternatif proposé. |
+| `formats(...)` — `.kit-formats`, `.kit-format`, `.kit-format--actif` | Un choix exclusif par **liens** (format d'image, mois). | Pas de bouton radio ni de script : chaque choix est une adresse, le choix courant porte `aria-current="true"`, `--primaire-fond` et `--primaire-lisible` ; contour `--bord-champ` sinon. 44 px de haut. |
+| `gestes()` — `.kit-gestes` | Les trois gestes dans l'ordre (copier, partager, coller). | Toujours au-dessus du texte : un réseau social ignore le texte d'un partage. |

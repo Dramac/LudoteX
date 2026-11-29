@@ -172,6 +172,8 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
   mode rangement qui vise le local pendant un rendez-vous ; sorties de
   valise (contenu figé au départ, liste imprimable, contrôle du retour par
   un écran de scan dédié, manquants retrouvés ou signalés au carnet) ;
+  kit de publication (visuels PNG dessinés en mémoire, textes à copier,
+  partage natif, programme du mois et lettre ; aucune API ni e-mail) ;
   garde unique réservée à l'admin.
 - **Rangement**, **carnet de maintenance** (`/maintenance`,
   `/admin/signalements`), **tombola** (désactivée par défaut), **journal

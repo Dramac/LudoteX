@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "_kit_publication.html" as kit %}
+{% block titre %}Programme du mois — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Programme du mois</h1>
+  <p class="stats-note">De quoi annoncer vos rendez-vous sur un réseau social et dans votre
+     lettre d'information. LudoteX ne publie rien et n'envoie aucun e-mail : vous copiez,
+     vous partagez, vous publiez.</p>
+  {% if mois_inconnu %}
+    <p class="resultat resultat-attention" role="alert">Ce mois n'est pas proposé : voici le mois en cours.</p>
+  {% endif %}
+  <nav class="kit-formats" aria-label="Mois">
+    {% for m in choix_mois %}
+    <a class="kit-format{% if m.iso == mois_iso %} kit-format--actif{% endif %}"
+       href="/admin/rendez-vous/publier?mois={{ m.iso }}&amp;format={{ format }}"
+       {% if m.iso == mois_iso %}aria-current="true"{% endif %}>{{ m.txt }}</a>
+    {% endfor %}
+  </nav>
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+</section>
+
+<section class="carte rdv-ancre" id="programme">
+  <h2>{{ mois_txt }}</h2>
+  {% if not retenus %}
+    <p>Aucun rendez-vous annoncé publiquement en {{ mois_txt | lower }} (à partir d'aujourd'hui) :
+       rien à publier. Pour en annoncer un, ouvrez-le depuis
+       <a class="lien rdv-cible" href="/admin/rendez-vous">Nos rendez-vous</a> et cochez
+       « Annoncer publiquement ».</p>
+  {% else %}
+    <p>{{ retenus | length }} {{ pluriel(retenus | length, 'rendez-vous annoncé', 'rendez-vous annoncés') }}
+       {%- if ecartes.annules or ecartes.non_annonces %} ; pas dans le programme :
+       {% if ecartes.annules %}{{ ecartes.annules }} {{ pluriel(ecartes.annules, 'annulé', 'annulés') }}{% endif %}
+       {%- if ecartes.annules and ecartes.non_annonces %}, {% endif %}
+       {% if ecartes.non_annonces %}{{ ecartes.non_annonces }} non {{ pluriel(ecartes.non_annonces, 'annoncé', 'annoncés') }}{% endif %}{% endif %}.</p>
+    {{ kit.gestes() }}
+    {{ kit.copiable("texte-programme", "Texte de la publication", texte,
+                    "Modifiable ici avant de copier ; rien n'est enregistré.", 10) }}
+    {{ kit.formats(formats, format, "/admin/rendez-vous/publier", "programme", "mois=" ~ mois_iso) }}
+    {% if images | length > 1 %}
+      <p class="stats-note">Le programme tient en {{ images | length }} images, pour rester
+         lisible dans un fil d'actualité : publiez-les ensemble.</p>
+    {% endif %}
+    {% for im in images %}
+      {% if images | length > 1 %}<h3>Image {{ im.page }} sur {{ images | length }}</h3>{% endif %}
+      {{ kit.visuel("image-" ~ im.page, im.url, im.nom_fichier, im.alt) }}
+      {{ kit.copiable("alt-" ~ im.page, "Texte alternatif de l'image" ~ (" " ~ im.page if images | length > 1 else ""), im.alt,
+                      "À coller dans le champ « Texte alternatif » de la publication : il décrit l'image aux personnes qui ne la voient pas.", 3) }}
+    {% endfor %}
+  {% endif %}
+</section>
+
+<section class="carte rdv-ancre" id="lettre">
+  <h2>Pour la lettre</h2>
+  <p class="stats-note">À coller dans votre lettre d'information. L'image se télécharge
+     au-dessus et s'insère comme une autre.</p>
+  {% if retenus %}
+    {{ kit.copiable("texte-lettre", "Programme de " ~ (mois_txt | lower), texte_lettre,
+                    "Modifiable ici avant de copier ; rien n'est enregistré.", 10) }}
+  {% endif %}
+  {{ kit.copiable("lien-page", "Lien de la page « Nos rendez-vous »", url_page, "", 1, "Copier le lien") }}
+  {{ kit.copiable("lien-agenda", "Lien d'abonnement à l'agenda", url_agenda,
+                  "Ajouté à un agenda de téléphone, il garde tous vos rendez-vous publics à jour.", 1, "Copier le lien") }}
+</section>
+
+{% include "_kit_script.html" %}
+{% endblock %}

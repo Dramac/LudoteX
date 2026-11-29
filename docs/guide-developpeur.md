@@ -159,6 +159,8 @@ Ne jamais renommer/retyper ces deux colonnes : le reste du schéma peut évoluer
   formation vide les trois tables avant `signalements` et `exemplaires`.
   L'écran de contrôle du retour pose sa propre `data-scan-cible` et écrit
   par un GET idempotent, comme `/scanner/ranger`. Jamais la table `prets`.
+  Le kit de publication (lot 5, `app/kit_publication.py`) n'ajoute aucune
+  table : il lit les rendez-vous et dessine en mémoire.
 - `categories_jeu` (vocabulaire, `cle` UNIQUE) et `titres_categories`
   (liaison ordonnée par `rang`) : les catégories de jeu en liste. Découpage
   d'une case et clé de rapprochement dans `app/categories_jeu.py`, module pur ;
@@ -522,6 +524,16 @@ donnent pas exactement les mêmes octets pour ces images-là.
   vignettes. Il lève `ImageRefusee` avec un motif fermé ; chaque appelant le
   traduit dans ses mots (le logo garde ses messages et ses `detail` de
   journal). Un nouveau format accepté se décide chez l'appelant, jamais ici.
+- **Pillow est épinglé** dans `requirements.txt` (il arrivait par
+  `qrcode[pil]`) : logo, vignettes, étiquettes et visuels du kit de
+  publication en dépendent directement. **Une seule police versionnée**,
+  `app/polices/DejaVuSans.ttf` (licence à côté), sans graisse grasse : on
+  hiérarchise par la taille, jamais par un faux gras. Elle ne dessine pas la
+  plupart des émojis ; un texte saisi qui part dans une image passe par
+  `kit_publication.texte_dessinable`, qui retire ce qu'elle ne dessine pas
+  (sinon Pillow pose un carré vide). Une image générée se rend en mémoire
+  (`BytesIO`), jamais dans un fichier : `tests/test_kit_publication.py` le
+  vérifie en espionnant `Image.save`.
 - **`add_header` de nginx n'est pas cumulatif.** Une `location` qui déclare
   un seul `add_header` perd **tous** ceux du niveau `server` : HSTS,
   X-Frame-Options, nosniff, Referrer-Policy et CSP. C'est pourquoi

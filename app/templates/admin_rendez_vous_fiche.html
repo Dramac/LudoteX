@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_rdv_compteur.html" import compteur %}
 {% from "_rdv_joue.html" import confirmation_joue as confirmation_joue_macro %}
+{% import "_kit_publication.html" as kitp %}
 {% block titre %}{% if rdv %}Rendez-vous{% else %}Ajouter un rendez-vous{% endif %} — Administration — {{ nom_association }}{% endblock %}
 
 {% macro erreur(cle, ident) %}
@@ -27,6 +28,39 @@
 </section>
 
 {% if rdv %}
+{# Le kit de publication (lot 5, app/kit_publication.py) : rien n'est
+   publié d'ici ; le bureau copie, partage, publie lui-même. #}
+<section class="carte rdv-ancre" id="publier">
+  <h2>Publier</h2>
+  {% if kit.etat == "passe" %}
+    <p>Ce rendez-vous est passé : il n'y a plus rien à annoncer.</p>
+  {% elif kit.etat == "non_annonce" %}
+    <p>Ce rendez-vous n'est pas annoncé publiquement : il n'est ni sur la page « Nos rendez-vous »
+       ni dans l'agenda. Annoncez-le d'abord, le kit apparaîtra ici.</p>
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/modifier" class="rdv-formulaire">
+      {% for c in ("date", "heure_debut", "heure_fin", "id_lieu", "type", "intitule") %}
+      <input type="hidden" name="{{ c }}" value="{{ rdv[c] if rdv[c] is not none else '' }}">
+      {% endfor %}
+      <input type="hidden" name="annonce_publique" value="1">
+      <button type="submit" class="bouton-filtrer">Annoncer publiquement</button>
+    </form>
+  {% elif kit.etat == "annule" %}
+    <p>Ce rendez-vous est annulé : pas d'affiche, qui se lirait comme une annonce. Voici un texte
+       pour prévenir celles et ceux qui comptaient venir.</p>
+    {{ kitp.copiable("texte-annonce", "Texte de l'annulation", kit.texte,
+                     "Modifiable ici avant de copier ; rien n'est enregistré.", 7) }}
+  {% else %}
+    {{ kitp.gestes() }}
+    {{ kitp.copiable("texte-annonce", "Texte de la publication", kit.texte,
+                     "Modifiable ici avant de copier ; rien n'est enregistré.", 7) }}
+    {{ kitp.formats(kit.formats, kit.format, kit.adresse, "publier") }}
+    {{ kitp.visuel("image-rdv", kit.image, kit.nom_fichier, kit.alt) }}
+    {{ kitp.copiable("alt-rdv", "Texte alternatif de l'image", kit.alt,
+                     "À coller dans le champ « Texte alternatif » de la publication : il décrit l'image aux personnes qui ne la voient pas.", 3) }}
+  {% endif %}
+  {% if kit.etat != "passe" %}<p><a class="lien rdv-cible" href="/admin/rendez-vous/publier?mois={{ rdv.date[:7] }}">Programme du mois</a></p>{% endif %}
+</section>
+
 <section class="carte rdv-ancre" id="frequentation">
   <h2>Fréquentation</h2>
   {% if refus_comptage == "annule" %}
@@ -303,4 +337,5 @@
 </section>
 {% endif %}
 {% endif %}
+{% if rdv and kit.etat in ("pret", "annule") %}{% include "_kit_script.html" %}{% endif %}
 {% endblock %}

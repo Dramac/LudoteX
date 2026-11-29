@@ -1,0 +1,73 @@
+{#- Script du kit de publication (lot soirees-5), inline et sans dépendance.
+
+    COPIER : `navigator.clipboard.writeText` ; refusé ou absent (page hors
+    HTTPS, navigateur ancien), le texte se SÉLECTIONNE et la phrase dit
+    d'appuyer longuement pour copier. Succès en role="status", refus en
+    role="alert".
+
+    PARTAGER : l'image est récupérée À L'AVANCE (même origine, `connect-src
+    'self'` de la CSP de production suffit) : sur iPhone, `navigator.share`
+    doit être appelé dans le geste même, pas après un téléchargement. Quand
+    le téléphone sait partager ce fichier (`navigator.canShare({files})`), le
+    lien devient « Partager l'image ». Partage annulé : rien. Partage refusé :
+    le lien redevient « Télécharger l'image », et une phrase le dit. Sans
+    partage de fichier (ordinateur), le lien télécharge, sans script. -#}
+<script>
+(function () {
+  function annoncer(el, texte) {
+    if (!el) { return; }
+    el.textContent = "";
+    el.hidden = false;
+    setTimeout(function () { el.textContent = texte; }, 30);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-copier]"), function (bouton) {
+    var champ = document.getElementById(bouton.getAttribute("data-copier"));
+    var ok = document.getElementById(champ.id + "-ok");
+    var refus = document.getElementById(champ.id + "-refus");
+    bouton.hidden = false;
+    function selectionner() {
+      ok.hidden = true;
+      champ.focus();
+      champ.select();
+      annoncer(refus, "Le navigateur n'a pas laissé copier : le texte est sélectionné. " +
+                      "Appuyez longuement dessus, puis choisissez « Copier ».");
+    }
+    bouton.addEventListener("click", function () {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) { selectionner(); return; }
+      navigator.clipboard.writeText(champ.value).then(function () {
+        refus.hidden = true;
+        annoncer(ok, "Texte copié.");
+      }, selectionner);
+    });
+  });
+
+  if (!navigator.share || !navigator.canShare || !window.fetch || typeof File !== "function") { return; }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-partager]"), function (lien) {
+    var fichier = null;
+    var refus = document.getElementById(lien.getAttribute("data-partager") + "-refus");
+    fetch(lien.href, {credentials: "same-origin"}).then(function (r) {
+      if (!r.ok) { throw new Error("image " + r.status); }
+      return r.blob();
+    }).then(function (blob) {
+      var essai = new File([blob], lien.getAttribute("download"), {type: "image/png"});
+      if (navigator.canShare({files: [essai]})) {
+        fichier = essai;
+        lien.textContent = "Partager l'image";
+      }
+    }).catch(function () { /* le lien reste « Télécharger l'image » */ });
+
+    lien.addEventListener("click", function (ev) {
+      if (!fichier) { return; }          // pas de partage : le lien télécharge
+      ev.preventDefault();
+      navigator.share({files: [fichier]}).catch(function (err) {
+        if (err && err.name === "AbortError") { return; }   // annulé : rien
+        fichier = null;
+        lien.textContent = "Télécharger l'image";
+        annoncer(refus, "Le partage n'a pas abouti. Touchez « Télécharger l'image », " +
+                        "puis publiez l'image depuis vos photos.");
+      });
+    });
+  });
+})();
+</script>

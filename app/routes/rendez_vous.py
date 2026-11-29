@@ -24,6 +24,11 @@ RENDEZ-VOUS hors événement — page publique, calendrier et écrans du bureau
   du retour avec son propre scanner (écriture idempotente par GET au scan),
   les manquants (« Retrouvé », « Signaler » au carnet), la section
   « Valises » du bilan.
+- Kit de publication (lot 5, `app/kit_publication.py`) : section « Publier »
+  de la fiche (visuel PNG, texte de l'annonce, texte alternatif, « Copier le
+  texte », « Partager l'image ») et écran `/admin/rendez-vous/publier`
+  (programme du mois, « Pour la lettre »). Des LECTURES seulement : rien
+  n'est écrit, rien n'est journalisé, les images sont dessinées en mémoire.
 
 LA GARDE UNIQUE (`_garde`)
 --------------------------
@@ -57,14 +62,14 @@ scannée au retour d'une valise (gestes répétés, voir `journal.ACTIONS`).
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import (admin_auth, exports, frequentation, jeux_rendez_vous, journal, rendez_vous,
-                 services, valises)
+from app import (admin_auth, exports, frequentation, jeux_rendez_vous, journal,
+                 kit_publication, logo, rendez_vous, services, valises)
 from app.db import get_connection
 from app.modules import lire_etat_module
 from app.templating import templates
@@ -531,6 +536,7 @@ def _page_rdv(request: Request, *, rdv=None, saisie=None, erreurs=None,
              {"presents": rdv["presents"], "premieres_venues": rdv["premieres_venues"]}
              if rdv is not None else {}),
          "erreurs_frequentation": erreurs_frequentation or {},
+         "kit": _contexte_kit_rdv(request, rdv) if rdv is not None else None,
          **jeux, **_contexte_compteur(request)},
         status_code=status_code)
 
@@ -1494,3 +1500,174 @@ def admin_valise_signaler(request: Request, id_sortie: int, id_exemplaire: str =
                             objet=ident)
     return _vers_sortie(id_sortie, {"signale": "signalement", "deja": "deja_signale"}.get(
         r["code"], r["code"]), "manquants", ex=ident)
+
+
+# ---------------------------------------------------------------------------
+# Bureau — kit de publication (lot 5, `app/kit_publication.py`)
+# ---------------------------------------------------------------------------
+# Des LECTURES : aucune écriture, aucune ligne de journal (ni à l'affichage
+# ni au téléchargement d'une image, qui ne disent rien de ce qui sera publié).
+# Les images portent l'adresse et l'horaire d'un rendez-vous, publics par
+# ailleurs ; elles restent néanmoins derrière la garde, comme tout l'écran du
+# bureau. Le kit ne publie RIEN : ni API de réseau social, ni e-mail.
+def _adresses_publiques(request: Request) -> tuple[str, str]:
+    """(page publique, abonnement .ics), à partir de `BASE_URL` (figée par les QR)."""
+    from app.routes.admin import _base_url
+    base = _base_url(request)
+    return f"{base}/rendez-vous", f"{base}/rendez-vous/agenda.ics"
+
+
+def _identite_visuel() -> dict:
+    """
+    Ce que le dessin prend de l'instance, lu PAR LA ROUTE : la couleur de
+    thème (base de prêt), le nom de l'association, et le logo DÉPOSÉ par le
+    bureau (aucun logo sinon : voir `kit_publication._logo`).
+    """
+    conn = get_connection()
+    try:
+        couleur = services.lire_couleur_association(conn)
+    finally:
+        conn.close()
+    return {"couleur": couleur, "nom_association": services.nom_association(),
+            "chemin_logo": logo.chemin_regle(logo.NOM_LOGO) if logo.logo_regle() else None}
+
+
+def _format_kit(request: Request) -> str:
+    valeur = request.query_params.get("format", "")
+    return valeur if valeur in kit_publication.FORMATS else kit_publication.FORMAT_DEFAUT
+
+
+def _reponse_png(contenu: bytes, nom_fichier: str) -> Response:
+    # `private` : une image de l'écran du bureau ne va dans aucun cache
+    # partagé ; cinq minutes suffisent à ce que l'aperçu et le bouton
+    # « Partager » (qui récupère la même adresse) ne la dessinent qu'une fois.
+    return Response(content=contenu, media_type="image/png", headers={
+        "Content-Disposition": f'inline; filename="{nom_fichier}"',
+        "Cache-Control": "private, max-age=300"})
+
+
+def _contexte_kit_rdv(request: Request, rdv: dict) -> dict:
+    """La section « Publier » de la fiche : l'état, puis ce que l'état permet."""
+    etat = kit_publication.etat_kit(rdv, _jour())
+    url_page, _ = _adresses_publiques(request)
+    format_ = _format_kit(request)
+    contexte = {"etat": etat, "format": format_, "formats": kit_publication.FORMATS,
+                "adresse": f"{ACCUEIL}/{rdv['id_rendez_vous']}"}
+    if etat == "annule":
+        contexte["texte"] = kit_publication.texte_annulation(rdv, url_page)
+    elif etat == "pret":
+        nom = services.nom_association()
+        contexte.update(
+            texte=kit_publication.texte_annonce(rdv, url_page),
+            alt=kit_publication.alt_rendez_vous(rdv, nom),
+            image=f"{ACCUEIL}/{rdv['id_rendez_vous']}/visuel.png?format={format_}",
+            nom_fichier=kit_publication.nom_fichier_rendez_vous(rdv, format_))
+    return contexte
+
+
+@router_admin.get("/{id_rendez_vous:int}/visuel.png")
+def admin_rdv_visuel(request: Request, id_rendez_vous: int):
+    """Le visuel d'un rendez-vous à annoncer ; 404 s'il n'y a rien à annoncer."""
+    if (garde := _garde(request)):
+        return garde
+    rdv = _lire_rdv(id_rendez_vous)
+    if rdv is None or kit_publication.etat_kit(rdv, _jour()) != "pret":
+        return Response(status_code=404)
+    format_ = _format_kit(request)
+    url_page, _ = _adresses_publiques(request)
+    visuel = kit_publication.visuel_rendez_vous(
+        rdv, format_=format_, adresse_publique=kit_publication.adresse_sans_protocole(url_page),
+        **_identite_visuel())
+    return _reponse_png(visuel.png(), kit_publication.nom_fichier_rendez_vous(rdv, format_))
+
+
+def _mois_kit(request: Request) -> tuple[date, bool]:
+    """
+    Le mois demandé (`?mois=AAAA-MM`), du mois courant à l'horizon des
+    rendez-vous créés d'avance ; sinon le mois courant, et Vrai pour le dire.
+    """
+    jour = _jour()
+    courant = jour.replace(day=1)
+    valeur = request.query_params.get("mois", "")
+    if not valeur:
+        return courant, False
+    try:
+        mois = date.fromisoformat(valeur + "-01")
+    except ValueError:
+        return courant, True
+    if not courant <= mois <= rendez_vous.horizon(jour).replace(day=1):
+        return courant, True
+    return mois, False
+
+
+def _programme(mois: date) -> tuple[list[dict], dict]:
+    """Les rendez-vous publics non annulés du mois (à partir d'aujourd'hui), et les écartés."""
+    jour = _jour()
+    fin = rendez_vous.ajouter_mois(mois, 1) - timedelta(days=1)
+    conn = get_connection()
+    try:
+        rendez_vous.preparer(conn, jour)
+        tous = rendez_vous.lister(conn, depuis=max(mois, jour), jusqu_au=fin)
+    finally:
+        conn.close()
+    retenus = [r for r in tous if r["annonce_publique"] and not r["annule"]]
+    ecartes = {"annules": sum(1 for r in tous if r["annonce_publique"] and r["annule"]),
+               "non_annonces": sum(1 for r in tous if not r["annonce_publique"])}
+    return retenus, ecartes
+
+
+@router_admin.get("/publier")
+def admin_publier(request: Request):
+    """Le programme du mois : visuels, texte, et ce qu'il faut pour la lettre."""
+    if (garde := _garde(request)):
+        return garde
+    mois, mois_inconnu = _mois_kit(request)
+    format_ = _format_kit(request)
+    retenus, ecartes = _programme(mois)
+    mois_iso = mois.isoformat()[:7]
+    mois_txt = rendez_vous.libelle_mois(mois.isoformat())
+    url_page, url_agenda = _adresses_publiques(request)
+    nom = services.nom_association()
+    pages = kit_publication.pages_programme(retenus, format_)
+    images = [{"url": f"{ACCUEIL}/publier/programme.png?mois={mois_iso}&format={format_}&page={i}",
+               "nom_fichier": kit_publication.nom_fichier_programme(mois_iso, format_, i, len(pages)),
+               "alt": kit_publication.alt_programme(page, mois_txt, nom),
+               "page": i}
+              for i, page in enumerate(pages, start=1)]
+    jour = _jour()
+    choix_mois = [rendez_vous.ajouter_mois(jour.replace(day=1), n) for n in (0, 1)]
+    return templates.TemplateResponse(request, "admin_rendez_vous_publier.html", {
+        "mois_iso": mois_iso, "mois_txt": mois_txt, "mois_inconnu": mois_inconnu,
+        "choix_mois": [{"iso": m.isoformat()[:7], "txt": rendez_vous.libelle_mois(m.isoformat())}
+                       for m in choix_mois],
+        "format": format_, "formats": kit_publication.FORMATS, "retenus": retenus,
+        "ecartes": ecartes, "images": images,
+        "texte": kit_publication.texte_programme(retenus, mois_txt, url_page) if retenus else "",
+        "texte_lettre": (kit_publication.texte_lettre(retenus, mois_txt, url_page, url_agenda)
+                         if retenus else ""),
+        "url_page": url_page, "url_agenda": url_agenda})
+
+
+@router_admin.get("/publier/programme.png")
+def admin_publier_png(request: Request):
+    """Une image du programme du mois ; 404 si le mois est vide ou la page hors bornes."""
+    if (garde := _garde(request)):
+        return garde
+    mois, _ = _mois_kit(request)
+    format_ = _format_kit(request)
+    retenus, _ = _programme(mois)
+    pages = kit_publication.pages_programme(retenus, format_)
+    try:
+        page = int(request.query_params.get("page", "1"))
+    except ValueError:
+        page = 1
+    if not 1 <= page <= len(pages):
+        return Response(status_code=404)
+    url_page, _ = _adresses_publiques(request)
+    mois_iso = mois.isoformat()[:7]
+    visuel = kit_publication.visuel_programme(
+        pages[page - 1], rendez_vous.libelle_mois(mois.isoformat()), format_=format_,
+        adresse_publique=kit_publication.adresse_sans_protocole(url_page),
+        page=page, nb_pages=len(pages), **_identite_visuel())
+    return _reponse_png(visuel.png(),
+                        kit_publication.nom_fichier_programme(mois_iso, format_, page, len(pages)))

@@ -1,0 +1,59 @@
+{#- KIT DE PUBLICATION (série soirees, lot 5 ; app/kit_publication.py).
+
+    Les zones de texte sont MODIFIABLES mais n'appartiennent à AUCUN
+    formulaire et n'ont pas d'attribut `name` : ce que le bureau y retouche
+    reste dans son navigateur, rien ne revient au serveur. Ce n'est donc pas
+    une porte au sens de CLAUDE.md (aucun texte saisi n'est enregistré).
+
+    Sans JavaScript, la page reste utilisable : le texte se sélectionne à la
+    main, et le lien « Télécharger l'image » télécharge le visuel. Le script
+    (`_kit_script.html`) montre les boutons « Copier le texte » et change le
+    lien en « Partager l'image » quand le téléphone sait partager un fichier. -#}
+
+{% macro formats(formats, courant, adresse, ancre, extra="") %}
+<nav class="kit-formats" aria-label="Format de l'image">
+  {% for code, f in formats.items() %}
+  <a class="kit-format{% if code == courant %} kit-format--actif{% endif %}"
+     href="{{ adresse }}?{% if extra %}{{ extra }}&amp;{% endif %}format={{ code }}#{{ ancre }}"
+     {% if code == courant %}aria-current="true"{% endif %}>{{ f.libelle }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro gestes() %}
+<ol class="kit-gestes">
+  <li>Copier le texte.</li>
+  <li>Partager l'image (ou la télécharger).</li>
+  <li>Coller le texte dans la publication.</li>
+</ol>
+<p class="stats-note">Le texte ne part pas avec l'image : les réseaux sociaux l'ignorent. Copiez-le d'abord.</p>
+{% endmacro %}
+
+{% macro copiable(ident, libelle, valeur, aide="", lignes=6, bouton="Copier le texte") %}
+<div class="champ kit-copiable">
+  <label for="{{ ident }}">{{ libelle }}</label>
+  {% if lignes == 1 %}
+  <input type="text" id="{{ ident }}" value="{{ valeur }}" autocomplete="off" spellcheck="false"{% if aide %} aria-describedby="{{ ident }}-aide"{% endif %}>
+  {% else %}
+  <textarea id="{{ ident }}" rows="{{ lignes }}" autocomplete="off"{% if aide %} aria-describedby="{{ ident }}-aide"{% endif %}>{{ valeur }}</textarea>
+  {% endif %}
+  {% if aide %}<small class="stats-note" id="{{ ident }}-aide">{{ aide }}</small>{% endif %}
+  <div class="kit-actions">
+    <button type="button" class="bouton-filtrer" data-copier="{{ ident }}" hidden>{{ bouton }}<span class="sr-only"> : {{ libelle }}</span></button>
+  </div>
+  <p class="resultat resultat-ok" role="status" id="{{ ident }}-ok" hidden></p>
+  <p class="resultat resultat-attention" role="alert" id="{{ ident }}-refus" hidden></p>
+</div>
+{% endmacro %}
+
+{% macro visuel(ident, url, nom_fichier, alt, legende="") %}
+<figure class="kit-visuel">
+  <img src="{{ url }}" alt="{{ alt }}" width="1080" loading="lazy">
+  {% if legende %}<figcaption class="stats-note">{{ legende }}</figcaption>{% endif %}
+</figure>
+<div class="kit-actions">
+  <a class="bouton-filtrer kit-partager" href="{{ url }}" download="{{ nom_fichier }}"
+     data-partager="{{ ident }}">Télécharger l'image</a>
+</div>
+<p class="resultat resultat-attention" role="alert" id="{{ ident }}-refus" hidden></p>
+{% endmacro %}
