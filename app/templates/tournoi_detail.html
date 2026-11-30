@@ -30,6 +30,9 @@
     <dl class="caracteristiques">
       {# Sans titre spécifique, l'intitulé EST le nom du jeu : ne pas le répéter. #}
       {% if t.jeu and t.jeu != t.nom %}<dt>Jeu</dt><dd>{{ t.jeu }}</dd>{% endif %}
+      {% if plus.type %}<dt>Type</dt><dd>{{ plus.type }}</dd>{% endif %}
+      {% if plus.format %}<dt>Format</dt><dd>{{ plus.format }}</dd>{% endif %}
+      {% if plus.publics %}<dt>Public visé</dt><dd>{{ plus.publics }}</dd>{% endif %}
       {% if t.age %}<dt>Âge</dt><dd>{{ t.age }}</dd>{% endif %}
       {% if t.date_heure %}<dt>Début</dt><dd>{{ t.date_heure | dt_local }}</dd>{% endif %}
       {% if t.duree_min %}<dt>Durée</dt><dd>{{ t.duree_min }} min</dd>{% endif %}
@@ -37,6 +40,10 @@
       <dt>Inscrits</dt>
       <dd>{{ nb_inscrits }}{% if t.nb_places %} / {{ t.nb_places }}{% endif %}</dd>
     </dl>
+
+    {% if plus.description %}
+      <p class="descriptif">{{ plus.description }}</p>
+    {% endif %}
 
     {% if inscription_ouverte %}
       <a class="bouton bouton-principal" href="/tournoi/{{ t.id_tournoi }}/inscription">S'inscrire</a>

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block titre %}Grille par lieu — Programme — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}contenu-grille{% endblock %}
+
+{# Un bloc entier est un lien. Tout ce qu'il dit est du TEXTE, rien ne vit dans une
+   info-bulle : nature, titre, heures, état. Le lieu, dit par la ligne à l'œil, est
+   répété pour un lecteur d'écran. #}
+{% macro bloc(b) %}
+  <a class="lieux-bloc lieux-bloc--{{ b.genre }}{{ ' lieux-bloc--' ~ b.etat if b.etat != 'publie' }}"
+     style="grid-column: {{ b.colonnes }}; grid-row: {{ b.ligne }};" href="{{ b.url }}">
+    <span class="lieux-texte"><span class="lieux-nature">{% if b.icone %}<span aria-hidden="true">{{ b.icone }}</span> {% endif %}{{ b.nature }}</span>
+    {% if b.etat == "brouillon" %}<span class="lieux-etat">Brouillon</span>
+    {% elif b.etat == "annule" %}<span class="lieux-etat">Annulé</span>{% endif %}
+    <span class="lieux-titre">{% if b.etat == "annule" %}<s>{{ b.titre }}</s>{% else %}{{ b.titre }}{% endif %}</span>
+    {% if b.jeu %}<span class="lieux-meta">{{ b.jeu }}</span>{% endif %}
+    <span class="lieux-heure">{{ "Suite : " if b.suite }}{{ b.heure_txt }}</span>
+    {% if b.id_lieu is none and b.lieu %}<span class="lieux-meta"><span aria-hidden="true">📍</span> {{ b.lieu }}</span>
+    {% else %}<span class="sr-only">, {{ b.lieu or "lieu à préciser" }}</span>{% endif %}
+    {% if b.boites %}<span class="lieux-meta">{{ b.boites }} {{ pluriel(b.boites, "boîte", "boîtes") }}</span>{% endif %}</span>
+  </a>
+{% endmacro %}
+
+{% block contenu %}
+{# Le format de page ne peut pas être limité à un écran dans la feuille commune. #}
+<style>@page { size: A4 landscape; margin: 8mm; }</style>
+<section class="carte lieux-tete">
+  <h1>Grille par lieu</h1>
+  {% set evenement = nom_evenement() %}
+  {% if evenement %}<p class="rappel-evenement">{{ evenement }}</p>{% endif %}
+  {% if donnees %}
+    <nav class="lieux-jours" aria-label="Jours">
+      {% for j in donnees.jours %}
+        <a class="bouton-filtrer" href="#{{ j.ancre }}"{{ ' aria-current="date"' | safe if j.aujourd_hui }}>
+          {{- j.court | capitalize }}{{ " (aujourd'hui)" if j.aujourd_hui }}</a>
+      {% endfor %}
+    </nav>
+    {% if montres | length == 2 %}
+    <p class="lieux-legende"><span class="sr-only">Légende : </span>
+      <span class="lieux-cle lieux-bloc--tournoi">🏆 Tournoi</span>
+      <span class="lieux-cle lieux-bloc--programme">Autre activité</span>
+    </p>
+    {% endif %}
+  {% endif %}
+  <p class="lieux-liens">
+    {% if module_visible(request, "programme") %}<a class="lien" href="/programme">Programme</a>{% endif %}
+    {% if module_visible(request, "tournois") %}<a class="lien" href="/tournois">Tournois</a>{% endif %}
+    {% if benevole and "programme" in montres %}<a class="lien" href="/programme/gestion">Gérer le programme</a>{% endif %}
+  </p>
+</section>
+
+{% if not donnees %}
+<section class="carte">
+  <p><em>Aucune date d'événement n'est configurée pour le moment — revenez
+     plus tard.</em></p>
+  {% if est_admin(request) %}<p><a class="lien" href="/admin/evenement">Régler la date de l'événement</a></p>{% endif %}
+</section>
+{% else %}
+{% for j in donnees.jours %}
+<section class="carte lieux-jour" id="{{ j.ancre }}" aria-labelledby="{{ j.ancre }}-titre">
+  <h2 class="dispo-titre" id="{{ j.ancre }}-titre">{{ j.label | capitalize }}</h2>
+  {% if j.alertes %}
+  <div class="resultat resultat-attention lieux-alertes">
+    <p><strong>{{ pluriel(j.alertes | length, "Lieu trop plein", "Lieux trop pleins") }}</strong></p>
+    <ul>{% for a in j.alertes %}<li>{{ a }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% if j.vide %}
+  <p class="stats-note">Rien de prévu ce jour-là.</p>
+  {% else %}
+  <div class="lieux-defile" tabindex="0" role="region" aria-label="Grille du {{ j.label }}, à faire défiler de côté">
+    <div class="lieux-grille" style="--total: {{ j.total }}; grid-template-columns: var(--lieu)
+      {%- for p in j.poids %} minmax(calc({{ p }} * var(--minute)), {{ p }}fr){% endfor %};">
+      <div class="lieux-coin" aria-hidden="true"></div>
+      {% for h in j.heures %}
+      <div class="lieux-heures{{ ' lieux-minuit' if h.minuit }}" aria-hidden="true" style="grid-column: {{ h.colonnes }};">{{ h.label }}</div>
+      <div class="lieux-filet{{ ' lieux-minuit' if h.minuit }}" aria-hidden="true" style="grid-column: {{ h.colonnes }}; grid-row: 2 / {{ j.nb_lignes + 1 }};"></div>
+      {% endfor %}
+      {% for l in j.lignes %}
+      <div class="lieux-trait" aria-hidden="true" style="grid-row: {{ l.ligne }} / span {{ l.hauteur }};"></div>
+      <div class="lieux-nom" style="grid-row: {{ l.ligne }} / span {{ l.hauteur }};">
+        <h3>{{ l.nom }}</h3>
+        {% if l.tables %}<span>{{ l.tables }} {{ pluriel(l.tables, "table", "tables") }}</span>{% endif %}
+        {% if not l.blocs %}<span class="sr-only">rien ce jour-là</span>{% endif %}
+      </div>
+      {% for b in l.blocs %}{{ bloc(b) }}{% endfor %}
+      {% for o in l.occupation %}
+      <div class="lieux-occ{{ ' lieux-trop' if o.trop }}" style="grid-column: {{ o.colonnes }}; grid-row: {{ l.ligne_occ }};">
+        <span class="sr-only">{{ o.heure_txt }} : </span>{% if o.trop %}<span aria-hidden="true">⚠ </span>{% endif %}{{ o.prises }}/{{ l.tables }}<span class="sr-only">
+        {{ pluriel(o.prises, "table occupée", "tables occupées") }}{{ ", trop plein" if o.trop }}</span></div>
+      {% endfor %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if donnees.sans_date %}
+<section class="carte lieux-sans-date">
+  <h2 class="dispo-titre">Sans date</h2>
+  <p class="stats-note">Visible des bénévoles seulement : ces séances n'ont pas de début.</p>
+  <ul class="lieux-liste">
+    {% for s in donnees.sans_date %}
+    <li><a class="lien" href="/creneaux/{{ s.id }}/modifier">{{ s.titre }}</a> —
+      {{ s.nature }}{% if s.lieu %}, {{ s.lieu }}{% endif %}
+      {%- if s.etat == "brouillon" %} (brouillon){% elif s.etat == "annule" %} (annulé){% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

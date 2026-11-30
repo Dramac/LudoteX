@@ -31,7 +31,7 @@ from app.exports import ecrire_cellule
 from app.services import FUSEAU_LOCAL
 from app.tournoi import fiche, models
 from app.tournoi.creneaux import champs_jeu_et_titre
-from app.tournoi.grille import _JOURS_FR, _MOIS_FR
+from app.tournoi.grille import _JOURS_FR, _MOIS_FR, FIN_DE_NUIT, jour_de_programme
 
 # ---------------------------------------------------------------------------
 # Les colonnes : un seul domicile, pour l'écriture et pour la lecture
@@ -58,11 +58,6 @@ LIBELLES = dict(COLONNES)
 _LARGEURS = {"ref": 8, "tournoi": 9, "jeu": 26, "titre": 26, "type": 18, "format": 18,
              "jour": 21, "debut": 8, "fin": 8, "lieu": 18, "joueurs_max": 12, "boites": 8,
              "inscription_en_ligne": 18, "age": 10, "publics": 28, "description": 50}
-
-# Une heure de début AVANT six heures appartient à la nuit qui suit le jour
-# indiqué (arbitrage 7) : « samedi, 00:30 » est le dimanche à 0 h 30. Lue à
-# l'écriture de la trame comme à sa lecture.
-FIN_DE_NUIT = time(6, 0)
 
 # ---------------------------------------------------------------------------
 # L'édition en cours : le SEUL endroit qui dit si une séance en fait partie
@@ -231,10 +226,7 @@ def jour_et_debut(date_heure: str | None) -> tuple[date, time] | None:
         local = datetime.fromisoformat(date_heure).astimezone(FUSEAU_LOCAL)
     except (TypeError, ValueError):
         return None
-    jour = local.date()
-    if local.time() < FIN_DE_NUIT:
-        jour -= timedelta(days=1)
-    return jour, local.time().replace(second=0, microsecond=0)
+    return jour_de_programme(local), local.time().replace(second=0, microsecond=0)
 
 
 def debut_local(jour: date, heure: time) -> datetime:

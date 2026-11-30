@@ -303,6 +303,24 @@ def garde_un_des_modules(*noms: str):
     return Depends(_dep)
 
 
+def modules_montres(request: Request, *noms: str) -> set[str]:
+    """
+    Ceux de `noms` qu'une page PARTAGÉE par plusieurs modules montre à ce visiteur
+    (la grille par lieu, lot creneaux-5). Un module désactivé ou fermé à lui n'en
+    est jamais. Un module « discret » non plus tant qu'un autre est visible : la
+    page a alors des liens, qui l'exposeraient. Si aucun n'est visible, la page n'a
+    pas de lien pour lui, et les discrets s'y lisent comme à leur propre adresse.
+    """
+    visibles = {nom for nom in noms if module_visible(request, nom)}
+    if visibles:
+        return visibles
+    conn = get_connection()
+    try:
+        return {nom for nom in noms if lire_etat_module(conn, nom) == "discret"}
+    finally:
+        conn.close()
+
+
 # ---------------------------------------------------------------------------
 # Visibilité dans les gabarits Jinja2
 # ---------------------------------------------------------------------------

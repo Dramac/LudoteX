@@ -50,7 +50,9 @@ from app.services import (  # helpers partagés avec le module de prêt
 )
 from app.tournoi.creneaux import (
     ETATS_TOURNOI_VERS_CRENEAU,
+    TOURNOI_PUBLIC_SQL,
     TOURNOIS_SQL,
+    filtre_type_public,
     id_uid,
     lieu_saisi,
 )
@@ -467,7 +469,7 @@ def tournois_imminents(
             SELECT COUNT(*) FROM inscriptions i WHERE i.id_creneau = t.id_tournoi
         ) AS nb_inscrits
         FROM {TOURNOIS_SQL} t
-        WHERE t.etat != 'brouillon' AND t.date_heure IS NOT NULL
+        WHERE {TOURNOI_PUBLIC_SQL} AND t.date_heure IS NOT NULL
         ORDER BY t.date_heure ASC
         """
     ).fetchall()
@@ -1483,11 +1485,14 @@ from app.tournoi.grille import (  # noqa: E402
     _local_naive,
     assembler_jours,
     bornes_bloc,
+    heures_bloc,
+    jour_de_programme,
     label_jour,
 )
 
 
-def planning(conn: sqlite3.Connection, jours: list[date]) -> list[dict]:
+def planning(conn: sqlite3.Connection, jours: list[date], *, id_type: int | None = None,
+             id_public: int | None = None) -> list[dict]:
     """
     Construit le planning des `jours` donnés (heure locale).
 
@@ -1496,17 +1501,21 @@ def planning(conn: sqlite3.Connection, jours: list[date]) -> list[dict]:
     coordonnées de grille (lignes/colonnes en pas de SLOT_MIN) + les étiquettes
     d'heures. Les tournois sans durée occupent DUREE_DEFAUT_MIN.
 
+    Un jour est un jour de PROGRAMME (règle de la nuit, `grille.jour_de_programme`).
+    Filtrable par type et par public (page /programme).
+
     Renvoie une liste de dicts par jour (même ordre que `jours`).
     """
+    filtre, params = filtre_type_public("t.id_tournoi", id_type, id_public)
     lignes = conn.execute(
         f"""
         SELECT t.*, (
             SELECT COUNT(*) FROM inscriptions i WHERE i.id_creneau = t.id_tournoi
         ) AS nb_inscrits
         FROM {TOURNOIS_SQL} t
-        WHERE t.etat != 'brouillon' AND t.date_heure IS NOT NULL
+        WHERE {TOURNOI_PUBLIC_SQL} AND t.date_heure IS NOT NULL{filtre}
         ORDER BY t.date_heure ASC
-        """
+        """, params
     ).fetchall()
 
     par_jour: dict[date, list] = {j: [] for j in jours}
@@ -1515,7 +1524,7 @@ def planning(conn: sqlite3.Connection, jours: list[date]) -> list[dict]:
         if bornes is None:
             continue
         debut, fin = bornes
-        j = debut.date()
+        j = jour_de_programme(debut)
         if j not in par_jour:
             continue
         nb_places = r["nb_places"]
@@ -1526,7 +1535,7 @@ def planning(conn: sqlite3.Connection, jours: list[date]) -> list[dict]:
             "places_restantes": (None if nb_places is None
                                  else max(0, nb_places - r["nb_inscrits"])),
             "debut_dt": debut, "fin_dt": fin,
-            "heure_txt": f'{debut.strftime("%H:%M")}–{fin.strftime("%H:%M")}',
+            "heure_txt": heures_bloc(r["date_heure"], r["duree_min"]),
         })
 
     return assembler_jours(par_jour, jours, cle_tri="nom")

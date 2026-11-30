@@ -229,6 +229,8 @@ telle quelle à l'intérieur) : aucune régression sur l'existant.
   puces de filtres actifs du catalogue (retrait d'un filtre en un tap). Rendu
   hybride sans JS de la frise existante : grille CSS sur grand écran, agenda
   empilé sous 640 px. Page `.contenu-large` (leçon du bridage à 540 px).
+  Depuis le lot creneaux-5, la page montre aussi les tournois et « En ce moment /
+  Ensuite » (`docs/conception-creneaux.md`, § 7).
 - `GET /programme/{id}/agenda.ics` — « Ajouter à mon agenda », comme les
   tournois.
 - `GET /programme/aide` — mode d'emploi (convention : chaque module a sa page

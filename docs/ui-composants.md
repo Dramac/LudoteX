@@ -856,3 +856,16 @@ Premier emploi : l'aperçu de l'import du programme (`admin_import_apercu.html`)
 | `<del>` / `<ins>` dans `.import-liste` | Ancienne et nouvelle valeur d'un champ. | « avant, » et « après, » en `.sr-only`, flèche `aria-hidden` ; une valeur vide s'écrit « vide ». |
 | `<p class="import-avertissement">` | Un point à vérifier qui ne bloque pas. | Commence par **À vérifier :** ; `--orange` (5,9:1 sur blanc). Un refus, lui, est un `.champ-erreur` (§ 22). |
 | `<form class="import-apercu">` | Le formulaire qui porte tout l'aperçu. | Le premier bouton (touche Entrée) vérifie, n'importe jamais. Plusieurs actions : `formaction`, jamais `name`/`value` sur un bouton (l'action reste dans l'adresse, sans dépendre du script anti double-appui de `base.html`). |
+
+## 24. Grille par lieu — `.lieux-*`, frise d'un jour — `_frise_jour.html` (lot creneaux-5)
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.lieux-defile` | La région qui défile de côté. | `role="region"`, `tabindex="0"`, nommée ; la page ne déborde jamais. Largeur du lieu (`--lieu`) et d'une minute (`--minute`) réglées ici. |
+| `.lieux-grille`, `.lieux-nom`, `.lieux-heures` | L'axe et la colonne des lieux (collante, `h3`). | Colonnes et lignes calculées par `app/tournoi/vues.py`, jamais dans le gabarit. |
+| `.lieux-bloc--tournoi` / `--programme` / `--brouillon` / `--annule` | Un bloc-lien. | Nature et état en toutes lettres ; plein et trait continu, clair et tirets, pointillés. Jamais d'info-bulle. `.lieux-texte` suit le défilement. |
+| `.lieux-occ`, `.lieux-trop` | Tables occupées. | Bénévoles seulement ; « ⚠ » et « trop plein » en plus de l'orange. |
+| `.lieux-cible` | Un lien seul sur sa ligne. | 44 px de haut. |
+
+`_frise_jour.html` est la frise verticale d'un jour (`.planning-*`), commune à l'accueil
+et à `/programme`.

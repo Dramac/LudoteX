@@ -42,6 +42,29 @@ def bornes(creneau: dict) -> tuple[datetime, datetime] | None:
     return debut, debut + timedelta(minutes=creneau["duree_min"] or DUREE_DEFAUT_MIN)
 
 
+def occupation(creneaux: list[dict], id_lieu: int) -> list[tuple[datetime, datetime, int]]:
+    """
+    Les intervalles `(début, fin, tables prises)` d'un lieu, dans l'ordre, sans ceux
+    où rien n'est pris. Mêmes règles que `depassements`, qui en découle.
+    """
+    variations: dict[datetime, int] = {}
+    for c in creneaux:
+        if c["id_lieu"] != id_lieu or c["etat"] == "annule":
+            continue
+        b = bornes(c)
+        if b is None:
+            continue
+        prises = max(c["boites"] or 1, 1)
+        variations[b[0]] = variations.get(b[0], 0) + prises
+        variations[b[1]] = variations.get(b[1], 0) - prises
+    instants, prises, resultat = sorted(variations), 0, []
+    for instant, suivant in zip(instants, instants[1:]):
+        prises += variations[instant]
+        if prises:
+            resultat.append((instant, suivant, prises))
+    return resultat
+
+
 def depassements(creneaux: list[dict], lieux: list[dict]) -> list[Depassement]:
     """
     Les intervalles de dépassement, triés par début puis par lieu.
@@ -61,28 +84,16 @@ def depassements(creneaux: list[dict], lieux: list[dict]) -> list[Depassement]:
     for lieu in lieux:
         if not lieu["tables"]:
             continue
-        variations: dict[datetime, int] = {}
-        for c in creneaux:
-            if c["id_lieu"] != lieu["id_lieu"] or c["etat"] == "annule":
-                continue
-            b = bornes(c)
-            if b is None:
-                continue
-            prises = max(c["boites"] or 1, 1)
-            variations[b[0]] = variations.get(b[0], 0) + prises
-            variations[b[1]] = variations.get(b[1], 0) - prises
-        occupees, ouvert = 0, None
-        for instant in sorted(variations):
-            occupees += variations[instant]
-            if occupees > lieu["tables"]:
-                if ouvert is None:
-                    ouvert = Depassement(lieu["id_lieu"], lieu["nom"], instant, instant,
-                                         lieu["tables"], occupees)
-                ouvert.maximum = max(ouvert.maximum, occupees)
-            elif ouvert is not None:
-                ouvert.fin = instant
-                resultat.append(ouvert)
+        ouvert = None
+        for debut, fin, prises in occupation(creneaux, lieu["id_lieu"]):
+            if prises <= lieu["tables"]:
                 ouvert = None
+            elif ouvert is not None and ouvert.fin == debut:
+                ouvert.fin, ouvert.maximum = fin, max(ouvert.maximum, prises)
+            else:
+                ouvert = Depassement(lieu["id_lieu"], lieu["nom"], debut, fin,
+                                     lieu["tables"], prises)
+                resultat.append(ouvert)
     return sorted(resultat, key=lambda d: (d.debut, d.lieu.casefold()))
 
 

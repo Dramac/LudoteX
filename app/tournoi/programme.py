@@ -42,10 +42,13 @@ from app.tournoi.grille import (
     _local_naive,
     assembler_jours,
     bornes_bloc,
+    heures_bloc,
+    jour_de_programme,
     label_jour,
 )
-from app.tournoi.creneaux import ELEMENTS_SQL, cle_nom_lieu, id_uid, lieu_saisi
-from app.tournoi.models import ETATS_PROGRAMME
+from app.tournoi.creneaux import (ELEMENT_PUBLIC_SQL, ELEMENTS_SQL, cle_nom_lieu,
+                                  filtre_type_public, id_uid, lieu_saisi)
+from app.tournoi.models import ETATS_PROGRAMME, LIBELLES_FORMATS
 from app.tournoi.services import (_dans_periode, _ics_echappe, _ics_horodatage,
                                   tournois_imminents)
 from app.tournoi.services import planning as services_planning
@@ -431,6 +434,23 @@ def publics_element(conn: sqlite3.Connection, id_element: int) -> list[dict]:
 def libelle_publics(publics: list[dict]) -> str | None:
     """« Enfants 8 ans et plus, Familles » — None si aucun public n'est coché."""
     return ", ".join(p["nom"] for p in publics) or None
+
+
+def presentation(conn: sqlite3.Connection, id_creneau: int) -> dict:
+    """
+    Ce que la page publique d'un TOURNOI dit en plus de ses colonnes d'avant : type,
+    format, publics et description, None quand ils sont vides.
+    """
+    l = conn.execute(
+        "SELECT c.format, c.description, tp.nom, tp.icone FROM creneaux c "
+        "LEFT JOIN types_programme tp ON tp.id_type = c.id_type WHERE c.id_creneau = ?",
+        (id_creneau,)).fetchone()
+    if l is None:
+        return {}
+    return {"type": " ".join(x for x in (l["icone"], l["nom"]) if x) if l["nom"] else None,
+            "format": LIBELLES_FORMATS.get(l["format"]),
+            "publics": libelle_publics(publics_element(conn, id_creneau)),
+            "description": l["description"]}
 
 
 def definir_publics(conn: sqlite3.Connection, id_element: int, ids_publics) -> None:
@@ -1021,33 +1041,8 @@ def grille(
     heures) : le gabarit `/programme` réutilise le même rendu que la frise de
     l'accueil. Les éléments sans durée occupent DUREE_DEFAUT_MIN.
     """
-    clauses, params = "", []
-    if id_type is not None:
-        clauses += " AND p.id_type = ?"
-        params.append(id_type)
-    if id_public is not None:
-        clauses += (" AND EXISTS (SELECT 1 FROM creneaux_publics l"
-                    " WHERE l.id_creneau = p.id_element AND l.id_public = ?)")
-        params.append(id_public)
-    lignes = conn.execute(
-        f"""
-        SELECT p.*, tp.nom AS type_nom, tp.icone AS type_icone
-        FROM {ELEMENTS_SQL} p
-        LEFT JOIN types_programme tp ON tp.id_type = p.id_type
-        WHERE p.etat = 'publie' AND p.date_heure IS NOT NULL{clauses}
-        ORDER BY p.date_heure ASC
-        """,
-        params,
-    ).fetchall()
-
-    publics = publics_par_element(conn) if lignes else {}
-    par_jour: dict[date, list] = {j: [] for j in jours}
-    for r in lignes:
-        bloc = _bloc_programme(r, publics.get(r["id_element"], []))
-        if bloc and bloc["debut_dt"].date() in par_jour:
-            par_jour[bloc["debut_dt"].date()].append(bloc)
-
-    return assembler_jours(par_jour, jours, cle_tri="intitule")
+    return planning_fusionne(conn, jours, avec_tournois=False,
+                             id_type=id_type, id_public=id_public)
 
 
 def _bloc_programme(r, publics: list[dict] | None = None) -> dict | None:
@@ -1069,7 +1064,7 @@ def _bloc_programme(r, publics: list[dict] | None = None) -> dict | None:
         "lieu": r["lieu"], "type_nom": r["type_nom"], "type_icone": r["type_icone"],
         "publics": libelle_publics(publics or []), "jauge": r["jauge"],
         "debut_dt": debut, "fin_dt": fin,
-        "heure_txt": f'{debut.strftime("%H:%M")}–{fin.strftime("%H:%M")}',
+        "heure_txt": heures_bloc(r["date_heure"], r["duree_min"]),
     }
 
 
@@ -1079,9 +1074,11 @@ def planning_fusionne(
     *,
     avec_tournois: bool = True,
     avec_programme: bool = True,
+    id_type: int | None = None,
+    id_public: int | None = None,
 ) -> list[dict]:
     """
-    Frise deux jours de la page d'accueil, tournois ET animations mélangés :
+    Frise de la page d'accueil et de /programme, tournois ET animations mélangés :
     les couloirs sont calculés SUR L'ENSEMBLE des blocs, sinon deux créneaux
     simultanés de sources différentes se superposeraient à l'écran.
 
@@ -1096,26 +1093,27 @@ def planning_fusionne(
     par_jour: dict[date, list] = {j: [] for j in jours}
 
     if avec_tournois:
-        for jour in services_planning(conn, jours):
+        for jour in services_planning(conn, jours, id_type=id_type, id_public=id_public):
             for bloc in jour["blocs"]:
                 bloc["source"] = "tournoi"
                 par_jour[jour["date"]].append(bloc)
 
     if avec_programme:
+        filtre, params = filtre_type_public("p.id_element", id_type, id_public)
         lignes = conn.execute(
             f"""
             SELECT p.*, tp.nom AS type_nom, tp.icone AS type_icone
             FROM {ELEMENTS_SQL} p
             LEFT JOIN types_programme tp ON tp.id_type = p.id_type
-            WHERE p.etat = 'publie' AND p.date_heure IS NOT NULL
+            WHERE {ELEMENT_PUBLIC_SQL} AND p.date_heure IS NOT NULL{filtre}
             ORDER BY p.date_heure ASC
-            """
+            """, params
         ).fetchall()
         publics = publics_par_element(conn) if lignes else {}
         for r in lignes:
             bloc = _bloc_programme(r, publics.get(r["id_element"], []))
-            if bloc and bloc["debut_dt"].date() in par_jour:
-                par_jour[bloc["debut_dt"].date()].append(bloc)
+            if bloc and (jour := jour_de_programme(bloc["debut_dt"])) in par_jour:
+                par_jour[jour].append(bloc)
 
     return assembler_jours(par_jour, jours, cle_tri="nom")
 

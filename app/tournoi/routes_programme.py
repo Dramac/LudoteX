@@ -63,7 +63,9 @@ from fastapi.responses import RedirectResponse, Response
 from app import journal
 from app.auth import exiger_jeton
 from app.db import get_connection as get_pret_connection
+from app.modules import module_visible
 from app.services import (
+    FUSEAU_UTC,
     lister_catalogue,
     lire_nom_evenement,
     noms_titres,
@@ -72,7 +74,7 @@ from app.services import (
     nom_association,
 )
 from app.templating import templates
-from app.tournoi import creneaux, fiche, programme, routes_creneaux
+from app.tournoi import creneaux, fiche, programme, routes_creneaux, vues
 from app.tournoi.db import get_connection
 from app.tournoi.models import ETATS_PROGRAMME
 
@@ -194,11 +196,13 @@ def _jour_valide(jour: str, jours_evenement: list) -> date | None:
 @router.get("/programme")
 def grille_publique(request: Request, jour: str = "", type: str = "", public: str = ""):
     """
-    Grille horaire du week-end (éléments publiés uniquement), filtrable par
-    jour, par type et par public visé. Réutilise le rendu de la frise des
-    tournois (même structure de données, voir `programme.grille`).
+    Le CALENDRIER du week-end : animations publiées et tournois publics, filtrable
+    par jour de programme, par type et par public visé. C'est la frise de l'accueil
+    (`programme.planning_fusionne`, `_frise_jour.html`), avec « En ce moment » et
+    « Ensuite » en tête (`vues.maintenant`, qui ignore les filtres).
     """
     jours_evenement = _jours_evenement()
+    voir_tournois = module_visible(request, "tournois")
     id_type = _int_ou_none(type)
     id_public = _int_ou_none(public)
     jour_choisi = _jour_valide(jour, jours_evenement)
@@ -211,11 +215,15 @@ def grille_publique(request: Request, jour: str = "", type: str = "", public: st
         filtre_type = next((t for t in types if t["id_type"] == id_type), None) if id_type else None
         filtre_public = (next((p for p in publics if p["id_public"] == id_public), None)
                          if id_public else None)
-        donnees_grille = programme.grille(
-            conn, jours,
+        # La frise de l'accueil, filtrée : tournois compris si ce visiteur les voit.
+        donnees_grille = programme.planning_fusionne(
+            conn, jours, avec_tournois=voir_tournois,
             id_type=filtre_type["id_type"] if filtre_type else None,
             id_public=filtre_public["id_public"] if filtre_public else None,
         ) if jours else []
+        moment = vues.maintenant(
+            vues.seances(conn, modules={"programme"} | ({"tournois"} if voir_tournois else set())),
+            datetime.now(FUSEAU_UTC))
     finally:
         conn.close()
 
@@ -227,7 +235,8 @@ def grille_publique(request: Request, jour: str = "", type: str = "", public: st
         request, "programme_public.html",
         {"grille": donnees_grille, "jours_evenement": jours_evenement, "jours_options": jours_options,
          "types": types, "publics": publics, "jour": jour_choisi, "filtre_type": filtre_type,
-         "filtre_public": filtre_public, "chips": chips, "filtres_actifs": bool(chips)},
+         "filtre_public": filtre_public, "chips": chips, "filtres_actifs": bool(chips),
+         "voir_tournois": voir_tournois, "moment": moment},
     )
 
 

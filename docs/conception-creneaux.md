@@ -1,6 +1,6 @@
 # Conception — Créneaux : tournois et programme réunis
 
-**Statut (lot creneaux-4) :**
+**Statut (lot creneaux-5) :**
 
 - **Livré au lot creneaux-1** : la liste des **lieux** (table
   `lieux_creneaux`, page d'administration « Lieux du programme », nombre de
@@ -23,7 +23,10 @@
 - **Livré au lot creneaux-4** : la **trame** `.xlsx` générée (§ 5.1),
   l'**import** par fichier ou par collage avec aperçu (§ 5.2), l'**alerte de
   capacité** des lieux (§ 6), dans l'aperçu et dans le bandeau de la fiche.
-- **Pas encore livré** : les vues, le gagnant, les responsables internes et la préparation des sorties de
+- **Livré au lot creneaux-5** : les **vues** (§ 7) : grille par lieu `/grille`,
+  calendrier de `/programme` (tournois compris), « En ce moment / Ensuite », page
+  publique d'un tournoi complétée, règle de la nuit sur les frises.
+- **Pas encore livré** : le gagnant, les responsables internes et la préparation des sorties de
   boîtes (lots suivants). Pour le public, rien ne change, sinon l'adresse
   des éléments du programme (l'ancienne redirige) et le nom d'un lieu tapé à
   la main, affiché sous le nom du lieu de la liste quand il y a été
@@ -372,8 +375,7 @@ que les éléments, et l'écran le dit.
 
 ## 5. Préparer le week-end
 
-Les § 7 et 8 (vues, jour J) décrivent des lots non livrés : ils rejoindront
-ce document avec eux.
+Le § 8 (jour J) décrit un lot non livré : il rejoindra ce document avec lui.
 
 ### 5.1 La trame (lot creneaux-4)
 
@@ -600,7 +602,7 @@ c'est celui de l'administration et des adresses (`docs/vocabulaire.md`).
 
 - Un élément devient tournoi : inscriptions à zéro, publication gardée,
   déroulé `prevu`. Un élément **publié** devient donc un tournoi **annoncé**
-  (§ 4.7) : il reste public et passe de la page Programme à la page Tournois.
+  (§ 4.7) : il reste public, sur la page Programme comme sur la page Tournois.
   La fiche le dit avant d'enregistrer. Dans l'autre sens, un tournoi annoncé
   redevient un élément publié.
 - Un tournoi redevient élément s'il n'a **ni inscription ni rencontre** ;
@@ -647,6 +649,56 @@ Affiché, **jamais bloquant** : dans l'aperçu de l'import, l'import supposé fa
 date est écrite, avec son année si elle diffère de celle de l'événement), pour
 les seuls créneaux de l'édition en cours ; dans le bandeau
 de la fiche après enregistrement, pour le seul lieu du créneau et pendant lui.
+
+## 7. Les vues (lot creneaux-5)
+
+| Vue | Adresse | Forme |
+| --- | --- | --- |
+| **Grille par lieu** | `/grille` | une ligne par lieu, l'axe des heures en colonnes ; CSS grid, **sans JS** ; imprimable, A4 paysage, un jour par page |
+| **Calendrier** | `/programme` | la frise de l'accueil (`planning_fusionne`, `_frise_jour.html`), filtrable ; tournois compris si ce visiteur les voit |
+| **« En ce moment » / « Ensuite »** | en tête de `/programme` | heure du serveur ; « Ensuite » = dans les deux heures ; rien hors événement ; les filtres ne s'y appliquent pas |
+
+La vue par activité (la grille du bureau) n'est pas reproduite.
+
+**Ce qui se montre, à qui** : `vues.seances`, une seule fonction. Le public voit ce
+que montrent les listes publiques, par les mêmes conditions SQL
+(`creneaux.TOURNOI_PUBLIC_SQL`, `ELEMENT_PUBLIC_SQL`). Un bénévole voit en plus les
+brouillons et les annulés (barrés), **dits en toutes lettres**, les séances sans date,
+les boîtes, les tables et les alertes de capacité. Un annulé n'est pas montré au
+public : aucune liste publique ne le montre, sa fiche et `/live` le disent.
+Jamais de porte (§ 9) ni de pseudo. Une séance non publique mène à sa fiche courte,
+les autres à leur page publique.
+
+**Modules** (`modules.modules_montres`) : un module désactivé ou fermé au visiteur n'y
+verse rien, ni dans l'occupation. Un module **discret** non plus tant que l'autre est
+visible (la page a alors des liens, qui l'exposeraient, règle de l'accueil) ; si aucun
+ne l'est, la page n'a pas de lien et les discrets s'y lisent.
+
+**Jours** : jours de programme (règle de la nuit, `grille.jour_de_programme`, seul
+domicile) de l'édition en cours (`trame.en_cours`) qui ont une séance, plus les deux
+jours de l'événement. Sans date d'événement, un message.
+
+**L'axe.** Pas de pas fixe : une colonne entre deux instants qui comptent (début, fin,
+heure pleine, changement d'occupation). Les positions sont exactes à la minute : deux
+séances bout à bout partagent une sous-ligne et ne se touchent jamais par arrondi.
+**Là où une séance est plus courte que 50 minutes d'axe, l'axe s'élargit**, dans toutes
+les lignes à la fois : un bloc de dix minutes se lit sans survol et l'ordre reste vrai.
+Contrepartie : les heures n'ont pas toutes la même largeur. Le calcul se fait en UTC
+(nuit du changement d'heure). Une séance de plus de douze heures n'étire pas l'axe :
+elle continue sur le jour suivant (« Suite : »).
+
+**Ordre des lignes** : lieux actifs, lieux archivés encore utilisés ce jour-là,
+« Autre lieu », « Lieu à préciser ». Arrivée sur un jour par ancre
+(`#jour-AAAA-MM-JJ`). Pas d'entrée de menu : liens depuis `/programme`, `/tournois`,
+l'accueil et la gestion.
+
+**Frises** (accueil, `/programme`) : la nuit est rangée sous la veille, une séance n'est
+plus coupée à minuit et l'heure dite est celle de sa vraie fin. Les couloirs se
+calculent sur les lignes dessinées (pas de 30 minutes) : une séance courte n'en cache
+plus une autre.
+
+**Page publique d'un tournoi** : type, format, publics et description quand ils sont
+remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon ou d'un annulé.
 
 ## 9. Données personnelles
 

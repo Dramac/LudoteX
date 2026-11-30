@@ -100,6 +100,31 @@ ELEMENTS_SQL = f"""(
 
 
 # ---------------------------------------------------------------------------
+# Ce que les LISTES publiques montrent (frises, « ça commence bientôt », vues)
+# ---------------------------------------------------------------------------
+# Un seul domicile (lot creneaux-5) : sur TOURNOIS_SQL sous l'alias `t`, sur
+# ELEMENTS_SQL sous l'alias `p`. Un créneau annulé n'est public dans aucune des
+# deux (un tournoi annulé se présente en brouillon).
+TOURNOI_PUBLIC_SQL = "t.etat != 'brouillon'"
+ELEMENT_PUBLIC_SQL = "p.etat = 'publie'"
+
+
+def filtre_type_public(colonne_id: str, id_type: int | None,
+                       id_public: int | None) -> tuple[str, list[int]]:
+    """Conditions SQL et paramètres d'un filtre par type et par public (`colonne_id` : code)."""
+    sql, params = "", []
+    if id_type is not None:
+        sql += (" AND EXISTS (SELECT 1 FROM creneaux f"
+                f" WHERE f.id_creneau = {colonne_id} AND f.id_type = ?)")
+        params.append(id_type)
+    if id_public is not None:
+        sql += (" AND EXISTS (SELECT 1 FROM creneaux_publics f"
+                f" WHERE f.id_creneau = {colonne_id} AND f.id_public = ?)")
+        params.append(id_public)
+    return sql, params
+
+
+# ---------------------------------------------------------------------------
 # Règle du lieu : rattacher un texte au lieu de même nom
 # ---------------------------------------------------------------------------
 def cle_nom_lieu(texte: str | None) -> str:

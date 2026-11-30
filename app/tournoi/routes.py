@@ -46,7 +46,7 @@ from app.services import (
     pluriel,
 )
 from app.templating import templates
-from app.tournoi import creneaux, fiche, routes_creneaux, services
+from app.tournoi import creneaux, fiche, programme, routes_creneaux, services
 from app.tournoi.db import get_connection
 
 router = APIRouter(tags=["tournoi"])
@@ -200,6 +200,7 @@ def detail(request: Request, id_tournoi: int):
     """
     participants, nb_inscrits, ouverte, restantes = [], 0, False, None
     classement, rondes, tours, vainqueur, confrontations = None, None, None, None, None
+    plus: dict = {}
     au_comptoir = _inscription_au_comptoir(request)
     conn = get_connection()
     try:
@@ -215,6 +216,10 @@ def detail(request: Request, id_tournoi: int):
                 participants = services.lister_inscriptions(conn, id_tournoi)
             ouverte = services.inscription_ouverte(conn, t) and not au_comptoir
             restantes = services.places_restantes(conn, t)
+            # La fiche d'un brouillon répond à qui a l'adresse : rien de plus n'y
+            # est montré qu'avant.
+            if t["etat"] != "brouillon":
+                plus = programme.presentation(conn, id_tournoi)
             lance = t["etat"] in ("lance", "termine")
             if lance and t["mode_scoring"] == "high_score":
                 classement = services.classement_high_score(conn, id_tournoi)
@@ -232,7 +237,7 @@ def detail(request: Request, id_tournoi: int):
         conn.close()
     return templates.TemplateResponse(
         request, "tournoi_detail.html",
-        {"t": t, "participants": participants, "nb_inscrits": nb_inscrits,
+        {"t": t, "plus": plus, "participants": participants, "nb_inscrits": nb_inscrits,
          "noms_publics": bool(t) and services.noms_publics(t),
          "inscription_reservee": inscription_tournoi_reservee(),
          "inscription_ouverte": ouverte, "places_restantes": restantes,

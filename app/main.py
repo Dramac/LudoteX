@@ -47,7 +47,7 @@ from app.routes import (acces, admin, catalogue, images, jeux_demandes, live,
                         stats, tombola)
 from app.templating import templates
 from app.tournoi import routes as tournoi_routes
-from app.tournoi import routes_creneaux, routes_import, routes_programme
+from app.tournoi import routes_creneaux, routes_grille, routes_import, routes_programme
 from app.tournoi.db import init_db_ou_arreter as init_tournoi_db
 from app.planning import routes as planning_routes
 from app.planning.db import init_db as init_planning_db
@@ -92,6 +92,10 @@ app.include_router(rendez_vous.router_admin)                                   #
 app.include_router(live.router,             dependencies=[garde_module("live")])       # /live, /live/data
 app.include_router(tournoi_routes.router,   dependencies=[garde_module("tournois")])   # /tournois, /tournoi/*
 app.include_router(routes_programme.router, dependencies=[garde_module("programme")])  # /programme, /programme/*
+# Grille par lieu (série creneaux, lot 5) : publique, deux clés comme la fiche ;
+# ce que chaque module y verse se règle dans `modules.modules_montres`.
+app.include_router(routes_grille.router,
+                   dependencies=[garde_un_des_modules("programme", "tournois")])  # /grille
 # Fiche courte d'un créneau (série creneaux, lot 3) : elle sert le programme ET
 # les tournois, deux clés de visibilité gardées (arbitrage 14). Elle répond si
 # l'un des deux n'est pas désactivé ; la route règle ensuite la case « Tournoi ».

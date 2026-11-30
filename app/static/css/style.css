@@ -1987,3 +1987,131 @@ body.mode-formation::after {
 .import-liste ins { text-decoration: none; font-weight: 600; }
 .import-avertissement { margin: 4px 0; color: var(--orange); }
 .import-ligne { margin-bottom: 16px; }
+
+/* ---------------------------------------------------------------------------
+   Grille par lieu (série creneaux, lot 5) — /grille. CSS grid, sans JS : une
+   ligne par lieu, l'axe des heures en colonnes calculées par le serveur
+   (app/tournoi/vues.py). Aucune couleur en dur. Un tournoi (plein, trait
+   continu, « Tournoi ») et une autre activité (clair, tirets, son type) se
+   distinguent sans la couleur.
+   --------------------------------------------------------------------------- */
+.contenu-grille { max-width: min(1600px, 98vw); }
+.lieux-jours { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.lieux-jours a, .lieux-liens a {
+  display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; width: auto;
+}
+.lieux-liens { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
+.lieux-jours a { text-decoration: none; }
+.lieux-legende { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; font-size: .85rem; }
+.lieux-cle { padding: 2px 10px; border-radius: 6px; }
+.lieux-jour { scroll-margin-top: 9rem; padding: 12px; }
+.lieux-alertes { text-align: left; font-size: 1rem; padding: 10px 14px; }
+.lieux-alertes p { margin: 0; }
+.lieux-alertes ul { margin: 4px 0 0; padding-left: 1.2rem; }
+/* La largeur défile DANS la région : la page, elle, ne déborde jamais. */
+.lieux-defile {
+  --lieu: min(6.5rem, 26vw);
+  --minute: .12rem;
+  overflow-x: auto;
+  border: 1px solid var(--bord-champ);
+  border-radius: 8px;
+  /* Un bloc atteint au clavier ne se cache pas sous la colonne des lieux. */
+  scroll-padding-left: calc(var(--lieu) + 8px);
+}
+.lieux-grille {
+  display: grid; position: relative; isolation: isolate;
+  width: max(100%, calc(var(--lieu) + var(--total) * var(--minute)));
+  padding-bottom: 4px;
+}
+.lieux-coin, .lieux-heures { grid-row: 1; background: var(--primaire-fond); }
+.lieux-coin { grid-column: 1; position: sticky; left: 0; z-index: 3; }
+.lieux-heures {
+  padding: 4px 0 4px 4px; font-size: .8rem; white-space: nowrap; overflow: hidden;
+  border-left: 1px solid var(--bord-champ);
+}
+.lieux-filet { border-left: 1px solid var(--bord); z-index: 0; }
+.lieux-heures.lieux-minuit { font-weight: 700; }
+.lieux-minuit { border-left: 2px solid var(--primaire-lisible); }
+.lieux-trait { grid-column: 1 / -1; border-top: 1px solid var(--bord-champ); z-index: 0; }
+.lieux-nom {
+  grid-column: 1; position: sticky; left: 0; z-index: 2;
+  background: var(--primaire-fond-leger); min-height: 3rem;
+  border-top: 1px solid var(--bord-champ); border-right: 2px solid var(--primaire-lisible);
+  padding: 6px; font-size: .8rem; overflow-wrap: anywhere;
+}
+.lieux-nom h3 { margin: 0; font-size: .9rem; line-height: 1.2; }
+.lieux-bloc {
+  z-index: 1; position: relative; min-width: 0; min-height: 44px;
+  margin: 3px 2px; padding: 3px 5px; border-radius: 6px;
+  font-size: .78rem; line-height: 1.2; text-decoration: none; overflow-wrap: anywhere;
+  hyphens: auto;
+}
+/* Le texte suit le défilement dans un bloc plus large que l'écran : son début ne
+   passe pas sous la colonne des lieux. */
+.lieux-texte {
+  display: flex; flex-direction: column; width: fit-content; max-width: 100%;
+  position: sticky; left: calc(var(--lieu) + 8px);
+}
+.lieux-bloc--tournoi {
+  background: var(--primaire); color: var(--primaire-texte);
+  border: 2px solid var(--primaire-lisible);
+}
+.lieux-bloc--programme {
+  background: var(--primaire-fond-leger); color: var(--texte);
+  border: 2px dashed var(--primaire-lisible);
+}
+/* Non public (bénévoles seulement) : clair, pointillés, et écrit « Brouillon » ou
+   « Annulé ». Le texte n'est pas pâli. */
+.lieux-bloc--brouillon, .lieux-bloc--annule {
+  background: var(--primaire-fond-leger); color: var(--texte);
+  border: 2px dotted var(--bord-champ);
+}
+.lieux-etat { font-weight: 700; text-transform: uppercase; font-size: .7rem; }
+.lieux-titre { font-weight: 700; }
+.lieux-heure { font-variant-numeric: tabular-nums; }
+.lieux-bloc:hover .lieux-titre { text-decoration: underline; }
+.lieux-bloc:focus-visible { z-index: 2; outline-offset: 1px; }
+.lieux-occ {
+  z-index: 1; margin: 0 2px 3px; padding: 0 2px; border-radius: 4px;
+  background: var(--primaire-fond); color: var(--texte);
+  font-size: .75rem; text-align: center; white-space: nowrap; overflow: hidden;
+}
+.lieux-trop { background: var(--orange-clair); color: var(--orange); font-weight: 700; border: 1px solid var(--orange); }
+.lieux-liste { margin: 0; padding-left: 1.2rem; }
+.lieux-liste li { margin: 4px 0; }
+.lieux-liste a { display: inline-block; min-height: 44px; line-height: 44px; }
+
+/* « En ce moment » / « Ensuite » en tête de /programme. */
+.maintenant-titre { margin: 12px 0 4px; font-size: 1.05rem; }
+.lieux-cible { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media print {
+  body:has(.lieux-jour) { background: none; }
+  body:has(.lieux-jour) :is(.bandeau-groupe, .pied, .lieux-tete, .lieux-sans-date) { display: none; }
+  .contenu-grille { max-width: none; padding: 0; }
+  /* Un jour par page, à la largeur d'une feuille A4 paysage (marges de 8 mm). */
+  .lieux-jour { border: 0; padding: 0; margin: 0; break-before: page; }
+  .lieux-jour ~ .lieux-jour { break-before: page; }
+  .lieux-tete + .lieux-jour { break-before: auto; }
+  .lieux-jour h2 { margin: 0 0 2mm; font-size: 12pt; }
+  .lieux-alertes { font-size: 8pt; padding: 1mm 2mm; margin: 0 0 2mm; }
+  .lieux-defile { --lieu: 24mm; --minute: 0px; overflow: visible; border-radius: 0; }
+  .lieux-grille { width: 100%; }
+  .lieux-coin, .lieux-nom { position: static; }
+  .lieux-nom { font-size: 7.5pt; padding: 1mm; min-height: 0; }
+  .lieux-nom h3 { font-size: 8.5pt; }
+  .lieux-heures { font-size: 7pt; }
+  .lieux-bloc {
+    font-size: 7.2pt; line-height: 1.1; min-height: 0; padding: .5mm 1mm; margin: .5mm .3mm;
+    break-inside: avoid; border-width: 1px;
+  }
+  /* Noir et blanc : rien ne dépend d'un fond, que l'imprimante peut ignorer. */
+  .lieux-nom, .lieux-heures, .lieux-coin { background: none; color: var(--texte); }
+  /* Le blanc du papier, imprimé pour de bon : il masque les filets sous le texte. */
+  .lieux-bloc, .lieux-occ { background: Canvas; color: var(--texte); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .lieux-bloc--tournoi { border: 2px solid var(--texte); }
+  .lieux-bloc--programme { border: 1px dashed var(--texte); }
+  .lieux-bloc--brouillon, .lieux-bloc--annule { border: 1px dotted var(--texte); }
+  .lieux-etat { font-size: 6pt; }
+  .lieux-occ { font-size: 6.5pt; }
+}

@@ -9,8 +9,26 @@
   {% if evenement %}<p class="rappel-evenement">{{ evenement }}</p>{% endif %}
   <p class="stats-note">
     Animations, ateliers, initiations, temps forts et interventions
-    partenaires — en plus des <a class="lien" href="/tournois">tournois</a>.
+    partenaires{% if voir_tournois %}, et les <a class="lien" href="/tournois">tournois</a>{% endif %}.
   </p>
+  <p><a class="lien lieux-cible" href="/grille">Voir la grille par lieu</a></p>
+
+  {# Heure du serveur. Rien ne s'affiche quand il ne se passe rien. #}
+  {% for titre, liste in (("En ce moment", moment.en_cours), ("Ensuite", moment.ensuite)) %}
+  {% if liste %}
+  <h2 class="maintenant-titre">{{ titre }}</h2>
+  <ul class="catalogue-liste">
+    {% for s in liste %}
+    <li class="jeu">
+      <a class="jeu-lien" href="{{ s.url }}">
+        <span class="jeu-nom">{% if s.icone %}<span aria-hidden="true">{{ s.icone }}</span> {% endif %}{{ s.titre }}</span>
+        <span class="jeu-categorie">{{ s.nature }} · {{ s.heure_txt }}{% if s.lieu %} · {{ s.lieu }}{% endif %}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endfor %}
 
   {% if jours_evenement %}
   <details class="recherche" {% if filtres_actifs %}open{% endif %}>
@@ -83,24 +101,7 @@
       {% if jour.vide %}
         <p class="stats-note">Rien de publié pour ce jour-là.</p>
       {% else %}
-        <div class="planning-grille"
-             style="grid-template-columns: var(--gutter-w) repeat({{ jour.nb_couloirs }}, minmax(0, 1fr));
-                    grid-template-rows: repeat({{ jour.nb_slots }}, var(--slot-h));">
-          {% for h in jour.heures %}
-            <div class="planning-ligne" style="grid-row: {{ h.row }};"></div>
-            <div class="planning-heure" style="grid-row: {{ h.row }};">{{ h.label }}</div>
-          {% endfor %}
-          {% for b in jour.blocs %}
-            <a class="planning-bloc"
-               style="grid-column: {{ b.col }}; grid-row: {{ b.row_debut }} / span {{ b.row_span }};"
-               href="/programme/{{ b.id_element }}">
-              <span class="planning-bloc-heure">{{ b.heure_txt }}</span>
-              <span class="planning-bloc-nom">{{ b.type_icone ~ ' ' if b.type_icone }}{{ b.intitule }}</span>
-              {% if b.lieu %}<span class="planning-bloc-meta">📍 {{ b.lieu }}</span>{% endif %}
-              {% if b.publics %}<span class="planning-bloc-meta">{{ b.publics }}</span>{% endif %}
-            </a>
-          {% endfor %}
-        </div>
+        {% include "_frise_jour.html" %}
       {% endif %}
     </section>
   {% endfor %}
