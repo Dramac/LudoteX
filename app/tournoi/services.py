@@ -118,6 +118,9 @@ MESSAGES_REFUS_LANCEMENT = {
     # Vaut pour TOUTE écriture de déroulé sur un annulé, pas seulement le lancement.
     "annule": "Ce tournoi est annulé : rien n'a été enregistré. Touchez « Rétablir "
               "le tournoi » pour le reprendre.",
+    # Scores, ronde ou arbre envoyés à un tournoi qui ne se joue pas ainsi.
+    "autre_mode": "Ce tournoi ne se joue pas avec cet écran de résultats : rien "
+                  "ne change. Utilisez les boutons de cette page.",
     "annuler_impossible": "Seul un tournoi annoncé, ouvert aux inscriptions ou en cours "
                           "s'annule. Celui-ci est en brouillon (le public ne le voit "
                           "pas) ou déjà terminé.",

@@ -120,6 +120,25 @@ def _refus_annule(id_tournoi: int) -> RedirectResponse:
     return RedirectResponse(f"/tournoi/{id_tournoi}/gerer?refus=annule", status_code=303)
 
 
+def _refus_autre_mode(request: Request, conn, t: dict, modes: tuple[str, ...],
+                      action: str) -> RedirectResponse | None:
+    """
+    None si le tournoi se joue dans l'un de ces `modes`. Sinon le refus, AVANT
+    toute écriture (« Rétablir et enregistrer » compris) : l'écran d'un autre mode
+    n'a pas de sens pour lui, et l'afficher tombait en erreur 500.
+    """
+    if t["mode_scoring"] in modes:
+        return None
+    annule = services.est_annule(conn, t["id_tournoi"])
+    journal.journaliser(request, "tournois", action, objet=t["nom"],
+                        ref=str(t["id_tournoi"]), ok=False,
+                        detail="annule" if annule else "mode")
+    if annule:
+        return _refus_annule(t["id_tournoi"])
+    return RedirectResponse(f"/tournoi/{t['id_tournoi']}/gerer?refus=autre_mode",
+                            status_code=303)
+
+
 def _retablir_pour_enregistrer(request: Request, conn, t: dict, form) -> None:
     """
     « Rétablir le tournoi et enregistrer » : le bouton d'une saisie de scores refusée
@@ -798,18 +817,16 @@ async def scores_action(request: Request, id_tournoi: int, _=Depends(exiger_jeto
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)
-        fait = True
-        if t:
-            _retablir_pour_enregistrer(request, conn, t, form)
-            if t["mode_scoring"] == "high_score":
-                fait = services.enregistrer_scores_high_score(conn, id_tournoi, scores)
-            elif services.est_annule(conn, id_tournoi):
-                return _refus_annule(id_tournoi)
-        lignes = services.lignes_high_score(conn, id_tournoi) if t else []
+        if t is None:
+            return RedirectResponse("/tournois", status_code=303)
+        if refus := _refus_autre_mode(request, conn, t, ("high_score",),
+                                      "tournoi_resultats_saisis"):
+            return refus
+        _retablir_pour_enregistrer(request, conn, t, form)
+        fait = services.enregistrer_scores_high_score(conn, id_tournoi, scores)
+        lignes = services.lignes_high_score(conn, id_tournoi)
     finally:
         conn.close()
-    if t is None:
-        return RedirectResponse("/tournois", status_code=303)
     journal.journaliser(
         request, "tournois", "tournoi_resultats_saisis",
         objet=t["nom"], ref=str(id_tournoi), ok=fait, detail=None if fait else "annule",
@@ -873,10 +890,10 @@ async def rondes_resultats(request: Request, id_tournoi: int, ronde: int,
         t = services.get_tournoi(conn, id_tournoi)
         if t is None:
             return RedirectResponse("/tournois", status_code=303)
+        if refus := _refus_autre_mode(request, conn, t, ("ronde_suisse", "round_robin"),
+                                      "tournoi_resultats_saisis"):
+            return refus
         _retablir_pour_enregistrer(request, conn, t, form)
-        modes = ('ronde_suisse', 'round_robin')
-        if services.est_annule(conn, id_tournoi) and t["mode_scoring"] not in modes:
-            return _refus_annule(id_tournoi)
         resultats, manches = {}, {}
         if t["bo3"]:
             manches = _parser_manches(form)
@@ -910,6 +927,9 @@ def rondes_suivante(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
         t = services.get_tournoi(conn, id_tournoi)
         if t is None:
             return RedirectResponse("/tournois", status_code=303)
+        if refus := _refus_autre_mode(request, conn, t, ("ronde_suisse", "round_robin"),
+                                      "tournoi_ronde_generee"):
+            return refus
         res = services.generer_ronde_suivante(conn, id_tournoi)
         messages = {
             "incomplete": ("erreur", "Saisissez tous les résultats de la ronde en cours d'abord."),
@@ -979,10 +999,10 @@ async def arbre_resultats(request: Request, id_tournoi: int, tour: int,
         t = services.get_tournoi(conn, id_tournoi)
         if t is None:
             return RedirectResponse("/tournois", status_code=303)
+        if refus := _refus_autre_mode(request, conn, t, ("elimination",),
+                                      "tournoi_resultats_saisis"):
+            return refus
         _retablir_pour_enregistrer(request, conn, t, form)
-        modes = ('elimination',)
-        if services.est_annule(conn, id_tournoi) and t["mode_scoring"] not in modes:
-            return _refus_annule(id_tournoi)
         resultats, manches = {}, {}
         if t["bo3"]:
             manches = _parser_manches(form)
@@ -1017,6 +1037,9 @@ def arbre_suivant(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
         t = services.get_tournoi(conn, id_tournoi)
         if t is None:
             return RedirectResponse("/tournois", status_code=303)
+        if refus := _refus_autre_mode(request, conn, t, ("elimination",),
+                                      "tournoi_ronde_generee"):
+            return refus
         res = services.generer_tour_suivant(conn, id_tournoi)
         messages = {
             "incomplete": ("erreur", "Désignez tous les vainqueurs du tour en cours d'abord."),
