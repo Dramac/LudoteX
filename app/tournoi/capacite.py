@@ -13,7 +13,7 @@ vues à venir (lot creneaux-5). Calcul pur : ni base ni requête.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from app.services import FUSEAU_LOCAL, pluriel
 from app.tournoi.grille import DUREE_DEFAUT_MIN, label_jour
@@ -91,9 +91,12 @@ def _heure(dt: datetime) -> str:
     return f"{dt.hour} h" + (f" {dt.minute:02d}" if dt.minute else "")
 
 
-def phrase(d: Depassement) -> str:
-    """« Scène, samedi 14 novembre de 17 h à 19 h : 3 tables occupées pour 2 »."""
+def phrase(d: Depassement, reference: date | None = None) -> str:
+    """
+    « Scène, samedi 14 novembre de 17 h à 19 h : 3 tables occupées pour 2 », avec
+    l'année si elle diffère de celle de `reference`.
+    """
     debut, fin = d.debut.astimezone(FUSEAU_LOCAL), d.fin.astimezone(FUSEAU_LOCAL)
-    return (f"{d.lieu}, {label_jour(debut.date())} de {_heure(debut)} à {_heure(fin)} : "
+    return (f"{d.lieu}, {label_jour(debut.date(), reference)} de {_heure(debut)} à {_heure(fin)} : "
             f"{d.maximum} {pluriel(d.maximum, 'table occupée', 'tables occupées')} "
             f"pour {d.tables}")

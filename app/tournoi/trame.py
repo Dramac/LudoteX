@@ -56,13 +56,50 @@ COLONNES = (
 )
 LIBELLES = dict(COLONNES)
 _LARGEURS = {"ref": 8, "tournoi": 9, "jeu": 26, "titre": 26, "type": 18, "format": 18,
-             "jour": 16, "debut": 8, "fin": 8, "lieu": 18, "joueurs_max": 12, "boites": 8,
+             "jour": 21, "debut": 8, "fin": 8, "lieu": 18, "joueurs_max": 12, "boites": 8,
              "inscription_en_ligne": 18, "age": 10, "publics": 28, "description": 50}
 
 # Une heure de début AVANT six heures appartient à la nuit qui suit le jour
 # indiqué (arbitrage 7) : « samedi, 00:30 » est le dimanche à 0 h 30. Lue à
 # l'écriture de la trame comme à sa lecture.
 FIN_DE_NUIT = time(6, 0)
+
+# ---------------------------------------------------------------------------
+# L'édition en cours : le SEUL endroit qui dit si une séance en fait partie
+# ---------------------------------------------------------------------------
+# Une séance en fait partie si son jour de trame (règle de la nuit) est au plus
+# tôt MARGE_EDITION avant le premier jour de l'événement ; pas de borne de fin.
+# Une séance sans date en fait partie. Sans date d'événement, tout en fait partie.
+#
+# TRENTE JOURS : l'événement est annuel, l'édition précédente est donc onze mois
+# avant. Assez large pour un montage, une avant-première, un événement décalé
+# d'une ou deux semaines après coup (une séance qui sortirait de l'édition serait
+# recréée en double au réimport) ; assez étroit pour ne jamais mordre sur
+# l'édition d'avant.
+MARGE_EDITION = timedelta(days=30)
+
+
+def debut_edition(premier_jour: date | None) -> date | None:
+    """Le premier jour de trame de l'édition en cours, ou None sans date d'événement."""
+    return premier_jour - MARGE_EDITION if premier_jour else None
+
+
+def jour_en_cours(jour: date | None, premier_jour: date | None) -> bool:
+    """Ce jour de trame est-il dans l'édition en cours ?"""
+    debut = debut_edition(premier_jour)
+    return debut is None or jour is None or jour >= debut
+
+
+def en_cours(date_heure: str | None, premier_jour: date | None) -> bool:
+    """Un créneau de ce début (UTC, ou NULL) est-il dans l'édition en cours ?"""
+    moment = jour_et_debut(date_heure)
+    return jour_en_cours(moment[0] if moment else None, premier_jour)
+
+
+def date_passee(premier_jour: date | None, aujourd_hui: date) -> bool:
+    """La date réglée est peut-être celle de l'édition précédente."""
+    return premier_jour is not None and aujourd_hui > premier_jour + MARGE_EDITION
+
 
 # ---------------------------------------------------------------------------
 # Bornes
@@ -76,8 +113,8 @@ TAILLE_MAX_TRAME = 2 * 1024 * 1024
 # leur taille. La taille déclarée ne ment pas à la baisse : `zipfile` s'y arrête.
 TAILLE_MAX_DECOMPRESSEE = 10 * 1024 * 1024
 MAX_MEMBRES = 300
-# 1000 séances : la trame porte TOUS les créneaux enregistrés, éditions passées
-# comprises ; trente-cinq fois le plus gros week-end connu.
+# 1000 séances : trente-cinq fois le plus gros week-end connu (sans date
+# d'événement, la trame porte aussi les éditions passées).
 MAX_LIGNES = 1000
 # Lignes du classeur PARCOURUES, vides comprises : une feuille peut déclarer un
 # million de lignes vides.
@@ -100,7 +137,9 @@ FEUILLE = "Programme"
 FEUILLE_AIDE = "Mode d'emploi"
 FEUILLE_LISTES = "Listes"
 
-_FORMAT_JOUR = "[$-40C]dddd dd/mm"      # « samedi 14/11 », en français partout
+# « samedi 14/11/2026 », en français partout. L'année est écrite : un fichier de
+# l'an dernier doit se voir, et des lignes recopiées puis collées la gardent.
+_FORMAT_JOUR = "[$-40C]dddd dd/mm/yyyy"
 _FORMAT_HEURE = "hh:mm"
 
 MESSAGE_FICHIER_ILLISIBLE = (
@@ -235,13 +274,13 @@ def lignes_existantes(conn: sqlite3.Connection) -> list[tuple[dict, dict[str, st
 def jours_proposes(conn: sqlite3.Connection, premier: date | None) -> list[date]:
     """
     Les jours de la liste déroulante : du premier jour de l'événement (transmis
-    par la route) au dernier jour où un créneau existe, deux jours au moins, un
-    mois au plus. Sans date d'événement, on part du premier jour où un créneau
+    par la route) au dernier jour où un créneau de l'édition en cours existe,
+    deux jours au moins, un mois au plus. Sans date d'événement, on part du premier jour où un créneau
     existe ; sans créneau non plus, aucune liste : le jour se tape.
     """
     jours = sorted(m[0] for (d,) in conn.execute(
         "SELECT date_heure FROM creneaux WHERE date_heure IS NOT NULL")
-        if (m := jour_et_debut(d)))
+        if (m := jour_et_debut(d)) and jour_en_cours(m[0], premier))
     if premier is None:
         if not jours:
             return []
@@ -265,6 +304,10 @@ MODE_D_EMPLOI = (
     "effacez la Réf de la copie.",
     "Indiquez au moins un Jeu ou un Titre. Le Titre sert pour une animation sans jeu, ou "
     "pour un tournoi à thème.",
+    "Ce fichier ne porte que les séances de l'édition en cours. Pour réutiliser celui de "
+    "l'an dernier, réglez d'abord la date du nouvel événement dans LudoteX, puis changez "
+    "les jours ici : chaque ligne devient une séance nouvelle, celles de l'an dernier "
+    "restent intactes. Une fois l'import fait, téléchargez la trame à jour.",
     "Le Jour est celui où la soirée commence : une séance qui débute après minuit et avant "
     "6 heures se note sous le jour qui précède. « samedi » et « 00:30 », c'est dans la "
     "nuit de samedi à dimanche.",
@@ -276,7 +319,8 @@ MODE_D_EMPLOI = (
     "Inscription en ligne : pour un tournoi, une case vide veut dire oui.",
     "Publics : séparez-les par des virgules, avec les noms de la liste de LudoteX.",
     "Enlever une ligne ne supprime rien dans LudoteX : à l'import, il vous propose "
-    "d'annuler les séances absentes du fichier.",
+    "d'annuler les séances de l'édition en cours absentes du fichier, sauf celles qui ont "
+    "des inscrits ou des rencontres.",
     "Quand c'est prêt, enregistrez le fichier au format .xlsx et déposez-le sur LudoteX, "
     "dans l'administration, page « Importer le programme ». Vous verrez tout ce qui va "
     "changer avant d'importer.",
@@ -298,7 +342,10 @@ def _valeur_cellule(cle: str, texte: str, c: dict):
 
 
 def classeur(conn: sqlite3.Connection, premier_jour: date | None) -> bytes:
-    """La trame, générée à la volée : rien n'est écrit en base ni sur le disque."""
+    """
+    La trame de l'édition en cours, générée à la volée : rien n'est écrit en base
+    ni sur le disque.
+    """
     from openpyxl import Workbook
     from openpyxl.comments import Comment
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -310,7 +357,8 @@ def classeur(conn: sqlite3.Connection, premier_jour: date | None) -> bytes:
     gras = Font(bold=True)
     # Même gris neutre que la grille du planning (`planning/exports.py`).
     grise = PatternFill("solid", fgColor="D9D9D9")
-    existantes = lignes_existantes(conn)
+    existantes = [(c, textes) for c, textes in lignes_existantes(conn)
+                  if en_cours(c["date_heure"], premier_jour)]
     listes = {
         "type": [net(t["nom"]) for t in lister_liste(conn, "types")],
         "format": [models.LIBELLES_FORMATS[f] for f in models.FORMATS],

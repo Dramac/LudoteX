@@ -35,14 +35,16 @@
     Vous verrez tout ce qui va changer avant d'importer.</p>
 
   <h2>1. La trame</h2>
-  <p>La trame contient déjà les séances enregistrées : complétez-la, corrigez-la,
-    enregistrez-la au format .xlsx.</p>
-  <p><a class="bouton bouton-secondaire" href="/admin/creneaux/trame.xlsx">Télécharger la trame</a></p>
-  {% if not premier_jour %}
-    <p class="aide-champ">Le premier jour de l'événement n'est pas réglé : la trame ne
-      proposera que les jours déjà utilisés.
-      <a class="lien" href="/admin/evenement">Régler la date de l'événement</a></p>
+  {% if edition.debut %}
+  <p>La trame contient les séances de l'édition en cours déjà enregistrées : celles à partir du
+    {{ edition.debut }} ({{ edition.marge }} jours avant l'événement) et celles sans date. Les
+    éditions passées n'y sont pas. Complétez-la, corrigez-la, enregistrez-la au format .xlsx.</p>
+  {% else %}
+  <p>La trame contient toutes les séances enregistrées, éditions passées comprises : complétez-la,
+    corrigez-la, enregistrez-la au format .xlsx.</p>
   {% endif %}
+  {% include "_import_date_evenement.html" %}
+  <p><a class="bouton bouton-secondaire" href="/admin/creneaux/trame.xlsx">Télécharger la trame</a></p>
 </section>
 
 <section class="carte fiche-creneau">

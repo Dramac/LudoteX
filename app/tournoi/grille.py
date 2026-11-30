@@ -27,9 +27,13 @@ _MOIS_FR = ["", "janvier", "février", "mars", "avril", "mai", "juin", "juillet"
             "août", "septembre", "octobre", "novembre", "décembre"]
 
 
-def label_jour(j: date) -> str:
-    """Libellé lisible d'une date, ex. « samedi 13 juin »."""
-    return f"{_JOURS_FR[j.weekday()]} {j.day} {_MOIS_FR[j.month]}"
+def label_jour(j: date, reference: date | None = None) -> str:
+    """
+    Libellé lisible d'une date, ex. « samedi 13 juin ». Avec une date de
+    `reference`, l'année s'ajoute si elle en diffère (plusieurs éditions).
+    """
+    annee = f" {j.year}" if reference is not None and j.year != reference.year else ""
+    return f"{_JOURS_FR[j.weekday()]} {j.day} {_MOIS_FR[j.month]}{annee}"
 
 
 def _local_naive(iso_utc: str) -> datetime:

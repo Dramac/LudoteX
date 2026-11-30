@@ -352,7 +352,22 @@ ce document avec eux.
 classeur à la volée (`app/tournoi/trame.py`) ; rien n'est écrit, ni en base ni
 sur le disque. Toute cellule passe par `exports.ecrire_cellule` (SEC-06).
 
-- **Feuille « Programme »** : une ligne par créneau, **annulés compris** (un
+- **L'édition en cours** (lot creneaux-4b). La trame et l'import ne
+  connaissent qu'elle ; un seul domicile, `trame.en_cours`. Un créneau en fait
+  partie si son jour **de trame** (règle de la nuit) est au plus tôt
+  `MARGE_EDITION` (30 jours) avant le premier jour de l'événement ; pas de
+  borne de fin ; **sans date**, il en fait partie ; **sans date d'événement**
+  (vide, illisible, hors 2000-2100), tout en fait partie. Marge : l'événement
+  est annuel ; trente jours gardent un montage, une avant-première ou une date
+  décalée de deux semaines après coup (une séance qui sortirait de l'édition
+  serait recréée en double au réimport), sans mordre sur l'édition d'avant. La
+  date vient d'`evenement_date`, transmise par la route : aucun lien avec
+  `editions_evenement`, qui sert les statistiques (`app/editions.py`).
+- L'écran d'import dit à partir de quel jour. Il avertit, sans bloquer, quand la
+  date n'est pas réglée, ou qu'elle est passée de plus de la marge (peut-être
+  celle de l'an dernier) ; l'aperçu le redit.
+- **Feuille « Programme »** : une ligne par créneau de l'édition en cours,
+  **annulés compris** (un
   réimport ne les fait pas passer pour absents), triée par début. Colonnes :
   Réf · Tournoi · Jeu · Titre · Type · Format · Jour · Début · Fin · Lieu ·
   Joueurs max · Boîtes · Inscription en ligne · Âge · Publics · Description.
@@ -363,9 +378,10 @@ sur le disque. Toute cellule passe par `exports.ecrire_cellule` (SEC-06).
   donc rien, et un identifiant supprimé n'est jamais réattribué
   (`AUTOINCREMENT`) : une vieille Réf ne désigne jamais un autre créneau. La
   colonne `creneaux.ref` reste **inutilisée** (NULL partout).
-- **Jour** : une vraie date, affichée « samedi 14/11 ». Liste déroulante du
+- **Jour** : une vraie date, affichée « samedi 14/11/2026 » : l'année écrite
+  distingue deux éditions, et suit des lignes recopiées puis collées. Liste déroulante du
   premier jour de l'événement (`evenement_date`, lu par la route) au dernier
-  jour où un créneau existe, deux jours au moins, un mois au plus. Sans date
+  jour où un créneau de l'édition existe, deux jours au moins, un mois au plus. Sans date
   d'événement, elle part du premier jour où un créneau existe ; sans créneau
   non plus, pas de liste, et l'écran propose de régler la date.
 - **La nuit** (arbitrage 7) : un début **avant 6 h** (`trame.FIN_DE_NUIT`)
@@ -440,8 +456,28 @@ jamais.
   durée de plus d'un jour, membres par équipe) reste tel quel tant qu'on n'y
   touche pas. Une colonne absente du fichier garde la valeur enregistrée. Il
   garde aussi son état de publication ; un annulé le reste.
-- **Absents** du fichier : case **Annuler ce créneau**, décochée ; pas de case
-  avec des inscrits ou des rencontres. **Jamais de suppression** (arbitrage 3).
+- **Absents** du fichier, dans l'édition en cours seulement : case **Annuler ce
+  créneau**, décochée ; pas de case avec des inscrits ou des rencontres (aucun
+  écran n'annule un tournoi), ni sans date d'événement. **Jamais de
+  suppression** (arbitrage 3).
+- **Une séance d'une édition passée n'est jamais touchée**, ni ses
+  inscriptions, ni ses rencontres. Sa Réf, dans un fichier de l'an dernier :
+  Jour dans l'édition en cours, séance **nouvelle**, et la ligne le dit ; Jour
+  d'une édition passée, ligne **laissée de côté**, comptée et nommée ; Jour
+  illisible, ligne à corriger, puis l'une des deux règles. Créer ou reprendre
+  un lieu pendant un import ne rattache que les textes libres de l'édition en
+  cours (`programme.rattacher_textes_libres`, `creneaux`) ; à la main, la règle
+  du § 3.1 ne change pas.
+- **Jour avant l'édition en cours**, Réf vide, inconnue, ou d'une séance de
+  l'édition que le fichier déplacerait : ligne **à corriger**. Une faute d'année
+  ne crée ni ne déplace rien dans une édition passée.
+- **Déplacement de plus de la marge** dans l'édition : avertissement. C'est le
+  seul garde-fou quand la date d'événement manque ou date de l'an dernier : les
+  séances passées sont alors dans la portée, et une vieille Réf les modifie.
+- **La portée se recalcule** à chaque `planifier`, jamais lue du formulaire ; la
+  date de l'événement entre dans l'empreinte. Capacité et doublons de nom se
+  calculent dans l'édition. Les dates de l'aperçu portent leur année quand elle
+  diffère de celle de l'événement.
 - **Lieux et types inconnus** : création proposée, cochée, une case par nom ;
   une entrée **archivée** de même nom est proposée à la reprise plutôt que
   doublée. Arbitrage pour les types : même proposition que les lieux, cochée,
@@ -461,8 +497,7 @@ jamais.
 
 **Bornes.** Fichier 2 Mo (`TAILLE_MAX_TRAME`, lu par `envois.lire_borne`) ;
 10 Mo décompressés et 300 membres, contrôlés **avant** d'ouvrir l'archive ; une
-DTD refusée (aucun classeur n'en a) ; 1000 lignes (la trame porte tous les
-créneaux, éditions passées comprises), 5000 parcourues, 100 colonnes, 600 000
+DTD refusée (aucun classeur n'en a) ; 1000 lignes, 5000 parcourues, 100 colonnes, 600 000
 caractères. Formulaires ordinaires lus par `envois.lire_formulaire_borne` :
 collage 4 Mo, aperçu 8 Mo, sous les 20 Mo de nginx. Le fichier reste en
 mémoire.
@@ -583,7 +618,8 @@ tables. Sans durée, celle des grilles (`grille.DUREE_DEFAUT_MIN`).
 
 Affiché, **jamais bloquant** : dans l'aperçu de l'import, l'import supposé fait
 (« Scène, samedi 14 novembre de 17 h à 19 h : 3 tables occupées pour 2 » ; la
-date est écrite, un programme peut garder plusieurs éditions) ; dans le bandeau
+date est écrite, avec son année si elle diffère de celle de l'événement), pour
+les seuls créneaux de l'édition en cours ; dans le bandeau
 de la fiche après enregistrement, pour le seul lieu du créneau et pendant lui.
 
 ## 9. Données personnelles

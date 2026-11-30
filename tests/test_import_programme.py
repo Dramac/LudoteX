@@ -1112,3 +1112,328 @@ def test_le_module_ne_lit_que_la_base_tournois():
     for nom in ("trame.py", "importation.py", "capacite.py"):
         texte = (racine / nom).read_text()
         assert "app.db" not in texte and "lire_parametre" not in texte, nom
+
+
+# ---------------------------------------------------------------------------
+# L'édition en cours (lot creneaux-4b)
+# ---------------------------------------------------------------------------
+PASSE = date(2025, 11, 15)                  # le samedi de l'édition précédente
+
+
+def _regler_date(valeur):
+    from app import db
+    c = db.get_connection()
+    services.ecrire_parametre(c, "evenement_date", valeur)
+    c.commit()
+    c.close()
+
+
+def _edition_passee(conn) -> list[int]:
+    """Deux séances de l'édition précédente, dont un tournoi joué."""
+    ids = [_creer(conn, titre="Duel", est_tournoi=True, lieu="Buvette",
+                  date_heure="2025-11-15T14:00", fin="16:00"),
+           _creer(conn, titre="Café", lieu="Buvette",
+                  date_heure="2025-11-16T10:00", fin="11:00")]
+    conn.executemany("INSERT INTO inscriptions (id_creneau, pseudo, code_desinscription, "
+                     "date_inscription) VALUES (?, ?, ?, '2025-11-01')",
+                     [(ids[0], "Joueur1", "c1"), (ids[0], "Joueur2", "c2")])
+    conn.execute("INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b, "
+                 "score_a, score_b, resultat) VALUES (?, 1, 1, 2, 3, 1, 'a')", (ids[0],))
+    conn.commit()
+    return ids
+
+
+def _fige(conn, ids) -> list:
+    """Tout ce qui est attaché à ces créneaux, colonne par colonne."""
+    ou = f"WHERE id_creneau IN ({', '.join(map(str, ids))})"
+    return [[tuple(l) for l in conn.execute(f"SELECT * FROM {table} {ou} ORDER BY 1, 2")]
+            for table in ("creneaux", "inscriptions", "rencontres", "creneaux_publics",
+                          "creneaux_jeux")]
+
+
+def _texte(page: str) -> str:
+    from html import unescape
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", page)).split())
+
+
+def test_danger_les_seances_passees_ne_sont_pas_absentes(client, conn):
+    ids = _edition_passee(conn)
+    actuelle = _creer(conn, titre="De cette année")
+    r = _deposer(client, _xlsx(["", "Neuf", SAMEDI, time(14), None]))
+    assert _compte(r.text)["absents"] == 1
+    assert [c[1] for c in _champs(r.text) if c[0] == "annuler"] == [str(actuelle)]
+    # Un identifiant passé glissé dans le formulaire n'annule rien.
+    avant = _fige(conn, ids)
+    r = _confirmer(client, r.text + f'<input type="hidden" name="annuler" value="{ids[1]}">')
+    assert "0 annulée" in r.text and _fige(conn, ids) == avant
+
+
+def test_danger_le_fichier_de_l_an_dernier_redate(client, conn):
+    ids = _edition_passee(conn)
+    avant = _fige(conn, ids)
+    r = _deposer(client, _xlsx([f"C{ids[0]}", "Duel", SAMEDI, time(14), time(16), "oui"],
+                               [f"C{ids[1]}", "Café", DIMANCHE, time(10), time(11), "non"],
+                               entetes=GENRE))
+    assert _compte(r.text) == {**NUL, "nouveaux": 2, "inchanges": 0}
+    assert _texte(r.text).count(importation.AVERTISSEMENT_REF_PASSEE) == 2
+    r = _confirmer(client, r.text)
+    assert "2 séances créées" in r.text and "0 modifiée" in r.text
+    assert _fige(conn, ids) == avant
+    neufs = _tous(conn)[2:]
+    assert [_debut_local(c) for c in neufs] == ["14/11 14:00", "15/11 10:00"]
+    assert [c["est_tournoi"] for c in neufs] == [1, 0]
+    # Redéposé tel quel, le même fichier le signale.
+    r = _deposer(client, _xlsx([f"C{ids[1]}", "Café", DIMANCHE, time(10), time(11), "non"],
+                               entetes=GENRE))
+    assert f"existe déjà à cette heure (C{neufs[1]['id_creneau']})" in r.text
+
+
+def test_danger_creer_un_lieu_ne_reecrit_pas_les_seances_passees(client, conn):
+    ids = _edition_passee(conn)
+    actuelle = _creer(conn, titre="De cette année", lieu="Buvette")
+    avant = _fige(conn, ids)
+    r = _deposer(client, _xlsx(["", "Neuf", SAMEDI, time(14), None, "Buvette", "", ""],
+                               entetes=LIEU))
+    assert "1 lieu ajouté" in _confirmer(client, r.text).text
+    assert _fige(conn, ids) == avant
+    assert _lu(conn, actuelle)["id_lieu"] is not None      # celle de l'édition, oui
+
+
+def test_danger_reprendre_un_lieu_ne_reecrit_pas_les_seances_passees(client, conn):
+    ids = _edition_passee(conn)
+    lieu = programme.creer_entree(conn, "lieux", "Terrasse")
+    programme.archiver_entree(conn, "lieux", lieu)
+    conn.execute("UPDATE creneaux SET lieu_libre = 'Terrasse', id_lieu = NULL")
+    conn.commit()
+    avant = _fige(conn, ids)
+    r = _deposer(client, _xlsx(["", "Neuf", SAMEDI, time(14), None, "Terrasse", "", ""],
+                               entetes=LIEU))
+    assert "Reprendre le lieu" in r.text
+    _confirmer(client, r.text)
+    assert _fige(conn, ids) == avant
+
+
+def _utc(local: str, fold=0) -> str:
+    from datetime import timezone
+    dt = datetime.fromisoformat(local).replace(tzinfo=FUSEAU_LOCAL, fold=fold)
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+@pytest.mark.parametrize("local, attendu", [
+    ("2026-10-15T14:00", True),        # jour égal à la borne
+    ("2026-10-15T06:00", True),
+    ("2026-10-14T23:30", False),       # la veille
+    ("2026-10-15T00:30", False),       # nuit de la veille
+    ("2026-10-15T05:59", False),
+    ("2026-10-16T00:30", True),        # 0 h 30 le lendemain de la borne
+    ("2030-01-01T10:00", True),        # pas de borne de fin
+])
+def test_portee(local, attendu):
+    assert trame.debut_edition(SAMEDI) == date(2026, 10, 15)
+    assert trame.en_cours(_utc(local), SAMEDI) is attendu
+    assert trame.en_cours(_utc(local), None) is True
+
+
+@pytest.mark.parametrize("valeur", [None, "", "illisible"])
+def test_portee_sans_date(valeur):
+    assert trame.en_cours(valeur, SAMEDI)
+
+
+@pytest.mark.parametrize("premier, dedans, dehors", [
+    # Borne le 25 octobre 2026, retour à l'heure d'hiver : 2 h 30 y existe deux fois.
+    (date(2026, 11, 24), ["2026-10-25T06:00", "2026-10-26T02:30"],
+     ["2026-10-25T02:30", "2026-10-25T05:59", "2026-10-24T23:59"]),
+    # Borne le 29 mars 2026, passage à l'heure d'été : 2 h 30 n'existe pas.
+    (date(2026, 4, 28), ["2026-03-29T06:00"], ["2026-03-29T01:30", "2026-03-29T03:30"]),
+])
+def test_portee_changement_d_heure(premier, dedans, dehors):
+    for fold in (0, 1):
+        assert all(trame.en_cours(_utc(l, fold), premier) for l in dedans)
+        assert not any(trame.en_cours(_utc(l, fold), premier) for l in dehors)
+
+
+@pytest.mark.parametrize("valeur", ["", "illisible", "0001-01-01", "9999-12-31"])
+def test_date_d_evenement_vide_ou_illisible(client, conn, valeur):
+    """Tout est dans l'édition en cours, et aucun écran ne tombe."""
+    ids = _edition_passee(conn)
+    _regler_date(valeur)
+    page = _texte(client.get(ACCUEIL).text)
+    assert "éditions passées comprises" in page and "Régler la date de l'événement" in page
+    r = _deposer(client, _trame(client).content)
+    assert _compte(r.text) == {**NUL, "inchanges": len(ids)}
+
+
+def test_date_encore_reglee_sur_l_edition_precedente(client, conn):
+    """Non bloquant : averti sur les deux écrans, et chaque grand déplacement est signalé."""
+    ids = _edition_passee(conn)
+    _regler_date(PASSE.isoformat())
+    assert "peut-être celle de l'édition précédente" in _texte(client.get(ACCUEIL).text)
+    r = _deposer(client, _xlsx([f"C{ids[0]}", "Duel", SAMEDI, time(14), time(16), "oui"],
+                               [f"C{ids[1]}", "Café", date(2025, 11, 16), time(9), time(11), "non"],
+                               entetes=GENRE))
+    page = _texte(r.text)
+    assert "peut-être celle de l'édition précédente" in page
+    avertissement = importation.AVERTISSEMENT_DEPLACEE.format(jours=trame.MARGE_EDITION.days)
+    assert page.count(avertissement) == 1
+    assert "samedi 15 novembre à 14:00 → après, samedi 14 novembre 2026 à 14:00" in page
+
+
+def test_date_passee_borne(client):
+    assert not trame.date_passee(None, SAMEDI)
+    assert not trame.date_passee(SAMEDI, SAMEDI + trame.MARGE_EDITION)
+    assert trame.date_passee(SAMEDI, SAMEDI + trame.MARGE_EDITION + timedelta(days=1))
+
+
+def test_aller_retour_avec_deux_editions(client, conn):
+    anciens = _edition_passee(conn)
+    ids = _programme_varie(conn)
+    montage = _creer(conn, titre="Montage", date_heure="2026-10-15T09:00", fin="10:00")
+    avant = _tous(conn)
+    contenu = _trame(client).content
+    refs = [c.value for c in load_workbook(io.BytesIO(contenu))["Programme"]["A"][1:] if c.value]
+    assert set(refs) == {f"C{i}" for i in [*ids, montage]} and not {
+        f"C{i}" for i in anciens} & set(refs)
+    r = _deposer(client, contenu)
+    assert _compte(r.text) == {**NUL, "inchanges": len(ids) + 1}
+    assert "rien à importer" in _confirmer(client, r.text).text
+    assert _tous(conn) == avant
+
+
+def test_trame_de_deux_editions_sans_date_dit_l_annee(client, conn):
+    _edition_passee(conn)
+    _creer(conn, titre="De cette année")
+    _regler_date(None)
+    ws = load_workbook(io.BytesIO(_trame(client).content))["Programme"]
+    cellules = [c for c in ws["G"][1:] if c.value]
+    assert {c.value.year for c in cellules} == {2025, 2026}
+    assert all(c.number_format.endswith("dd/mm/yyyy") for c in cellules)
+
+
+def test_jours_proposes_dans_l_edition(conn):
+    _edition_passee(conn)
+    assert trame.jours_proposes(conn, SAMEDI) == [SAMEDI, DIMANCHE]
+    # Une séance d'avant l'événement n'allonge pas la liste.
+    _creer(conn, date_heure="2026-11-01T10:00", fin="")
+    assert trame.jours_proposes(conn, SAMEDI) == [SAMEDI, DIMANCHE]
+
+
+def test_l_ecran_dit_ce_que_la_trame_contient(client):
+    page = _texte(client.get(ACCUEIL).text)
+    assert "à partir du jeudi 15 octobre 2026 (30 jours avant l'événement)" in page
+    assert "Les éditions passées n'y sont pas" in page
+    assert "Régler la date" not in page or trame.date_passee(SAMEDI, date.today())
+
+
+def test_vieille_ligne_hors_edition_laissee_de_cote(client, conn):
+    ids = _edition_passee(conn)
+    avant = _fige(conn, ids)
+    r = _deposer(client, _xlsx([f"C{ids[0]}", "Duel renommé", PASSE, time(15), time(17), "non"],
+                               ["", "Neuf", SAMEDI, time(14), None, ""], entetes=GENRE))
+    page = _texte(r.text)
+    assert _compte(r.text) == {**NUL, "nouveaux": 1, "inchanges": 0}
+    assert "1 ligne d'une édition passée, laissée de côté" in page
+    assert f"Duel renommé, samedi 15 novembre 2025 à 15:00 (C{ids[0]}, ligne 2)" in page
+    assert "1 séance créée" in _confirmer(client, r.text).text
+    assert _fige(conn, ids) == avant
+    # Rien que de vieilles lignes : rien à importer, et on le dit.
+    r = _deposer(client, _xlsx([f"C{ids[1]}", "Café", PASSE, time(10), None]))
+    assert "rien à importer" in _confirmer(client, r.text).text
+    assert _fige(conn, ids) == avant
+
+
+def test_vieille_ligne_au_jour_illisible(client, conn):
+    ids = _edition_passee(conn)
+    avant = _fige(conn, ids)
+    r = _deposer(client, _xlsx([f"C{ids[0]}", "Duel", "demain", time(14), time(16)]))
+    assert _compte(r.text)["corriger"] == 1
+    dedans = _confirmer(client, r.text, remplacer={"l0-jour": "14/11/2026"}, action="verifier")
+    assert _compte(dedans.text) == {**NUL, "nouveaux": 1, "inchanges": 0}
+    dehors = _confirmer(client, r.text, remplacer={"l0-jour": "15/11/2025"}, action="verifier")
+    assert "1 ligne d'une édition passée" in _texte(dehors.text)
+    assert _compte(dehors.text) == {**NUL, "inchanges": 0}
+    _confirmer(client, dedans.text)
+    assert len(_tous(conn)) == 3 and _fige(conn, ids) == avant
+
+
+def test_vieille_ref_trafiquee_dans_le_formulaire(client, conn):
+    """Remplacer une Réf de l'édition par une passée, dans l'aperçu : l'ancienne reste intacte."""
+    ids = _edition_passee(conn)
+    i = _creer(conn, titre="De cette année")
+    avant = _fige(conn, ids)
+    page = _deposer(client, _xlsx([f"C{i}", "Changé", SAMEDI, time(14), time(16)])).text
+    _confirmer(client, page, remplacer={"l0-ref": f"C{ids[0]}"})
+    assert _fige(conn, ids) == avant
+
+
+@pytest.mark.parametrize("ref", ["", "C999", "zzz"])
+def test_faute_d_annee_a_corriger(client, conn, ref):
+    r = _deposer(client, _xlsx([ref, "Neuf", PASSE, time(14), None]))
+    message = importation.ERREUR_JOUR_PASSE.format(debut="jeudi 15 octobre 2026")
+    assert _compte(r.text)["corriger"] == 1 and message in _texte(r.text)
+    assert _confirmer(client, r.text).status_code == 409 and _tous(conn) == []
+    assert "rien à importer" in _confirmer(client, r.text, action="importer_sans").text
+    _confirmer(client, r.text, remplacer={"l0-jour": "14/11/2026"})
+    assert [_debut_local(c) for c in _tous(conn)] == ["14/11 14:00"]
+
+
+def test_seance_deplacee_hors_de_l_edition(client, conn):
+    i, sans = _creer(conn, titre="Café"), _creer(conn, titre="Sans", date_heure="", fin="")
+    avant = _tous(conn)
+    r = _deposer(client, _xlsx([f"C{i}", "Café", date(2025, 11, 14), time(14), time(16)],
+                               [f"C{sans}", "Sans", date(2025, 11, 14), time(14), None]))
+    assert _compte(r.text)["corriger"] == 2 and "Absents du fichier" not in r.text
+    _confirmer(client, r.text, action="importer_sans")
+    assert _tous(conn) == avant
+    # Dans la marge, la séance se déplace librement.
+    r = _deposer(client, _xlsx([f"C{i}", "Café", date(2026, 10, 15), time(14), time(16)]))
+    _confirmer(client, r.text)
+    assert _debut_local(_lu(conn, i)) == "15/10 14:00"
+
+
+def test_sans_date_d_evenement_aucune_annulation(client, conn):
+    ids = _edition_passee(conn)
+    _regler_date(None)
+    r = _deposer(client, _xlsx(["", "Neuf", SAMEDI, time(14), None]))
+    assert _compte(r.text)["absents"] == 2
+    assert not [c for c in _champs(r.text) if c[0] == "annuler"]
+    assert "aucune n'est proposée à l'annulation" in _texte(r.text)
+    avant = _fige(conn, ids)
+    _confirmer(client, r.text + f'<input type="hidden" name="annuler" value="{ids[1]}">')
+    assert _fige(conn, ids) == avant and len(_tous(conn)) == 3
+
+
+@pytest.mark.parametrize("nouvelle", [None, "2025-11-15"])
+def test_date_d_evenement_changee_apres_l_apercu(client, conn, nouvelle):
+    """La portée dépend de la date : l'empreinte la couvre, rien n'est écrit."""
+    ids = _edition_passee(conn)
+    r = _deposer(client, _xlsx([f"C{ids[0]}", "Duel", SAMEDI, time(14), time(16)]))
+    avant = _tous(conn)
+    _regler_date(nouvelle)
+    r = _confirmer(client, r.text)
+    assert r.status_code == 409 and importation.REFUS_CHANGE in _texte(r.text)
+    assert _tous(conn) == avant
+
+
+def test_capacite_et_doublons_dans_l_edition(client, conn):
+    programme.creer_entree(conn, "lieux", "Scène", tables=1)
+    for titre in ("A", "B"):
+        _creer(conn, titre=titre, lieu="Scène", date_heure="2025-11-15T14:00", fin="16:00")
+    neuf = _xlsx(["", "Neuf", SAMEDI, time(14), None])
+    assert "Lieux trop pleins" not in _deposer(client, neuf).text
+    # Sans date d'événement, tout compte, et l'année se lit.
+    _regler_date(None)
+    page = _deposer(client, neuf).text
+    annee = "" if date.today().year == 2025 else " 2025"
+    assert f"Scène, samedi 15 novembre{annee} de 14 h à 16 h : 2 tables" in page
+
+
+def test_la_phrase_des_inscrits_ne_promet_aucun_ecran():
+    assert "page" not in importation.ABSENT_INSCRITS
+    assert not any("depuis sa page" in phrase for phrase in trame.MODE_D_EMPLOI)
+
+
+def test_creer_un_lieu_a_la_main_rattache_toujours_tout(conn):
+    """Arbitrage 21 inchangé hors import : la limite ne vaut que pour l'import."""
+    ids = _edition_passee(conn)
+    lieu = programme.creer_entree(conn, "lieux", "Buvette")
+    assert [_lu(conn, i)["id_lieu"] for i in ids] == [lieu, lieu]

@@ -39,6 +39,7 @@
 {% set fautives = plan.a_corriger %}
 {% set ecartees = plan.de("ecarte") %}
 {% set modifies = plan.de("modifie") %}
+{% set passees = plan.de("passe") %}
 {% set inchanges = plan.de("inchange") %}
 {% set nb_nouveaux = plan.nouveaux | length + plan.doublons | length %}
 
@@ -59,8 +60,11 @@
       {{ modifies | length }} {{ pluriel(modifies | length, "modifiée", "modifiées") }},
       {{ inchanges | length }} {{ pluriel(inchanges | length, "inchangée", "inchangées") }},
       {{ plan.absents | length }} {{ pluriel(plan.absents | length, "absente", "absentes") }} du fichier,
-      {{ fautives | length }} {{ pluriel(fautives | length, "ligne", "lignes") }} à corriger.</p>
+      {{ fautives | length }} {{ pluriel(fautives | length, "ligne", "lignes") }} à corriger.
+      {%- if passees %} {{ passees | length }}
+      {{ pluriel(passees | length, "ligne d'une édition passée, laissée de côté", "lignes d'une édition passée, laissées de côté") }}.{% endif %}</p>
   </div>
+  {% include "_import_date_evenement.html" %}
   {% if inconnues %}
     <p>{{ pluriel(inconnues | length, "Colonne ignorée, inconnue de la trame", "Colonnes ignorées, inconnues de la trame") }} :
       {{ inconnues | join(", ") }}.</p>
@@ -169,18 +173,37 @@
   <h2>Absents du fichier ({{ plan.absents | length }})</h2>
   <p class="aide-champ">Ces séances sont enregistrées dans LudoteX mais pas dans le fichier.
     Sans votre accord, elles ne changent pas. Rien n'est jamais supprimé.</p>
+  {% if not plan.annulation_possible %}
+    <p class="import-avertissement"><strong>À vérifier :</strong> aucune n'est proposée à
+      l'annulation, parce que la date de l'événement n'est pas réglée : certaines sont peut-être
+      d'une édition passée.</p>
+  {% endif %}
   <ul class="import-liste">
     {% for a in plan.absents %}
     <li><strong>{{ a.intitule }}</strong>{% if a.moment %}, {{ a.moment }}{% endif %} <small>({{ a.ref }})</small>
       {% if a.motif %}
         <p class="aide-champ">{{ a.motif }}</p>
-      {% else %}
+      {% elif a.annulable %}
         <label class="case case-fiche">
           <input type="checkbox" name="annuler" value="{{ a.id_creneau }}"{{ " checked" if a.coche }}>
           <span>Annuler ce créneau<span class="sr-only"> : {{ a.intitule }}, {{ a.ref }}</span></span>
         </label>
       {% endif %}
     </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if passees %}
+<section class="carte">
+  <h2>Lignes d'une édition passée ({{ passees | length }})</h2>
+  <p class="aide-champ">Leur Jour est avant l'édition en cours, qui commence le {{ edition.debut }} :
+    elles ne sont pas importées, et les séances enregistrées restent intactes. Pour en faire des
+    séances nouvelles, changez leur Jour dans le fichier.</p>
+  <ul class="import-liste">
+    {% for e in passees %}
+    <li>{{ e.intitule }}{% if e.moment %}, {{ e.moment }}{% endif %} <small>({{ e.textes.ref }}, ligne {{ e.numero }})</small>{{ caches(e) }}</li>
     {% endfor %}
   </ul>
 </section>

@@ -21,6 +21,12 @@ quel tant qu'on n'y touche pas.
 Jamais de suppression. Les colonnes PORTES ne sont ni lues ni écrites ; les
 jeux liés ne sont jamais touchés. Ce module ne lit QUE la base tournois : le
 premier jour de l'événement et l'état des modules lui sont transmis.
+
+L'ÉDITION EN COURS (`trame.en_cours`) borne tout : une séance d'une édition
+passée n'est jamais modifiée, annulée ni proposée à l'annulation, et un import
+ne crée ni ne déplace de séance dans une édition passée. La portée se recalcule à
+chaque `planifier`, depuis la date transmise par la route : rien de ce qu'elle
+décide n'est lu dans le formulaire.
 """
 
 from __future__ import annotations
@@ -76,7 +82,17 @@ AVERTISSEMENT_DOUBLON = (
     "pas la même."
 )
 AVERTISSEMENT_ANNULE = "Cette séance est annulée, et le restera."
-ABSENT_INSCRITS = "Il a des inscrits : annulez-le depuis sa page si besoin."
+AVERTISSEMENT_REF_PASSEE = (
+    "Réf d'une édition passée : la séance sera créée, l'ancienne reste intacte."
+)
+AVERTISSEMENT_DEPLACEE = (
+    "Cette séance est déplacée de plus de {jours} jours, avec ses inscrits et ses scores. "
+    "Pour en créer une nouvelle sans toucher à celle-ci, effacez sa Réf dans le fichier."
+)
+ERREUR_JOUR_PASSE = (
+    "Ce jour est avant l'édition en cours, qui commence le {debut} : vérifiez l'année."
+)
+ABSENT_INSCRITS = "Elle a des inscrits ou des rencontres : elle reste telle quelle."
 ABSENT_ANNULE = "Déjà annulé."
 ABSENT_MODULE = "Son module est désactivé : rien à faire ici."
 
@@ -119,7 +135,7 @@ class Examen:
     rang: int
     numero: int                              # n° de ligne dans le fichier
     textes: dict[str, str]
-    statut: str = "nouveau"                  # nouveau | modifie | inchange | corriger | ecarte
+    statut: str = "nouveau"                  # nouveau | modifie | inchange | corriger | ecarte | passe
     id_creneau: int | None = None
     intitule: str = ""
     moment: str = ""                         # « samedi 14 novembre à 14:00 »
@@ -140,7 +156,8 @@ class Absent:
     ref: str
     intitule: str
     moment: str
-    motif: str = ""                          # pourquoi pas de case ; vide = case
+    motif: str = ""                          # pourquoi cette séance n'a pas de case
+    annulable: bool = False                  # une case
     coche: bool = False
 
 
@@ -153,6 +170,8 @@ class Plan:
     sans_colonne_ref: bool
     depassements: list[str]
     empreinte: str
+    en_cours: set[int]                       # créneaux de l'édition en cours
+    annulation_possible: bool                # faux sans date d'événement
 
     def de(self, *statuts: str) -> list[Examen]:
         return [e for e in self.examens if e.statut in statuts]
@@ -272,6 +291,7 @@ class _Lu:
     est_tournoi: bool = False
     format: str = ""
     taille: int | None = None
+    jour: date | None = None                         # jour de la trame
     date_heure: str = ""                             # valeur `datetime-local`
     fin: str = ""
     inscription: bool = True
@@ -331,6 +351,7 @@ def _lire(textes: dict[str, str], listes: _Listes, taille_actuelle: int | None) 
             lu.erreurs["debut"] = trame.MESSAGE_DEBUT
     elif t("jour"):
         lu.erreurs["debut"] = trame.MESSAGE_DEBUT_MANQUE
+    lu.jour = jour
     if jour and heure:
         lu.date_heure = trame.debut_local(jour, heure).strftime("%Y-%m-%dT%H:%M")
     lu.canon["moment"] = lu.date_heure or (
@@ -348,12 +369,12 @@ def _lire(textes: dict[str, str], listes: _Listes, taille_actuelle: int | None) 
     return lu
 
 
-def _affiche(champ: str, textes: dict[str, str], lu: _Lu) -> str:
+def _affiche(champ: str, textes: dict[str, str], lu: _Lu, reference: date) -> str:
     """La valeur d'un champ comparé, telle qu'on la montre dans l'aperçu."""
     if champ == "moment":
         if lu.date_heure:
             debut = fiche.lire_debut(lu.date_heure)
-            return f"{fiche.label_jour(debut.date())} à {debut:%H:%M}"
+            return f"{fiche.label_jour(debut.date(), reference)} à {debut:%H:%M}"
         return " ".join(x for x in (textes.get("jour"), textes.get("debut")) if x)
     if champ == "format":
         libelle = models.LIBELLES_FORMATS.get(lu.format, textes.get("format", ""))
@@ -377,7 +398,9 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
     """
     choix = choix or Choix()
     listes = _Listes(conn, contexte)
-    existantes = {c["id_creneau"]: (c, textes) for c, textes in trame.lignes_existantes(conn)}
+    toutes = {c["id_creneau"]: (c, textes) for c, textes in trame.lignes_existantes(conn)}
+    existantes = {i: e for i, e in toutes.items()
+                  if trame.en_cours(e[0]["date_heure"], contexte.premier_jour)}
     engages = _engages(conn)
     propositions: dict[str, Proposition] = {}
     publics_inconnus: list[str] = []
@@ -395,7 +418,7 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
     for rang, (numero, textes) in enumerate(lignes):
         e = Examen(rang, numero, dict(textes))
         examens.append(e)
-        actuel = None
+        actuel, ref_passee = None, False
         id_lu = trame.lire_ref(textes.get("ref"))
         if id_lu in existantes:
             if id_lu in premiere_ligne:
@@ -408,6 +431,8 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
                 premiere_ligne[id_lu] = numero
                 e.id_creneau = id_lu
                 actuel = existantes[id_lu]
+        elif id_lu in toutes:
+            ref_passee = True        # une séance d'une édition passée : intouchable
         elif textes.get("ref"):
             e.avertissements.append(AVERTISSEMENT_REF_INCONNUE)
 
@@ -416,10 +441,16 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
         lu = _lire(complets, listes, actuel[0]["taille_equipe"] if actuel else None)
         e.est_tournoi = lu.est_tournoi
         e.intitule = complets.get("titre") or complets.get("jeu") or "(sans nom)"
-        e.moment = _affiche("moment", complets, lu)
+        e.moment = _affiche("moment", complets, lu, listes.reference)
         if rang in choix.mis_de_cote:
             e.statut = "ecarte"
             continue
+        jour_passe = not trame.jour_en_cours(lu.jour, contexte.premier_jour)
+        if ref_passee and jour_passe:
+            e.statut = "passe"       # une ligne d'un vieux fichier : jamais écrite
+            continue
+        if ref_passee:
+            e.avertissements.append(AVERTISSEMENT_REF_PASSEE)
 
         if actuel:
             avant = _lire(actuel[1], listes, actuel[0]["taille_equipe"])
@@ -458,6 +489,10 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
         for colonne, message in lu.erreurs.items():
             if _CHAMP_DE_COLONNE.get(colonne, colonne) in changes:
                 e.erreurs[colonne] = message
+        # Une faute d'année ne crée ni ne déplace rien dans une édition passée.
+        if jour_passe and "moment" in changes:
+            e.erreurs["jour"] = ERREUR_JOUR_PASSE.format(
+                debut=libelle_date(trame.debut_edition(contexte.premier_jour)))
         if {"jour", "debut"} & set(lu.erreurs):
             e.erreurs.pop("fin", None)       # « indiquez d'abord le début » : déjà dit
         if "tournoi" not in e.erreurs:
@@ -467,8 +502,12 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
                 e.erreurs["tournoi"] = MESSAGE_PROGRAMME_DESACTIVE
 
         if actuel:
-            e.differences = [(libelle, _affiche(champ, actuel[1], avant),
-                              _affiche(champ, complets, lu))
+            if "moment" in changes and lu.jour and avant.jour \
+                    and abs(lu.jour - avant.jour) > trame.MARGE_EDITION and not jour_passe:
+                e.avertissements.append(
+                    AVERTISSEMENT_DEPLACEE.format(jours=trame.MARGE_EDITION.days))
+            e.differences = [(libelle, _affiche(champ, actuel[1], avant, listes.reference),
+                              _affiche(champ, complets, lu, listes.reference))
                              for champ, libelle in _COMPARES if champ in changes]
             if lu.est_tournoi and not actuel[0]["est_tournoi"] \
                     and actuel[0]["etat"] == "publie":
@@ -483,14 +522,21 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
         else:
             e.avertissements += _doublons(e, existantes)
 
-    absents = _absents(existantes, set(premiere_ligne), engages, contexte, choix)
+    absents = _absents(existantes, set(premiere_ligne), engages, contexte, choix,
+                       listes.reference)
     return Plan(
         examens=examens, absents=absents, propositions=list(propositions.values()),
         publics_inconnus=publics_inconnus,
         sans_colonne_ref=bool(existantes) and all("ref" not in t for _, t in lignes),
         depassements=_depassements(existantes, examens, absents, propositions, listes),
         empreinte=empreinte(conn, contexte),
+        en_cours=set(existantes), annulation_possible=contexte.premier_jour is not None,
     )
+
+
+def libelle_date(jour: date) -> str:
+    """« jeudi 15 octobre 2026 »."""
+    return f"{fiche.label_jour(jour)} {jour.year}"
 
 
 def _saisie(textes: dict, lu: _Lu, changes: set[str], actuel: dict | None, id_type: str,
@@ -547,7 +593,11 @@ def _doublons(e: Examen, existantes: dict) -> list[str]:
 
 
 def _absents(existantes: dict, presents: set[int], engages: set[int], contexte: Contexte,
-             choix: Choix) -> list[Absent]:
+             choix: Choix, reference: date) -> list[Absent]:
+    """
+    Les séances de l'édition en cours qui ne sont pas dans le fichier. Sans date
+    d'événement, on ne sait pas laquelle est en cours : aucune n'est annulable.
+    """
     absents = []
     for id_creneau, (c, _) in existantes.items():
         if id_creneau in presents:
@@ -556,9 +606,10 @@ def _absents(existantes: dict, presents: set[int], engages: set[int], contexte: 
         motif = (ABSENT_ANNULE if c["etat"] == "annule"
                  else ABSENT_INSCRITS if id_creneau in engages
                  else "" if actif else ABSENT_MODULE)
+        annulable = not motif and contexte.premier_jour is not None
         absents.append(Absent(id_creneau, trame.ref(id_creneau), c["intitule"],
-                              fiche.libelle_moment(c["date_heure"]), motif,
-                              not motif and id_creneau in choix.annuler))
+                              fiche.libelle_moment(c["date_heure"], reference), motif,
+                              annulable, annulable and id_creneau in choix.annuler))
     return absents
 
 
@@ -584,7 +635,7 @@ def _depassements(existantes: dict, examens: list[Examen], absents: list[Absent]
         else:
             nouveaux.append({"id_lieu": None, "date_heure": None, "duree_min": None,
                              "boites": None, **maj, "etat": "brouillon"})
-    return [capacite.phrase(d) for d in capacite.depassements(
+    return [capacite.phrase(d, listes.reference) for d in capacite.depassements(
         list(apres.values()) + nouveaux, listes.lieux)]
 
 
@@ -645,14 +696,16 @@ def importer(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]],
             if not p.coche:
                 continue
             if p.id_archive is None:
-                identifiant = programme.inserer_entree(conn, p.liste, p.nom)
+                identifiant = programme.inserer_entree(conn, p.liste, p.nom,
+                                                       creneaux=plan.en_cours)
             else:
                 identifiant = p.id_archive
                 table, cle = (("lieux_creneaux", "id_lieu") if p.liste == "lieux"
                               else ("types_programme", "id_type"))
                 conn.execute(f"UPDATE {table} SET actif = 1 WHERE {cle} = ?", (identifiant,))
                 if p.liste == "lieux":
-                    programme.rattacher_textes_libres(conn, identifiant, p.nom)
+                    programme.rattacher_textes_libres(conn, identifiant, p.nom,
+                                                      plan.en_cours)
             if p.liste == "lieux":
                 bilan.lieux += 1
             else:

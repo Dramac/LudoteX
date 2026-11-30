@@ -67,6 +67,9 @@ def _contexte() -> importation.Contexte:
         premier = datetime.strptime(valeur or "", "%Y-%m-%d").date()
     except ValueError:
         premier = None
+    # Une année hors de ce que l'import sait lire (`trame.lire_jour`) ne borne rien.
+    if premier and not 2000 <= premier.year <= 2100:
+        premier = None
     actifs = modules_actifs("programme", "tournois")
     return importation.Contexte(
         premier_jour=premier, aujourd_hui=datetime.now(FUSEAU_LOCAL).date(),
@@ -89,12 +92,24 @@ def _bilan_affiche(request: Request) -> importation.Bilan | None:
 # ---------------------------------------------------------------------------
 # Rendu
 # ---------------------------------------------------------------------------
+def _edition() -> dict:
+    """L'édition en cours, telle que les deux écrans la disent (règle : `trame`)."""
+    contexte = _contexte()
+    premier = contexte.premier_jour
+    return {
+        "premier_jour": importation.libelle_date(premier) if premier else "",
+        "debut": importation.libelle_date(trame.debut_edition(premier)) if premier else "",
+        "marge": trame.MARGE_EDITION.days,
+        "date_passee": trame.date_passee(premier, contexte.aujourd_hui),
+    }
+
+
 def _page(request: Request, *, erreur: str = "", colle: str = "", status_code: int = 200):
     """L'écran d'import : la trame, les deux entrées, le résumé du dernier import."""
     return templates.TemplateResponse(
         request, "admin_import_programme.html",
         {"erreur": erreur, "colle": colle, "bilan": _bilan_affiche(request),
-         "premier_jour": _contexte().premier_jour},
+         "edition": _edition()},
         status_code=status_code)
 
 
@@ -107,7 +122,7 @@ def _apercu(request: Request, plan: importation.Plan, choix: importation.Choix,
         conn.close()
     return templates.TemplateResponse(
         request, "admin_import_apercu.html",
-        {"plan": plan, "choix": choix, "inconnues": inconnues, "message": message,
+        {"plan": plan, "edition": _edition(), "choix": choix, "inconnues": inconnues, "message": message,
          "libelles": trame.LIBELLES, "lieux": lieux,
          "formats": [models.LIBELLES_FORMATS[f] for f in models.FORMATS]},
         status_code=status_code)

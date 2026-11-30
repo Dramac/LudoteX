@@ -204,10 +204,12 @@ def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | No
 
 
 def inserer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | None = None,
-                   tables: int | None = None) -> int | None:
+                   tables: int | None = None,
+                   creneaux: set[int] | None = None) -> int | None:
     """
     L'écriture de `creer_entree`, SANS commit : l'import du programme crée ses
-    lieux et ses types dans sa propre transaction.
+    lieux et ses types dans sa propre transaction. `creneaux` : voir
+    `rattacher_textes_libres`.
     """
     cfg = _LISTES[liste]
     nom_normalise = _nettoyer_texte(nom)
@@ -224,7 +226,7 @@ def inserer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | 
             f"INSERT INTO {cfg['table']} (nom, tables, actif, ordre) VALUES (?, ?, 1, ?)",
             (nom_normalise, _verifier_tables(tables), max_ordre + 1),
         )
-        rattacher_textes_libres(conn, int(cur.lastrowid), nom_normalise)
+        rattacher_textes_libres(conn, int(cur.lastrowid), nom_normalise, creneaux)
     else:
         cur = conn.execute(
             f"INSERT INTO {cfg['table']} (nom, actif, ordre) VALUES (?, 1, ?)",
@@ -233,7 +235,8 @@ def inserer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | 
     return int(cur.lastrowid)
 
 
-def rattacher_textes_libres(conn: sqlite3.Connection, id_lieu: int, nom: str) -> None:
+def rattacher_textes_libres(conn: sqlite3.Connection, id_lieu: int, nom: str,
+                            creneaux: set[int] | None = None) -> None:
     """
     Rattache au lieu `id_lieu` les créneaux dont le texte libre porte le même
     nom (`cle_nom_lieu`). C'est la règle de l'écriture d'un créneau (un texte
@@ -241,11 +244,14 @@ def rattacher_textes_libres(conn: sqlite3.Connection, id_lieu: int, nom: str) ->
     le texte : « Ajouter comme lieu » sur une suggestion rattache les créneaux
     qui l'ont fait naître, au lieu de laisser la suggestion disparaître sur
     des créneaux toujours détachés. Ne committe pas (l'appelant le fait).
+
+    `creneaux` limite le rattachement à ces identifiants : un import n'écrit
+    jamais dans une séance d'une édition passée.
     """
     cle = cle_nom_lieu(nom)
     ids = [r[0] for r in conn.execute(
         "SELECT id_creneau, lieu_libre FROM creneaux WHERE lieu_libre IS NOT NULL"
-    ) if cle_nom_lieu(r[1]) == cle]
+    ) if cle_nom_lieu(r[1]) == cle and (creneaux is None or r[0] in creneaux)]
     conn.executemany(
         "UPDATE creneaux SET id_lieu = ?, lieu_libre = NULL WHERE id_creneau = ?",
         [(id_lieu, i) for i in ids],

@@ -1,0 +1,14 @@
+{#- Date de l'événement absente ou peut-être périmée : dit sur l'écran d'import et
+    dans l'aperçu, jamais bloquant. -#}
+{% if not edition.debut %}
+  <p class="import-avertissement"><strong>À vérifier :</strong> la date de l'événement n'est pas
+    réglée. LudoteX ne sait pas quelles séances sont de l'édition en cours : une Réf de l'an
+    dernier modifierait la séance de l'an dernier.</p>
+  <p><a class="bouton bouton-secondaire" href="/admin/evenement">Régler la date de l'événement</a></p>
+{% elif edition.date_passee %}
+  <p class="import-avertissement"><strong>À vérifier :</strong> la date réglée pour l'événement,
+    le {{ edition.premier_jour }}, est passée depuis plus de {{ edition.marge }} jours. C'est
+    peut-être celle de l'édition précédente : une Réf de l'an dernier modifierait alors la séance
+    de l'an dernier.</p>
+  <p><a class="bouton bouton-secondaire" href="/admin/evenement">Régler la date de l'événement</a></p>
+{% endif %}

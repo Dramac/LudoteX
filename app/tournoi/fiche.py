@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from app.services import FUSEAU_LOCAL, FUSEAU_UTC, maintenant, transaction
 from app.tournoi import models
@@ -288,13 +288,13 @@ def fin_iso(date_heure: str | None, duree_min: int | None) -> str | None:
         return None
 
 
-def libelle_moment(iso_utc: str | None) -> str:
-    """« dimanche 30 novembre à 01:30 » (heure locale), ou ''."""
+def libelle_moment(iso_utc: str | None, reference: date | None = None) -> str:
+    """« dimanche 30 novembre à 01:30 » (heure locale), ou ''. `reference` : voir `label_jour`."""
     try:
         local = datetime.fromisoformat(iso_utc).astimezone(FUSEAU_LOCAL)
     except (TypeError, ValueError):
         return ""
-    return f"{label_jour(local.date())} à {local.strftime('%H:%M')}"
+    return f"{label_jour(local.date(), reference)} à {local.strftime('%H:%M')}"
 
 
 def saisie_depuis_creneau(conn: sqlite3.Connection, c: dict) -> Saisie:
