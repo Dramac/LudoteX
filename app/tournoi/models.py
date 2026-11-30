@@ -352,6 +352,7 @@ CREATE TABLE IF NOT EXISTS creneaux (
     consigne_interne      TEXT,                          -- PORTE (§9) : jamais public ni journalisé
     responsables          TEXT,                          -- PORTE (§9) : jamais public ni journalisé
     etat                  TEXT NOT NULL DEFAULT 'brouillon', -- brouillon | publie | annule
+    jamais_public         INTEGER NOT NULL DEFAULT 0,    -- 0/1, lu seulement si `etat` = annule (creneaux.MASQUE_SQL)
     est_tournoi           INTEGER NOT NULL DEFAULT 0,    -- 0/1 : la case « Tournoi »
     inscription_en_ligne  INTEGER NOT NULL DEFAULT 0,    -- 0/1 (tournoi seulement)
     par_equipes           INTEGER NOT NULL DEFAULT 0,    -- 0/1 (tournoi seulement)

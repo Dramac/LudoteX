@@ -260,6 +260,9 @@ def detail(request: Request, id_tournoi: int):
         if ailleurs is not None:
             return RedirectResponse(ailleurs, status_code=301)
         t = services.get_tournoi(conn, id_tournoi)
+        # Un brouillon annulé : le public ne l'a jamais vu, il n'a rien à apprendre.
+        if t is not None and t["masque"] and not auth.peut_ecrire(request):
+            t = None
         if t is not None:
             # Les noms ne sont lus que si la page les montre (`noms_publics`).
             nb_inscrits = services.compter_inscriptions(conn, id_tournoi)

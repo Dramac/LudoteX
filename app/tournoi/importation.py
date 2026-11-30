@@ -738,7 +738,8 @@ def importer(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]],
             else:
                 bilan.modifies += 1
         for id_creneau in a_annuler:
-            conn.execute("UPDATE creneaux SET etat = 'annule', date_modification = ? "
+            conn.execute("UPDATE creneaux SET jamais_public = (etat = 'brouillon'), "
+                         "etat = 'annule', date_modification = ? "
                          "WHERE id_creneau = ?", (maintenant(), id_creneau))
             bilan.annules += 1
         return plan, bilan, ""

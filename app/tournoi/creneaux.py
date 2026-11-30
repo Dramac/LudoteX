@@ -83,11 +83,18 @@ _JOINTURE_LIEU = "LEFT JOIN lieux_creneaux l ON l.id_lieu = c.id_lieu"
 # ---------------------------------------------------------------------------
 # Mêmes noms et même ordre que l'ancienne table `tournois` : `nom` lit
 # `intitule`, `nb_places` lit `joueurs_max`, `emplacement` le lieu.
+#
+# Un ANNULÉ QUE LE PUBLIC N'A JAMAIS VU : un import peut annuler un brouillon. Les
+# deux colonnes d'état ne le distinguent plus d'un annoncé annulé, d'où
+# `jamais_public`, posée (à 0 ou 1) par CHAQUE écriture qui annule, et lue ici
+# seulement si le créneau est annulé. Masqué du public, il se rétablit en brouillon.
+MASQUE_SQL = "(c.etat = 'annule' AND c.jamais_public = 1)"
+
 TOURNOIS_SQL = f"""(
     SELECT c.id_creneau AS id_tournoi, c.intitule AS nom, c.jeu, c.age,
            c.date_heure, c.duree_min, c.joueurs_max AS nb_places,
            {LIEU_SQL} AS emplacement, c.inscription_en_ligne,
-           {ETAT_TOURNOI_SQL} AS etat, c.etat = 'annule' AS annule, c.mode_scoring, c.nb_rondes, c.bo3,
+           {ETAT_TOURNOI_SQL} AS etat, c.etat = 'annule' AS annule, {MASQUE_SQL} AS masque, c.mode_scoring, c.nb_rondes, c.bo3,
            c.par_equipes, c.taille_equipe, c.restriction_nombre, c.date_creation
     FROM creneaux c {_JOINTURE_LIEU}
     WHERE c.est_tournoi = 1
@@ -99,7 +106,7 @@ TOURNOIS_SQL = f"""(
 ELEMENTS_SQL = f"""(
     SELECT c.id_creneau AS id_element, c.intitule, c.description, c.id_type,
            c.date_heure, c.duree_min, {LIEU_SQL} AS lieu,
-           c.joueurs_max AS jauge, c.etat, c.date_creation
+           c.joueurs_max AS jauge, c.etat, {MASQUE_SQL} AS masque, c.date_creation
     FROM creneaux c {_JOINTURE_LIEU}
     WHERE c.est_tournoi = 0
 )"""

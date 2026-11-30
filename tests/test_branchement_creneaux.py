@@ -311,7 +311,7 @@ def test_les_services_rendent_les_valeurs_d_avant(migree):
         "id_tournoi": ids["t_inscriptions"], "nom": "Coupe ouverte", "jeu": "Jeu B",
         "age": "10+", "date_heure": "2026-11-14T13:00:00+00:00", "duree_min": 90,
         "nb_places": 8, "emplacement": "Scène", "inscription_en_ligne": 1,
-        "etat": "inscriptions", "annule": 0, "mode_scoring": None, "nb_rondes": None, "bo3": 0,
+        "etat": "inscriptions", "annule": 0, "masque": 0, "mode_scoring": None, "nb_rondes": None, "bo3": 0,
         "par_equipes": 0, "taille_equipe": None, "restriction_nombre": None,
         "date_creation": CREE_LE,
     }
@@ -354,7 +354,7 @@ def test_les_services_rendent_les_valeurs_d_avant(migree):
     assert e == {
         "id_element": id_publie, "intitule": "Initiation", "description": "Pour débuter",
         "id_type": initiation, "date_heure": "2026-11-14T10:00:00+00:00", "duree_min": 60,
-        "lieu": "Scène", "jauge": 12, "etat": "publie", "date_creation": CREE_LE,
+        "lieu": "Scène", "jauge": 12, "etat": "publie", "masque": 0, "date_creation": CREE_LE,
     }
     visibles = programme.lister_elements(conn)
     assert [x["intitule"] for x in visibles] == ["Initiation", "Animation annulée"]

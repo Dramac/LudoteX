@@ -378,7 +378,7 @@ def _ecrire_etat(conn: sqlite3.Connection, id_tournoi: int, etat_avant: str) -> 
     """Écrit un état d'avant (`ETATS`) dans les deux colonnes du créneau. Ne committe pas."""
     etat, etat_tournoi = ETATS_TOURNOI_VERS_CRENEAU[etat_avant]
     conn.execute(
-        "UPDATE creneaux SET etat = ?, "
+        "UPDATE creneaux SET etat = ?, jamais_public = 0, "
         f"etat_tournoi = {'etat_tournoi' if etat_tournoi is DEROULE_GARDE else '?'} "
         "WHERE id_creneau = ? AND est_tournoi = 1",
         tuple(v for v in (etat, etat_tournoi, id_tournoi) if v is not DEROULE_GARDE),
@@ -428,13 +428,15 @@ def etat_retabli(conn: sqlite3.Connection, id_tournoi: int) -> str | None:
     - Lancé ou terminé : l'état d'avant, même sans un seul score. Ses rencontres
       existent depuis le lancement ; le rendre à « Annoncé » permettrait de le
       lancer une seconde fois par-dessus.
+    - Brouillon annulé par un import (`jamais_public`) : brouillon, le public ne
+      l'a jamais vu.
     - Déroulé illisible (base retouchée à la main) : brouillon.
     """
-    ligne = conn.execute("SELECT etat, etat_tournoi FROM creneaux "
+    ligne = conn.execute("SELECT etat, etat_tournoi, jamais_public FROM creneaux "
                          "WHERE id_creneau = ? AND est_tournoi = 1", (id_tournoi,)).fetchone()
     if ligne is None or ligne["etat"] != "annule":
         return None
-    if ligne["etat_tournoi"] not in ETATS_TOURNOI_CRENEAU:
+    if ligne["jamais_public"] or ligne["etat_tournoi"] not in ETATS_TOURNOI_CRENEAU:
         return "brouillon"
     return ligne["etat_tournoi"] if ligne["etat_tournoi"] in ("lance", "termine") else "annonce"
 
@@ -566,7 +568,7 @@ def tournois_imminents(
             SELECT COUNT(*) FROM inscriptions i WHERE i.id_creneau = t.id_tournoi
         ) AS nb_inscrits
         FROM {TOURNOIS_SQL} t
-        WHERE ({TOURNOI_PUBLIC_SQL} OR (? AND t.etat = 'annule')) AND t.date_heure IS NOT NULL
+        WHERE ({TOURNOI_PUBLIC_SQL} OR (? AND t.etat = 'annule' AND NOT t.masque)) AND t.date_heure IS NOT NULL
         ORDER BY t.date_heure ASC
         """, (inclure_annules,)
     ).fetchall()
@@ -1700,7 +1702,7 @@ def ical_tournoi(conn: sqlite3.Connection, id_tournoi: int,
     appelé hors requête.
     """
     t = get_tournoi(conn, id_tournoi)
-    if t is None or not t["date_heure"]:
+    if t is None or t["masque"] or not t["date_heure"]:
         return None
     try:
         debut = datetime.fromisoformat(t["date_heure"])

@@ -640,7 +640,8 @@ def changer_etat(conn: sqlite3.Connection, id_element: int, nouvel_etat: str) ->
     if nouvel_etat not in TRANSITIONS_PROGRAMME.get(e["etat"], set()):
         return False
     conn.execute(
-        "UPDATE creneaux SET etat = ? WHERE id_creneau = ? AND est_tournoi = 0",
+        "UPDATE creneaux SET etat = ?, jamais_public = 0 "
+        "WHERE id_creneau = ? AND est_tournoi = 0",
         (nouvel_etat, id_element),
     )
     conn.commit()
@@ -853,7 +854,7 @@ def ical_element(conn: sqlite3.Connection, id_element: int,
     appelé hors requête.
     """
     e = get_element(conn, id_element)
-    if e is None or not e["date_heure"]:
+    if e is None or e["masque"] or not e["date_heure"]:
         return None
     try:
         debut = datetime.fromisoformat(e["date_heure"])
@@ -994,7 +995,7 @@ def imminents(
     publics = publics_par_element(conn) if lignes else {}
     for r in lignes:
         d = dict(r)
-        if d["etat"] == "annule" and not inclure_annules:
+        if d["masque"] or (d["etat"] == "annule" and not inclure_annules):
             continue
         try:
             dt = datetime.fromisoformat(d["date_heure"])

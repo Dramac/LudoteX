@@ -43,8 +43,13 @@
       {% if message_refus %}
         <p class="resultat resultat-attention" role="alert">{{ message_refus }}</p>
       {% endif %}
+      {% if t.masque %}
+      <p>Ce tournoi a été annulé avant d'être publié : le public ne l'a jamais vu et ne
+        le voit pas.</p>
+      {% else %}
       <p>Ce tournoi est annulé. Sa page publique le dit et ne montre aucun nom ; les
         inscrits et les scores sont gardés.</p>
+      {% endif %}
       {% if etat_retabli == "annonce" %}
         <p>Rétabli, il redevient <strong>{{ libelles_etats.annonce }}</strong> : le public le
           voit, ses inscriptions restent fermées.</p>

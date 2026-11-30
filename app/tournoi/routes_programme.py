@@ -278,7 +278,7 @@ def detail(request: Request, id_element: int):
         if ailleurs is not None:
             return RedirectResponse(ailleurs, status_code=301)
         e = programme.get_element(conn, id_element)
-        if e is not None and e["etat"] == "brouillon":
+        if e is not None and (e["etat"] == "brouillon" or e["masque"]):
             e = None
         elem_type = programme.get_type(conn, e["id_type"]) if e and e["id_type"] else None
         publics = programme.libelle_publics(programme.publics_element(conn, id_element)) if e else None

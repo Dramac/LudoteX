@@ -384,7 +384,10 @@ que les éléments, et l'écran le dit.
   brouillon (le public ne le voit pas) ni un terminé (il a eu lieu). Confirmation sans
   JS : le nombre d'inscrits, jamais leurs noms, et que LudoteX ne les prévient pas.
 - **Rétablir** (`etat_retabli`) : lancé ou terminé, l'état d'avant ; sinon « Annoncé »,
-  ou brouillon par un second bouton (un import a pu annuler un brouillon). Jamais
+  ou brouillon par un second bouton. Un **brouillon annulé par un import** (tournoi
+  ou animation) reste masqué du public : page, `.ics`, `/live`. La colonne
+  `jamais_public`, posée par chaque écriture qui annule et lue sur un annulé
+  seulement (`creneaux.MASQUE_SQL`), le distingue ; il se rétablit en brouillon. Jamais
   « Inscriptions ouvertes » : des pseudos redeviendraient publics sans qu'on l'ait dit.
   Un tournoi lancé **sans score** revient aussi « En cours » : ses rencontres existent
   depuis le lancement, « Annoncé » permettrait un second tirage par-dessus.
