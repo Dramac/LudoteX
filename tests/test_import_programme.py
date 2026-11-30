@@ -169,8 +169,7 @@ def _confirmer(client, page: str, *, action="importer", remplacer=None, cocher=(
                 envoi.append((nom, valeur))
         else:
             envoi.append((nom, remplacer.get(nom, valeur)))
-    # Le bouton se reconnaît à son `formaction`, pas à une valeur qu'un bouton
-    # désactivé par le script anti double-appui n'enverrait pas.
+    # Le bouton se reconnaît à son `formaction` : l'action vit dans l'adresse.
     cible = ACCUEIL + "/confirmer" + ("" if action == "verifier" else f"?action={action}")
     assert action == "verifier" or f'formaction="{cible}"' in page
     return client.post(cible, content=urlencode(envoi),
@@ -1026,7 +1025,7 @@ def test_rechargement_d_une_adresse_d_envoi(client):
 
 
 def test_aucun_bouton_de_l_apercu_ne_porte_de_valeur(client):
-    """Le script anti double-appui (base.html) la ferait perdre."""
+    """L'action vit dans l'adresse, sans dépendre du script anti double-appui."""
     r = _deposer(client, _xlsx(["", "A", "demain", time(10), None]))
     formulaire = r.text.split("<form", 1)[1].split("</form>")[0]
     boutons = re.findall(r"<button[^>]*>", formulaire)

@@ -255,6 +255,18 @@ def test_anti_double_soumission_script_present(client):
     assert "e.defaultPrevented" in r.text
 
 
+def test_anti_double_soumission_garde_la_valeur_du_bouton(client):
+    # Désactiver un bouton PENDANT `submit` retire son name/value de l'envoi :
+    # « Appliquer aux jeux cochés » s'appliquait alors à tout le filtre. La
+    # désactivation est donc dans le setTimeout, la garde du second appui avant.
+    script = client.get("/catalogue").text.split('addEventListener("submit"', 1)[1]
+    script = script.split('addEventListener("pageshow"', 1)[0]
+    avant, differe = script.split("setTimeout(", 1)
+    assert ".disabled" not in avant
+    assert "b.disabled = true" in differe
+    assert "if (f.dataset.envoi) { e.preventDefault(); return; }" in avant
+
+
 def test_accueil(client):
     # La racine sert la page d'accueil (plus de redirection vers /catalogue).
     r = client.get("/")

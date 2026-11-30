@@ -423,8 +423,9 @@ Sinon rien n'est écrit et l'aperçu se réaffiche, recalculé, avec le motif.
 Tout s'écrit en une `services.transaction`.
 
 **Les boutons de l'aperçu se distinguent par `formaction`**, jamais par
-`name`/`value` : le script anti double-appui de `base.html` désactive les
-boutons pendant l'envoi, et un bouton désactivé n'envoie pas sa valeur. Le
+`name`/`value` : l'action vit dans l'adresse, sans dépendre du script anti
+double-appui de `base.html` (un bouton désactivé pendant l'envoi ne transmet
+pas sa valeur). Le
 premier bouton du formulaire, celui de la touche Entrée, vérifie et n'importe
 jamais.
 

@@ -5047,6 +5047,9 @@ MESSAGES_RANGER = {
                        "déjà rempli)."),
     "emplacement_requis": ("attention", "Emplacement requis : rien n'a été "
                                         "modifié."),
+    "portee_inconnue": ("attention", "Choix non reçu : rien n'a été modifié. "
+                                     "Touchez à nouveau le bouton « Appliquer » "
+                                     "voulu."),
     "categorie_inconnue": ("attention", "Cette catégorie n'existe plus (un "
                                         "import a pu la retirer entre-temps) : "
                                         "rien n'a été modifié. Choisissez à "
@@ -5202,6 +5205,10 @@ def rangement_ranger_appliquer(
     appliquerait l'emplacement à TOUS les titres. Un filtre qui disparaît ne
     doit jamais élargir une écriture de masse. En portée « coches », la
     catégorie n'entre pas dans la sélection : rien à refuser.
+
+    Toute AUTRE portée (vide, inconnue) est REFUSÉE : la prendre pour « filtre »
+    a fait écraser tous les jeux affichés quand la valeur du bouton se perdait.
+    Une écriture de masse ne se déduit jamais d'une valeur absente.
     """
     if (garde := _garde(request)):
         return garde
@@ -5238,7 +5245,13 @@ def rangement_ranger_appliquer(
             valide = bool(texte)
             libelle = texte or None
 
-        if filtre_perdu:
+        if portee not in ("filtre", "coches"):
+            msg = "portee_inconnue"
+            journal.journaliser(
+                request, "rangement", "rangement_lot_applique",
+                objet=libelle, ok=False, detail="portee_inconnue",
+            )
+        elif filtre_perdu:
             msg = "categorie_inconnue"
             journal.journaliser(
                 request, "rangement", "rangement_lot_applique",

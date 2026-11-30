@@ -9,9 +9,9 @@
 
     Le premier bouton du formulaire est « Vérifier à nouveau » : c'est lui que
     déclenche la touche Entrée dans un champ de correction. Les autres boutons
-    se distinguent par `formaction`, JAMAIS par `name`/`value` : le script
-    anti double-appui de base.html désactive les boutons pendant l'envoi, et un
-    bouton désactivé n'envoie pas sa valeur. -#}
+    se distinguent par `formaction`, JAMAIS par `name`/`value` : l'action
+    vit dans l'adresse, sans dépendre du script anti double-appui de base.html
+    (un bouton désactivé pendant l'envoi ne transmet pas sa valeur). -#}
 {% block titre %}Aperçu de l'import — Administration — {{ nom_association }}{% endblock %}
 
 {%- macro caches(e) -%}

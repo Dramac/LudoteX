@@ -9,6 +9,7 @@ par la garde admin. Les étapes suivantes (mode rangement au scanner,
 affichages...) ajouteront leurs tests dans ce même fichier.
 """
 
+import html
 import sqlite3
 
 import pytest
@@ -1629,6 +1630,23 @@ def test_ranger_appliquer_portee_filtre_evenement(client):
     assert "msg=applique&titres=1&boites=1" in r.headers["location"]
     assert "Emplacement appliqué à 1 jeu (1 boîte)." in client.get(r.headers["location"]).text
     assert _emplacement_evenement_001(client) == "Étagère 5"
+
+
+@pytest.mark.parametrize("portee", [{}, {"portee": ""}, {"portee": "autre"}])
+def test_ranger_appliquer_portee_absente_ou_inconnue_ne_modifie_rien(client, portee, _journal_isole):
+    """Une portée perdue ne doit jamais devenir « tout le filtre »."""
+    _connecter(client)
+    r = client.post(
+        "/admin/rangement/ranger/appliquer",
+        data={**portee, "titres_coches": ["CATAN"], "emplacement_texte": "Étagère 5"},
+        follow_redirects=False,
+    )
+    assert "msg=portee_inconnue" in r.headers["location"]
+    page = client.get(r.headers["location"]).text
+    assert "Choix non reçu : rien n'a été modifié" in html.unescape(page)
+    assert 'role="alert"' in page
+    assert _emplacement_evenement_001(client) is None
+    assert '"detail":"portee_inconnue"' in _journal_isole.read_text(encoding="utf-8").replace(": ", ":")
 
 
 def test_ranger_appliquer_portee_coches_ne_touche_que_la_selection(client):
