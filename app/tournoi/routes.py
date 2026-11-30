@@ -22,6 +22,8 @@ CARTE DES URL
     /tournoi/{id}/editer        [bénévole] → /creneaux/{id}/modifier (GET redirigé,
                                            ancien POST accepté)
     /tournoi/{id}/dupliquer     [bénévole] → /creneaux/{id}/dupliquer (idem)
+    /tournoi/{id}/annuler       [bénévole] page de confirmation (GET) + POST
+    /tournoi/{id}/retablir      [bénévole] défait l'annulation (POST)
     /tournoi/{id}/etat          [bénévole] transition d'état (POST)
     /tournoi/{id}/participant   [bénévole] ajout manuel (POST)
     /tournoi/{id}/participant/{id_inscription}/supprimer [bénévole] (POST)
@@ -108,6 +110,36 @@ def _parser_manches(form) -> dict[int, tuple[int | None, int | None]]:
                     continue
                 paires.setdefault(rid, [None, None])[index] = _int_ou_none(str(valeur))
     return {rid: (v[0], v[1]) for rid, v in paires.items()}
+
+
+def _refus_annule(id_tournoi: int) -> RedirectResponse:
+    """
+    Écriture refusée parce que le tournoi est annulé : la gestion le dit, et porte
+    le bouton « Rétablir le tournoi » (règle « ne jamais bloquer »).
+    """
+    return RedirectResponse(f"/tournoi/{id_tournoi}/gerer?refus=annule", status_code=303)
+
+
+def _retablir_pour_enregistrer(request: Request, conn, t: dict, form) -> None:
+    """
+    « Rétablir le tournoi et enregistrer » : le bouton d'une saisie de scores refusée
+    parce qu'un autre bénévole venait d'annuler. Seulement pour un tournoi LANCÉ ou
+    terminé : sur un autre, il n'y a pas de score à saisir, et le publier en passant
+    serait un effet de bord.
+    """
+    if not form.get("retablir"):
+        return
+    if services.etat_retabli(conn, t["id_tournoi"]) not in ("lance", "termine"):
+        return
+    etat = services.retablir_tournoi(conn, t["id_tournoi"])
+    if etat:
+        _journaliser_etat(request, t, etat)
+
+
+def _journaliser_etat(request: Request, t: dict, etat: str) -> None:
+    """Jamais un pseudo : le tournoi et l'état où il arrive."""
+    journal.journaliser(request, "tournois", "tournoi_etat_change",
+                        objet=f"{t['nom']} → {etat}", ref=str(t["id_tournoi"]))
 
 
 # ===========================================================================
@@ -217,7 +249,8 @@ def detail(request: Request, id_tournoi: int):
             ouverte = services.inscription_ouverte(conn, t) and not au_comptoir
             restantes = services.places_restantes(conn, t)
             # La fiche d'un brouillon répond à qui a l'adresse : rien de plus n'y
-            # est montré qu'avant.
+            # est montré qu'avant. Un annulé garde sa présentation, avec un bandeau ;
+            # ni pseudo, ni classement.
             if t["etat"] != "brouillon":
                 plus = programme.presentation(conn, id_tournoi)
             lance = t["etat"] in ("lance", "termine")
@@ -334,6 +367,7 @@ async def inscription_action(request: Request, id_tournoi: int,
         )
     libelle_equipe = "équipe" if (t and t["par_equipes"]) else "pseudo"
     messages = {
+        "annule": "Ce tournoi est annulé : il n'est plus possible de s'y inscrire.",
         "fermee": "Les inscriptions en ligne ne sont pas ouvertes pour ce tournoi.",
         "complet": "Ce tournoi est complet.",
         "pseudo_vide": f"Merci d'indiquer un nom de {libelle_equipe}.",
@@ -346,7 +380,7 @@ async def inscription_action(request: Request, id_tournoi: int,
     return templates.TemplateResponse(
         request, "tournoi_inscription.html",
         # Fermé : le formulaire n'est pas reproposé, il échouerait encore.
-        {"t": t, "erreur": erreur, "fermee": res.get("raison") in ("fermee", "introuvable")},
+        {"t": t, "erreur": erreur, "fermee": res.get("raison") in ("annule", "fermee", "introuvable")},
         status_code=400,
     )
 
@@ -427,15 +461,21 @@ def gerer(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
         t = services.get_tournoi(conn, id_tournoi)
         participants = services.lister_inscriptions(conn, id_tournoi) if t else []
         restantes = services.places_restantes(conn, t) if t else None
+        retabli = services.etat_retabli(conn, id_tournoi) if t else None
     finally:
         conn.close()
+    etat = t["etat"] if t and not t["annule"] else "annule"
     return templates.TemplateResponse(
         request, "tournoi_gerer.html",
         {"t": t, "participants": participants, "places_restantes": restantes,
-         "transitions": services.TRANSITIONS.get(t["etat"], set()) if t else set(),
+         "etat": etat, "annulable": etat in services.ANNULABLES,
+         "transitions": services.TRANSITIONS[etat],
          "libelles_etats": organisation.LIBELLES_ETATS_TOURNOI,
          "modes": services.MODES_SCORING,
-         "message_refus": services.MESSAGES_REFUS_LANCEMENT.get(refus)},
+         "etat_retabli": retabli,
+         # Un refus « annulé » ne se redit pas une fois le tournoi rétabli.
+         "message_refus": services.MESSAGES_REFUS_LANCEMENT.get(refus)
+         if refus != "annule" or retabli else None},
         status_code=200 if t else 404,
     )
 
@@ -521,6 +561,7 @@ def changer_etat_action(request: Request, id_tournoi: int,
     try:
         t = services.get_tournoi(conn, id_tournoi)
         res = services.changer_etat(conn, id_tournoi, etat.strip())
+        annule = services.est_annule(conn, id_tournoi)
     finally:
         conn.close()
     journal.journaliser(
@@ -528,6 +569,64 @@ def changer_etat_action(request: Request, id_tournoi: int,
         objet=f"{t['nom']} → {etat.strip()}" if t else etat.strip(),
         ref=str(id_tournoi), ok=bool(res), detail=None if res else "transition_refusee",
     )
+    if annule:
+        return _refus_annule(id_tournoi)
+    return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
+
+
+@router.get("/tournoi/{id_tournoi:int}/annuler")
+def annuler_confirmation(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
+    """Page de confirmation d'une annulation, sans JS : le nombre d'inscrits, jamais leurs noms."""
+    conn = get_connection()
+    try:
+        t = services.get_tournoi(conn, id_tournoi)
+        nb = services.compter_inscriptions(conn, id_tournoi) if t else 0
+    finally:
+        conn.close()
+    if t is None:
+        return RedirectResponse("/tournois", status_code=303)
+    if t["annule"]:
+        return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
+    if t["etat"] not in services.ANNULABLES:
+        return RedirectResponse(f"/tournoi/{id_tournoi}/gerer?refus=annuler_impossible",
+                                status_code=303)
+    return templates.TemplateResponse(
+        request, "tournoi_annuler.html", {"t": t, "nb_inscrits": nb})
+
+
+@router.post("/tournoi/{id_tournoi:int}/annuler")
+def annuler_action(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
+    """Annule le tournoi : ses inscrits et ses scores restent (`services.annuler_tournoi`)."""
+    conn = get_connection()
+    try:
+        fait = services.annuler_tournoi(conn, id_tournoi)
+        t = services.get_tournoi(conn, id_tournoi)
+    finally:
+        conn.close()
+    if t is None:
+        return RedirectResponse("/tournois", status_code=303)
+    if fait:
+        _journaliser_etat(request, t, "annule")
+    # Déjà annulé par un autre bénévole : la page de gestion le montre.
+    refus = "" if fait or t["annule"] else "?refus=annuler_impossible"
+    return RedirectResponse(f"/tournoi/{id_tournoi}/gerer{refus}", status_code=303)
+
+
+@router.post("/tournoi/{id_tournoi:int}/retablir")
+def retablir_action(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
+                    etat: str = Form("")):
+    """Défait l'annulation (`services.retablir_tournoi`) ; `etat=brouillon` pour l'y rendre."""
+    conn = get_connection()
+    try:
+        rendu = services.retablir_tournoi(conn, id_tournoi,
+                                          en_brouillon=etat.strip() == "brouillon")
+        t = services.get_tournoi(conn, id_tournoi)
+    finally:
+        conn.close()
+    if t is None:
+        return RedirectResponse("/tournois", status_code=303)
+    if rendu:
+        _journaliser_etat(request, t, rendu)
     return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
 
 
@@ -540,9 +639,11 @@ async def ajouter_participant_action(request: Request, id_tournoi: int,
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)
-        services.ajouter_participant(conn, id_tournoi, pseudo, membres)
+        res = services.ajouter_participant(conn, id_tournoi, pseudo, membres)
     finally:
         conn.close()
+    if res.get("raison") == "annule":
+        return _refus_annule(id_tournoi)
     # JAMAIS le pseudo/nom d'équipe (§8) : objet = le tournoi concerné, pas qui
     # y a été ajouté — la base tournoi.db garde qui, et elle seule.
     journal.journaliser(
@@ -608,6 +709,17 @@ def supprimer_action(request: Request, id_tournoi: int,
     return RedirectResponse("/tournois", status_code=303)
 
 
+def _garder_saisie(groupes: list[dict], numero: int, resultats: dict, manches: dict) -> None:
+    """Après un refus, remet à l'écran ce qui venait d'être saisi pour cette ronde ou ce tour."""
+    for g in groupes:
+        if g.get("ronde", g.get("tour")) != numero:
+            continue
+        for m in g["rencontres"]:
+            m["resultat"] = resultats.get(m["id_rencontre"], m["resultat"])
+            m["score_a"], m["score_b"] = manches.get(m["id_rencontre"],
+                                                     (m["score_a"], m["score_b"]))
+
+
 # ===========================================================================
 # BÉNÉVOLE — lancement + saisie des scores (modes de scoring)
 # ===========================================================================
@@ -657,6 +769,8 @@ def scores_formulaire(request: Request, id_tournoi: int, _=Depends(exiger_jeton)
         conn.close()
     if t is None:
         return RedirectResponse("/tournois", status_code=303)
+    if t["annule"]:
+        return _refus_annule(id_tournoi)
     if t["mode_scoring"] != "high_score":
         return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
     return templates.TemplateResponse(
@@ -684,8 +798,13 @@ async def scores_action(request: Request, id_tournoi: int, _=Depends(exiger_jeto
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)
-        if t and t["mode_scoring"] == "high_score":
-            services.enregistrer_scores_high_score(conn, id_tournoi, scores)
+        fait = True
+        if t:
+            _retablir_pour_enregistrer(request, conn, t, form)
+            if t["mode_scoring"] == "high_score":
+                fait = services.enregistrer_scores_high_score(conn, id_tournoi, scores)
+            elif services.est_annule(conn, id_tournoi):
+                return _refus_annule(id_tournoi)
         lignes = services.lignes_high_score(conn, id_tournoi) if t else []
     finally:
         conn.close()
@@ -693,10 +812,16 @@ async def scores_action(request: Request, id_tournoi: int, _=Depends(exiger_jeto
         return RedirectResponse("/tournois", status_code=303)
     journal.journaliser(
         request, "tournois", "tournoi_resultats_saisis",
-        objet=t["nom"], ref=str(id_tournoi),
+        objet=t["nom"], ref=str(id_tournoi), ok=fait, detail=None if fait else "annule",
     )
+    if not fait:            # la saisie reste à l'écran, à enregistrer en un tap
+        for ligne in lignes:
+            ligne["score"] = scores.get(ligne["id_inscription"], ligne["score"])
     return templates.TemplateResponse(
-        request, "tournoi_scores.html", {"t": t, "lignes": lignes, "enregistre": True}
+        request, "tournoi_scores.html",
+        {"t": t, "lignes": lignes, "enregistre": fait, "refus_annule": not fait,
+         "message_annule": services.MESSAGES_REFUS_LANCEMENT["annule"]},
+        status_code=200 if fait else 409,
     )
 
 
@@ -726,6 +851,8 @@ def rondes_formulaire(request: Request, id_tournoi: int, _=Depends(exiger_jeton)
             return RedirectResponse("/tournois", status_code=303)
         if t["mode_scoring"] not in ("ronde_suisse", "round_robin"):
             return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
+        if t["annule"]:
+            return _refus_annule(id_tournoi)
         contexte = _contexte_rondes(conn, t)
     finally:
         conn.close()
@@ -746,22 +873,33 @@ async def rondes_resultats(request: Request, id_tournoi: int, ronde: int,
         t = services.get_tournoi(conn, id_tournoi)
         if t is None:
             return RedirectResponse("/tournois", status_code=303)
+        _retablir_pour_enregistrer(request, conn, t, form)
+        modes = ('ronde_suisse', 'round_robin')
+        if services.est_annule(conn, id_tournoi) and t["mode_scoring"] not in modes:
+            return _refus_annule(id_tournoi)
+        resultats, manches = {}, {}
         if t["bo3"]:
-            services.enregistrer_manches(conn, id_tournoi, ronde,
-                                         _parser_manches(form), autoriser_nul=True)
+            manches = _parser_manches(form)
+            fait = services.enregistrer_manches(conn, id_tournoi, ronde, manches, autoriser_nul=True)
         else:
             resultats = {int(c.removeprefix("res_")): (str(v).strip() or None)
                          for c, v in form.items()
                          if c.startswith("res_") and c.removeprefix("res_").isdigit()}
-            services.enregistrer_resultats_suisse(conn, id_tournoi, ronde, resultats)
-        contexte = _contexte_rondes(conn, t, message=("succes", "Résultats enregistrés."))
+            fait = services.enregistrer_resultats_suisse(conn, id_tournoi, ronde, resultats)
+        contexte = _contexte_rondes(conn, t, message=("succes", "Résultats enregistrés.") if fait
+                                   else ("erreur", services.MESSAGES_REFUS_LANCEMENT["annule"]))
+        if not fait:
+            _garder_saisie(contexte["rondes"], ronde, resultats, manches)
+            contexte["refus_annule"] = ronde
     finally:
         conn.close()
     journal.journaliser(
         request, "tournois", "tournoi_resultats_saisis",
         objet=f"{t['nom']} — ronde {ronde}", ref=str(id_tournoi),
+        ok=fait, detail=None if fait else "annule",
     )
-    return templates.TemplateResponse(request, "tournoi_rondes.html", contexte)
+    return templates.TemplateResponse(request, "tournoi_rondes.html", contexte,
+                                      status_code=200 if fait else 409)
 
 
 @router.post("/tournoi/{id_tournoi:int}/rondes/suivante")
@@ -788,6 +926,8 @@ def rondes_suivante(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
         objet=t["nom"], ref=str(id_tournoi),
         ok=bool(res.get("ok")), detail=None if res.get("ok") else res.get("raison"),
     )
+    if res.get("raison") == "annule" or t["annule"]:
+        return _refus_annule(id_tournoi)
     return templates.TemplateResponse(request, "tournoi_rondes.html", contexte)
 
 
@@ -817,6 +957,8 @@ def arbre_formulaire(request: Request, id_tournoi: int, _=Depends(exiger_jeton))
             return RedirectResponse("/tournois", status_code=303)
         if t["mode_scoring"] != "elimination":
             return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
+        if t["annule"]:
+            return _refus_annule(id_tournoi)
         contexte = _contexte_arbre(conn, t)
     finally:
         conn.close()
@@ -837,23 +979,34 @@ async def arbre_resultats(request: Request, id_tournoi: int, tour: int,
         t = services.get_tournoi(conn, id_tournoi)
         if t is None:
             return RedirectResponse("/tournois", status_code=303)
+        _retablir_pour_enregistrer(request, conn, t, form)
+        modes = ('elimination',)
+        if services.est_annule(conn, id_tournoi) and t["mode_scoring"] not in modes:
+            return _refus_annule(id_tournoi)
+        resultats, manches = {}, {}
         if t["bo3"]:
-            services.enregistrer_manches(conn, id_tournoi, tour,
-                                         _parser_manches(form), autoriser_nul=False)
+            manches = _parser_manches(form)
+            fait = services.enregistrer_manches(conn, id_tournoi, tour, manches, autoriser_nul=False)
         else:
             # Pas de match nul en élimination : on n'accepte que 'a' ou 'b'.
             resultats = {int(c.removeprefix("res_")): (str(v).strip() if str(v).strip() in ("a", "b") else None)
                          for c, v in form.items()
                          if c.startswith("res_") and c.removeprefix("res_").isdigit()}
-            services.enregistrer_resultats_suisse(conn, id_tournoi, tour, resultats)
-        contexte = _contexte_arbre(conn, t, message=("succes", "Résultats enregistrés."))
+            fait = services.enregistrer_resultats_suisse(conn, id_tournoi, tour, resultats)
+        contexte = _contexte_arbre(conn, t, message=("succes", "Résultats enregistrés.") if fait
+                                   else ("erreur", services.MESSAGES_REFUS_LANCEMENT["annule"]))
+        if not fait:
+            _garder_saisie(contexte["tours"], tour, resultats, manches)
+            contexte["refus_annule"] = tour
     finally:
         conn.close()
     journal.journaliser(
         request, "tournois", "tournoi_resultats_saisis",
         objet=f"{t['nom']} — tour {tour}", ref=str(id_tournoi),
+        ok=fait, detail=None if fait else "annule",
     )
-    return templates.TemplateResponse(request, "tournoi_arbre.html", contexte)
+    return templates.TemplateResponse(request, "tournoi_arbre.html", contexte,
+                                      status_code=200 if fait else 409)
 
 
 @router.post("/tournoi/{id_tournoi:int}/arbre/suivant")
@@ -880,4 +1033,6 @@ def arbre_suivant(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
         objet=t["nom"], ref=str(id_tournoi),
         ok=bool(res.get("ok")), detail=None if res.get("ok") else res.get("raison"),
     )
+    if res.get("raison") == "annule" or t["annule"]:
+        return _refus_annule(id_tournoi)
     return templates.TemplateResponse(request, "tournoi_arbre.html", contexte)

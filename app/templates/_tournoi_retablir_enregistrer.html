@@ -1,0 +1,5 @@
+{#- Saisie refusée parce que le tournoi vient d'être annulé : le bouton d'un formulaire
+    de scores, à la place d'« Enregistrer ». La saisie part avec lui. -#}
+<p>Votre saisie est gardée. Rétabli, le tournoi redevient public, avec les noms des inscrits.</p>
+<button type="submit" name="retablir" value="1" class="bouton bouton-principal" autofocus>Rétablir le tournoi et enregistrer</button>
+<p><a class="lien lieux-cible" href="/tournoi/{{ t.id_tournoi }}/gerer">Laisser le tournoi annulé</a></p>

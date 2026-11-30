@@ -44,26 +44,32 @@ from app.tournoi import models
 # Établie au lot creneaux-1 (docs/conception-creneaux.md §4.3) : le public ne
 # voit jamais un brouillon dans les listes, tout autre état y apparaît.
 # `annonce` (lot creneaux-4c, arbitrage 24) : publié, inscriptions pas ouvertes.
+# `annule` (lot creneaux-6a, arbitrage 27) n'écrit QUE `etat` : le déroulé reste en
+# base (`DEROULE_GARDE`), et le rétablissement s'en sert.
 # Cette table est le SEUL domicile de la correspondance : la lecture en découle.
+DEROULE_GARDE = None
 ETATS_TOURNOI_VERS_CRENEAU = {
     "brouillon": ("brouillon", models.ETAT_TOURNOI_DEFAUT),
     "annonce": ("publie", models.ETAT_TOURNOI_DEFAUT),
     "inscriptions": ("publie", "inscriptions"),
     "lance": ("publie", "lance"),
     "termine": ("publie", "termine"),
+    "annule": ("annule", DEROULE_GARDE),
 }
 
-# LECTURE : la même table, lue à l'envers. Seul un créneau PUBLIÉ dont le
-# déroulé figure dans la table reprend l'état correspondant ; tout le reste se
-# présente comme un BROUILLON, masqué des listes publiques :
-# - `annule` sur un tournoi ; « ouvrir les tournois du jour » et la publication
-#   groupée ne le reprennent pas (`services.ouvrir_tournois_du_jour`,
-#   `publication.publiables`) ;
-# - `brouillon` avec un déroulé entamé, `etat_tournoi` NULL ou inconnu (base
-#   retouchée à la main) : masquer plutôt qu'exposer.
+# LECTURE : la même table, lue à l'envers. Seul un créneau PUBLIÉ ou ANNULÉ dont
+# le déroulé est connu reprend l'état correspondant ; tout le reste se présente
+# comme un BROUILLON, masqué du public : `brouillon` avec un déroulé entamé,
+# `etat_tournoi` NULL ou inconnu (base retouchée à la main). Masquer plutôt
+# qu'exposer.
+# REFUSER une écriture ne se décide PAS sur cet état mais sur la colonne `annule`
+# de `TOURNOIS_SQL` : un annulé au déroulé illisible se présente en brouillon, et
+# ne s'ouvre ni ne se lance pas davantage.
+_SQL_DEROULES = ", ".join(f"'{d}'" for d in models.ETATS_TOURNOI_CRENEAU)
 ETAT_TOURNOI_SQL = "CASE " + " ".join(
-    f"WHEN c.etat = '{etat}' AND c.etat_tournoi = '{deroule}' THEN '{avant}'"
-    for avant, (etat, deroule) in ETATS_TOURNOI_VERS_CRENEAU.items() if etat == "publie"
+    f"WHEN c.etat = '{etat}' AND c.etat_tournoi IN "
+    f"({_SQL_DEROULES if deroule is DEROULE_GARDE else repr(deroule)}) THEN '{avant}'"
+    for avant, (etat, deroule) in ETATS_TOURNOI_VERS_CRENEAU.items() if etat != "brouillon"
 ) + " ELSE 'brouillon' END"
 
 # ---------------------------------------------------------------------------
@@ -81,7 +87,7 @@ TOURNOIS_SQL = f"""(
     SELECT c.id_creneau AS id_tournoi, c.intitule AS nom, c.jeu, c.age,
            c.date_heure, c.duree_min, c.joueurs_max AS nb_places,
            {LIEU_SQL} AS emplacement, c.inscription_en_ligne,
-           {ETAT_TOURNOI_SQL} AS etat, c.mode_scoring, c.nb_rondes, c.bo3,
+           {ETAT_TOURNOI_SQL} AS etat, c.etat = 'annule' AS annule, c.mode_scoring, c.nb_rondes, c.bo3,
            c.par_equipes, c.taille_equipe, c.restriction_nombre, c.date_creation
     FROM creneaux c {_JOINTURE_LIEU}
     WHERE c.est_tournoi = 1
@@ -103,9 +109,10 @@ ELEMENTS_SQL = f"""(
 # Ce que les LISTES publiques montrent (frises, « ça commence bientôt », vues)
 # ---------------------------------------------------------------------------
 # Un seul domicile (lot creneaux-5) : sur TOURNOIS_SQL sous l'alias `t`, sur
-# ELEMENTS_SQL sous l'alias `p`. Un créneau annulé n'est public dans aucune des
-# deux (un tournoi annulé se présente en brouillon).
-TOURNOI_PUBLIC_SQL = "t.etat != 'brouillon'"
+# ELEMENTS_SQL sous l'alias `p`. Un créneau annulé n'est dans aucune des deux : il
+# reste lisible à son adresse, et barré sur l'écran de salle.
+ETATS_TOURNOI_NON_LISTES = ("brouillon", "annule")
+TOURNOI_PUBLIC_SQL = f"t.etat NOT IN {ETATS_TOURNOI_NON_LISTES!r}"
 ELEMENT_PUBLIC_SQL = "p.etat = 'publie'"
 
 

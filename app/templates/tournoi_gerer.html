@@ -11,8 +11,8 @@
 {% else %}
   <section class="carte">
     <h1>{{ t.nom }}</h1>
-    <p class="etat {{ 'etat-dispo' if t.etat == 'inscriptions' else 'etat-sorti' if t.etat in ('lance','termine') else '' }}">
-      État : {{ libelles_etats[t.etat] }}</p>
+    <p class="etat {{ 'etat-dispo' if etat == 'inscriptions' else 'etat-sorti' if etat in ('lance','termine','annule') else '' }}">
+      État : {{ libelles_etats[etat] }}</p>
 
     <dl class="caracteristiques">
       {# Sans titre spécifique, l'intitulé EST le nom du jeu : ne pas le répéter. #}
@@ -39,6 +39,31 @@
   {# --- Transitions d'état --- #}
   <section class="carte">
     <h2>État du tournoi</h2>
+    {% if etat == "annule" %}
+      {% if message_refus %}
+        <p class="resultat resultat-attention" role="alert">{{ message_refus }}</p>
+      {% endif %}
+      <p>Ce tournoi est annulé. Sa page publique le dit et ne montre aucun nom ; les
+        inscrits et les scores sont gardés.</p>
+      {% if etat_retabli == "annonce" %}
+        <p>Rétabli, il redevient <strong>{{ libelles_etats.annonce }}</strong> : le public le
+          voit, ses inscriptions restent fermées.</p>
+      {% elif etat_retabli == "brouillon" %}
+        <p>Rétabli, il redevient un <strong>{{ libelles_etats.brouillon | lower }}</strong>, masqué au public.</p>
+      {% else %}
+        <p>Rétabli, il redevient <strong>{{ libelles_etats[etat_retabli] }}</strong>, avec ses
+          scores : les noms des inscrits redeviennent visibles sur sa page.</p>
+      {% endif %}
+      <form method="post" action="/tournoi/{{ t.id_tournoi }}/retablir">
+        <button class="bouton bouton-principal" type="submit">Rétablir le tournoi</button>
+      </form>
+      {% if etat_retabli == "annonce" %}
+        <form method="post" action="/tournoi/{{ t.id_tournoi }}/retablir">
+          <input type="hidden" name="etat" value="brouillon">
+          <button class="bouton bouton-secondaire" type="submit">Rétablir en brouillon</button>
+        </form>
+      {% endif %}
+    {% endif %}
     {% if t.etat == "annonce" %}
       <p>Le public voit ce tournoi ; personne ne peut s'inscrire en ligne. Vous pouvez
         ajouter les inscrits ci-dessous : leurs noms restent masqués au public.</p>
@@ -70,7 +95,11 @@
       </form>
     {% endif %}
 
-    {% if message_refus %}
+    {% if annulable %}
+      <a class="bouton bouton-secondaire" href="/tournoi/{{ t.id_tournoi }}/annuler">Annuler le tournoi</a>
+    {% endif %}
+
+    {% if message_refus and etat != "annule" %}
       <p class="resultat resultat-attention" role="alert">{{ message_refus }}</p>
     {% endif %}
 
@@ -183,6 +212,7 @@
       <p><em>Aucun{{ "e équipe" if t.par_equipes else " participant" }}.</em></p>
     {% endif %}
 
+    {% if etat != "annule" %}
     <form method="post" action="/tournoi/{{ t.id_tournoi }}/participant" class="recherche-form">
       {% if t.par_equipes %}
         <div class="champ">
@@ -206,6 +236,7 @@
       {% endif %}
       <button type="submit" class="bouton bouton-secondaire">Ajouter</button>
     </form>
+    {% endif %}
   </section>
 
   {# --- Suppression (double confirmation) --- #}

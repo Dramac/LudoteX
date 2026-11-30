@@ -361,15 +361,17 @@
       text-transform: uppercase; letter-spacing: 0.5px;
     }
 
-    /* Animation annulée : barrée et estompée, mais TOUJOURS affichée pendant
+    /* Animation ou tournoi annulé : barré et grisé, mais TOUJOURS affiché pendant
        son créneau — des gens l'attendent, la faire disparaître sans rien dire
        serait pire que de l'afficher. */
-    .ligne.annule { opacity: 0.55; }
-    .ligne.annule .nom { text-decoration: line-through; }
+    /* Pas d'`opacity` : elle mettait « annulé » à 2,5:1 (mesuré), illisible de loin.
+       --attenue reste à 5,7:1, l'étiquette à 5,3:1. */
+    .ligne.annule .nom { color: var(--attenue); text-decoration: line-through; }
     .ligne.annule .heure { color: var(--attenue); }
     .etiquette-annule {
       font-size: 0.6em; font-weight: 700; color: var(--rouge);
       text-transform: uppercase; letter-spacing: 0.5px; margin-left: 0.5em;
+      display: inline-block;   /* le barré du nom ne la traverse pas */
     }
 
     /* --- Flux des mouvements ---
@@ -651,15 +653,21 @@
       }
       // Triée par heure croissante côté serveur : le premier élément est donc
       // le plus proche, seul à être mis en avant et à porter le délai.
-      el.innerHTML = liste.map((t, i) => `
-        <div class="ligne${i === 0 ? " bientot" : ""}" data-ligne>
-          <span class="heure">${echapper(t.heure)}${i === 0 ? delai(t.minutes_avant) : ""}</span>
+      // Annulé : barré et dit, sans places ni délai, comme une animation annulée.
+      el.innerHTML = liste.map((t, i) => {
+        const bientot = i === 0 && !t.annule;
+        const marque = t.annule
+          ? '<span class="etiquette-annule">annulé</span>' : "";
+        return `
+        <div class="ligne${bientot ? " bientot" : ""}${t.annule ? " annule" : ""}" data-ligne>
+          <span class="heure">${echapper(t.heure)}${bientot ? delai(t.minutes_avant) : ""}</span>
           <span class="corps">
-            <span class="nom">${echapper(t.nom)}</span>
+            <span class="nom">${echapper(t.nom)}${marque}</span>
             ${sousTitre(t.lieu)}
           </span>
-          ${libellePlaces(t.places_restantes, t.nb_places, t.annonce)}
-        </div>`).join("");
+          ${t.annule ? "" : libellePlaces(t.places_restantes, t.nb_places, t.annonce)}
+        </div>`;
+      }).join("");
     }
 
     function rendreAnimations(liste) {

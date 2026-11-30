@@ -10,13 +10,15 @@
   </p>
 
   {% if message %}
-    <div class="resultat {{ 'resultat-info' if message[0] == 'succes' else 'resultat-attention' }}">
+    <div class="resultat {{ 'resultat-info' if message[0] == 'succes' else 'resultat-attention' }}"
+         role="{{ 'status' if message[0] == 'succes' else 'alert' }}">
       <p>{{ message[1] }}</p>
     </div>
   {% endif %}
 
   {# Génération de la ronde suivante #}
-  {% if peut_generer %}
+  {% if refus_annule %}
+  {% elif peut_generer %}
     <form method="post" action="/tournoi/{{ t.id_tournoi }}/rondes/suivante">
       <button type="submit" class="bouton bouton-principal"
               {{ 'disabled' if ronde_courante and not ronde_courante_complete else '' }}>
@@ -84,7 +86,11 @@
           {% endfor %}
         </tbody>
       </table>
-      <button type="submit" class="bouton bouton-secondaire">Enregistrer la ronde {{ r.ronde }}</button>
+      {% if refus_annule == r.ronde %}
+        {% include "_tournoi_retablir_enregistrer.html" %}
+      {% elif not refus_annule %}
+        <button type="submit" class="bouton bouton-secondaire">Enregistrer la ronde {{ r.ronde }}</button>
+      {% endif %}
     </form>
   </section>
 {% endfor %}

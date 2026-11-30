@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.services import maintenant, transaction
-from app.tournoi import capacite, fiche, models, programme, trame
+from app.tournoi import capacite, fiche, models, programme, services, trame
 from app.tournoi.creneaux import cle_nom_lieu, lieux_actifs
 
 # Champ de la fiche -> colonne de la trame qui porte son message.
@@ -96,6 +96,10 @@ ERREUR_JOUR_PASSE = (
     "Ce jour est avant l'édition en cours, qui commence le {debut} : vérifiez l'année."
 )
 ABSENT_INSCRITS = "Elle a des inscrits ou des rencontres : elle reste telle quelle."
+# Ajoutée à la phrase précédente quand le geste est vraiment offert.
+ABSENT_GESTE = (
+    "Pour l'annuler : dans la liste des tournois, « Gérer », puis « Annuler le tournoi »."
+)
 ABSENT_ANNULE = "Déjà annulé."
 ABSENT_MODULE = "Son module est désactivé : rien à faire ici."
 
@@ -612,6 +616,8 @@ def _absents(existantes: dict, presents: set[int], engages: set[int], contexte: 
         motif = (ABSENT_ANNULE if c["etat"] == "annule"
                  else ABSENT_INSCRITS if id_creneau in engages
                  else "" if actif else ABSENT_MODULE)
+        if motif == ABSENT_INSCRITS and actif and services.est_annulable(c):
+            motif = f"{ABSENT_INSCRITS} {ABSENT_GESTE}"
         annulable = not motif and contexte.premier_jour is not None
         absents.append(Absent(id_creneau, trame.ref(id_creneau), c["intitule"],
                               fiche.libelle_moment(c["date_heure"], reference), motif,

@@ -19,6 +19,7 @@ le même mot.
 | Lieu où se tient un tournoi ou un élément du programme ; en administration, une zone de la salle de la liste « Lieux du programme », avec son nombre de tables | **lieu** (champ « Lieu » de la fiche) | partout |
 | Activité datée dans un lieu, tournoi ou non (table `creneaux`) | **créneau** dans l'administration et les adresses (`/creneaux/…`) ; à l'écran des bénévoles, **tournoi** ou **élément du programme** | fiche courte, gestion des tournois et du programme |
 | Tournoi visible du public dont les inscriptions ne sont pas ouvertes ; le geste | **Annoncé** ; **Annoncer au public**, **Retirer de l'annonce** (un élément du programme, lui, se **publie**) | gestion des tournois, pages publiques |
+| Tournoi qui ne se tiendra pas, lisible à son adresse, inscrits gardés ; le geste et son inverse | **Annulé** ; **Annuler le tournoi**, **Rétablir le tournoi** (ou **Rétablir en brouillon**). « Retirer » et « supprimer » sont d'autres gestes | gestion des tournois, pages publiques, écran de salle |
 | Vue du week-end, une ligne par lieu (`/grille`) | **Grille par lieu** (jamais « Gantt ») | pages publiques, gestion |
 | Ce qui a lieu à l'instant ; ce qui commence dans les deux heures | **En ce moment** ; **Ensuite** | page Programme |
 | Endroit où se tient un rendez-vous hors événement (un bar, une médiathèque, une école) | **lieu** | module Rendez-vous |

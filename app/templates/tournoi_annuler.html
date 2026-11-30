@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titre %}Annuler — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Annuler le tournoi</h1>
+  <div class="resultat resultat-attention">
+    <p><strong>{{ t.nom }}</strong>{% if t.date_heure %}, {{ t.date_heure | dt_local }}{% endif %}</p>
+    {% if nb_inscrits %}
+      {% set un = nb_inscrits == 1 %}
+      <p><strong>{{ nb_inscrits }} {{ ("équipe inscrite" if un else "équipes inscrites") if t.par_equipes else ("inscrit" if un else "inscrits") }}</strong> :
+        LudoteX ne {{ ("la" if t.par_equipes else "le") if un else "les" }} prévient pas, il n'a aucune adresse. À vous de
+        {{ ("la" if t.par_equipes else "le") if un else "les" }} prévenir.</p>
+    {% else %}
+      <p>Ce tournoi n'a aucun inscrit.</p>
+    {% endif %}
+  </div>
+
+  <p>La page du tournoi restera lisible et dira qu'il est annulé, sans les noms des
+    inscrits. Il quittera les listes. Les inscrits et les scores sont gardés, et vous
+    pourrez le rétablir.</p>
+
+  <form method="post" action="/tournoi/{{ t.id_tournoi }}/annuler">
+    <button type="submit" class="bouton bouton-orange">Oui, annuler le tournoi</button>
+  </form>
+  <a class="bouton bouton-secondaire" href="/tournoi/{{ t.id_tournoi }}/gerer">Non, ne rien changer</a>
+</section>
+{% endblock %}

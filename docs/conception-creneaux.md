@@ -301,8 +301,7 @@ bougé. La traduction vit dans `app/tournoi/creneaux.py`, un seul domicile :
   `ETAT_TOURNOI_SQL`, qui se construit à partir de la même table : un seul
   domicile. Un créneau publié reprend l'état de son déroulé, **`publie` +
   `prevu` étant « annoncé »** (§ 4.7) ; tout le reste se présente comme un
-  brouillon, masqué. C'est le cas d'un tournoi `annule`, que ni « ouvrir les
-  tournois du jour » ni la publication groupée ne reprennent ;
+  brouillon, masqué. Un tournoi `annule` est « annulé » (§ 4.8) ;
 - **lieu** : lu comme le nom du lieu rattaché, sinon `lieu_libre` ; écrit en
   rattachant le texte saisi au lieu actif de même nom, sinon dans
   `lieu_libre` (même règle qu'à la migration) ;
@@ -372,6 +371,34 @@ module `programme`, et ses filtres ne décrivent pas un tournoi.
 
 Il n'existe pas de dépublication groupée des tournois : « Tout dépublier » ne vise
 que les éléments, et l'écran le dit.
+
+### 4.8 Le tournoi annulé (lot creneaux-6a, arbitrage 27)
+
+- **Stockage** : `etat = 'annule'`, seul. `etat_tournoi`, mode de scoring, inscrits,
+  scores et rondes restent (`creneaux.DEROULE_GARDE`). Un import, qui n'écrit lui aussi
+  qu'`etat`, donne donc le même état ; aucune migration.
+- **Lecture** : déroulé connu, état `annule` ; déroulé NULL ou inconnu, brouillon
+  (masquer plutôt qu'exposer). La colonne `annule` de `TOURNOIS_SQL` dit le fait brut :
+  c'est **elle** que lisent les refus, pour qu'un annulé illisible ne s'ouvre pas.
+- **Annuler** : depuis annoncé, inscriptions ouvertes, en cours. Pas depuis un
+  brouillon (le public ne le voit pas) ni un terminé (il a eu lieu). Confirmation sans
+  JS : le nombre d'inscrits, jamais leurs noms, et que LudoteX ne les prévient pas.
+- **Rétablir** (`etat_retabli`) : lancé ou terminé, l'état d'avant ; sinon « Annoncé »,
+  ou brouillon par un second bouton (un import a pu annuler un brouillon). Jamais
+  « Inscriptions ouvertes » : des pseudos redeviendraient publics sans qu'on l'ait dit.
+  Un tournoi lancé **sans score** revient aussi « En cours » : ses rencontres existent
+  depuis le lancement, « Annoncé » permettrait un second tirage par-dessus.
+- **Refus** de toute écriture de déroulé (état, lancement, scores, rondes, tours, ajout
+  d'un inscrit, ouverture groupée), `annule` relu **sous le verrou**. La gestion
+  s'ouvre avec « Rétablir le tournoi ». Une saisie de scores refusée reste à l'écran,
+  avec « Rétablir le tournoi et enregistrer ». Retirer un inscrit, se désinscrire,
+  modifier, dupliquer et supprimer restent possibles.
+- **Public** : page lisible, bandeau, présentation entière, ni pseudo, ni classement, ni
+  inscription ; `.ics` inchangé, comme celui d'une animation annulée. Absent de
+  `/tournois`, de l'accueil, de `/programme` et de `/grille`. Sur `/live`, barré et dit
+  pendant sa fenêtre, jamais « en cours », aucune alerte. Un bénévole le voit barré
+  (« Annulés » sur `/tournois`, `/grille`).
+- **Bilan** : une ligne « Annulé », seulement s'il y en a ; ses inscrits restent comptés.
 
 ## 5. Préparer le week-end
 
@@ -488,8 +515,8 @@ jamais.
   touche pas. Une colonne absente du fichier garde la valeur enregistrée. Il
   garde aussi son état de publication ; un annulé le reste.
 - **Absents** du fichier, dans l'édition en cours seulement : case **Annuler ce
-  créneau**, décochée ; pas de case avec des inscrits ou des rencontres (aucun
-  écran n'annule un tournoi), ni sans date d'événement. **Jamais de
+  créneau**, décochée ; pas de case avec des inscrits ou des rencontres (l'aperçu
+  renvoie alors au geste **Annuler le tournoi**, s'il est offert, § 4.8), ni sans date d'événement. **Jamais de
   suppression** (arbitrage 3).
 - **Une séance d'une édition passée n'est jamais touchée**, ni ses
   inscriptions, ni ses rencontres. Sa Réf, dans un fichier de l'an dernier :
@@ -698,7 +725,7 @@ calculent sur les lignes dessinées (pas de 30 minutes) : une séance courte n'e
 plus une autre.
 
 **Page publique d'un tournoi** : type, format, publics et description quand ils sont
-remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon ou d'un annulé.
+remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon.
 
 ## 9. Données personnelles
 

@@ -7,6 +7,9 @@
   <h1>Saisie des scores</h1>
   <p class="dispo-titre">{{ t.nom }} · High score (points cumulés)</p>
 
+  {% if refus_annule %}
+    <div class="resultat resultat-attention" role="alert"><p>{{ message_annule }}</p></div>
+  {% endif %}
   {% if enregistre %}
     <div class="resultat resultat-info"><p>Scores enregistrés.</p></div>
   {% endif %}
@@ -28,7 +31,11 @@
           {% endfor %}
         </tbody>
       </table>
-      <button type="submit" class="bouton bouton-principal">Enregistrer les scores</button>
+      {% if refus_annule %}
+        {% include "_tournoi_retablir_enregistrer.html" %}
+      {% else %}
+        <button type="submit" class="bouton bouton-principal">Enregistrer les scores</button>
+      {% endif %}
     </form>
   {% else %}
     <p><em>Aucun participant à scorer.</em></p>

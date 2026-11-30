@@ -49,6 +49,8 @@ from app.services import (  # helpers partagés avec le module de prêt
     transaction,
 )
 from app.tournoi.creneaux import (
+    DEROULE_GARDE,
+    ETATS_TOURNOI_NON_LISTES,
     ETATS_TOURNOI_VERS_CRENEAU,
     TOURNOI_PUBLIC_SQL,
     TOURNOIS_SQL,
@@ -56,7 +58,7 @@ from app.tournoi.creneaux import (
     id_uid,
     lieu_saisi,
 )
-from app.tournoi.models import ETATS
+from app.tournoi.models import ETATS, ETATS_TOURNOI_CRENEAU
 
 # Bornes de saisie.
 PSEUDO_MAX = 40           # longueur maximale d'un pseudo
@@ -67,13 +69,21 @@ CODE_OCTETS = 8           # entropie du code de désinscription (token_urlsafe)
 # se termine sans passer par l'ouverture des inscriptions : le bureau inscrit sur
 # papier, un bénévole reporte les inscrits ou le tournoi se joue sans LudoteX.
 # Aucune transition ne touche aux inscrits.
+# ANNULER et RÉTABLIR n'y figurent pas : deux gestes à part (`annuler_tournoi`,
+# `retablir_tournoi`), l'un derrière une confirmation. Rien d'autre n'entre dans
+# l'état annulé ni n'en sort.
 TRANSITIONS = {
     "brouillon": {"annonce", "inscriptions"},
     "annonce": {"brouillon", "inscriptions", "lance", "termine"},
     "inscriptions": {"annonce", "brouillon", "lance", "termine"},
     "lance": {"termine"},
     "termine": set(),
+    "annule": set(),
 }
+
+# D'où un tournoi s'annule (lot creneaux-6a). Pas d'un brouillon : le public ne le
+# voit pas, rien à lui dire. Pas d'un terminé : il a eu lieu.
+ANNULABLES = ("annonce", "inscriptions", "lance")
 
 # Modes de scoring disponibles (conception §6). Implémentés un par un. Les
 # libellés servent à l'affichage et aux menus.
@@ -105,6 +115,12 @@ MESSAGES_REFUS_LANCEMENT = {
                              "ajoutez-en, ou choisissez un autre mode.",
     "nb_rondes": "Une ronde suisse demande un nombre de rondes d'au moins 1 : "
                  "renseignez-le, puis pressez Lancer.",
+    # Vaut pour TOUTE écriture de déroulé sur un annulé, pas seulement le lancement.
+    "annule": "Ce tournoi est annulé : rien n'a été enregistré. Touchez « Rétablir "
+              "le tournoi » pour le reprendre.",
+    "annuler_impossible": "Seul un tournoi annoncé, ouvert aux inscriptions ou en cours "
+                          "s'annule. Celui-ci est en brouillon (le public ne le voit "
+                          "pas) ou déjà terminé.",
 }
 
 
@@ -345,13 +361,13 @@ def changer_etat(conn: sqlite3.Connection, id_tournoi: int, nouvel_etat: str) ->
     """
     if nouvel_etat not in ETATS:
         return False
-    t = get_tournoi(conn, id_tournoi)
-    if t is None:
-        return False
-    if nouvel_etat not in TRANSITIONS.get(t["etat"], set()):
-        return False
-    _ecrire_etat(conn, id_tournoi, nouvel_etat)
-    conn.commit()
+    with transaction(conn):
+        t = get_tournoi(conn, id_tournoi)
+        if t is None or t["annule"]:
+            return False
+        if nouvel_etat not in TRANSITIONS.get(t["etat"], set()):
+            return False
+        _ecrire_etat(conn, id_tournoi, nouvel_etat)
     return True
 
 
@@ -359,10 +375,85 @@ def _ecrire_etat(conn: sqlite3.Connection, id_tournoi: int, etat_avant: str) -> 
     """Écrit un état d'avant (`ETATS`) dans les deux colonnes du créneau. Ne committe pas."""
     etat, etat_tournoi = ETATS_TOURNOI_VERS_CRENEAU[etat_avant]
     conn.execute(
-        "UPDATE creneaux SET etat = ?, etat_tournoi = ? "
+        "UPDATE creneaux SET etat = ?, "
+        f"etat_tournoi = {'etat_tournoi' if etat_tournoi is DEROULE_GARDE else '?'} "
         "WHERE id_creneau = ? AND est_tournoi = 1",
-        (etat, etat_tournoi, id_tournoi),
+        tuple(v for v in (etat, etat_tournoi, id_tournoi) if v is not DEROULE_GARDE),
     )
+
+
+# ---------------------------------------------------------------------------
+# Annuler, rétablir (lot creneaux-6a, arbitrage 27)
+# ---------------------------------------------------------------------------
+# RÈGLE pour toute fonction qui écrit le déroulé (état, inscrits, scores, rondes,
+# tours) : relire `annule` SOUS le verrou (`transaction`) et ne rien écrire s'il est
+# vrai. Sans le verrou, une annulation peut se glisser entre la lecture et l'écriture.
+def est_annule(conn: sqlite3.Connection, id_tournoi: int) -> bool:
+    """Le tournoi est-il annulé (quel que soit son déroulé) ? Inconnu : non."""
+    t = get_tournoi(conn, id_tournoi)
+    return t is not None and bool(t["annule"])
+
+
+def est_annulable(creneau: dict) -> bool:
+    """Une ligne de `creneaux` s'annule-t-elle par le geste (même règle que lui) ?"""
+    return bool(creneau["est_tournoi"]) and any(
+        ETATS_TOURNOI_VERS_CRENEAU[e] == (creneau["etat"], creneau["etat_tournoi"])
+        for e in ANNULABLES)
+
+
+def annuler_tournoi(conn: sqlite3.Connection, id_tournoi: int) -> bool:
+    """
+    Annule un tournoi (`ANNULABLES`). N'écrit que sa publication : déroulé, mode de
+    scoring, inscrits, scores et rondes restent, et `retablir_tournoi` les retrouve.
+    """
+    with transaction(conn):
+        t = get_tournoi(conn, id_tournoi)
+        if t is None or t["etat"] not in ANNULABLES:
+            return False
+        _ecrire_etat(conn, id_tournoi, "annule")
+        conn.execute("UPDATE creneaux SET date_modification = ? WHERE id_creneau = ?",
+                     (maintenant(), id_tournoi))
+    return True
+
+
+def etat_retabli(conn: sqlite3.Connection, id_tournoi: int) -> str | None:
+    """
+    L'état que « Rétablir » rendra, ou None si le tournoi n'est pas annulé.
+
+    - Pas encore lancé : « Annoncé », jamais « Inscriptions ouvertes », qui
+      remettrait des pseudos en public sans qu'on l'ait demandé.
+    - Lancé ou terminé : l'état d'avant, même sans un seul score. Ses rencontres
+      existent depuis le lancement ; le rendre à « Annoncé » permettrait de le
+      lancer une seconde fois par-dessus.
+    - Déroulé illisible (base retouchée à la main) : brouillon.
+    """
+    ligne = conn.execute("SELECT etat, etat_tournoi FROM creneaux "
+                         "WHERE id_creneau = ? AND est_tournoi = 1", (id_tournoi,)).fetchone()
+    if ligne is None or ligne["etat"] != "annule":
+        return None
+    if ligne["etat_tournoi"] not in ETATS_TOURNOI_CRENEAU:
+        return "brouillon"
+    return ligne["etat_tournoi"] if ligne["etat_tournoi"] in ("lance", "termine") else "annonce"
+
+
+def retablir_tournoi(conn: sqlite3.Connection, id_tournoi: int, *,
+                     en_brouillon: bool = False) -> str | None:
+    """
+    Défait l'annulation ; renvoie l'état rendu (`etat_retabli`), None s'il n'était
+    pas annulé. `en_brouillon` : pour un tournoi jamais lancé, le rendre au
+    brouillon plutôt qu'à « Annoncé » (un import a pu annuler un brouillon, que
+    rétablir ne doit pas forcément publier) ; sans effet sur un tournoi lancé.
+    """
+    with transaction(conn):
+        etat = etat_retabli(conn, id_tournoi)
+        if etat is None:
+            return None
+        if en_brouillon and etat == "annonce":
+            etat = "brouillon"
+        _ecrire_etat(conn, id_tournoi, etat)
+        conn.execute("UPDATE creneaux SET date_modification = ? WHERE id_creneau = ?",
+                     (maintenant(), id_tournoi))
+    return etat
 
 
 def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
@@ -374,33 +465,32 @@ def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
     jour ou sans date. Renvoie le nombre de tournois ouverts.
     """
     ids = []
-    # Un tournoi qui se présente en brouillon, sauf un créneau ANNULÉ (qui se
-    # présente aussi en brouillon, voir `creneaux.ETAT_TOURNOI_SQL`) : ouvrir
-    # d'un geste toute une journée ne doit jamais rouvrir un tournoi annulé.
-    for r in conn.execute(
-        f"SELECT t.id_tournoi, t.date_heure FROM {TOURNOIS_SQL} t "
-        "JOIN creneaux c ON c.id_creneau = t.id_tournoi "
-        "WHERE t.etat IN ('brouillon', 'annonce') AND c.etat != 'annule' "
-        "AND t.date_heure IS NOT NULL"
-    ):
-        try:
-            if _local_naive(r["date_heure"]).date() == jour:
-                ids.append(r["id_tournoi"])
-        except (ValueError, TypeError):
-            continue
-    for tid in ids:
-        _ecrire_etat(conn, tid, "inscriptions")
-    conn.commit()
+    # Jamais un annulé, même au déroulé illisible (il se présente en brouillon).
+    with transaction(conn):
+        for r in conn.execute(
+            f"SELECT t.id_tournoi, t.date_heure FROM {TOURNOIS_SQL} t "
+            "WHERE t.etat IN ('brouillon', 'annonce') AND NOT t.annule "
+            "AND t.date_heure IS NOT NULL"
+        ).fetchall():
+            try:
+                if _local_naive(r["date_heure"]).date() == jour:
+                    ids.append(r["id_tournoi"])
+            except (ValueError, TypeError):
+                continue
+        for tid in ids:
+            _ecrire_etat(conn, tid, "inscriptions")
     return len(ids)
 
 
 def phase(etat: str) -> str:
     """
-    Range un état dans une phase d'affichage public : 'a_venir', 'en_cours' ou
-    'termine'. L'annoncé est 'a_venir' ; le brouillon aussi (mais masqué au public).
+    Range un état dans une phase d'affichage : 'a_venir', 'en_cours', 'termine' ou
+    'annule' (bénévoles seuls). L'annoncé est 'a_venir' ; le brouillon aussi (mais masqué au public).
     """
     if etat == "termine":
         return "termine"
+    if etat == "annule":
+        return "annule"
     if etat == "lance":
         return "en_cours"
     return "a_venir"
@@ -412,7 +502,8 @@ def noms_publics(tournoi: dict) -> bool:
     en brouillon ni annoncé : la liste papier qu'un bénévole reporte ne se lit
     pas avant l'heure, et retirer l'annonce ne la découvre pas non plus. Un
     tournoi terminé sans avoir été lancé (aucun mode de scoring) ne la publie
-    pas davantage. Le NOMBRE d'inscrits, lui, est toujours dit.
+    pas davantage, et un tournoi annulé non plus : le motif de les montrer a disparu.
+    Le NOMBRE d'inscrits, lui, est toujours dit.
     """
     return tournoi["etat"] in ("inscriptions", "lance") or (
         tournoi["etat"] == "termine" and bool(tournoi["mode_scoring"]))
@@ -425,8 +516,8 @@ def lister_tournois(
     Liste les tournois (récents d'abord), enrichis du nombre d'inscrits.
 
     Args:
-        inclure_brouillons: True pour la vue bénévole (voir les brouillons),
-            False pour le public (brouillons masqués).
+        inclure_brouillons: True pour la vue bénévole (brouillons et annulés
+            compris), False pour le public (ni les uns ni les autres).
     """
     lignes = conn.execute(
         f"""
@@ -440,7 +531,7 @@ def lister_tournois(
     tournois = []
     for r in lignes:
         d = dict(r)
-        if not inclure_brouillons and d["etat"] == "brouillon":
+        if not inclure_brouillons and d["etat"] in ETATS_TOURNOI_NON_LISTES:
             continue
         d["phase"] = phase(d["etat"])
         d["places_restantes"] = (
@@ -452,7 +543,7 @@ def lister_tournois(
 
 
 def tournois_imminents(
-    conn: sqlite3.Connection, fenetre_minutes: int = 60
+    conn: sqlite3.Connection, fenetre_minutes: int = 60, *, inclure_annules: bool = False
 ) -> list[dict]:
     """
     Tournois publics dont le début est PROCHE : compris entre maintenant et
@@ -460,6 +551,9 @@ def tournois_imminents(
 
     Les brouillons sont exclus (jamais publics) ainsi que les tournois sans date
     ou déjà commencés/passés. Triés par heure de début croissante.
+
+    `inclure_annules` : l'écran de salle montre, barré, un tournoi annulé pendant sa
+    fenêtre, comme une animation annulée.
     """
     maintenant_dt = datetime.now(FUSEAU_UTC)
     limite = maintenant_dt + timedelta(minutes=fenetre_minutes)
@@ -469,9 +563,9 @@ def tournois_imminents(
             SELECT COUNT(*) FROM inscriptions i WHERE i.id_creneau = t.id_tournoi
         ) AS nb_inscrits
         FROM {TOURNOIS_SQL} t
-        WHERE {TOURNOI_PUBLIC_SQL} AND t.date_heure IS NOT NULL
+        WHERE ({TOURNOI_PUBLIC_SQL} OR (? AND t.etat = 'annule')) AND t.date_heure IS NOT NULL
         ORDER BY t.date_heure ASC
-        """
+        """, (inclure_annules,)
     ).fetchall()
     imminents = []
     for r in lignes:
@@ -637,13 +731,15 @@ def inscrire(conn: sqlite3.Connection, id_tournoi: int, pseudo: str,
 
     Returns:
         {"ok": True, "code": …, "pseudo": …} en cas de succès ; sinon
-        {"ok": False, "raison": "introuvable"|"fermee"|"complet"|"pseudo_vide"|
+        {"ok": False, "raison": "introuvable"|"annule"|"fermee"|"complet"|"pseudo_vide"|
         "equipe_incomplete"}.
     """
     with transaction(conn):
         t = get_tournoi(conn, id_tournoi)
         if t is None:
             return {"ok": False, "raison": "introuvable"}
+        if t["annule"]:
+            return {"ok": False, "raison": "annule"}
         pseudo = _nettoyer_pseudo(pseudo)
         if not pseudo:
             return {"ok": False, "raison": "pseudo_vide"}
@@ -670,11 +766,10 @@ def ajouter_participant(conn: sqlite3.Connection, id_tournoi: int,
     Ajout MANUEL d'un participant/équipe par un bénévole (jeton). Plus permissif
     que l'inscription publique : ignore l'option « en ligne », le plafond de
     places ET la taille d'équipe exacte (le bénévole décide). Refuse seulement un
-    tournoi inexistant ou un nom vide.
+    tournoi inexistant ou annulé, ou un nom vide.
 
-    La transaction n'a rien à protéger ici (aucun plafond n'est contrôlé) :
-    elle est posée pour que `_inserer_inscription`, qui ne committe plus,
-    ait toujours un bloc qui committe pour elle.
+    La transaction protège la lecture de `annule` (aucun plafond n'est contrôlé),
+    et committe pour `_inserer_inscription`, qui ne le fait pas.
 
     Returns:
         {"ok": True, "code": …, "pseudo": …} ou {"ok": False, "raison": …}.
@@ -683,6 +778,8 @@ def ajouter_participant(conn: sqlite3.Connection, id_tournoi: int,
         t = get_tournoi(conn, id_tournoi)
         if t is None:
             return {"ok": False, "raison": "introuvable"}
+        if t["annule"]:
+            return {"ok": False, "raison": "annule"}
         pseudo = _nettoyer_pseudo(pseudo)
         if not pseudo:
             return {"ok": False, "raison": "pseudo_vide"}
@@ -749,63 +846,65 @@ def lancer_tournoi(conn: sqlite3.Connection, id_tournoi: int,
 
     Returns:
         {"ok": True} en cas de succès ; sinon {"ok": False, "raison":
-        "introuvable"|"mode_inconnu"|"etat"|"sans_participant"|"pas_assez"|"nb_rondes"}.
+        "introuvable"|"annule"|"mode_inconnu"|"etat"|"sans_participant"|"pas_assez"|"nb_rondes"}.
     """
-    t = get_tournoi(conn, id_tournoi)
-    if t is None:
-        return {"ok": False, "raison": "introuvable"}
-    if mode_scoring not in MODES_SCORING:
-        return {"ok": False, "raison": "mode_inconnu"}
-    if "lance" not in TRANSITIONS.get(t["etat"], set()):
-        return {"ok": False, "raison": "etat"}
-    nb_inscrits = compter_inscriptions(conn, id_tournoi)
-    if nb_inscrits == 0:
-        return {"ok": False, "raison": "sans_participant"}
+    with transaction(conn):
+        t = get_tournoi(conn, id_tournoi)
+        if t is None:
+            return {"ok": False, "raison": "introuvable"}
+        if t["annule"]:
+            return {"ok": False, "raison": "annule"}
+        if mode_scoring not in MODES_SCORING:
+            return {"ok": False, "raison": "mode_inconnu"}
+        if "lance" not in TRANSITIONS.get(t["etat"], set()):
+            return {"ok": False, "raison": "etat"}
+        nb_inscrits = compter_inscriptions(conn, id_tournoi)
+        if nb_inscrits == 0:
+            return {"ok": False, "raison": "sans_participant"}
 
-    if mode_scoring == "ronde_suisse":
-        if nb_inscrits < 2:
-            return {"ok": False, "raison": "pas_assez"}
-        if not nb_rondes or nb_rondes < 1:
-            return {"ok": False, "raison": "nb_rondes"}
-    elif mode_scoring == "elimination":
-        if nb_inscrits < 2:
-            return {"ok": False, "raison": "pas_assez"}
-    elif mode_scoring == "round_robin":
-        if nb_inscrits < 3:
-            return {"ok": False, "raison": "pas_assez"}
+        if mode_scoring == "ronde_suisse":
+            if nb_inscrits < 2:
+                return {"ok": False, "raison": "pas_assez"}
+            if not nb_rondes or nb_rondes < 1:
+                return {"ok": False, "raison": "nb_rondes"}
+        elif mode_scoring == "elimination":
+            if nb_inscrits < 2:
+                return {"ok": False, "raison": "pas_assez"}
+        elif mode_scoring == "round_robin":
+            if nb_inscrits < 3:
+                return {"ok": False, "raison": "pas_assez"}
 
-    # nb_rondes stocke : pour le suisse, le nombre choisi ; pour l'élimination,
-    # le nombre de tours de l'arbre ; pour le round robin, le nombre de rondes du
-    # championnat (n-1 si effectif pair, n si impair — méthode des cercles).
-    if mode_scoring == "ronde_suisse":
-        nb_rondes_stocke = nb_rondes
-    elif mode_scoring == "elimination":
-        nb_rondes_stocke = _nb_tours_elimination(nb_inscrits)
-    elif mode_scoring == "round_robin":
-        nb_rondes_stocke = nb_inscrits - 1 if nb_inscrits % 2 == 0 else nb_inscrits
-    else:
-        nb_rondes_stocke = None
+        # nb_rondes stocke : pour le suisse, le nombre choisi ; pour l'élimination,
+        # le nombre de tours de l'arbre ; pour le round robin, le nombre de rondes du
+        # championnat (n-1 si effectif pair, n si impair — méthode des cercles).
+        if mode_scoring == "ronde_suisse":
+            nb_rondes_stocke = nb_rondes
+        elif mode_scoring == "elimination":
+            nb_rondes_stocke = _nb_tours_elimination(nb_inscrits)
+        elif mode_scoring == "round_robin":
+            nb_rondes_stocke = nb_inscrits - 1 if nb_inscrits % 2 == 0 else nb_inscrits
+        else:
+            nb_rondes_stocke = None
 
-    # Le BO3 n'a de sens que pour les modes à base de matchs.
-    bo3_stocke = 1 if (bo3 and mode_scoring in
-                       ("ronde_suisse", "round_robin", "elimination")) else 0
+        # Le BO3 n'a de sens que pour les modes à base de matchs.
+        bo3_stocke = 1 if (bo3 and mode_scoring in
+                           ("ronde_suisse", "round_robin", "elimination")) else 0
 
-    _ecrire_etat(conn, id_tournoi, "lance")
-    conn.execute(
-        "UPDATE creneaux SET mode_scoring = ?, nb_rondes = ?, bo3 = ? "
-        "WHERE id_creneau = ? AND est_tournoi = 1",
-        (mode_scoring, nb_rondes_stocke, bo3_stocke, id_tournoi),
-    )
-    if mode_scoring == "high_score":
-        _init_high_score(conn, id_tournoi)
-    elif mode_scoring == "ronde_suisse":
-        _generer_ronde_suisse(conn, id_tournoi, 1)
-    elif mode_scoring == "round_robin":
-        _generer_round_robin(conn, id_tournoi)
-    elif mode_scoring == "elimination":
-        _generer_premier_tour_elimination(conn, id_tournoi)
-    conn.commit()
-    return {"ok": True}
+        _ecrire_etat(conn, id_tournoi, "lance")
+        conn.execute(
+            "UPDATE creneaux SET mode_scoring = ?, nb_rondes = ?, bo3 = ? "
+            "WHERE id_creneau = ? AND est_tournoi = 1",
+            (mode_scoring, nb_rondes_stocke, bo3_stocke, id_tournoi),
+        )
+        if mode_scoring == "high_score":
+            _init_high_score(conn, id_tournoi)
+        elif mode_scoring == "ronde_suisse":
+            _generer_ronde_suisse(conn, id_tournoi, 1)
+        elif mode_scoring == "round_robin":
+            _generer_round_robin(conn, id_tournoi)
+        elif mode_scoring == "elimination":
+            _generer_premier_tour_elimination(conn, id_tournoi)
+        return {"ok": True}
 
 
 # --- High score ------------------------------------------------------------
@@ -840,8 +939,9 @@ def lignes_high_score(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]:
     """
     # On s'assure d'abord qu'aucun participant ajouté après le lancement n'est
     # oublié (création paresseuse de sa ligne).
-    _init_high_score(conn, id_tournoi)
-    conn.commit()
+    with transaction(conn):
+        if not est_annule(conn, id_tournoi):
+            _init_high_score(conn, id_tournoi)
     return [
         {"id_inscription": r["id_inscription"], "pseudo": r["pseudo"],
          "score": r["score_a"]}
@@ -860,19 +960,23 @@ def lignes_high_score(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]:
 
 
 def enregistrer_scores_high_score(conn: sqlite3.Connection, id_tournoi: int,
-                                  scores: dict[int, int | None]) -> None:
+                                  scores: dict[int, int | None]) -> bool:
     """
     Enregistre les scores saisis. `scores` mappe id_inscription -> points (ou
-    None pour effacer). Crée la ligne si besoin avant la mise à jour.
+    None pour effacer). Crée la ligne si besoin avant la mise à jour. False, sans
+    rien écrire, si le tournoi est annulé.
     """
-    _init_high_score(conn, id_tournoi)
-    for id_inscription, points in scores.items():
-        conn.execute(
-            "UPDATE rencontres SET score_a = ? "
-            "WHERE id_creneau = ? AND participant_a = ?",
-            (points, id_tournoi, id_inscription),
-        )
-    conn.commit()
+    with transaction(conn):
+        if est_annule(conn, id_tournoi):
+            return False
+        _init_high_score(conn, id_tournoi)
+        for id_inscription, points in scores.items():
+            conn.execute(
+                "UPDATE rencontres SET score_a = ? "
+                "WHERE id_creneau = ? AND participant_a = ?",
+                (points, id_tournoi, id_inscription),
+            )
+    return True
 
 
 def classement_high_score(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]:
@@ -1122,21 +1226,24 @@ def _resultat_depuis_manches(a: int | None, b: int | None,
 
 def enregistrer_manches(conn: sqlite3.Connection, id_tournoi: int, ronde: int,
                         manches: dict[int, tuple[int | None, int | None]],
-                        autoriser_nul: bool) -> None:
+                        autoriser_nul: bool) -> bool:
     """
     Enregistre les manches gagnées (mode BO3) d'une ronde/tour et en déduit le
     résultat. `manches` mappe id_rencontre -> (manches_a, manches_b). Les byes ne
-    sont pas modifiables.
+    sont pas modifiables. False, sans rien écrire, si le tournoi est annulé.
     """
-    for id_rencontre, (a, b) in manches.items():
-        resultat = _resultat_depuis_manches(a, b, autoriser_nul)
-        conn.execute(
-            "UPDATE rencontres SET score_a = ?, score_b = ?, resultat = ? "
-            "WHERE id_rencontre = ? AND id_creneau = ? AND ronde = ? "
-            "AND participant_b IS NOT NULL",
-            (a, b, resultat, id_rencontre, id_tournoi, ronde),
-        )
-    conn.commit()
+    with transaction(conn):
+        if est_annule(conn, id_tournoi):
+            return False
+        for id_rencontre, (a, b) in manches.items():
+            resultat = _resultat_depuis_manches(a, b, autoriser_nul)
+            conn.execute(
+                "UPDATE rencontres SET score_a = ?, score_b = ?, resultat = ? "
+                "WHERE id_rencontre = ? AND id_creneau = ? AND ronde = ? "
+                "AND participant_b IS NOT NULL",
+                (a, b, resultat, id_rencontre, id_tournoi, ronde),
+            )
+    return True
 
 
 def toutes_les_rondes(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]:
@@ -1150,20 +1257,24 @@ def toutes_les_rondes(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]:
 
 
 def enregistrer_resultats_suisse(conn: sqlite3.Connection, id_tournoi: int,
-                                 ronde: int, resultats: dict[int, str | None]) -> None:
+                                 ronde: int, resultats: dict[int, str | None]) -> bool:
     """
     Enregistre les résultats d'une ronde. `resultats` mappe id_rencontre ->
-    'a'/'b'/'nul' (ou None pour effacer). Les byes ne sont pas modifiables.
+    'a'/'b'/'nul' (ou None pour effacer). Les byes ne sont pas modifiables. False,
+    sans rien écrire, si le tournoi est annulé.
     """
-    for id_rencontre, res in resultats.items():
-        valeur = res if res in RESULTATS else None
-        conn.execute(
-            "UPDATE rencontres SET resultat = ? "
-            "WHERE id_rencontre = ? AND id_creneau = ? AND ronde = ? "
-            "AND participant_b IS NOT NULL",
-            (valeur, id_rencontre, id_tournoi, ronde),
-        )
-    conn.commit()
+    with transaction(conn):
+        if est_annule(conn, id_tournoi):
+            return False
+        for id_rencontre, res in resultats.items():
+            valeur = res if res in RESULTATS else None
+            conn.execute(
+                "UPDATE rencontres SET resultat = ? "
+                "WHERE id_rencontre = ? AND id_creneau = ? AND ronde = ? "
+                "AND participant_b IS NOT NULL",
+                (valeur, id_rencontre, id_tournoi, ronde),
+            )
+    return True
 
 
 def generer_ronde_suivante(conn: sqlite3.Connection, id_tournoi: int) -> dict:
@@ -1173,20 +1284,22 @@ def generer_ronde_suivante(conn: sqlite3.Connection, id_tournoi: int) -> dict:
 
     Returns:
         {"ok": True, "ronde": n} ; sinon {"ok": False, "raison":
-        "mode"|"incomplete"|"terminee"}.
+        "annule"|"mode"|"incomplete"|"terminee"}.
     """
-    t = get_tournoi(conn, id_tournoi)
-    if t is None or t["mode_scoring"] != "ronde_suisse":
-        return {"ok": False, "raison": "mode"}
-    courante = ronde_courante(conn, id_tournoi)
-    if courante and not ronde_complete(conn, id_tournoi, courante):
-        return {"ok": False, "raison": "incomplete"}
-    if t["nb_rondes"] and courante >= t["nb_rondes"]:
-        return {"ok": False, "raison": "terminee"}
-    suivante = courante + 1
-    _generer_ronde_suisse(conn, id_tournoi, suivante)
-    conn.commit()
-    return {"ok": True, "ronde": suivante}
+    with transaction(conn):
+        t = get_tournoi(conn, id_tournoi)
+        if t is not None and t["annule"]:
+            return {"ok": False, "raison": "annule"}
+        if t is None or t["mode_scoring"] != "ronde_suisse":
+            return {"ok": False, "raison": "mode"}
+        courante = ronde_courante(conn, id_tournoi)
+        if courante and not ronde_complete(conn, id_tournoi, courante):
+            return {"ok": False, "raison": "incomplete"}
+        if t["nb_rondes"] and courante >= t["nb_rondes"]:
+            return {"ok": False, "raison": "terminee"}
+        suivante = courante + 1
+        _generer_ronde_suisse(conn, id_tournoi, suivante)
+        return {"ok": True, "ronde": suivante}
 
 
 def classement_suisse(conn: sqlite3.Connection, id_tournoi: int) -> list[dict]:
@@ -1414,28 +1527,30 @@ def generer_tour_suivant(conn: sqlite3.Connection, id_tournoi: int) -> dict:
 
     Returns:
         {"ok": True, "ronde": n} ; sinon {"ok": False, "raison":
-        "mode"|"incomplete"|"terminee"}.
+        "annule"|"mode"|"incomplete"|"terminee"}.
     """
-    t = get_tournoi(conn, id_tournoi)
-    if t is None or t["mode_scoring"] != "elimination":
-        return {"ok": False, "raison": "mode"}
-    courant = ronde_courante(conn, id_tournoi)
-    if courant and not ronde_complete(conn, id_tournoi, courant):
-        return {"ok": False, "raison": "incomplete"}
-    if t["nb_rondes"] and courant >= t["nb_rondes"]:
-        return {"ok": False, "raison": "terminee"}
+    with transaction(conn):
+        t = get_tournoi(conn, id_tournoi)
+        if t is not None and t["annule"]:
+            return {"ok": False, "raison": "annule"}
+        if t is None or t["mode_scoring"] != "elimination":
+            return {"ok": False, "raison": "mode"}
+        courant = ronde_courante(conn, id_tournoi)
+        if courant and not ronde_complete(conn, id_tournoi, courant):
+            return {"ok": False, "raison": "incomplete"}
+        if t["nb_rondes"] and courant >= t["nb_rondes"]:
+            return {"ok": False, "raison": "terminee"}
 
-    gagnants = _gagnants_du_tour(conn, id_tournoi, courant)
-    suivant = courant + 1
-    for i in range(0, len(gagnants) - 1, 2):
-        a, b = gagnants[i], gagnants[i + 1]
-        conn.execute(
-            "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b) "
-            "VALUES (?, ?, ?, ?)",
-            (id_tournoi, suivant, a, b),
-        )
-    conn.commit()
-    return {"ok": True, "ronde": suivant}
+        gagnants = _gagnants_du_tour(conn, id_tournoi, courant)
+        suivant = courant + 1
+        for i in range(0, len(gagnants) - 1, 2):
+            a, b = gagnants[i], gagnants[i + 1]
+            conn.execute(
+                "INSERT INTO rencontres (id_creneau, ronde, participant_a, participant_b) "
+                "VALUES (?, ?, ?, ?)",
+                (id_tournoi, suivant, a, b),
+            )
+        return {"ok": True, "ronde": suivant}
 
 
 def nom_tour(tour: int, total: int) -> str:

@@ -109,6 +109,14 @@ demandée). Table : `services.TRANSITIONS`.
 | `annonce` | `brouillon`, `inscriptions`, `lance`, `termine` |
 | `inscriptions` | `annonce`, `brouillon`, `lance`, `termine` |
 | `lance` | `termine` |
+| `annule` | (rien : voir ci-dessous) |
+
+**Annuler et rétablir** sont deux gestes à part, hors de la table
+(`annuler_tournoi`, `retablir_tournoi`). On annule depuis `annonce`, `inscriptions`
+ou `lance` ; rétablir rend `lance` à `lance`, et le reste à `annonce` (ou au
+brouillon si on le demande), jamais à `inscriptions`. Un tournoi annulé refuse
+**toute** écriture de déroulé, relue sous le verrou. Règles :
+`docs/conception-creneaux.md` § 4.8.
 
 Un tournoi annoncé se lance sans ouvrir ses inscriptions (inscrits reportés d'une
 liste papier) et se termine sans être lancé (joué sans LudoteX). Aucune transition

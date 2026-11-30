@@ -579,7 +579,10 @@ def _collecter_donnees() -> dict:
         try:
             if panneaux["tournois"] or compteur_tournois:
                 tournois = tournoi_services.lister_tournois(conn_t, inclure_brouillons=False)
-                imminents = tournoi_services.tournois_imminents(conn_t, FENETRE_A_VENIR_MIN)
+                # Annulés compris, affichés barrés comme une animation annulée. Un
+                # annulé n'est jamais « en cours » (`lister_tournois` l'exclut).
+                imminents = tournoi_services.tournois_imminents(
+                    conn_t, FENETRE_A_VENIR_MIN, inclure_annules=True)
             if panneaux["programme"]:
                 # `imminents` est LA fusion des deux sources : on ne garde ici
                 # que les éléments de programme, les tournois ayant déjà leur
@@ -630,6 +633,7 @@ def _collecter_donnees() -> dict:
                 "nb_places": t["nb_places"],
                 # L'écran ne dit pas « inscriptions ouvertes » d'un tournoi annoncé.
                 "annonce": t["etat"] == "annonce",
+                "annule": t["etat"] == "annule",
                 "lieu": t["emplacement"],
             }
             for t in imminents

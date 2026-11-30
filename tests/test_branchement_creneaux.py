@@ -311,7 +311,7 @@ def test_les_services_rendent_les_valeurs_d_avant(migree):
         "id_tournoi": ids["t_inscriptions"], "nom": "Coupe ouverte", "jeu": "Jeu B",
         "age": "10+", "date_heure": "2026-11-14T13:00:00+00:00", "duree_min": 90,
         "nb_places": 8, "emplacement": "Scène", "inscription_en_ligne": 1,
-        "etat": "inscriptions", "mode_scoring": None, "nb_rondes": None, "bo3": 0,
+        "etat": "inscriptions", "annule": 0, "mode_scoring": None, "nb_rondes": None, "bo3": 0,
         "par_equipes": 0, "taille_equipe": None, "restriction_nombre": None,
         "date_creation": CREE_LE,
     }
@@ -366,7 +366,7 @@ def test_les_services_rendent_les_valeurs_d_avant(migree):
 
     bilan = tournoi_services.bilan_periode(conn)
     assert bilan["par_etat"] == {
-        "brouillon": 0, "annonce": 0, "inscriptions": 1, "lance": 1, "termine": 1}
+        "brouillon": 0, "annonce": 0, "inscriptions": 1, "lance": 1, "termine": 1, "annule": 0}
     assert (bilan["total"], bilan["sans_date"], bilan["inscrits"], bilan["equipes"]) == (
         3, 1, 4, 2)
     assert programme.compter_publies(conn) == {"publies": 1, "sans_date": 0}
@@ -421,7 +421,7 @@ def test_ouvrir_les_tournois_du_jour_ne_rouvre_pas_un_annule(chemin):
         conn.commit()
         assert tournoi_services.ouvrir_tournois_du_jour(conn, date(2026, 11, 14)) == 1
         assert tournoi_services.get_tournoi(conn, ouvert)["etat"] == "inscriptions"
-        assert tournoi_services.get_tournoi(conn, annule)["etat"] == "brouillon"
+        assert tournoi_services.get_tournoi(conn, annule)["etat"] == "annule"
     finally:
         conn.close()
 

@@ -940,15 +940,14 @@ def imminents(
         icone           icône du type (programme) ou None (tournoi : pas de
                          champ icône — c'est au gabarit de choisir un repli)
         lieu            emplacement/lieu (peut être None)
-        etat            état brut ('lance'/'annule'/...) ; absent pour les
-                         tournois (champ propre au programme, pour le barré
-                         « annulé » de l'écran de salle)
+        etat            état ('publie'/'lance'/'annule'/...), pour le barré
+                         « annulé » de l'écran de salle
         date_heure      UTC ISO brut (utile pour un lien .ics)
         heure_locale    'HH:MM'
         minutes_avant   entier >= 0
 
     Les BROUILLONS de programme sont TOUJOURS exclus (jamais publics, comme
-    les tournois). Les éléments ANNULÉS sont exclus par défaut
+    les tournois). Les ANNULÉS, des deux sources, sont exclus par défaut
     (`inclure_annules=False`), inclus sur demande (écran de salle, qui doit
     pouvoir les afficher barrés pendant leur fenêtre).
     """
@@ -957,7 +956,7 @@ def imminents(
 
     fusion: list[tuple[datetime, str, dict]] = []
 
-    for t in tournois_imminents(conn, minutes):
+    for t in tournois_imminents(conn, minutes, inclure_annules=inclure_annules):
         try:
             dt = datetime.fromisoformat(t["date_heure"])
         except (ValueError, TypeError):
@@ -968,6 +967,7 @@ def imminents(
             "intitule": t["nom"],
             "icone": None,
             "lieu": t["emplacement"],
+            "etat": t["etat"],
             "date_heure": t["date_heure"],
             "heure_locale": _heure_locale(t["date_heure"]),
             "minutes_avant": _minutes_avant(t["date_heure"], maintenant_dt),

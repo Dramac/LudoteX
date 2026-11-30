@@ -69,7 +69,8 @@ PRAGMAS = (
 # Valeurs autorisées pour `etat` (machine à états). Exposées pour les services
 # et les tests, afin d'éviter les chaînes « magiques » disséminées.
 # `annonce` (lot creneaux-4c) : visible du public, inscriptions pas ouvertes.
-ETATS = ("brouillon", "annonce", "inscriptions", "lance", "termine")
+# `annule` (lot creneaux-6a) : le déroulé d'avant est gardé, et se rétablit.
+ETATS = ("brouillon", "annonce", "inscriptions", "lance", "termine", "annule")
 # Leur nom à l'écran : `organisation.LIBELLES_ETATS_TOURNOI`.
 # Les quatre états que l'ancienne table `tournois` pouvait porter (migration).
 ETATS_ANCIENNE_TABLE = ("brouillon", "inscriptions", "lance", "termine")

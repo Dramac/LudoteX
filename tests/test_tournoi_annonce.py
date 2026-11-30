@@ -97,10 +97,11 @@ def test_aucun_couple_sans_reponse(conn, etat, etat_tournoi):
     t = _tournoi(conn, etat="brouillon")
     _couple(conn, t, etat, etat_tournoi)
     attendu = {("publie", "prevu"): "annonce", ("publie", "inscriptions"): "inscriptions",
-               ("publie", "lance"): "lance", ("publie", "termine"): "termine"
+               ("publie", "lance"): "lance", ("publie", "termine"): "termine",
+               **{("annule", d): "annule" for d in models.ETATS_TOURNOI_CRENEAU},
                }.get((etat, etat_tournoi), "brouillon")
     assert services.get_tournoi(conn, t)["etat"] == attendu
-    assert bool(services.lister_tournois(conn)) is (attendu != "brouillon")
+    assert bool(services.lister_tournois(conn)) is (attendu not in ("brouillon", "annule"))
 
 
 @pytest.mark.parametrize("etat", models.ETATS)
@@ -122,8 +123,9 @@ PERMISES = {
 
 @pytest.mark.parametrize("de, vers", list(itertools.product(models.ETATS, models.ETATS)))
 def test_table_des_transitions(conn, de, vers):
-    t = _tournoi(conn, etat=de)
-    services.ajouter_participant(conn, t, PSEUDO)
+    t = _tournoi(conn, etat="annonce")
+    services.ajouter_participant(conn, t, PSEUDO)      # refusé sur un annulé
+    _forcer(conn, t, de)
     permise = (de, vers) in PERMISES
     assert (vers in services.TRANSITIONS[de]) is permise
     assert services.changer_etat(conn, t, vers) is permise
@@ -321,7 +323,7 @@ def test_ouvrir_les_tournois_du_jour(conn):
     assert services.ouvrir_tournois_du_jour(conn, REFERENCE) == 2
     etats = {e: services.get_tournoi(conn, i)["etat"] for e, i in ids.items()}
     assert etats == {"brouillon": "inscriptions", "annonce": "inscriptions",
-                     "inscriptions": "inscriptions", "lance": "lance", "termine": "termine"}
+                     "inscriptions": "inscriptions", "lance": "lance", "termine": "termine", "annule": "annule"}
     assert _lu(conn, annule)["etat"] == "annule"
     assert services.get_tournoi(conn, ailleurs)["etat"] == "annonce"
 

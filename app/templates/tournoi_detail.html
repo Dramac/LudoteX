@@ -15,7 +15,11 @@
     {% set evenement = nom_evenement() %}
     {% if evenement %}<p class="rappel-evenement">{{ evenement }}</p>{% endif %}
 
-    {% if t.etat == "termine" %}
+    {% if t.etat == "annule" %}
+      <div class="resultat resultat-attention">
+        <p><strong>Annulé</strong> — ce tournoi ne se tiendra pas.</p>
+      </div>
+    {% elif t.etat == "termine" %}
       <p class="etat etat-sorti">Terminé</p>
     {% elif t.etat == "lance" %}
       <p class="etat etat-sorti">En cours</p>

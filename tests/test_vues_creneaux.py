@@ -697,8 +697,7 @@ def test_page_tournoi_vide_n_a_rien_de_plus(conn, visiteur):
         assert mot not in page
 
 
-@pytest.mark.parametrize("etat", ["brouillon", "annule"])
-def test_page_tournoi_non_public_n_en_dit_pas_plus(conn, visiteur, etat):
-    page = lire(visiteur, f"/tournoi/{_tournoi_complet(conn, etat=etat)}")
+def test_page_tournoi_brouillon_n_en_dit_pas_plus(conn, visiteur):
+    page = lire(visiteur, f"/tournoi/{_tournoi_complet(conn, etat='brouillon')}")
     for mot in ("Défi", "Trois", "Public visé"):
         assert mot not in page

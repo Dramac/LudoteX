@@ -30,6 +30,11 @@
 <section class="carte fiche-creneau">
   <h1>{{ titre_page }}</h1>
 
+  {% if actuel and actuel.est_tournoi and actuel.etat == "annule" %}
+    <p>Ce tournoi est annulé, et le reste en l'enregistrant. Pour le rétablir :
+      <a class="lien lieux-cible" href="/tournoi/{{ id_creneau }}/gerer">Gérer le tournoi</a></p>
+  {% endif %}
+
   {% if fait and actuel %}
     <div class="resultat resultat-ok" role="status">
       <p><strong>{{ "Tournoi" if actuel.est_tournoi else "Élément du programme" }} {{ "créé" if fait == "cree" else "enregistré" }}.</strong>

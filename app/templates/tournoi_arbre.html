@@ -8,7 +8,8 @@
   <p class="dispo-titre">{{ t.nom }} · {{ t.nb_rondes }} {{ pluriel(t.nb_rondes, 'tour', 'tours') }}{% if t.bo3 %} · BO3{% endif %}</p>
 
   {% if message %}
-    <div class="resultat {{ 'resultat-info' if message[0] == 'succes' else 'resultat-attention' }}">
+    <div class="resultat {{ 'resultat-info' if message[0] == 'succes' else 'resultat-attention' }}"
+         role="{{ 'status' if message[0] == 'succes' else 'alert' }}">
       <p>{{ message[1] }}</p>
     </div>
   {% endif %}
@@ -18,7 +19,7 @@
       <p class="resultat-libelle">Vainqueur</p>
       <p class="pochette-num">{{ vainqueur }}</p>
     </div>
-  {% elif peut_generer %}
+  {% elif peut_generer and not refus_annule %}
     <form method="post" action="/tournoi/{{ t.id_tournoi }}/arbre/suivant">
       <button type="submit" class="bouton bouton-principal"
               {{ 'disabled' if tour_courant and not tour_courant_complet else '' }}>
@@ -67,7 +68,11 @@
           {% endfor %}
         </tbody>
       </table>
-      <button type="submit" class="bouton bouton-secondaire">Enregistrer {{ tr.nom | lower }}</button>
+      {% if refus_annule == tr.tour %}
+        {% include "_tournoi_retablir_enregistrer.html" %}
+      {% elif not refus_annule %}
+        <button type="submit" class="bouton bouton-secondaire">Enregistrer {{ tr.nom | lower }}</button>
+      {% endif %}
     </form>
   </section>
 {% endfor %}

@@ -5,7 +5,7 @@
 {% macro carte_tournoi(t) %}
   <li class="jeu">
     <a class="jeu-lien" href="/tournoi/{{ t.id_tournoi }}">
-      <span class="jeu-nom">{{ t.nom }}</span>
+      <span class="jeu-nom">{% if t.annule %}<s>{{ t.nom }}</s>{% else %}{{ t.nom }}{% endif %}</span>
       {# Sans titre spécifique, l'intitulé EST le nom du jeu : ne pas le répéter.
          Les morceaux sont assemblés puis joints, pour ne jamais laisser un
          séparateur orphelin quand le premier d'entre eux manque. #}
@@ -15,7 +15,9 @@
       {% if t.emplacement %}{% set _ = meta.append(t.emplacement) %}{% endif %}
       <span class="jeu-categorie">{{ meta | join(' · ') }}</span>
     </a>
-    {% if t.etat == "brouillon" %}
+    {% if t.annule %}
+      <span class="badge badge-sorti">Annulé</span>
+    {% elif t.etat == "brouillon" %}
       <span class="badge badge-sorti">brouillon</span>
     {% elif t.etat == "annonce" and t.places_restantes != 0 %}
       <span class="badge badge-dispo">Annoncé</span>
@@ -61,6 +63,8 @@
 {% set a_venir = tournois | selectattr('phase', 'equalto', 'a_venir') | list %}
 {% set en_cours = tournois | selectattr('phase', 'equalto', 'en_cours') | list %}
 {% set termines = tournois | selectattr('phase', 'equalto', 'termine') | list %}
+{# Vide pour le public : la liste qu'il reçoit n'en porte aucun. #}
+{% set annules = tournois | selectattr('phase', 'equalto', 'annule') | list %}
 
 {% if en_cours %}
   <h2 class="dispo-titre">En cours</h2>
@@ -73,5 +77,9 @@
 {% if termines %}
   <h2 class="dispo-titre">Terminés</h2>
   <ul class="catalogue-liste">{% for t in termines %}{{ carte_tournoi(t) }}{% endfor %}</ul>
+{% endif %}
+{% if annules %}
+  <h2 class="dispo-titre">Annulés</h2>
+  <ul class="catalogue-liste">{% for t in annules %}{{ carte_tournoi(t) }}{% endfor %}</ul>
 {% endif %}
 {% endblock %}

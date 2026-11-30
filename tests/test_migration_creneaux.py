@@ -342,7 +342,8 @@ def test_correspondance_des_etats_couvre_tous_les_etats():
     assert set(migration_creneaux.ETATS_TOURNOI_VERS_CRENEAU) == set(models.ETATS)
     for etat, etat_tournoi in migration_creneaux.ETATS_TOURNOI_VERS_CRENEAU.values():
         assert etat in models.ETATS_CRENEAU
-        assert etat_tournoi in models.ETATS_TOURNOI_CRENEAU
+        # Annuler garde le déroulé (lot creneaux-6a).
+        assert etat_tournoi in models.ETATS_TOURNOI_CRENEAU or etat == "annule"
 
 
 def test_migration_champ_par_champ_du_programme(base):
