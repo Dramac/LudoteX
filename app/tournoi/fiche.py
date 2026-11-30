@@ -506,9 +506,9 @@ def ecrire(conn: sqlite3.Connection, v: Verification) -> Resultat:
         avant_tournoi = bool(actuel["est_tournoi"])
         if est_tournoi and not avant_tournoi:
             # Un élément devient tournoi : inscriptions à zéro (il n'en a pas),
-            # publication GARDÉE, déroulé `prevu` (POINT 3 ; un élément publié
-            # devenu tournoi se présente alors en brouillon, voir
-            # `creneaux.ETAT_TOURNOI_SQL` et la fiche, qui le dit avant).
+            # publication GARDÉE, déroulé `prevu` (un élément publié devenu
+            # tournoi est donc ANNONCÉ : il reste public, voir
+            # `creneaux.ETATS_TOURNOI_VERS_CRENEAU`).
             maj.update(est_tournoi=1, etat_tournoi=models.ETAT_TOURNOI_DEFAUT,
                        mode_scoring=None, nb_rondes=None, bo3=0, restriction_nombre=None)
         elif avant_tournoi and not est_tournoi:

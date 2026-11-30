@@ -61,10 +61,14 @@ PSEUDO_MAX = 40           # longueur maximale d'un pseudo
 CODE_OCTETS = 8           # entropie du code de désinscription (token_urlsafe)
 
 # Transitions d'état autorisées (machine à états, conception §5). Le lancement
-# (passage à 'lance') se fait toujours depuis 'inscriptions', via lancer_tournoi.
+# (passage à 'lance') se fait par `lancer_tournoi`. Un tournoi ANNONCÉ se lance et
+# se termine sans passer par l'ouverture des inscriptions : le bureau inscrit sur
+# papier, un bénévole reporte les inscrits ou le tournoi se joue sans LudoteX.
+# Aucune transition ne touche aux inscrits.
 TRANSITIONS = {
-    "brouillon": {"inscriptions"},
-    "inscriptions": {"brouillon", "lance", "termine"},
+    "brouillon": {"annonce", "inscriptions"},
+    "annonce": {"brouillon", "inscriptions", "lance", "termine"},
+    "inscriptions": {"annonce", "brouillon", "lance", "termine"},
     "lance": {"termine"},
     "termine": set(),
 }
@@ -86,7 +90,7 @@ MESSAGES_REFUS_LANCEMENT = {
     "mode_inconnu": "Choisissez un mode de scoring dans la liste, puis pressez "
                     "Lancer.",
     "etat": "Ce tournoi ne peut pas être lancé dans son état actuel : il l'est "
-            "peut-être déjà, ou ses inscriptions ne sont pas ouvertes. "
+            "peut-être déjà, ou il est encore en brouillon. "
             "Vérifiez son état en haut de la page.",
     "sans_participant": "Aucun participant : ajoutez-en au moins un avant de "
                         "lancer le tournoi.",
@@ -361,8 +365,8 @@ def _ecrire_etat(conn: sqlite3.Connection, id_tournoi: int, etat_avant: str) -> 
 
 def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
     """
-    Ouvre les inscriptions de tous les tournois EN BROUILLON dont la date (heure
-    locale) tombe le `jour` donné. Gain de temps le jour de l'événement.
+    Ouvre les inscriptions de tous les tournois EN BROUILLON ou ANNONCÉS dont la
+    date (heure locale) tombe le `jour` donné. Gain de temps le jour de l'événement.
 
     Ne touche pas aux tournois déjà ouverts/lancés/terminés ni à ceux d'un autre
     jour ou sans date. Renvoie le nombre de tournois ouverts.
@@ -374,7 +378,8 @@ def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
     for r in conn.execute(
         f"SELECT t.id_tournoi, t.date_heure FROM {TOURNOIS_SQL} t "
         "JOIN creneaux c ON c.id_creneau = t.id_tournoi "
-        "WHERE t.etat = 'brouillon' AND c.etat != 'annule' AND t.date_heure IS NOT NULL"
+        "WHERE t.etat IN ('brouillon', 'annonce') AND c.etat != 'annule' "
+        "AND t.date_heure IS NOT NULL"
     ):
         try:
             if _local_naive(r["date_heure"]).date() == jour:
@@ -390,13 +395,25 @@ def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
 def phase(etat: str) -> str:
     """
     Range un état dans une phase d'affichage public : 'a_venir', 'en_cours' ou
-    'termine'. Le brouillon est rangé en 'a_venir' (mais masqué au public).
+    'termine'. L'annoncé est 'a_venir' ; le brouillon aussi (mais masqué au public).
     """
     if etat == "termine":
         return "termine"
     if etat == "lance":
         return "en_cours"
     return "a_venir"
+
+
+def noms_publics(tournoi: dict) -> bool:
+    """
+    La page publique du tournoi montre-t-elle les pseudos des inscrits ? Jamais
+    en brouillon ni annoncé : la liste papier qu'un bénévole reporte ne se lit
+    pas avant l'heure, et retirer l'annonce ne la découvre pas non plus. Un
+    tournoi terminé sans avoir été lancé (aucun mode de scoring) ne la publie
+    pas davantage. Le NOMBRE d'inscrits, lui, est toujours dit.
+    """
+    return tournoi["etat"] in ("inscriptions", "lance") or (
+        tournoi["etat"] == "termine" and bool(tournoi["mode_scoring"]))
 
 
 def lister_tournois(
@@ -719,7 +736,7 @@ def lancer_tournoi(conn: sqlite3.Connection, id_tournoi: int,
                    mode_scoring: str, nb_rondes: int | None = None,
                    bo3: bool = False) -> dict:
     """
-    Lance un tournoi : passe de 'inscriptions' à 'lance' et fixe le mode de
+    Lance un tournoi annoncé ou ouvert aux inscriptions : passe à 'lance' et fixe le mode de
     scoring (et l'option BO3), puis initialise les structures propres au mode.
 
     Args:
@@ -1638,7 +1655,7 @@ def bilan_periode(conn: sqlite3.Connection, debut: str | None = None,
             `/stats`.
 
     Returns:
-        {"par_etat": {etat: nombre} pour les quatre états (`ETATS`, zéros
+        {"par_etat": {etat: nombre} pour chaque état (`ETATS`, zéros
          compris), "total", "sans_date", "inscrits" (inscriptions aux
          tournois individuels), "equipes" (inscriptions aux tournois par
          équipes)}.

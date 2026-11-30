@@ -38,12 +38,12 @@
       {% if trop_plein %}
         <p><strong>Lieu trop plein :</strong> {{ trop_plein | join(" ; ") }}.</p>
       {% endif %}
-      {% if prevu_masque %}
-        <p>Ce tournoi est publié mais n'apparaît au programme public qu'une fois
-          ses inscriptions ouvertes.</p>
+      {% if annonce %}
+        <p>Ce tournoi est annoncé : le public le voit, ses inscriptions ne sont pas
+          ouvertes.</p>
         <form method="post" action="/tournoi/{{ id_creneau }}/etat">
           <input type="hidden" name="etat" value="inscriptions">
-          <button type="submit" class="bouton bouton-principal">Ouvrir les inscriptions</button>
+          <button type="submit" class="bouton bouton-secondaire">Ouvrir les inscriptions</button>
         </form>
       {% endif %}
       <p class="lien-fiche">
@@ -204,8 +204,8 @@
           C'est un tournoi
         </label>
         {% if "est_tournoi-publie" in aides_case %}
-          <p class="aide-champ" id="est_tournoi-publie">Cet élément est publié. Devenu tournoi, il quittera
-            le programme public jusqu'à ce que vous ouvriez ses inscriptions.</p>
+          <p class="aide-champ" id="est_tournoi-publie">Cet élément est publié. Devenu tournoi, il reste public :
+            il passe de la page Programme à la page Tournois.</p>
         {% endif %}
         {% if "est_tournoi-inscrits" in aides_case %}
           <p class="aide-champ" id="est_tournoi-inscrits">{{ nb_inscrits }} {{ pluriel(nb_inscrits, "inscrit", "inscrits") }} :

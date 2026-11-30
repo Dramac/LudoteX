@@ -36,7 +36,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import auth, journal
+from app import auth, journal, organisation
 from app.auth import exiger_jeton
 from app.services import (
     inscription_tournoi_reservee,
@@ -133,8 +133,8 @@ def liste(request: Request):
 @router.post("/tournoi/ouvrir-aujourdhui")
 def ouvrir_aujourdhui(request: Request, _=Depends(exiger_jeton)):
     """
-    Ouvre d'un coup les inscriptions de tous les tournois en brouillon programmés
-    aujourd'hui (heure locale). Réservé aux bénévoles ; bouton avec confirmation.
+    Ouvre d'un coup les inscriptions de tous les tournois en brouillon ou annoncés,
+    programmés aujourd'hui (heure locale). Réservé aux bénévoles ; bouton avec confirmation.
     """
     from datetime import datetime
 
@@ -148,7 +148,7 @@ def ouvrir_aujourdhui(request: Request, _=Depends(exiger_jeton)):
     finally:
         conn.close()
     message = (("succes", f"{n} tournoi(s) ouvert(s) aux inscriptions.") if n
-               else ("attention", "Aucun tournoi en brouillon programmé aujourd'hui."))
+               else ("attention", "Aucun tournoi en brouillon ou annoncé n'est programmé aujourd'hui."))
     journal.journaliser(
         request, "tournois", "tournois_jour_ouverts",
         objet=f"{n} {pluriel(n, 'tournoi ouvert', 'tournois ouverts')}",
@@ -198,7 +198,7 @@ def detail(request: Request, id_tournoi: int):
     fois le tournoi lancé/terminé en mode high score, le CLASSEMENT remplace la
     simple liste des participants.
     """
-    participants, ouverte, restantes = [], False, None
+    participants, nb_inscrits, ouverte, restantes = [], 0, False, None
     classement, rondes, tours, vainqueur, confrontations = None, None, None, None, None
     au_comptoir = _inscription_au_comptoir(request)
     conn = get_connection()
@@ -209,7 +209,10 @@ def detail(request: Request, id_tournoi: int):
             return RedirectResponse(ailleurs, status_code=301)
         t = services.get_tournoi(conn, id_tournoi)
         if t is not None:
-            participants = services.lister_inscriptions(conn, id_tournoi)
+            # Les noms ne sont lus que si la page les montre (`noms_publics`).
+            nb_inscrits = services.compter_inscriptions(conn, id_tournoi)
+            if services.noms_publics(t):
+                participants = services.lister_inscriptions(conn, id_tournoi)
             ouverte = services.inscription_ouverte(conn, t) and not au_comptoir
             restantes = services.places_restantes(conn, t)
             lance = t["etat"] in ("lance", "termine")
@@ -229,7 +232,9 @@ def detail(request: Request, id_tournoi: int):
         conn.close()
     return templates.TemplateResponse(
         request, "tournoi_detail.html",
-        {"t": t, "participants": participants,
+        {"t": t, "participants": participants, "nb_inscrits": nb_inscrits,
+         "noms_publics": bool(t) and services.noms_publics(t),
+         "inscription_reservee": inscription_tournoi_reservee(),
          "inscription_ouverte": ouverte, "places_restantes": restantes,
          "inscription_au_comptoir": au_comptoir,
          "classement": classement, "rondes": rondes,
@@ -335,7 +340,9 @@ async def inscription_action(request: Request, id_tournoi: int,
     erreur = messages.get(res.get("raison"), "Inscription impossible.")
     return templates.TemplateResponse(
         request, "tournoi_inscription.html",
-        {"t": t, "erreur": erreur}, status_code=400,
+        # Fermé : le formulaire n'est pas reproposé, il échouerait encore.
+        {"t": t, "erreur": erreur, "fermee": res.get("raison") in ("fermee", "introuvable")},
+        status_code=400,
     )
 
 
@@ -421,6 +428,7 @@ def gerer(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
         request, "tournoi_gerer.html",
         {"t": t, "participants": participants, "places_restantes": restantes,
          "transitions": services.TRANSITIONS.get(t["etat"], set()) if t else set(),
+         "libelles_etats": organisation.LIBELLES_ETATS_TOURNOI,
          "modes": services.MODES_SCORING,
          "message_refus": services.MESSAGES_REFUS_LANCEMENT.get(refus)},
         status_code=200 if t else 404,
@@ -503,7 +511,7 @@ def dupliquer_action(request: Request, id_tournoi: int,
 @router.post("/tournoi/{id_tournoi:int}/etat")
 def changer_etat_action(request: Request, id_tournoi: int,
                         _=Depends(exiger_jeton), etat: str = Form("")):
-    """Effectue une transition d'état (ouvrir/fermer les inscriptions, terminer)."""
+    """Effectue une transition d'état (annoncer, ouvrir/fermer les inscriptions, terminer)."""
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)

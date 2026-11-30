@@ -365,7 +365,8 @@ def test_les_services_rendent_les_valeurs_d_avant(migree):
     assert (brouillon_e["etat"], brouillon_e["lieu"]) == ("brouillon", "Loges")
 
     bilan = tournoi_services.bilan_periode(conn)
-    assert bilan["par_etat"] == {e: (1 if e != "brouillon" else 0) for e in models.ETATS}
+    assert bilan["par_etat"] == {
+        "brouillon": 0, "annonce": 0, "inscriptions": 1, "lance": 1, "termine": 1}
     assert (bilan["total"], bilan["sans_date"], bilan["inscrits"], bilan["equipes"]) == (
         3, 1, 4, 2)
     assert programme.compter_publies(conn) == {"publies": 1, "sans_date": 0}
@@ -388,7 +389,7 @@ def test_un_tournoi_ne_se_lit_pas_comme_element_et_inversement(migree):
 # ===========================================================================
 # États : la combinaison publié + prévu, un tournoi annulé
 # ===========================================================================
-def test_publie_prevu_se_presente_en_brouillon_sans_erreur(chemin):
+def test_publie_prevu_se_presente_annonce(chemin):
     tournoi_db.init_db()
     conn = tournoi_db.get_connection()
     try:
@@ -396,9 +397,9 @@ def test_publie_prevu_se_presente_en_brouillon_sans_erreur(chemin):
         conn.execute("UPDATE creneaux SET etat = 'publie', etat_tournoi = ? WHERE id_creneau = ?",
                      (models.ETAT_TOURNOI_DEFAUT, tid))
         conn.commit()
-        assert tournoi_services.get_tournoi(conn, tid)["etat"] == "brouillon"
-        assert tournoi_services.lister_tournois(conn) == []
-        assert tournoi_services.bilan_periode(conn)["par_etat"]["brouillon"] == 1
+        assert tournoi_services.get_tournoi(conn, tid)["etat"] == "annonce"
+        assert [t["id_tournoi"] for t in tournoi_services.lister_tournois(conn)] == [tid]
+        assert tournoi_services.bilan_periode(conn)["par_etat"]["annonce"] == 1
         assert tournoi_services.ical_tournoi(conn, tid) is not None
         assert tournoi_services.changer_etat(conn, tid, "inscriptions") is True
         etat = conn.execute("SELECT etat, etat_tournoi FROM creneaux WHERE id_creneau = ?",

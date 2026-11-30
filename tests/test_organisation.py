@@ -398,7 +398,7 @@ def test_bilan_tournois_par_etat(tournois):
         p = programme_services.compter_publies(conn, "2026-11-13T23:00:00+00:00", "2026-11-15T23:00:00+00:00")
     finally:
         conn.close()
-    assert b == {"par_etat": {"brouillon": 1, "inscriptions": 0, "lance": 1, "termine": 2},
+    assert b == {"par_etat": {"brouillon": 1, "annonce": 0, "inscriptions": 0, "lance": 1, "termine": 2},
                  "total": 4, "sans_date": 2, "inscrits": 6, "equipes": 3}
     assert p == {"publies": 2, "sans_date": 1}
 

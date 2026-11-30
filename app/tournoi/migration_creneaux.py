@@ -159,8 +159,10 @@ def _compter_lieu(resume: dict, id_lieu: int | None, lieu_libre: str | None) -> 
 
 def _copier_tournois(conn: sqlite3.Connection, lieux: dict[str, int], resume: dict) -> None:
     for t in conn.execute("SELECT * FROM tournois ORDER BY id_tournoi").fetchall():
-        etat, etat_tournoi = ETATS_TOURNOI_VERS_CRENEAU.get(
-            t["etat"], ETATS_TOURNOI_VERS_CRENEAU["brouillon"])
+        # Seuls les états que l'ancienne table connaissait : la migration ne
+        # publie jamais un tournoi que le public ne voyait pas.
+        connu = t["etat"] if t["etat"] in models.ETATS_ANCIENNE_TABLE else "brouillon"
+        etat, etat_tournoi = ETATS_TOURNOI_VERS_CRENEAU[connu]
         id_lieu, lieu_libre = rattacher_lieu(t["emplacement"], lieux)
         # `id_creneau` = ancien identifiant : les adresses restent justes.
         conn.execute(

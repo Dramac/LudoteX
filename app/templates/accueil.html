@@ -77,7 +77,7 @@
               {# Sans titre spécifique, l'intitulé EST le nom du jeu : pas de répétition. #}
               {% if b.jeu and b.jeu != b.nom %}<span class="planning-bloc-meta">{{ b.jeu }}</span>{% endif %}
               {% if b.emplacement %}<span class="planning-bloc-meta">📍 {{ b.emplacement }}</span>{% endif %}
-              <span class="planning-bloc-meta">{{ b.nb_inscrits }}{% if b.nb_places %}/{{ b.nb_places }}{% endif %} {{ pluriel(b.nb_inscrits, 'inscrit', 'inscrits') }}</span>
+              <span class="planning-bloc-meta">{% if b.etat == "annonce" and b.places_restantes != 0 %}Annoncé{% else %}{{ b.nb_inscrits }}{% if b.nb_places %}/{{ b.nb_places }}{% endif %} {{ pluriel(b.nb_inscrits, 'inscrit', 'inscrits') }}{% endif %}</span>
             </a>
           {% endif %}
         {% endfor %}
@@ -103,7 +103,9 @@
               {% if e.lieu %} · {{ e.lieu }}{% endif %}
             </span>
           </a>
-          {% if e.places_restantes is not none %}
+          {% if e.annonce and e.places_restantes != 0 %}
+            <span class="badge badge-dispo">Annoncé</span>
+          {% elif e.places_restantes is not none %}
             <span class="badge {{ 'badge-dispo' if e.places_restantes > 0 else 'badge-sorti' }}">
               {{ e.nb_inscrits }} / {{ e.nb_places }} inscrits</span>
           {% else %}

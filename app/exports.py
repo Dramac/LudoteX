@@ -574,10 +574,10 @@ def feuille_organisation(wb, g: dict, org: dict, periode_txt: str, gras):
         if tr and tr["total"]:
             for col, entete in enumerate(organisation.ENTETES_TOURNOIS, start=1):
                 wo.cell(row=ligne, column=col, value=entete).font = gras
-            for etat, libelle in organisation.LIBELLES_ETATS_TOURNOI.items():
+            for libelle, nombre in organisation.lignes_etats_tournoi(tr["par_etat"]):
                 ligne += 1
                 wo.cell(row=ligne, column=1, value=libelle)
-                wo.cell(row=ligne, column=2, value=tr["par_etat"][etat])
+                wo.cell(row=ligne, column=2, value=nombre)
             ligne += 1
             wo.cell(row=ligne, column=1, value="Total").font = gras
             wo.cell(row=ligne, column=2, value=tr["total"])
@@ -1248,8 +1248,7 @@ def construire_pdf(data: dict, periode_txt: str,
             tr = tp["tournois"]
             bloc(h3(organisation.TITRE_TOURNOIS),
                  tableau(organisation.ENTETES_TOURNOIS,
-                         [[libelle, tr["par_etat"][etat]] for etat, libelle
-                          in organisation.LIBELLES_ETATS_TOURNOI.items()]
+                         [list(l) for l in organisation.lignes_etats_tournoi(tr["par_etat"])]
                          + [["Total", tr["total"]]], [0.46, 0.18], hors_classement=1)
                  if tr and tr["total"] else None,
                  *[p(phrase) for phrase in lignes_tournois(tp, org.get("sorties_tournoi"))])

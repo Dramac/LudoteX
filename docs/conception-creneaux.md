@@ -135,7 +135,7 @@ sinon :
 | `lance` | en cours |
 | `termine` | terminé |
 
-Un tournoi importé est donc publié sans être « ouvert aux inscriptions ». Le
+Un tournoi importé, en brouillon, se publie sans « ouvrir ses inscriptions ». Le
 défaut `prevu` est posé par le code (`models.ETAT_TOURNOI_DEFAUT`) : un
 DEFAULT SQL ne peut pas dépendre d'`est_tournoi`. Comme pour `tournois.etat`,
 aucune contrainte CHECK : les valeurs permises sont des constantes Python
@@ -254,7 +254,8 @@ branchement, le schéma de démarrage la créera, vide, avant l'appel.
 Chaque ancien tournoi reste ainsi visible exactement là où il l'était :
 l'adaptateur (§ 4.5) recalcule l'état d'avant à partir des deux colonnes.
 Un état inconnu (base retouchée à la main) est traité comme un brouillon :
-masqué plutôt qu'exposé.
+masqué plutôt qu'exposé. La migration ne crée donc **aucun** tournoi annoncé :
+elle n'accepte que les quatre états de l'ancienne table.
 
 ### 4.4 Ce qui reste, ce qui part
 
@@ -294,12 +295,11 @@ bougé. La traduction vit dans `app/tournoi/creneaux.py`, un seul domicile :
   créneaux `est_tournoi = 1` et `0` sous les colonnes d'avant ; toute écriture
   vise aussi le bon genre (`… AND est_tournoi = 1`) ;
 - **états** : écriture par `ETATS_TOURNOI_VERS_CRENEAU` (§ 4.3), lecture par
-  `ETAT_TOURNOI_SQL`. Un créneau publié dont le déroulé est `inscriptions`,
-  `lance` ou `termine` reprend ce déroulé ; tout le reste se présente comme
-  un brouillon. La combinaison **`publie` + `prevu`**, qu'aucun écran ne fait
-  encore naître, se présente donc en brouillon (masquée des listes, fiche
-  joignable, ouvrable par « Ouvrir les inscriptions ») ; un tournoi
-  `annule` aussi, et « ouvrir les tournois du jour » ne le rouvre pas ;
+  `ETAT_TOURNOI_SQL`, qui se construit à partir de la même table : un seul
+  domicile. Un créneau publié reprend l'état de son déroulé, **`publie` +
+  `prevu` étant « annoncé »** (§ 4.7) ; tout le reste se présente comme un
+  brouillon, masqué. C'est le cas d'un tournoi `annule`, que ni « ouvrir les
+  tournois du jour » ni la publication groupée ne reprennent ;
 - **lieu** : lu comme le nom du lieu rattaché, sinon `lieu_libre` ; écrit en
   rattachant le texte saisi au lieu actif de même nom, sinon dans
   `lieu_libre` (même règle qu'à la migration) ;
@@ -340,6 +340,35 @@ La conduite à tenir est dans `docs/deploiement.md`, § 9. Une **restauration**
 essaie d'abord la migration sur la copie extraite de l'archive : une
 sauvegarde que la migration refuserait est refusée avant de toucher quoi que
 ce soit.
+
+### 4.7 Le tournoi annoncé, et publier d'un coup (lot creneaux-4c)
+
+Le bureau annonce ses tournois et inscrit sur une liste papier (arbitrage 24).
+**`publie` + `prevu`** se présente donc sous l'état **`annonce`** (« Annoncé ») :
+visible partout où l'est un tournoi ouvert (liste, page, accueil, `.ics`, écran de
+salle, alerte « rapportez les exemplaires »), sans aucune inscription publique.
+
+**Pseudos** (`services.noms_publics`) : la page publique ne montre aucun nom en
+brouillon ni annoncé, ni après un tournoi terminé sans avoir été lancé. Retirer
+l'annonce ou terminer ne publie donc pas la liste papier reportée par un bénévole.
+Le nombre d'inscrits est dit. Les noms ne sont pas lus en base quand ils sont masqués.
+
+**Publication groupée** (`publication.py`, `/creneaux/publier`, jeton bénévole) :
+éléments brouillons vers publiés, tournois brouillons vers annoncés. Écran à part et
+non « Tout publier » étendu : la gestion du programme est sous la garde du seul
+module `programme`, et ses filtres ne décrivent pas un tournoi.
+
+- Jamais un annulé, un tournoi ouvert, lancé ou terminé, ni un brouillon au déroulé
+  incohérent ; jamais un module désactivé.
+- Jamais une édition passée : `trame.en_cours`, à partir de la date de l'événement,
+  ou d'aujourd'hui si elle manque ou date de plus de 30 jours
+  (`trame.reference_publication`).
+- **Liste affichée = liste écrite** : une séance affichée qui n'est plus publiable
+  fait tout refuser, et la liste à jour revient. Une transaction, une ligne de
+  journal par séance.
+
+Il n'existe pas de dépublication groupée des tournois : « Tout dépublier » ne vise
+que les éléments, et l'écran le dit.
 
 ## 5. Préparer le week-end
 
@@ -570,16 +599,10 @@ c'est celui de l'administration et des adresses (`docs/vocabulaire.md`).
 **Cocher, décocher « C'est un tournoi ».**
 
 - Un élément devient tournoi : inscriptions à zéro, publication gardée,
-  déroulé `prevu`. Un élément **publié** devient donc `publie` + `prevu`, qui
-  se présente en brouillon (§ 4.5) et **quitte le programme public** jusqu'à
-  l'ouverture des inscriptions. Arbitrage du lot : la fiche le dit **avant**
-  d'enregistrer (aide reliée à la case) et **après** (bandeau avec le bouton
-  **Ouvrir les inscriptions**, un tap). Rendre `publie` + `prevu` visible
-  aurait demandé un nouvel état d'avant (`models.ETATS`, `TRANSITIONS`,
-  `phase`) et une décision dans chacun de ses lecteurs (`lister_tournois`
-  pour `/tournois` et `/live`, `tournois_imminents`, `planning` pour la frise
-  de l'accueil, `tournoi_a_annoncer` pour l'alerte, `ouvrir_tournois_du_jour`,
-  libellés d'état des gabarits) : écarté.
+  déroulé `prevu`. Un élément **publié** devient donc un tournoi **annoncé**
+  (§ 4.7) : il reste public et passe de la page Programme à la page Tournois.
+  La fiche le dit avant d'enregistrer. Dans l'autre sens, un tournoi annoncé
+  redevient un élément publié.
 - Un tournoi redevient élément s'il n'a **ni inscription ni rencontre** ;
   sinon refus, saisie gardée, avec le geste à faire (retirer les inscrits
   depuis « Gérer le tournoi »). Ses colonnes de tournoi sont remises à zéro.

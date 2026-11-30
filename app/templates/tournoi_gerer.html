@@ -12,7 +12,7 @@
   <section class="carte">
     <h1>{{ t.nom }}</h1>
     <p class="etat {{ 'etat-dispo' if t.etat == 'inscriptions' else 'etat-sorti' if t.etat in ('lance','termine') else '' }}">
-      État : {{ t.etat }}</p>
+      État : {{ libelles_etats[t.etat] }}</p>
 
     <dl class="caracteristiques">
       {# Sans titre spécifique, l'intitulé EST le nom du jeu : ne pas le répéter. #}
@@ -39,16 +39,28 @@
   {# --- Transitions d'état --- #}
   <section class="carte">
     <h2>État du tournoi</h2>
+    {% if t.etat == "annonce" %}
+      <p>Le public voit ce tournoi ; personne ne peut s'inscrire en ligne. Vous pouvez
+        ajouter les inscrits ci-dessous : leurs noms restent masqués au public.</p>
+    {% endif %}
+    {% if "annonce" in transitions %}
+      <form method="post" action="/tournoi/{{ t.id_tournoi }}/etat">
+        <input type="hidden" name="etat" value="annonce">
+        <button class="bouton {{ 'bouton-principal' if t.etat == 'brouillon' else 'bouton-secondaire' }}" type="submit">
+          {{- "Annoncer au public" if t.etat == "brouillon" else "Fermer les inscriptions (rester annoncé)" }}</button>
+      </form>
+    {% endif %}
     {% if "inscriptions" in transitions %}
       <form method="post" action="/tournoi/{{ t.id_tournoi }}/etat">
         <input type="hidden" name="etat" value="inscriptions">
-        <button class="bouton bouton-principal" type="submit">Ouvrir les inscriptions</button>
+        <button class="bouton {{ 'bouton-principal' if t.etat == 'annonce' else 'bouton-secondaire' }}" type="submit">Ouvrir les inscriptions</button>
       </form>
     {% endif %}
     {% if "brouillon" in transitions %}
       <form method="post" action="/tournoi/{{ t.id_tournoi }}/etat">
         <input type="hidden" name="etat" value="brouillon">
-        <button class="bouton bouton-secondaire" type="submit">Fermer les inscriptions (brouillon)</button>
+        <button class="bouton bouton-secondaire" type="submit">
+          {%- if t.etat == "annonce" %}Retirer de l'annonce{% else %}Fermer les inscriptions (brouillon){% endif %}</button>
       </form>
     {% endif %}
     {% if "termine" in transitions %}

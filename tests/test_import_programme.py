@@ -711,7 +711,7 @@ def test_element_publie_devient_tournoi(client, conn):
     conn.execute("UPDATE creneaux SET etat = 'publie' WHERE id_creneau = ?", (i,))
     conn.commit()
     r = _deposer(client, _xlsx([f"C{i}", "Duel", SAMEDI, time(14), time(16), "oui"], entetes=GENRE))
-    assert "quittera le programme public" in " ".join(r.text.split())
+    assert "quittera le programme public" not in " ".join(r.text.split())
     _confirmer(client, r.text)
     c = _lu(conn, i)
     assert (c["est_tournoi"], c["etat"], c["etat_tournoi"], c["par_equipes"],

@@ -18,6 +18,7 @@ le même mot.
 | Casier numéroté où est déposée la pièce d'identité pendant un prêt | **pochette** | écrans bénévole (`/pret`, `/scanner`, `/sortis`) et page d'aide |
 | Lieu où se tient un tournoi ou un élément du programme ; en administration, une zone de la salle de la liste « Lieux du programme », avec son nombre de tables | **lieu** (champ « Lieu » de la fiche) | partout |
 | Activité datée dans un lieu, tournoi ou non (table `creneaux`) | **créneau** dans l'administration et les adresses (`/creneaux/…`) ; à l'écran des bénévoles, **tournoi** ou **élément du programme** | fiche courte, gestion des tournois et du programme |
+| Tournoi visible du public dont les inscriptions ne sont pas ouvertes ; le geste | **Annoncé** ; **Annoncer au public**, **Retirer de l'annonce** (un élément du programme, lui, se **publie**) | gestion des tournois, pages publiques |
 | Endroit où se tient un rendez-vous hors événement (un bar, une médiathèque, une école) | **lieu** | module Rendez-vous |
 | Occurrence datée, quel que soit son type ; menus « Nos rendez-vous » | **rendez-vous** | module Rendez-vous |
 | Les trois types d'un rendez-vous | **Soirée**, **Intervention**, **Événement extérieur** | module Rendez-vous |

@@ -95,10 +95,23 @@ TITRE_TOMBOLA = "Tombola"
 TITRE_TOURNOIS = "Tournois et programme"
 TITRE_DETAIL = "Détail des prêts"
 ENTETES_TOURNOIS = ("État", "Tournois")
+# Lus aussi par la page de gestion d'un tournoi : un seul domicile.
 LIBELLES_ETATS_TOURNOI = {
-    "brouillon": "Brouillon", "inscriptions": "Inscriptions ouvertes",
-    "lance": "En cours", "termine": "Terminé",
+    "brouillon": "Brouillon", "annonce": "Annoncé",
+    "inscriptions": "Inscriptions ouvertes", "lance": "En cours", "termine": "Terminé",
 }
+
+
+def lignes_etats_tournoi(par_etat: dict[str, int]) -> list[tuple[str, int]]:
+    """
+    Le tableau des tournois par état (page et exports). La ligne « Annoncé »
+    n'apparaît que s'il y en a : le bilan d'une édition d'avant cet état ne
+    change pas.
+    """
+    return [(libelle, par_etat[etat]) for etat, libelle in LIBELLES_ETATS_TOURNOI.items()
+            if etat != "annonce" or par_etat[etat]]
+
+
 PHRASE_AUCUN_TOURNOI = "Aucun tournoi daté sur la période."
 PHRASE_BASE_ILLISIBLE = ("Les tournois et le programme n'ont pas pu être "
                          "calculés : leur base est absente ou illisible. Les "

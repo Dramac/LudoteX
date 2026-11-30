@@ -21,6 +21,8 @@
       <p class="etat etat-sorti">En cours</p>
     {% elif t.etat == "inscriptions" %}
       <p class="etat etat-dispo">Inscriptions ouvertes</p>
+    {% elif t.etat == "annonce" %}
+      <p class="etat">Annoncé</p>
     {% else %}
       <p class="etat">À venir</p>
     {% endif %}
@@ -33,14 +35,20 @@
       {% if t.duree_min %}<dt>Durée</dt><dd>{{ t.duree_min }} min</dd>{% endif %}
       {% if t.emplacement %}<dt>Lieu</dt><dd>{{ t.emplacement }}</dd>{% endif %}
       <dt>Inscrits</dt>
-      <dd>{{ participants | length }}{% if t.nb_places %} / {{ t.nb_places }}{% endif %}</dd>
+      <dd>{{ nb_inscrits }}{% if t.nb_places %} / {{ t.nb_places }}{% endif %}</dd>
     </dl>
 
     {% if inscription_ouverte %}
       <a class="bouton bouton-principal" href="/tournoi/{{ t.id_tournoi }}/inscription">S'inscrire</a>
-    {% elif t.etat == "inscriptions" and places_restantes == 0 %}
+    {% elif t.etat in ("inscriptions", "annonce") and places_restantes == 0 %}
       <p class="etat etat-sorti">Complet</p>
-    {% elif inscription_au_comptoir and t.etat == "inscriptions" %}
+    {% elif t.etat == "annonce" and not inscription_reservee %}
+      {# Annoncé : ce qui est vrai aujourd'hui, sans promettre une date. #}
+      <p class="inscription-comptoir">
+        {%- if t.inscription_en_ligne %}L'inscription en ligne est prévue ; elle n'est pas encore ouverte.
+        {%- else %}Pas d'inscription en ligne : adressez-vous à un bénévole, sur place.{% endif -%}
+      </p>
+    {% elif t.etat == "annonce" or (inscription_au_comptoir and t.etat == "inscriptions") %}
       {# Le bureau a réservé les inscriptions aux bénévoles : la page reste
          entière (horaire, lieu, places, agenda), seul le bouton cède la place
          à une orientation. On ne dit pas « inscriptions fermées », ce qui
@@ -168,7 +176,7 @@
         </table>
       </section>
     {% endfor %}
-  {% else %}
+  {% elif noms_publics %}
     <section class="carte">
       <h2>Participants</h2>
       {% if participants %}

@@ -605,7 +605,12 @@
         : `<span class="dans">dans ${minutes} min</span>`;
     }
 
-    function libellePlaces(restantes, total) {
+    function libellePlaces(restantes, total, annonce) {
+      // Annoncé : des inscriptions pas encore ouvertes ne s'affichent pas en
+      // « places libres ». Complet (liste papier) reste une information utile.
+      if (annonce && restantes !== 0) {
+        return '<span class="places">annoncé</span>';
+      }
       // Sans plafond, on n'invente pas de chiffre ; à zéro, « complet » est
       // une information utile, pas un échec à masquer.
       if (restantes == null) {
@@ -653,7 +658,7 @@
             <span class="nom">${echapper(t.nom)}</span>
             ${sousTitre(t.lieu)}
           </span>
-          ${libellePlaces(t.places_restantes, t.nb_places)}
+          ${libellePlaces(t.places_restantes, t.nb_places, t.annonce)}
         </div>`).join("");
     }
 

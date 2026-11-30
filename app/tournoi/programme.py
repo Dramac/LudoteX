@@ -955,6 +955,8 @@ def imminents(
             # élément de programme n'a pas d'inscription, il porte au mieux
             # une jauge indicative.
             "jeu": t["jeu"],
+            # Annoncé : visible, inscriptions pas ouvertes.
+            "annonce": t["etat"] == "annonce",
             "nb_inscrits": t["nb_inscrits"],
             "nb_places": t["nb_places"],
             "places_restantes": t["places_restantes"],

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{#- Publier d'un coup éléments et tournois (lot creneaux-4c) : la liste affichée
+    est exactement celle que le bouton écrit. -#}
+{% block titre %}Publier le programme — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Publier le programme</h1>
+
+  {% if fait %}
+    <div class="resultat resultat-ok" role="status">
+      <p><strong>Programme publié.</strong>
+        {% if fait.elements %}{{ fait.elements }} {{ pluriel(fait.elements, "élément publié", "éléments publiés") }}{% endif %}
+        {%- if fait.elements and fait.tournois %}, {% endif %}
+        {%- if fait.tournois %}{{ fait.tournois }} {{ pluriel(fait.tournois, "tournoi annoncé", "tournois annoncés") }}{% endif %}.</p>
+      <p class="lien-fiche">
+        {% if programme_actif %}<a class="lien" href="/programme">Voir le programme</a>{% endif %}
+        {% if programme_actif and tournois_actif %}&nbsp;·&nbsp;{% endif %}
+        {% if tournois_actif %}<a class="lien" href="/tournois">Voir les tournois</a>{% endif %}
+      </p>
+    </div>
+  {% endif %}
+  {% if message %}
+    <div class="resultat resultat-attention" role="alert"><p>{{ message }}</p></div>
+  {% endif %}
+
+  {% if not seances %}
+    {% if not fait %}<p>Aucune séance à publier : il n'y a pas de brouillon à partir du {{ depuis }}.</p>{% endif %}
+  {% else %}
+    <p>{{ seances | length }} {{ pluriel(seances | length, "brouillon va devenir visible", "brouillons vont devenir visibles") }}
+      du public.{% if tournois %} Un tournoi est <strong>annoncé</strong> : ses inscriptions
+      restent fermées tant que vous ne les ouvrez pas.{% endif %}</p>
+    {% for page in reserves %}
+      <p class="import-avertissement"><strong>À savoir :</strong> La page {{ page }} est réservée aux bénévoles
+        pour l'instant ; le public ne verra ces séances qu'une fois la page ouverte à tous.</p>
+    {% endfor %}
+    {% for titre, liste in (("Éléments du programme", elements), ("Tournois", tournois)) if liste %}
+      <h2>{{ titre }} ({{ liste | length }})</h2>
+      <ul class="import-liste">
+        {% for s in liste %}
+          <li>{{ s.intitule }}<br><small>{{ s.quand or "Sans date" }}</small></li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+    <p class="stats-note">Seules les séances à partir du {{ depuis }} et celles sans date sont
+      concernées. Une séance annulée ou d'une édition passée ne l'est jamais. Pour revenir en
+      arrière, une par une : « Repasser en brouillon » pour un élément, « Retirer de l'annonce »
+      pour un tournoi.</p>
+    <form method="post" action="/creneaux/publier">
+      <input type="hidden" name="ids" value="{{ seances | map(attribute='id_creneau') | join(',') }}">
+      <button type="submit" class="bouton bouton-principal">Publier {{ seances | length }} {{ pluriel(seances | length, "séance", "séances") }}</button>
+    </form>
+  {% endif %}
+
+  <p class="lien-fiche">
+    {% if programme_actif %}<a class="lien" href="/programme/gestion">Gérer le programme</a>{% endif %}
+    {% if programme_actif and tournois_actif %}&nbsp;·&nbsp;{% endif %}
+    {% if tournois_actif %}<a class="lien" href="/tournois">Tournois</a>{% endif %}
+  </p>
+</section>
+{% endblock %}

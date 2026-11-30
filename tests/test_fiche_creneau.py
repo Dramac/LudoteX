@@ -283,13 +283,13 @@ def _publics_visibles() -> set[str]:
         conn.close()
 
 
-def test_element_publie_devenu_tournoi_masque_jusqu_aux_inscriptions(client):
+def test_element_publie_devenu_tournoi_reste_public(client):
     eid = _creer(client, titre="Blind test", date_heure=_local(60), fin="")
     client.post(f"/programme/{eid}/etat", data={"etat": "publie"})
     assert _publics_visibles() == {"Blind test"}
-    # Avant d'enregistrer, la fiche prévient.
+    # Avant d'enregistrer, la fiche dit où il sera.
     page = client.get(f"/creneaux/{eid}/modifier").text
-    assert "Devenu tournoi, il quittera" in page
+    assert "Devenu tournoi, il reste public" in page
     assert 'aria-describedby="est_tournoi-publie"' in page
 
     r = client.post(f"/creneaux/{eid}/modifier", data={
@@ -303,11 +303,11 @@ def test_element_publie_devenu_tournoi_masque_jusqu_aux_inscriptions(client):
         assert tournoi_services.compter_inscriptions(conn, eid) == 0
     finally:
         conn.close()
-    # Masqué des listes publiques (arbitrage du lot 2, gardé)…
-    assert _publics_visibles() == set()
-    # … et la fiche le redit après enregistrement, avec le geste en un tap.
+    # Annoncé : il reste dans les listes publiques (arbitrage 24)…
+    assert _publics_visibles() == {"Blind test"}
+    # … et la fiche le dit après enregistrement, avec l'ouverture en un tap.
     page = client.get(f"/creneaux/{eid}/modifier?fait=modifie").text
-    assert "n'apparaît au programme public qu'une fois" in page
+    assert "Ce tournoi est annoncé" in page
     assert f'action="/tournoi/{eid}/etat"' in page and "Ouvrir les inscriptions" in page
     client.post(f"/tournoi/{eid}/etat", data={"etat": "inscriptions"})
     assert _publics_visibles() == {"Blind test"}

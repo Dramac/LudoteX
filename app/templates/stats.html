@@ -519,8 +519,8 @@
           <table class="detail">
             <thead><tr>{% for e in orga.ENTETES_TOURNOIS %}<th scope="col">{{ e }}</th>{% endfor %}</tr></thead>
             <tbody>
-              {% for etat, libelle in orga.LIBELLES_ETATS_TOURNOI.items() %}
-                <tr><th scope="row">{{ libelle }}</th><td>{{ tr.par_etat[etat] }}</td></tr>
+              {% for libelle, nombre in orga.lignes_etats_tournoi(tr.par_etat) %}
+                <tr><th scope="row">{{ libelle }}</th><td>{{ nombre }}</td></tr>
               {% endfor %}
               <tr class="org-total"><th scope="row">Total</th><td>{{ tr.total }}</td></tr>
             </tbody>

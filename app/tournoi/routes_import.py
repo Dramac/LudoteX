@@ -35,13 +35,13 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
 from app import envois, journal
-from app.db import get_connection as get_pret_connection
 from app.modules import modules_actifs
 from app.routes.admin import _envoi_admin, _garde
-from app.services import FUSEAU_LOCAL, lire_parametre
+from app.services import FUSEAU_LOCAL
 from app.templating import templates
 from app.tournoi import importation, models, programme, trame
 from app.tournoi.db import get_connection
+from app.tournoi.routes_creneaux import premier_jour
 
 router = APIRouter(prefix="/admin/creneaux", tags=["admin"])
 
@@ -58,21 +58,9 @@ MESSAGE_APERCU_TROP_LONG = ("Trop de lignes pour un seul import : rien n'est imp
 # Ce que la route lit et transmet
 # ---------------------------------------------------------------------------
 def _contexte() -> importation.Contexte:
-    conn = get_pret_connection()
-    try:
-        valeur = lire_parametre(conn, "evenement_date")
-    finally:
-        conn.close()
-    try:
-        premier = datetime.strptime(valeur or "", "%Y-%m-%d").date()
-    except ValueError:
-        premier = None
-    # Une année hors de ce que l'import sait lire (`trame.lire_jour`) ne borne rien.
-    if premier and not 2000 <= premier.year <= 2100:
-        premier = None
     actifs = modules_actifs("programme", "tournois")
     return importation.Contexte(
-        premier_jour=premier, aujourd_hui=datetime.now(FUSEAU_LOCAL).date(),
+        premier_jour=premier_jour(), aujourd_hui=datetime.now(FUSEAU_LOCAL).date(),
         programme_actif=actifs["programme"], tournois_actif=actifs["tournois"])
 
 

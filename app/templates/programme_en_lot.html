@@ -25,7 +25,8 @@
       <li>{{ e.intitule }}{% if e.date_heure %} — {{ e.date_heure | dt_local }}{% endif %}</li>
     {% endfor %}
   </ul>
-  <p class="stats-note">Les éléments annulés ne sont pas concernés. Tout peut se défaire
+  <p class="stats-note">Les éléments annulés ne sont pas concernés.
+     Les tournois ne sont pas concernés. Tout peut se défaire
      ensuite, élément par élément ou avec le bouton inverse.</p>
 
   <form method="post" action="/programme/gestion/en-lot">

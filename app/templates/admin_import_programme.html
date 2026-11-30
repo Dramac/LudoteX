@@ -18,11 +18,11 @@
         {%- if bilan.types %}, {{ bilan.types }} {{ pluriel(bilan.types, "type ajouté", "types ajoutés") }}{% endif %}.</p>
       {% if bilan.crees %}
         <p>Les séances créées sont en brouillon : le public ne les voit pas encore.
-          {% if bilan.tournois %}Un tournoi devient public quand vous ouvrez ses inscriptions.{% endif %}</p>
+          Publiez-les d'un coup{% if bilan.tournois %}, tournois compris{% endif %}, ou une par une.</p>
+        <p><a class="bouton bouton-principal" href="/creneaux/publier">Publier le programme</a></p>
       {% endif %}
       <p class="lien-fiche">
-        <a class="lien" href="/programme">Voir le programme</a> &nbsp;·&nbsp;
-        <a class="lien" href="/programme/gestion">Tout publier</a>
+        <a class="lien" href="/programme">Voir le programme</a>
         {% if bilan.tournois %}&nbsp;·&nbsp; <a class="lien" href="/tournois">Voir les tournois</a>{% endif %}
       </p>
     </div>

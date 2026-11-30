@@ -178,13 +178,13 @@ def test_peupler_tournoi_couvre_etats_et_modes(bases):
     conn = get_connection()
     try:
         resume = formation.peupler_tournoi(conn)
-        assert resume == {"tournois": 7, "inscrits": 33}
+        assert resume == {"tournois": 8, "inscrits": 35}
 
         # Lus par les services (série créneaux : les tournois vivent dans
         # `creneaux`, le test n'a pas à le savoir).
         tournois = tournoi_services.lister_tournois(conn, inclure_brouillons=True)
-        assert len(tournois) == 7
-        assert sum(t["nb_inscrits"] for t in tournois) == 33
+        assert len(tournois) == 8
+        assert sum(t["nb_inscrits"] for t in tournois) == 35
 
         # Variété des états représentés.
         etats = {t["etat"] for t in tournois}
@@ -245,8 +245,8 @@ def test_peupler_tournoi_idempotent(bases):
         formation.peupler_tournoi(conn)
         tournois = tournoi_services.lister_tournois(conn, inclure_brouillons=True)
         # Pas d'accumulation : la base est vidée avant chaque passe.
-        assert len(tournois) == 7
-        assert sum(t["nb_inscrits"] for t in tournois) == 33
+        assert len(tournois) == 8
+        assert sum(t["nb_inscrits"] for t in tournois) == 35
     finally:
         conn.close()
 
@@ -291,8 +291,8 @@ def test_peupler_orchestre_les_trois_bases(bases):
     resume = formation.peupler()
     assert resume["jeux"] == formation.NB_JEUX
     assert resume["prets_en_cours"] == formation.NB_PRETS_EN_COURS
-    assert resume["tournois"] == 7
-    assert resume["inscrits"] == 33
+    assert resume["tournois"] == 8
+    assert resume["inscrits"] == 35
     assert resume["programme"] == 4
     assert resume["planning_evenements"] == 2
     assert resume["benevoles"] > 0

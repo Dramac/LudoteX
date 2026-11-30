@@ -10,6 +10,8 @@ CARTE DES URL (toutes derrière le jeton bénévole, arbitrage 4)
                                             `?fait=` dit ce qui vient d'être fait
     /creneaux/{id}/dupliquer     [bénévole] nouveau début (GET) + POST ; se
                                             rouvre pré-remplie avec le début suivant
+    /creneaux/publier            [bénévole] publier d'un coup éléments et tournois :
+                                            liste et confirmation (GET) + POST
 
 VISIBILITÉ (arbitrage 14 : deux clés gardées)
 ---------------------------------------------
@@ -31,6 +33,9 @@ un seul chemin d'enregistrement (`fiche.enregistrer`).
 
 from __future__ import annotations
 
+import re
+import sqlite3
+from datetime import date, datetime
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
@@ -38,10 +43,12 @@ from fastapi.responses import RedirectResponse
 
 from app import journal
 from app.auth import exiger_jeton
-from app.modules import ModuleDesactive, modules_actifs
-from app.services import local_vers_utc_iso
+from app.db import get_connection as get_pret_connection
+from app.modules import ModuleDesactive, lire_etat_module, modules_actifs
+from app.services import FUSEAU_LOCAL, lire_parametre, local_vers_utc_iso
 from app.templating import templates
-from app.tournoi import capacite, fiche, programme
+from app.tournoi import capacite, fiche, importation, programme, publication, trame
+from app.tournoi.creneaux import ETATS_TOURNOI_VERS_CRENEAU
 from app.tournoi.db import get_connection
 from app.tournoi.models import FORMATS, LIBELLES_FORMATS
 
@@ -156,8 +163,9 @@ def rendre_fiche(request: Request, *, id_creneau: int | None, saisie: fiche.Sais
         "fin_reelle": fiche.libelle_moment(
             fiche.fin_iso(actuel["date_heure"], actuel["duree_min"])) if actuel else "",
         "debut_reel": fiche.libelle_moment(actuel["date_heure"]) if actuel else "",
-        "prevu_masque": bool(actuel) and bool(actuel["est_tournoi"])
-                        and actuel["etat"] == "publie" and actuel["etat_tournoi"] == "prevu",
+        "annonce": bool(actuel) and bool(actuel["est_tournoi"])
+                   and (actuel["etat"], actuel["etat_tournoi"])
+                   == ETATS_TOURNOI_VERS_CRENEAU["annonce"],
     }
     return templates.TemplateResponse(request, "creneau_fiche.html", contexte,
                                       status_code=status_code)
@@ -424,3 +432,105 @@ async def dupliquer_creer(request: Request, id_creneau: int, _=Depends(exiger_je
     params = {"copie": str(nouveau), **({"retour": retour} if retour else {})}
     return RedirectResponse(f"/creneaux/{id_creneau}/dupliquer?{urlencode(params)}",
                             status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Publier d'un coup : éléments ET tournois (lot creneaux-4c)
+# ---------------------------------------------------------------------------
+# Un écran à part, et non « Tout publier » étendu : la gestion du programme est
+# sous la garde du seul module « programme » (injoignable s'il est désactivé) et
+# ses filtres (type, lieu, état d'un élément) ne décrivent pas un tournoi.
+PUBLIER = "/creneaux/publier"
+MESSAGE_LISTE_CHANGEE = ("Rien n'est publié : le programme a changé depuis l'affichage. "
+                         "Vérifiez la liste à jour, puis publiez.")
+MESSAGE_OCCUPEE = "La base était occupée, rien n'est publié. Vous pouvez réessayer."
+
+
+def premier_jour() -> date | None:
+    """Le premier jour de l'événement (base de PRÊT), transmis aux services du module."""
+    conn = get_pret_connection()
+    try:
+        valeur = lire_parametre(conn, "evenement_date")
+    finally:
+        conn.close()
+    try:
+        premier = datetime.strptime(valeur or "", "%Y-%m-%d").date()
+    except ValueError:
+        return None
+    # Une année hors de ce que la trame sait lire (`trame.lire_jour`) ne borne rien.
+    return premier if 2000 <= premier.year <= 2100 else None
+
+
+def _reference() -> date:
+    return trame.reference_publication(premier_jour(), datetime.now(FUSEAU_LOCAL).date())
+
+
+def _page_publier(request: Request, *, message: str = "", status_code: int = 200):
+    programme_actif, tournois_actif = _modules()
+    reference = _reference()
+    conn = get_connection()
+    try:
+        seances = publication.publiables(conn, reference, programme_actif=programme_actif,
+                                         tournois_actif=tournois_actif)
+    finally:
+        conn.close()
+    for s in seances:
+        s["quand"] = fiche.libelle_moment(s["date_heure"])
+    conn = get_pret_connection()
+    try:
+        reserves = [titre for module, titre, tournoi in (
+                        ("programme", "Programme", 0), ("tournois", "Tournois", 1))
+                    if lire_etat_module(conn, module) == "benevoles"
+                    and any(s["est_tournoi"] == tournoi for s in seances)]
+    finally:
+        conn.close()
+    q = request.query_params
+    nombre = {n: int(v) if re.fullmatch(r"[0-9]{1,6}", v := q.get(n, "")) else 0
+              for n in ("elements", "tournois")}
+    return templates.TemplateResponse(
+        request, "creneaux_publier.html",
+        {"seances": seances, "elements": [s for s in seances if not s["est_tournoi"]],
+         "tournois": [s for s in seances if s["est_tournoi"]],
+         "reserves": reserves, "message": message,
+         "fait": nombre if q.get("fait") == "1" and any(nombre.values()) else None,
+         "depuis": importation.libelle_date(trame.debut_edition(reference)),
+         "programme_actif": programme_actif, "tournois_actif": tournois_actif},
+        status_code=status_code)
+
+
+@router.get(PUBLIER)
+def publier_confirmation(request: Request, _=Depends(exiger_jeton)):
+    """La liste de ce qui va être publié, et le bouton qui le publie."""
+    return _page_publier(request)
+
+
+@router.post(PUBLIER)
+async def publier_action(request: Request, _=Depends(exiger_jeton)):
+    """
+    Publie exactement la liste affichée (`ids`, un seul champ : pas de limite au
+    nombre de champs). Liste changée ou illisible : rien n'est écrit, la liste
+    à jour revient. Une ligne de journal par séance, vocabulaire existant.
+    """
+    texte = str((await request.form()).get("ids") or "")
+    ids = [int(i) for i in texte.split(",")] \
+        if re.fullmatch(r"[0-9]{1,9}(,[0-9]{1,9})*", texte) else []
+    programme_actif, tournois_actif = _modules()
+    conn = get_connection()
+    try:
+        seances = publication.publier(conn, ids, _reference(), programme_actif=programme_actif,
+                                      tournois_actif=tournois_actif)
+    except sqlite3.OperationalError:
+        return _page_publier(request, message=MESSAGE_OCCUPEE, status_code=503)
+    finally:
+        conn.close()
+    if seances is None:
+        return _page_publier(request, message=MESSAGE_LISTE_CHANGEE, status_code=409)
+    for s in seances:
+        module, action, etat = (("tournois", "tournoi_etat_change", "annonce")
+                                if s["est_tournoi"] else
+                                ("programme", "programme_etat_change", "publie"))
+        journal.journaliser(request, module, action, objet=f"{s['intitule']} → {etat}",
+                            ref=str(s["id_creneau"]))
+    tournois = sum(1 for s in seances if s["est_tournoi"])
+    return RedirectResponse(f"{PUBLIER}?fait=1&elements={len(seances) - tournois}"
+                            f"&tournois={tournois}", status_code=303)

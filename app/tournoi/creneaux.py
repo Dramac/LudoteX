@@ -43,34 +43,28 @@ from app.tournoi import models
 # ÉCRITURE : ancien `tournois.etat` -> (`etat`, `etat_tournoi`) du créneau.
 # Établie au lot creneaux-1 (docs/conception-creneaux.md §4.3) : le public ne
 # voit jamais un brouillon dans les listes, tout autre état y apparaît.
+# `annonce` (lot creneaux-4c, arbitrage 24) : publié, inscriptions pas ouvertes.
+# Cette table est le SEUL domicile de la correspondance : la lecture en découle.
 ETATS_TOURNOI_VERS_CRENEAU = {
     "brouillon": ("brouillon", models.ETAT_TOURNOI_DEFAUT),
+    "annonce": ("publie", models.ETAT_TOURNOI_DEFAUT),
     "inscriptions": ("publie", "inscriptions"),
     "lance": ("publie", "lance"),
     "termine": ("publie", "termine"),
 }
 
-# LECTURE : l'état d'avant se recalcule à partir des deux colonnes. Seul un
-# créneau PUBLIÉ dont le déroulé est `inscriptions`, `lance` ou `termine`
-# reprend ce déroulé ; tout le reste se présente comme un BROUILLON.
-#
-# Combinaisons qu'aucun écran de ce lot ne fait naître, et qui ne doivent
-# jamais provoquer d'erreur (base retouchée à la main, lot futur) :
-# - `publie` + `prevu` (publié, pas encore ouvert aux inscriptions) : présenté
-#   comme un brouillon, donc MASQUÉ des listes publiques, fiche joignable par
-#   son adresse, ouvrable par « Ouvrir les inscriptions ». Masquer plutôt
-#   qu'exposer, comme pour un état inconnu à la migration ; le lot qui fera
-#   naître `prevu` décidera de son affichage propre ;
-# - `annule` sur un tournoi : brouillon aussi (masqué) ; « ouvrir les tournois
-#   du jour » ne le rouvre pas (voir `services.ouvrir_tournois_du_jour`) ;
-# - `etat_tournoi` NULL ou inconnu : brouillon.
-_DEROULES_VISIBLES = ", ".join(
-    f"'{e}'" for e in models.ETATS_TOURNOI_CRENEAU if e != models.ETAT_TOURNOI_DEFAUT
-)
-ETAT_TOURNOI_SQL = (
-    f"CASE WHEN c.etat = 'publie' AND c.etat_tournoi IN ({_DEROULES_VISIBLES}) "
-    "THEN c.etat_tournoi ELSE 'brouillon' END"
-)
+# LECTURE : la même table, lue à l'envers. Seul un créneau PUBLIÉ dont le
+# déroulé figure dans la table reprend l'état correspondant ; tout le reste se
+# présente comme un BROUILLON, masqué des listes publiques :
+# - `annule` sur un tournoi ; « ouvrir les tournois du jour » et la publication
+#   groupée ne le reprennent pas (`services.ouvrir_tournois_du_jour`,
+#   `publication.publiables`) ;
+# - `brouillon` avec un déroulé entamé, `etat_tournoi` NULL ou inconnu (base
+#   retouchée à la main) : masquer plutôt qu'exposer.
+ETAT_TOURNOI_SQL = "CASE " + " ".join(
+    f"WHEN c.etat = '{etat}' AND c.etat_tournoi = '{deroule}' THEN '{avant}'"
+    for avant, (etat, deroule) in ETATS_TOURNOI_VERS_CRENEAU.items() if etat == "publie"
+) + " ELSE 'brouillon' END"
 
 # ---------------------------------------------------------------------------
 # Lieu : le nom du lieu rattaché, sinon l'ancien texte libre

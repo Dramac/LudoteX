@@ -73,10 +73,6 @@ AVERTISSEMENT_REF_DOUBLE = (
     "Réf déjà utilisée plus haut (ligne {n}) : cette ligne sera créée comme une séance "
     "nouvelle."
 )
-AVERTISSEMENT_MASQUE = (
-    "Cet élément est publié. Devenu tournoi, il quittera le programme public jusqu'à ce "
-    "que ses inscriptions soient ouvertes."
-)
 AVERTISSEMENT_DOUBLON = (
     "Une séance du même nom existe déjà à cette heure ({ref}) : vérifiez que ce n'est "
     "pas la même."
@@ -519,9 +515,6 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
             e.differences = [(libelle, _affiche(champ, actuel[1], avant, listes.reference),
                               _affiche(champ, complets, lu, listes.reference))
                              for champ, libelle in _COMPARES if champ in changes]
-            if lu.est_tournoi and not actuel[0]["est_tournoi"] \
-                    and actuel[0]["etat"] == "publie":
-                e.avertissements.append(AVERTISSEMENT_MASQUE)
             if actuel[0]["etat"] == "annule":
                 e.avertissements.append(AVERTISSEMENT_ANNULE)
         if e.erreurs:

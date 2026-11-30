@@ -17,6 +17,8 @@
     </a>
     {% if t.etat == "brouillon" %}
       <span class="badge badge-sorti">brouillon</span>
+    {% elif t.etat == "annonce" and t.places_restantes != 0 %}
+      <span class="badge badge-dispo">Annoncé</span>
     {% elif t.places_restantes is not none %}
       <span class="badge {{ 'badge-dispo' if t.places_restantes > 0 else 'badge-sorti' }}">
         {{ t.nb_inscrits }} / {{ t.nb_places }} inscrits</span>
@@ -47,6 +49,7 @@
           onsubmit="return confirm('Ouvrir les inscriptions de tous les tournois du jour ?');">
       <button type="submit" class="bouton bouton-secondaire">Ouvrir tous les tournois du jour</button>
     </form>
+    <p><a class="bouton bouton-secondaire" href="/creneaux/publier">Publier le programme</a></p>
     <p><a class="lien" href="/tournoi/aide">❓ Aide</a></p>
   {% endif %}
   {% if not tournois %}

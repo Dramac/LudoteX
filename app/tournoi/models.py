@@ -15,7 +15,7 @@ MODÈLE DE DONNÉES (docs/conception-tournois.md §4) — trois tables :
                    le schéma).
 
 ÉTATS D'UN TOURNOI (machine à états, §5) :
-    brouillon -> inscriptions -> lance -> termine
+    brouillon -> annonce -> inscriptions -> lance -> termine
 Le mode de scoring (`mode_scoring`) est choisi AU LANCEMENT, pas à la création.
 
 MODULE « PROGRAMME DU WEEK-END » (docs/conception-programme.md §4) — deux tables
@@ -68,7 +68,11 @@ PRAGMAS = (
 
 # Valeurs autorisées pour `etat` (machine à états). Exposées pour les services
 # et les tests, afin d'éviter les chaînes « magiques » disséminées.
-ETATS = ("brouillon", "inscriptions", "lance", "termine")
+# `annonce` (lot creneaux-4c) : visible du public, inscriptions pas ouvertes.
+ETATS = ("brouillon", "annonce", "inscriptions", "lance", "termine")
+# Leur nom à l'écran : `organisation.LIBELLES_ETATS_TOURNOI`.
+# Les quatre états que l'ancienne table `tournois` pouvait porter (migration).
+ETATS_ANCIENNE_TABLE = ("brouillon", "inscriptions", "lance", "termine")
 
 # États d'un élément de programme (docs/conception-programme.md §4.2) — machine
 # à états distincte de celle des tournois (pas d'inscriptions à gérer).

@@ -68,7 +68,7 @@ Esquisse (à affiner) :
 | `nb_places` | nombre de places |
 | `emplacement` | lieu/table |
 | `inscription_en_ligne` | 0/1 (avec ou sans inscription en ligne) |
-| `etat` | brouillon / inscriptions / lance / termine |
+| `etat` | brouillon / annonce / inscriptions / lance / termine (voir § 5) |
 | `mode_scoring` | NULL jusqu'au lancement (voir §6) |
 | `bo3` | 0/1 (best of 3 par rencontre) |
 | `restriction_nombre` | plafond éventuel (arbre) |
@@ -98,9 +98,21 @@ Esquisse (à affiner) :
 
 ## 5. États d'un tournoi (machine à états)
 
-`brouillon` → `inscriptions` (ouvertes) → `lance` (mode de scoring choisi +
-appariements générés) → `termine`. Le **mode de scoring se choisit AU LANCEMENT**,
-pas à la création (souplesse demandée).
+`brouillon` → `annonce` (visible, aucune inscription publique) → `inscriptions`
+(ouvertes) → `lance` (mode de scoring choisi + appariements générés) → `termine`.
+Le **mode de scoring se choisit AU LANCEMENT**, pas à la création (souplesse
+demandée). Table : `services.TRANSITIONS`.
+
+| De | Vers |
+|---|---|
+| `brouillon` | `annonce`, `inscriptions` |
+| `annonce` | `brouillon`, `inscriptions`, `lance`, `termine` |
+| `inscriptions` | `annonce`, `brouillon`, `lance`, `termine` |
+| `lance` | `termine` |
+
+Un tournoi annoncé se lance sans ouvrir ses inscriptions (inscrits reportés d'une
+liste papier) et se termine sans être lancé (joué sans LudoteX). Aucune transition
+ne touche aux inscrits. `docs/conception-creneaux.md` § 4.7 dit ce que le public voit.
 
 ## 6. Modes de scoring
 

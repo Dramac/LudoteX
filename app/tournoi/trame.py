@@ -101,6 +101,17 @@ def date_passee(premier_jour: date | None, aujourd_hui: date) -> bool:
     return premier_jour is not None and aujourd_hui > premier_jour + MARGE_EDITION
 
 
+def reference_publication(premier_jour: date | None, aujourd_hui: date) -> date:
+    """
+    Le premier jour qui borne la PUBLICATION groupée. Sans date d'événement, ou
+    quand elle est peut-être celle de l'édition précédente, c'est aujourd'hui :
+    une séance d'une édition passée n'est jamais republiée, date réglée ou non.
+    """
+    if premier_jour is None or date_passee(premier_jour, aujourd_hui):
+        return aujourd_hui
+    return premier_jour
+
+
 # ---------------------------------------------------------------------------
 # Bornes
 # ---------------------------------------------------------------------------

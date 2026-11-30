@@ -628,6 +628,8 @@ def _collecter_donnees() -> dict:
                 "minutes_avant": _minutes_avant(t["date_heure"]),
                 "places_restantes": t["places_restantes"],
                 "nb_places": t["nb_places"],
+                # L'écran ne dit pas « inscriptions ouvertes » d'un tournoi annoncé.
+                "annonce": t["etat"] == "annonce",
                 "lieu": t["emplacement"],
             }
             for t in imminents

@@ -30,7 +30,7 @@ DONNÉES CRÉÉES (trois bases de l'instance courante)
   quoi peupler des statistiques crédibles (palmarès, comptoir heure par heure, durée
   moyenne, jeux actuellement sortis) pour une démonstration au bureau.
 - TOURNOIS : plusieurs tournois d'exemple couvrant les états et les modes de
-  scoring (brouillon, inscriptions ouvertes, par équipes, high score en cours,
+  scoring (brouillon, annoncé, inscriptions ouvertes, par équipes, high score en cours,
   ronde suisse en cours, élimination directe, tournoi terminé avec classement).
   Leur intitulé est le NOM DU JEU seul, comme le propose le formulaire : ni le
   mot « Tournoi », ni l'état, ni le mode de scoring — l'écran les affiche déjà.
@@ -641,11 +641,11 @@ def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None) -> 
 
     if noms is None:
         noms = noms_jeux_formation(NB_JEUX)
-    jeux = random.sample(noms, min(len(noms), 7))
-    # Sept jeux DISTINCTS : l'intitulé d'un tournoi étant désormais le nom du
+    jeux = random.sample(noms, min(len(noms), 8))
+    # Huit jeux DISTINCTS : l'intitulé d'un tournoi étant désormais le nom du
     # jeu, deux tournois du même jeu seraient indiscernables dans la liste.
-    for n in noms_jeux_formation(7):
-        if len(jeux) >= 7:
+    for n in noms_jeux_formation(8):
+        if len(jeux) >= 8:
             break
         if n not in jeux:
             jeux.append(n)
@@ -673,6 +673,18 @@ def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None) -> 
     )
     tournoi_services.changer_etat(conn, id_t, "inscriptions")
     total_inscrits += _inscrire_plusieurs(conn, id_t, 5)
+    nb_tournois += 1
+
+    # 2 bis. Annoncé : visible du public, inscriptions pas ouvertes, deux inscrits
+    #    reportés par un bénévole (liste papier) et masqués au public.
+    id_t = tournoi_services.creer_tournoi(
+        conn, jeu(7), jeu=jeu(7),
+        age="tout public", nb_places=8, duree_min=60, date_heure=_date_locale_dans(240),
+    )
+    tournoi_services.changer_etat(conn, id_t, "annonce")
+    for pseudo in _PSEUDOS[:2]:
+        tournoi_services.ajouter_participant(conn, id_t, pseudo)
+        total_inscrits += 1
     nb_tournois += 1
 
     # 3. Par équipes, inscriptions ouvertes. Seul tournoi à porter un TITRE
