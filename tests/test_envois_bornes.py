@@ -2,9 +2,10 @@
 ENVOIS DE FICHIERS DE L'ADMINISTRATION : garde avant lecture, bornes
 (lot-11-pré-production — SEC-14, ROB-03(a), ROB-06).
 
-Trois routes reçoivent un fichier : l'import du catalogue
-(`/admin/donnees/import`), la restauration (`/admin/sauvegarde/import`) et
-l'identité avec logo (`/admin/identite`). Ce fichier vérifie :
+Quatre routes reçoivent un fichier : l'import du catalogue
+(`/admin/donnees/import`), la restauration (`/admin/sauvegarde/import`),
+l'identité avec logo (`/admin/identite`) et l'import du programme
+(`/admin/creneaux/importer`). Ce fichier vérifie :
 
 1. **La garde passe AVANT la lecture du corps** (SEC-14). Sans session, pas un
    octet de l'envoi n'est tiré du serveur : un espion ASGI placé devant
@@ -110,6 +111,8 @@ ENVOIS = [
     ("/admin/donnees/import", {}, "fichier", "catalogue.csv", "text/csv"),
     ("/admin/sauvegarde/import", {}, "fichier", "sauvegarde.zip", "application/zip"),
     ("/admin/identite", {"nom_association": ""}, "logo_fichier", "logo.png", "image/png"),
+    ("/admin/creneaux/importer", {}, "fichier", "programme.xlsx",
+     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
 ]
 
 
@@ -282,12 +285,14 @@ def test_les_bornes_restent_sous_la_limite_de_nginx(fichier_nginx):
     trop gros reçoit la page de l'application, pas l'erreur brute de nginx.
     """
     from app import logo, sauvegarde
+    from app.tournoi import trame
     from scripts import import_csv
 
     marge = 1024 * 1024
     limite = _nginx_max_octets(fichier_nginx)
     for borne in (sauvegarde.TAILLE_MAX_ARCHIVE, import_csv.TAILLE_MAX_CATALOGUE,
-                  logo.TAILLE_MAX_OCTETS):
+                  logo.TAILLE_MAX_OCTETS, trame.TAILLE_MAX_TRAME,
+                  trame.TAILLE_MAX_COLLAGE, trame.TAILLE_MAX_APERCU):
         assert borne + marge <= limite
 
 
@@ -423,9 +428,10 @@ def test_ligne_de_commande_sans_plafond(tmp_path):
 
 # ---------------------------------------------------------------------------
 # 6. SEC-14 élargi (lot-17-pré-production) — le multipart n'entre que par les
-#    trois routes d'envoi ; partout ailleurs, 415 sans lire le corps
+#    routes d'envoi ; partout ailleurs, 415 sans lire le corps
 # ---------------------------------------------------------------------------
-TROIS_ENVOIS = {"/admin/donnees/import", "/admin/sauvegarde/import", "/admin/identite"}
+LES_ENVOIS = {"/admin/donnees/import", "/admin/sauvegarde/import", "/admin/identite",
+              "/admin/creneaux/importer"}
 
 
 def _appel_brut(chemin: str, content_type: bytes = b"multipart/form-data; boundary=x"):
@@ -467,7 +473,7 @@ def _appel_brut(chemin: str, content_type: bytes = b"multipart/form-data; bounda
 
 def _routes_post_hors_envois() -> list[str]:
     """
-    Toutes les routes POST de l'application, sauf les trois envois, chemin
+    Toutes les routes POST de l'application, sauf les envois, chemin
     rendu concret (`{x}` → `1`). Le refus ne dépend pas de la route : on les
     prend TOUTES, publiques comprises, pour qu'une route ajoutée demain soit
     couverte sans y penser.
@@ -480,7 +486,7 @@ def _routes_post_hors_envois() -> list[str]:
         re.sub(r"\{[^}]+\}", "1", route.path)
         for route in app.routes
         if isinstance(route, APIRoute) and "POST" in route.methods
-        and route.path not in TROIS_ENVOIS
+        and route.path not in LES_ENVOIS
     })
     return chemins
 
@@ -490,7 +496,7 @@ def test_l_inventaire_des_routes_post_est_complet():
     chemins = _routes_post_hors_envois()
     for connu in ("/admin/login", "/admin/evenement", "/pret/1/preter"):
         assert connu in chemins, connu
-    assert not TROIS_ENVOIS & set(chemins)
+    assert not LES_ENVOIS & set(chemins)
     assert len(chemins) > 50
 
 
@@ -544,7 +550,7 @@ def test_formulaire_ordinaire_inchange(client):
 
 
 @pytest.mark.parametrize("chemin,champs,champ_fichier,nom,type_mime", ENVOIS)
-def test_multipart_passe_sur_les_trois_routes_d_envoi(
+def test_multipart_passe_sur_les_routes_d_envoi(
     client, espion, chemin, champs, champ_fichier, nom, type_mime
 ):
     """Connecté : le multipart atteint la route, qui lit le corps et répond."""
@@ -564,9 +570,11 @@ def test_la_liste_blanche_est_celle_des_routes_d_envoi():
     """
     from app.routes import admin as routes_admin
 
-    routes_envoi = {route.path for route in routes_admin.router.routes
+    from app.main import app
+
+    routes_envoi = {route.path for route in app.routes
                     if isinstance(route, routes_admin.RouteEnvoiAdmin)}
-    assert routes_admin.CHEMINS_ENVOI == routes_envoi == TROIS_ENVOIS
+    assert routes_admin.CHEMINS_ENVOI == routes_envoi == LES_ENVOIS
 
 
 def test_chaque_formulaire_multipart_poste_vers_une_route_d_envoi():

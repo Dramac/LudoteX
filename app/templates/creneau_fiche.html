@@ -35,6 +35,9 @@
       <p><strong>{{ "Tournoi" if actuel.est_tournoi else "Élément du programme" }} {{ "créé" if fait == "cree" else "enregistré" }}.</strong>
         {% if debut_reel and fin_reelle %}Du {{ debut_reel }} au {{ fin_reelle }}.
         {% elif debut_reel %}Début : {{ debut_reel }}.{% endif %}</p>
+      {% if trop_plein %}
+        <p><strong>Lieu trop plein :</strong> {{ trop_plein | join(" ; ") }}.</p>
+      {% endif %}
       {% if prevu_masque %}
         <p>Ce tournoi est publié mais n'apparaît au programme public qu'une fois
           ses inscriptions ouvertes.</p>

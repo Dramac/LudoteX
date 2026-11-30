@@ -267,6 +267,10 @@ ACTIONS = {
     "programme_lieu_cree",
     "programme_lieu_modifie",
     "programme_lieu_supprime",
+    # Import du programme depuis un tableur (lot creneaux-4). `objet` = des
+    # NOMBRES (créés, modifiés, annulés, lieux, types) ; jamais un titre, un
+    # lieu ni le nom du fichier. Un refus part en `ok=False`, motif en `detail`.
+    "programme_import",
     "planning_questionnaire_ferme",
     "planning_genere",
     "planning_publie",

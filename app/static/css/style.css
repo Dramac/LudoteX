@@ -1970,3 +1970,20 @@ body.mode-formation::after {
 .fiche-creneau .champ input,
 .fiche-creneau .champ select { min-height: 44px; box-sizing: border-box; }
 .fiche-creneau .case-categorie { min-height: 44px; }
+
+/* Aperçu de l'import du programme (lot creneaux-4, admin_import_apercu.html) :
+   des listes, qui se lisent à 375 px, plutôt qu'un tableau de seize colonnes.
+   Un avertissement se reconnaît à ses mots (« À vérifier »), pas à sa couleur. */
+.import-apercu { display: contents; }
+/* Le contrôle natif de fichier a une largeur minimale qui débordait de la
+   carte à 375 px. */
+.fiche-creneau .champ { min-width: 0; }
+.fiche-creneau .recherche-form { grid-template-columns: minmax(0, 1fr); }
+.fiche-creneau input[type="file"] { width: 100%; }
+.import-liste { padding-left: 1.2rem; margin: 8px 0 0; }
+.import-liste > li { margin: 10px 0; overflow-wrap: anywhere; }
+.import-liste ul { padding-left: 1.2rem; }
+.import-liste del { color: var(--gris); }
+.import-liste ins { text-decoration: none; font-weight: 600; }
+.import-avertissement { margin: 4px 0; color: var(--orange); }
+.import-ligne { margin-bottom: 16px; }

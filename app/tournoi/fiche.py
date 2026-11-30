@@ -7,8 +7,13 @@ porte TOUT le chemin d'enregistrement :
 
 - `Saisie` : ce que la personne a tapé, en chaînes, gardé tel quel pour
   réafficher la fiche après un refus ;
-- `enregistrer` : vérifie la saisie, puis crée ou modifie le créneau, change
-  son genre (élément du programme <-> tournoi) si la case a bougé ;
+- `verifier` : contrôle la saisie SANS RIEN ÉCRIRE et rend les erreurs par
+  champ et les valeurs prêtes à écrire ; `ecrire` : crée ou modifie le créneau
+  vérifié, change son genre (élément du programme <-> tournoi) si la case a
+  bougé ; `enregistrer` : l'un puis l'autre (la fiche). L'import du programme
+  (`importation.py`, lot creneaux-4) appelle les deux séparément : l'aperçu
+  vérifie, la confirmation écrit, et il n'a pas sa propre idée d'une saisie
+  juste ;
 - `dupliquer` : la copie d'un créneau à un autre début.
 
 Les anciens formulaires (`/tournoi/nouveau`, `/tournoi/<id>/editer`,
@@ -30,7 +35,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 
-from app.services import FUSEAU_LOCAL, FUSEAU_UTC, maintenant
+from app.services import FUSEAU_LOCAL, FUSEAU_UTC, maintenant, transaction
 from app.tournoi import models
 from app.tournoi.creneaux import (
     ETATS_TOURNOI_VERS_CRENEAU,
@@ -181,7 +186,9 @@ def _entier(texte: str, champ: str, erreurs: dict[str, str]) -> int | None:
     texte = (texte or "").strip()
     if not texte:
         return None
-    if texte.isdigit() and int(texte) >= 1:
+    # ASCII et borné : « ² » est un chiffre pour `isdigit` mais pas pour `int`,
+    # et un nombre démesuré ne tient pas dans une colonne SQLite.
+    if texte.isascii() and texte.isdigit() and len(texte) <= 9 and int(texte) >= 1:
         return int(texte)
     libelle, vide = _NOMBRES[champ]
     erreurs[champ] = MESSAGE_ENTIER.format(libelle=libelle, vide=vide)
@@ -335,8 +342,24 @@ def nombre_inscrits(conn: sqlite3.Connection, id_creneau: int) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Enregistrer
+# Enregistrer = vérifier (sans rien écrire), puis écrire
 # ---------------------------------------------------------------------------
+@dataclass
+class Verification:
+    """Ce que rend `verifier` ; `ecrire` n'accepte qu'une vérification sans erreur."""
+    id_creneau: int | None = None
+    actuel: dict | None = None           # la ligne en base, None pour une création
+    maj: dict = field(default_factory=dict)          # colonne -> valeur à écrire
+    publics: list[int] | None = None     # None : le formulaire ne les envoie pas
+    est_tournoi: bool = False
+    erreurs: dict[str, str] = field(default_factory=dict)
+    introuvable: bool = False
+
+    @property
+    def ok(self) -> bool:
+        return not self.erreurs and not self.introuvable
+
+
 def enregistrer(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie, *,
                 genre_attendu: bool | None = None) -> Resultat:
     """
@@ -353,12 +376,26 @@ def enregistrer(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie
         `Resultat` : `erreurs` (champ -> message) quand la saisie est refusée,
         rien n'est alors écrit.
     """
+    v = verifier(conn, id_creneau, saisie, genre_attendu=genre_attendu)
+    if v.introuvable:
+        return Resultat(id_creneau=id_creneau, introuvable=True)
+    if v.erreurs:
+        return Resultat(id_creneau=id_creneau, erreurs=v.erreurs, est_tournoi=v.est_tournoi)
+    return ecrire(conn, v)
+
+
+def verifier(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie, *,
+             genre_attendu: bool | None = None) -> Verification:
+    """
+    Contrôle une saisie sans rien écrire (mêmes paramètres qu'`enregistrer`) :
+    les erreurs par champ, ou les valeurs prêtes pour `ecrire`.
+    """
     actuel = None
     if id_creneau is not None:
         actuel = lire_creneau(conn, id_creneau)
         if actuel is None or (genre_attendu is not None
                               and bool(actuel["est_tournoi"]) != genre_attendu):
-            return Resultat(id_creneau=id_creneau, introuvable=True)
+            return Verification(id_creneau=id_creneau, introuvable=True)
 
     erreurs: dict[str, str] = {}
     maj: dict = {}
@@ -441,42 +478,54 @@ def enregistrer(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie
         # Un élément du programme n'a ni inscription ni équipes.
         maj.update(inscription_en_ligne=0, par_equipes=0, taille_equipe=None)
 
-    if erreurs:
-        return Resultat(id_creneau=id_creneau, erreurs=erreurs, est_tournoi=est_tournoi)
-
-    with_publics = saisie.donne("publics")
     publics = [int(p) for p in saisie.publics if str(p).strip().isdigit()]
+    return Verification(
+        id_creneau=id_creneau, actuel=actuel, maj=maj, erreurs=erreurs,
+        est_tournoi=est_tournoi, publics=publics if saisie.donne("publics") else None,
+    )
 
-    if actuel is None:
-        nouvel_id = _inserer(conn, maj, est_tournoi)
-        if with_publics and publics:
-            definir_publics(conn, nouvel_id, publics)
-        return Resultat(id_creneau=nouvel_id, cree=True, est_tournoi=est_tournoi,
-                        intitule=maj.get("intitule", ""))
 
-    if est_tournoi and not avant_tournoi:
-        # Un élément devient tournoi : inscriptions à zéro (il n'en a pas),
-        # publication GARDÉE, déroulé `prevu` (POINT 3 ; un élément publié
-        # devenu tournoi se présente alors en brouillon, voir
-        # `creneaux.ETAT_TOURNOI_SQL` et la fiche, qui le dit avant).
-        maj.update(est_tournoi=1, etat_tournoi=models.ETAT_TOURNOI_DEFAUT,
-                   mode_scoring=None, nb_rondes=None, bo3=0, restriction_nombre=None)
-    elif avant_tournoi and not est_tournoi:
-        # Un tournoi sans inscrit ni rencontre redevient élément.
-        maj.update(est_tournoi=0, etat_tournoi=None, mode_scoring=None,
-                   nb_rondes=None, bo3=0, restriction_nombre=None)
-    maj["date_modification"] = maintenant()
-    assignations = ", ".join(f"{c} = ?" for c in maj)
-    conn.execute(f"UPDATE creneaux SET {assignations} WHERE id_creneau = ?",
-                 (*maj.values(), id_creneau))
-    conn.commit()
-    if with_publics:
-        definir_publics(conn, id_creneau, publics)
+def ecrire(conn: sqlite3.Connection, v: Verification) -> Resultat:
+    """
+    Écrit un créneau vérifié, en une transaction (créneau et publics). Appelé
+    dans une transaction déjà ouverte (l'import), il s'y greffe : c'est elle
+    qui committe ou annule tout.
+    """
+    if not v.ok:
+        raise ValueError("ecrire attend une vérification sans erreur")
+    id_creneau, actuel, est_tournoi = v.id_creneau, v.actuel, v.est_tournoi
+    with transaction(conn):
+        if actuel is None:
+            nouvel_id = _inserer(conn, v.maj, est_tournoi)
+            if v.publics:
+                definir_publics(conn, nouvel_id, v.publics)
+            return Resultat(id_creneau=nouvel_id, cree=True, est_tournoi=est_tournoi,
+                            intitule=v.maj.get("intitule", ""))
+
+        maj = dict(v.maj)
+        avant_tournoi = bool(actuel["est_tournoi"])
+        if est_tournoi and not avant_tournoi:
+            # Un élément devient tournoi : inscriptions à zéro (il n'en a pas),
+            # publication GARDÉE, déroulé `prevu` (POINT 3 ; un élément publié
+            # devenu tournoi se présente alors en brouillon, voir
+            # `creneaux.ETAT_TOURNOI_SQL` et la fiche, qui le dit avant).
+            maj.update(est_tournoi=1, etat_tournoi=models.ETAT_TOURNOI_DEFAUT,
+                       mode_scoring=None, nb_rondes=None, bo3=0, restriction_nombre=None)
+        elif avant_tournoi and not est_tournoi:
+            # Un tournoi sans inscrit ni rencontre redevient élément.
+            maj.update(est_tournoi=0, etat_tournoi=None, mode_scoring=None,
+                       nb_rondes=None, bo3=0, restriction_nombre=None)
+        maj["date_modification"] = maintenant()
+        assignations = ", ".join(f"{c} = ?" for c in maj)
+        conn.execute(f"UPDATE creneaux SET {assignations} WHERE id_creneau = ?",
+                     (*maj.values(), id_creneau))
+        if v.publics is not None:
+            definir_publics(conn, id_creneau, v.publics)
     return Resultat(
         id_creneau=id_creneau, est_tournoi=est_tournoi,
         intitule=maj.get("intitule", actuel["intitule"]),
         devenu_tournoi=est_tournoi and not avant_tournoi,
-        devenu_element=bool(avant_tournoi) and not est_tournoi,
+        devenu_element=avant_tournoi and not est_tournoi,
     )
 
 
@@ -491,7 +540,7 @@ _COLONNES_CREATION = (
 
 
 def _inserer(conn: sqlite3.Connection, valeurs: dict, est_tournoi: bool) -> int:
-    """Écrit un créneau neuf en brouillon (déroulé `prevu` pour un tournoi)."""
+    """Écrit un créneau neuf en brouillon (déroulé `prevu` pour un tournoi). Ne committe pas."""
     if est_tournoi:
         etat, etat_tournoi = ETATS_TOURNOI_VERS_CRENEAU["brouillon"]
     else:
@@ -506,7 +555,6 @@ def _inserer(conn: sqlite3.Connection, valeurs: dict, est_tournoi: bool) -> int:
         f"date_creation) VALUES ({marques}, ?, ?, ?, 0, ?)",
         (*ligne.values(), etat, etat_tournoi, 1 if est_tournoi else 0, maintenant()),
     )
-    conn.commit()
     return int(cur.lastrowid)
 
 

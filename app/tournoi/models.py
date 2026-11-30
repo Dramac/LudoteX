@@ -331,7 +331,7 @@ SCHEMA_ANCIENNES_TABLES = (
 SCHEMA_CRENEAUX = """
 CREATE TABLE IF NOT EXISTS creneaux (
     id_creneau            INTEGER PRIMARY KEY AUTOINCREMENT,
-    ref                   TEXT UNIQUE,                   -- « Réf » de la trame (lot creneaux-4) ; NULL sinon
+    ref                   TEXT UNIQUE,                   -- INUTILISÉE : la Réf de la trame se déduit de l'identifiant (« C123 »)
     intitule              TEXT NOT NULL,                 -- ce qui s'affiche en grand
     jeu                   TEXT,                          -- jeu concerné (texte libre)
     description           TEXT,

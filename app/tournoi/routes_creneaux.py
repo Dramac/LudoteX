@@ -41,7 +41,7 @@ from app.auth import exiger_jeton
 from app.modules import ModuleDesactive, modules_actifs
 from app.services import local_vers_utc_iso
 from app.templating import templates
-from app.tournoi import fiche, programme
+from app.tournoi import capacite, fiche, programme
 from app.tournoi.db import get_connection
 from app.tournoi.models import FORMATS, LIBELLES_FORMATS
 
@@ -127,6 +127,7 @@ def rendre_fiche(request: Request, *, id_creneau: int | None, saisie: fiche.Sais
         lieux = [l["nom"] for l in programme.lister_liste(conn, "lieux", actifs_seulement=True)]
         nb_inscrits = fiche.nombre_inscrits(conn, id_creneau) if actuel else 0
         nb_jeux = len(programme.jeux_element(conn, id_creneau)) if actuel else 0
+        trop_plein = _trop_plein(conn, actuel) if actuel and fait in FAITS else []
     finally:
         conn.close()
 
@@ -146,6 +147,7 @@ def rendre_fiche(request: Request, *, id_creneau: int | None, saisie: fiche.Sais
         "programme_actif": programme_actif,
         "types": types, "publics": publics, "lieux": lieux,
         "formats": [(f, LIBELLES_FORMATS[f]) for f in FORMATS],
+        "trop_plein": trop_plein,
         "nb_inscrits": nb_inscrits, "nb_jeux": nb_jeux,
         "publie": bool(actuel) and actuel["etat"] == "publie",
         "retour": retour if retour and _filtres(retour) else "",
@@ -159,6 +161,23 @@ def rendre_fiche(request: Request, *, id_creneau: int | None, saisie: fiche.Sais
     }
     return templates.TemplateResponse(request, "creneau_fiche.html", contexte,
                                       status_code=status_code)
+
+
+def _trop_plein(conn, actuel: dict) -> list[str]:
+    """
+    Les dépassements du lieu du créneau enregistré, pendant ce créneau
+    (`capacite`, un seul domicile). Une information, jamais un refus.
+    """
+    bornes = capacite.bornes(actuel)
+    if actuel["id_lieu"] is None or actuel["etat"] == "annule" or bornes is None:
+        return []
+    lieux = [l for l in programme.lister_liste(conn, "lieux", actifs_seulement=False)
+             if l["id_lieu"] == actuel["id_lieu"]]
+    voisins = [dict(r) for r in conn.execute(
+        "SELECT id_lieu, date_heure, duree_min, boites, etat FROM creneaux WHERE id_lieu = ?",
+        (actuel["id_lieu"],))]
+    return [capacite.phrase(d) for d in capacite.depassements(voisins, lieux)
+            if d.debut < bornes[1] and d.fin > bornes[0]]
 
 
 def url_avec_parametres(chemin: str, request: Request, **extra: str) -> str:

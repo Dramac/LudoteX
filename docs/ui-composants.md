@@ -845,3 +845,14 @@ Premier emploi : la fiche courte d'un créneau (`creneau_fiche.html`).
 | `<p class="resultat resultat-attention champ-erreur" id="<champ>-erreur">` | Le message d'un champ refusé. | Le champ porte `aria-invalid="true"` et ajoute l'identifiant du message à son `aria-describedby` ; le premier champ fautif seul reçoit `autofocus` (patron de `_champs_jeu.html`). Un bandeau `role="alert"` en tête dit que rien n'est enregistré. |
 | `.case-fiche` | Une case seule d'un formulaire (« C'est un tournoi »). | 44 px de haut, case de 1,25 rem. |
 | `<details class="recherche fiche-options">` | Les options d'une case (« Options du tournoi »). | `<summary>` natif, sans JS, 44 px de haut ; ouvert à l'affichage quand la case est cochée ou qu'une option est refusée. |
+
+## 23. Aperçu avant import — `.import-liste`, `.import-avertissement` (lot creneaux-4)
+
+Premier emploi : l'aperçu de l'import du programme (`admin_import_apercu.html`).
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `<ul class="import-liste">` | Les objets qu'un import va créer, modifier ou laisser. | Une liste plutôt qu'un tableau large : elle se lit à 375 px. Le statut est le titre de la section, en toutes lettres. |
+| `<del>` / `<ins>` dans `.import-liste` | Ancienne et nouvelle valeur d'un champ. | « avant, » et « après, » en `.sr-only`, flèche `aria-hidden` ; une valeur vide s'écrit « vide ». |
+| `<p class="import-avertissement">` | Un point à vérifier qui ne bloque pas. | Commence par **À vérifier :** ; `--orange` (5,9:1 sur blanc). Un refus, lui, est un `.champ-erreur` (§ 22). |
+| `<form class="import-apercu">` | Le formulaire qui porte tout l'aperçu. | Le premier bouton (touche Entrée) vérifie, n'importe jamais. Plusieurs actions : `formaction`, **jamais `name`/`value`** sur un bouton (le script anti double-appui de `base.html` le désactive, sa valeur ne part pas). |

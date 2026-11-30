@@ -1,7 +1,8 @@
 """
 Lecture BORNÉE d'un fichier envoyé à l'administration — une seule fonction pour
-les trois envois : logo (`app/logo.py`), catalogue (`/admin/donnees/import`),
-archive de sauvegarde (`/admin/sauvegarde/import`).
+les quatre envois : logo (`app/logo.py`), catalogue (`/admin/donnees/import`),
+archive de sauvegarde (`/admin/sauvegarde/import`), trame du programme
+(`/admin/creneaux/importer`).
 
 Chaque usage fixe sa borne là où vit son domaine (`logo.TAILLE_MAX_OCTETS`,
 `scripts.import_csv.TAILLE_MAX_CATALOGUE`, `sauvegarde.TAILLE_MAX_ARCHIVE`) ;
@@ -26,6 +27,7 @@ AUTRE route à formulaire, c'est le middleware `MultipartHorsEnvois` ci-dessous
 
 from collections.abc import Collection
 from typing import BinaryIO
+from urllib.parse import parse_qsl
 
 from starlette.requests import Request
 
@@ -69,8 +71,31 @@ def lire_borne(flux: BinaryIO, taille_max: int) -> bytes:
     return contenu
 
 
+async def lire_formulaire_borne(request: Request, taille_max: int,
+                                max_champs: int) -> list[tuple[str, str]]:
+    """
+    Lit un formulaire ORDINAIRE (urlencodé, jamais multipart) sans dépasser
+    `taille_max` octets ni `max_champs` champs ; lève `EnvoiTropLourd` sinon.
+    Rend les couples (nom, valeur) dans l'ordre de la page.
+
+    Pour l'import du programme, dont l'aperçu porte toutes les lignes lues :
+    `request.form()` n'a aucune borne sur un formulaire urlencodé. À appeler
+    APRÈS la garde de la route.
+    """
+    recu = bytearray()
+    async for morceau in request.stream():
+        recu += morceau
+        if len(recu) > taille_max:
+            raise EnvoiTropLourd(taille_max)
+    try:
+        return parse_qsl(recu.decode("utf-8", "replace"), keep_blank_values=True,
+                         max_num_fields=max_champs)
+    except ValueError:
+        raise EnvoiTropLourd(taille_max) from None
+
+
 # ---------------------------------------------------------------------------
-# SEC-14 élargi — le multipart n'entre que par les trois portes prévues
+# SEC-14 élargi — le multipart n'entre que par les portes prévues
 # ---------------------------------------------------------------------------
 # Titre et explication de la page de refus. Aucun geste de l'interface ne
 # produit cette requête (voir `MultipartHorsEnvois`) : le texte vise la seule
@@ -111,8 +136,8 @@ class MultipartHorsEnvois:
     Un inconnu pouvait donc faire analyser et déverser sur disque jusqu'à
     20 Mo (borne de nginx) par l'UNIQUE worker, en postant un multipart à
     n'importe laquelle des routes à formulaire, `/admin/login` compris, qui
-    n'exige aucune session par définition. Or trois gabarits seulement
-    portent `enctype="multipart/form-data"`, pour les trois routes de
+    n'exige aucune session par définition. Or quatre gabarits seulement
+    portent `enctype="multipart/form-data"`, pour les quatre routes de
     `admin.CHEMINS_ENVOI` : aucun autre envoi multipart légitime n'existe.
 
     POURQUOI UN MIDDLEWARE ASGI PUR. `@app.middleware("http")` produit un
@@ -125,14 +150,14 @@ class MultipartHorsEnvois:
     LE CODE : 415, et non la redirection 303 de l'administration. La règle
     « ne jamais bloquer » vise un geste de l'interface qui tourne mal ; aucun
     geste ne produit cette requête, ni formulaire ni script de l'application,
-    et la liste blanche couvre les trois qui envoient un fichier. La cible est
+    et la liste blanche couvre les quatre qui envoient un fichier. La cible est
     un robot ; lui renvoyer une redirection, c'est lui faire charger une page
     pour rien. Le 415 (« type de contenu non pris en charge ») est le code
     juste. La réponse reste la page d'erreur de l'application, en HTML, comme
     tous les autres codes (`probleme.html`) : jamais de texte nu.
 
     LA LISTE BLANCHE est celle que remplit `admin._envoi_admin`, passée par
-    référence : elle vit à côté des trois routes, jamais recopiée ici.
+    référence : elle vit à côté des routes, jamais recopiée ici.
     Comparaison sur le chemin EXACT (`scope["path"]`) : l'instance de
     formation est le même code sur un autre sous-domaine (jamais un préfixe de
     chemin, voir `deploy/nginx-ludotex-formation.conf`), et uvicorn n'y est

@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{#- Aperçu d'un import du programme (lot creneaux-4) : UN formulaire, qui porte
+    toutes les lignes lues. Rien n'est écrit, rien n'est gardé côté serveur.
+
+    Une ligne juste voyage en champs cachés ; une ligne à corriger montre ses
+    champs fautifs, avec leur message. Des cartes plutôt qu'un tableau : seize
+    colonnes ne tiennent pas sur un téléphone. Chaque statut est dit en toutes
+    lettres, jamais par la seule couleur.
+
+    Le premier bouton du formulaire est « Vérifier à nouveau » : c'est lui que
+    déclenche la touche Entrée dans un champ de correction. Les autres boutons
+    se distinguent par `formaction`, JAMAIS par `name`/`value` : le script
+    anti double-appui de base.html désactive les boutons pendant l'envoi, et un
+    bouton désactivé n'envoie pas sa valeur. -#}
+{% block titre %}Aperçu de l'import — Administration — {{ nom_association }}{% endblock %}
+
+{%- macro caches(e) -%}
+  <input type="hidden" name="l{{ e.rang }}-n" value="{{ e.numero }}">
+  {%- for cle, texte in e.textes.items() if cle not in e.a_editer %}
+  <input type="hidden" name="l{{ e.rang }}-{{ cle }}" value="{{ texte }}">
+  {%- endfor %}
+{%- endmacro -%}
+{%- macro avertissements(e) -%}
+  {%- for a in e.avertissements %}
+    <p class="import-avertissement"><strong>À vérifier :</strong> {{ a }}</p>
+  {%- endfor %}
+{%- endmacro -%}
+{%- macro nouvelle(e) -%}
+  <li>
+    <strong>{{ e.intitule }}</strong>{% if e.est_tournoi %} (tournoi){% endif %}
+    {%- if e.moment %}, {{ e.moment }}{% else %}, sans horaire{% endif %}
+    {%- if e.textes.lieu %}, {{ e.textes.lieu }}{% endif %}
+    <small>(ligne {{ e.numero }})</small>
+    {{ avertissements(e) }}
+    {{ caches(e) }}
+  </li>
+{%- endmacro -%}
+
+{% set fautives = plan.a_corriger %}
+{% set ecartees = plan.de("ecarte") %}
+{% set modifies = plan.de("modifie") %}
+{% set inchanges = plan.de("inchange") %}
+{% set nb_nouveaux = plan.nouveaux | length + plan.doublons | length %}
+
+{% block contenu %}
+<form method="post" action="/admin/creneaux/importer/confirmer" class="fiche-creneau import-apercu"
+      novalidate>
+<input type="hidden" name="empreinte" value="{{ plan.empreinte }}">
+{% for nom in inconnues %}<input type="hidden" name="inconnue" value="{{ nom }}">{% endfor %}
+
+<section class="carte">
+  <h1>Aperçu de l'import</h1>
+  {% if message %}
+    <div class="resultat resultat-attention" role="alert"><p>{{ message }}</p></div>
+  {% endif %}
+  <div role="status">
+    <p><strong>Rien n'est encore importé.</strong>
+      {{ nb_nouveaux }} {{ pluriel(nb_nouveaux, "séance nouvelle", "séances nouvelles") }},
+      {{ modifies | length }} {{ pluriel(modifies | length, "modifiée", "modifiées") }},
+      {{ inchanges | length }} {{ pluriel(inchanges | length, "inchangée", "inchangées") }},
+      {{ plan.absents | length }} {{ pluriel(plan.absents | length, "absente", "absentes") }} du fichier,
+      {{ fautives | length }} {{ pluriel(fautives | length, "ligne", "lignes") }} à corriger.</p>
+  </div>
+  {% if inconnues %}
+    <p>{{ pluriel(inconnues | length, "Colonne ignorée, inconnue de la trame", "Colonnes ignorées, inconnues de la trame") }} :
+      {{ inconnues | join(", ") }}.</p>
+  {% endif %}
+  {% if plan.sans_colonne_ref %}
+    <p class="import-avertissement"><strong>À vérifier :</strong> la colonne Réf n'est pas dans ce
+      que vous avez envoyé. Toutes les lignes seront créées comme des séances nouvelles.</p>
+  {% endif %}
+  <p><a class="lien" href="/admin/creneaux/importer">← Recommencer avec un autre fichier</a></p>
+</section>
+
+{% if fautives or ecartees %}
+<section class="carte">
+  <h2>Lignes à corriger</h2>
+  {% for e in fautives %}
+  {% set boucle = loop %}
+  <fieldset class="fiche-groupe import-ligne">
+    <legend>Ligne {{ e.numero }} : {{ e.intitule }}</legend>
+    {{ caches(e) }}
+    {{ avertissements(e) }}
+    {% for cle in e.a_editer %}
+    {% set id = "l" ~ e.rang ~ "-" ~ cle %}
+    <div class="champ">
+      <label for="{{ id }}">{{ libelles[cle] }}</label>
+      <input type="text" id="{{ id }}" name="{{ id }}" value="{{ e.textes.get(cle, '') }}" autocomplete="off"
+             {%- if cle == "format" %} list="formats-proposes"{% elif cle == "lieu" %} list="lieux-proposes"
+             {%- elif cle in ("tournoi", "inscription_en_ligne") %} list="oui-non"{% endif %}
+             {%- if cle in e.erreurs %} aria-invalid="true" aria-describedby="{{ id }}-erreur"
+             {%- if boucle.first and cle == (e.a_editer | select("in", e.erreurs) | first) %} autofocus{% endif %}{% endif %}>
+      {% if cle in e.erreurs %}
+      <p class="resultat resultat-attention champ-erreur" id="{{ id }}-erreur">{{ e.erreurs[cle] }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <label class="case case-fiche">
+      <input type="checkbox" name="l{{ e.rang }}-ecarter" value="1">
+      <span>Ne pas importer cette ligne<span class="sr-only"> (ligne {{ e.numero }})</span></span>
+    </label>
+  </fieldset>
+  {% endfor %}
+  {% if ecartees %}
+    <h3>Lignes laissées de côté</h3>
+    {% for e in ecartees %}
+    {{ caches(e) }}
+    <label class="case case-fiche">
+      <input type="checkbox" name="l{{ e.rang }}-ecarter" value="1" checked>
+      <span>Ne pas importer la ligne {{ e.numero }} : {{ e.intitule }}</span>
+    </label>
+    {% endfor %}
+  {% endif %}
+  <datalist id="formats-proposes">{% for f in formats %}<option value="{{ f }}">{% endfor %}</datalist>
+  <datalist id="lieux-proposes">{% for l in lieux %}<option value="{{ l }}">{% endfor %}</datalist>
+  <datalist id="oui-non"><option value="oui"><option value="non"></datalist>
+  <button type="submit" class="bouton bouton-secondaire">Vérifier à nouveau</button>
+</section>
+{% else %}
+{# Entrée dans une case ne doit pas importer : même premier bouton, hors de l'écran. #}
+<button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Vérifier à nouveau</button>
+{% endif %}
+
+{% if plan.nouveaux %}
+<section class="carte">
+  <h2>Nouveaux ({{ plan.nouveaux | length }})</h2>
+  <p class="aide-champ">Ces séances seront créées en brouillon.</p>
+  <ul class="import-liste">
+    {% for e in plan.nouveaux %}{{ nouvelle(e) }}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if modifies %}
+<section class="carte">
+  <h2>Modifiés ({{ modifies | length }})</h2>
+  <ul class="import-liste">
+    {% for e in modifies %}
+    <li>
+      <strong>{{ e.intitule }}</strong>{% if e.moment %}, {{ e.moment }}{% endif %}
+      <small>({{ e.textes.ref }}, ligne {{ e.numero }})</small>
+      <ul>
+        {% for libelle, avant, apres in e.differences %}
+        <li>{{ libelle }} : <del><span class="sr-only">avant, </span>{{ avant or "vide" }}</del>
+          <span aria-hidden="true">→</span> <ins><span class="sr-only">après, </span>{{ apres or "vide" }}</ins></li>
+        {% endfor %}
+      </ul>
+      {{ avertissements(e) }}
+      {{ caches(e) }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if plan.doublons %}
+<section class="carte">
+  <h2>Réf en double ({{ plan.doublons | length }})</h2>
+  <p class="aide-champ">Des lignes recopiées avec leur Réf : la première met à jour la séance,
+    les suivantes en créent de nouvelles.</p>
+  <ul class="import-liste">
+    {% for e in plan.doublons %}{{ nouvelle(e) }}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if plan.absents %}
+<section class="carte">
+  <h2>Absents du fichier ({{ plan.absents | length }})</h2>
+  <p class="aide-champ">Ces séances sont enregistrées dans LudoteX mais pas dans le fichier.
+    Sans votre accord, elles ne changent pas. Rien n'est jamais supprimé.</p>
+  <ul class="import-liste">
+    {% for a in plan.absents %}
+    <li><strong>{{ a.intitule }}</strong>{% if a.moment %}, {{ a.moment }}{% endif %} <small>({{ a.ref }})</small>
+      {% if a.motif %}
+        <p class="aide-champ">{{ a.motif }}</p>
+      {% else %}
+        <label class="case case-fiche">
+          <input type="checkbox" name="annuler" value="{{ a.id_creneau }}"{{ " checked" if a.coche }}>
+          <span>Annuler ce créneau<span class="sr-only"> : {{ a.intitule }}, {{ a.ref }}</span></span>
+        </label>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if inchanges %}
+<section class="carte">
+  <h2>Inchangés ({{ inchanges | length }})</h2>
+  <details class="recherche fiche-options">
+    <summary>Voir les séances inchangées</summary>
+    <ul class="import-liste">
+      {% for e in inchanges %}
+      <li>{{ e.intitule }}{% if e.moment %}, {{ e.moment }}{% endif %} <small>({{ e.textes.ref }})</small>{{ caches(e) }}</li>
+      {% endfor %}
+    </ul>
+  </details>
+</section>
+{% endif %}
+
+{% if plan.propositions or plan.publics_inconnus %}
+<section class="carte">
+  <h2>Lieux, types et publics inconnus</h2>
+  {% for p in plan.propositions %}
+    {% set genre = "lieu" if p.liste == "lieux" else "type" %}
+    <input type="hidden" name="vu" value="{{ p.cle }}">
+    <label class="case case-fiche">
+      <input type="checkbox" name="accepte" value="{{ p.cle }}"{{ " checked" if p.coche }}
+             aria-describedby="proposition-{{ loop.index }}">
+      <span>{{ "Reprendre le" if p.id_archive else "Créer le" }} {{ genre }} « {{ p.nom }} »{{ " (archivé)" if p.id_archive }}</span>
+    </label>
+    <p class="aide-champ" id="proposition-{{ loop.index }}">
+      {%- if genre == "lieu" %}Décoché, le nom reste écrit sur les séances, sans entrer dans la liste des lieux.
+      {%- else %}Décoché, ce type n'est pas repris : une séance nouvelle n'en a pas, une séance modifiée garde le sien.{% endif %}</p>
+  {% endfor %}
+  {% if plan.publics_inconnus %}
+    <p>{{ pluriel(plan.publics_inconnus | length, "Public inconnu, ignoré", "Publics inconnus, ignorés") }} :
+      {{ plan.publics_inconnus | join(", ") }}.
+      La liste se règle dans <a class="lien" href="/admin/programme-publics">Publics du programme</a>.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if plan.depassements %}
+<section class="carte">
+  <h2>Lieux trop pleins</h2>
+  <p class="aide-champ">Une fois l'import fait. Cela n'empêche pas d'importer.</p>
+  <ul class="import-liste">
+    {% for d in plan.depassements %}<li>{{ d }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="carte">
+  <h2>Importer</h2>
+  <button type="submit" formaction="/admin/creneaux/importer/confirmer?action=importer" class="bouton bouton-principal">Importer</button>
+  {% if fautives %}
+    <button type="submit" formaction="/admin/creneaux/importer/confirmer?action=importer_sans" class="bouton bouton-secondaire">Importer sans les lignes à corriger</button>
+  {% endif %}
+  <p class="lien-fiche"><a class="lien" href="/admin/creneaux/importer">Annuler</a></p>
+</section>
+</form>
+{% endblock %}

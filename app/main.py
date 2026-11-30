@@ -47,7 +47,7 @@ from app.routes import (acces, admin, catalogue, images, jeux_demandes, live,
                         stats, tombola)
 from app.templating import templates
 from app.tournoi import routes as tournoi_routes
-from app.tournoi import routes_creneaux, routes_programme
+from app.tournoi import routes_creneaux, routes_import, routes_programme
 from app.tournoi.db import init_db_ou_arreter as init_tournoi_db
 from app.planning import routes as planning_routes
 from app.planning.db import init_db as init_planning_db
@@ -97,6 +97,10 @@ app.include_router(routes_programme.router, dependencies=[garde_module("programm
 # l'un des deux n'est pas désactivé ; la route règle ensuite la case « Tournoi ».
 app.include_router(routes_creneaux.router,
                    dependencies=[garde_un_des_modules("programme", "tournois")])  # /creneaux/* (bénévole)
+# Import du programme depuis un tableur (série creneaux, lot 4) : session admin
+# dans chaque route, même visibilité à deux clés que la fiche.
+app.include_router(routes_import.router,
+                   dependencies=[garde_un_des_modules("programme", "tournois")])  # /admin/creneaux/* (mot de passe)
 app.include_router(planning_routes.router,  dependencies=[garde_module("planning")])   # /planning, /planning/*
 
 

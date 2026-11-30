@@ -72,7 +72,7 @@ class RouteEnvoiAdmin(APIRoute):
     Le refus est la redirection `303` vers `/admin` de `_garde`, inchangée :
     délibérée, bien meilleure qu'un 403 pour un bureau non technicien.
 
-    Réservée aux trois routes qui reçoivent un fichier (`_envoi_admin`) ; les
+    Réservée aux quatre routes qui reçoivent un fichier (`_envoi_admin`) ; les
     autres gardent `_garde` en tête de fonction. Toute AUTRE route qui déclare
     un `Form(...)` analyserait, elle aussi, un envoi multipart qu'on lui
     adresserait — fichier compris, même non attendu (constaté au lot 11 sur
@@ -99,18 +99,24 @@ class RouteEnvoiAdmin(APIRoute):
 # Chemins COMPLETS des seules routes qui acceptent un envoi multipart : la
 # liste blanche du middleware `envois.MultipartHorsEnvois` (branché dans
 # `app/main.py`). Remplie par `_envoi_admin` à la déclaration, jamais à la
-# main : une liste recopiée ailleurs se désynchroniserait, et une quatrième
+# main : une liste recopiée ailleurs se désynchroniserait, et une nouvelle
 # route d'envoi déclarée sans ce décorateur verrait son formulaire refusé
 # (415) dès le premier essai, plutôt que d'ouvrir une porte sans garde.
 CHEMINS_ENVOI: set[str] = set()
 
 
-def _envoi_admin(chemin: str):
-    """`@router.post(chemin)`, mais avec la garde avant lecture de `RouteEnvoiAdmin`."""
+def _envoi_admin(chemin: str, routeur: APIRouter | None = None):
+    """
+    `@router.post(chemin)`, mais avec la garde avant lecture de
+    `RouteEnvoiAdmin`. `routeur` : un autre routeur de l'administration, déclaré
+    dans un autre module (l'import du programme, `app/tournoi/routes_import.py`).
+    """
+    cible = routeur if routeur is not None else router
+
     def declarer(fonction):
-        router.add_api_route(chemin, fonction, methods=["POST"],
-                             route_class_override=RouteEnvoiAdmin)
-        CHEMINS_ENVOI.add(router.prefix + chemin)
+        cible.add_api_route(chemin, fonction, methods=["POST"],
+                            route_class_override=RouteEnvoiAdmin)
+        CHEMINS_ENVOI.add(cible.prefix + chemin)
         return fonction
     return declarer
 

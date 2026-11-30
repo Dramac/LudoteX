@@ -144,7 +144,7 @@ def suggestions_lieux(conn: sqlite3.Connection) -> list[str]:
     ou repris d'avant les créneaux sans lieu de même nom) qui ne
     correspondent encore à AUCUN lieu de la liste, actif ou archivé : de quoi
     créer les lieux en un tap. Créer le lieu (ou renommer un lieu actif)
-    rattache les créneaux qui portaient ce texte (`_rattacher_textes_libres`).
+    rattache les créneaux qui portaient ce texte (`rattacher_textes_libres`).
 
     Dédoublonnés par `cle_nom_lieu` ; chaque suggestion est rendue avec ses
     espaces réduits, sous la première graphie rencontrée (ordre alphabétique
@@ -197,6 +197,18 @@ def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | No
     Ajoute une entrée en fin de liste (ordre = max + 1). None si `nom` est vide.
     `tables` (lieux seulement) est déjà lu par `lire_nombre_tables`.
     """
+    nouvel_id = inserer_entree(conn, liste, nom, icone, tables)
+    if nouvel_id is not None:
+        conn.commit()
+    return nouvel_id
+
+
+def inserer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | None = None,
+                   tables: int | None = None) -> int | None:
+    """
+    L'écriture de `creer_entree`, SANS commit : l'import du programme crée ses
+    lieux et ses types dans sa propre transaction.
+    """
     cfg = _LISTES[liste]
     nom_normalise = _nettoyer_texte(nom)
     if not nom_normalise:
@@ -212,17 +224,16 @@ def creer_entree(conn: sqlite3.Connection, liste: str, nom: str, icone: str | No
             f"INSERT INTO {cfg['table']} (nom, tables, actif, ordre) VALUES (?, ?, 1, ?)",
             (nom_normalise, _verifier_tables(tables), max_ordre + 1),
         )
-        _rattacher_textes_libres(conn, int(cur.lastrowid), nom_normalise)
+        rattacher_textes_libres(conn, int(cur.lastrowid), nom_normalise)
     else:
         cur = conn.execute(
             f"INSERT INTO {cfg['table']} (nom, actif, ordre) VALUES (?, 1, ?)",
             (nom_normalise, max_ordre + 1),
         )
-    conn.commit()
     return int(cur.lastrowid)
 
 
-def _rattacher_textes_libres(conn: sqlite3.Connection, id_lieu: int, nom: str) -> None:
+def rattacher_textes_libres(conn: sqlite3.Connection, id_lieu: int, nom: str) -> None:
     """
     Rattache au lieu `id_lieu` les créneaux dont le texte libre porte le même
     nom (`cle_nom_lieu`). C'est la règle de l'écriture d'un créneau (un texte
@@ -270,7 +281,7 @@ def renommer_entree(conn: sqlite3.Connection, liste: str, id_entree: int,
             (nom_normalise, _verifier_tables(tables), id_entree),
         )
         if (get_entree(conn, liste, id_entree) or {}).get("actif"):
-            _rattacher_textes_libres(conn, id_entree, nom_normalise)
+            rattacher_textes_libres(conn, id_entree, nom_normalise)
     else:
         conn.execute(
             f"UPDATE {cfg['table']} SET nom = ? WHERE {cfg['cle']} = ?", (nom_normalise, id_entree)

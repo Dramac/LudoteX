@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{#- Import du programme depuis un tableur (lot creneaux-4) : la trame, puis deux
+    entrées (déposer, coller). L'aperçu est dans admin_import_apercu.html. -#}
+{% block titre %}Importer le programme — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Importer le programme</h1>
+  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
+
+  {% if bilan %}
+    <div class="resultat resultat-ok" role="status">
+      <p><strong>Programme importé.</strong>
+        {{ bilan.crees }} {{ pluriel(bilan.crees, "séance créée", "séances créées") }},
+        {{ bilan.modifies }} {{ pluriel(bilan.modifies, "modifiée", "modifiées") }},
+        {{ bilan.annules }} {{ pluriel(bilan.annules, "annulée", "annulées") }}
+        {%- if bilan.lieux %}, {{ bilan.lieux }} {{ pluriel(bilan.lieux, "lieu ajouté", "lieux ajoutés") }}{% endif %}
+        {%- if bilan.types %}, {{ bilan.types }} {{ pluriel(bilan.types, "type ajouté", "types ajoutés") }}{% endif %}.</p>
+      {% if bilan.crees %}
+        <p>Les séances créées sont en brouillon : le public ne les voit pas encore.
+          {% if bilan.tournois %}Un tournoi devient public quand vous ouvrez ses inscriptions.{% endif %}</p>
+      {% endif %}
+      <p class="lien-fiche">
+        <a class="lien" href="/programme">Voir le programme</a> &nbsp;·&nbsp;
+        <a class="lien" href="/programme/gestion">Tout publier</a>
+        {% if bilan.tournois %}&nbsp;·&nbsp; <a class="lien" href="/tournois">Voir les tournois</a>{% endif %}
+      </p>
+    </div>
+  {% endif %}
+  {% if erreur %}
+    <div class="resultat resultat-attention" role="alert"><p>{{ erreur }}</p></div>
+  {% endif %}
+
+  <p>Préparez le programme dans votre tableur, une ligne par séance, puis déposez-le ici.
+    Vous verrez tout ce qui va changer avant d'importer.</p>
+
+  <h2>1. La trame</h2>
+  <p>La trame contient déjà les séances enregistrées : complétez-la, corrigez-la,
+    enregistrez-la au format .xlsx.</p>
+  <p><a class="bouton bouton-secondaire" href="/admin/creneaux/trame.xlsx">Télécharger la trame</a></p>
+  {% if not premier_jour %}
+    <p class="aide-champ">Le premier jour de l'événement n'est pas réglé : la trame ne
+      proposera que les jours déjà utilisés.
+      <a class="lien" href="/admin/evenement">Régler la date de l'événement</a></p>
+  {% endif %}
+</section>
+
+<section class="carte fiche-creneau">
+  <h2>2. Déposer le fichier</h2>
+  <form method="post" action="/admin/creneaux/importer" enctype="multipart/form-data"
+        class="recherche-form">
+    <div class="champ">
+      <label for="fichier">Fichier du programme (.xlsx)</label>
+      <input type="file" id="fichier" name="fichier" required
+             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    </div>
+    <button type="submit" class="bouton bouton-principal">Voir l'aperçu du fichier</button>
+  </form>
+</section>
+
+<section class="carte fiche-creneau">
+  <h2>Ou coller les lignes</h2>
+  <form method="post" action="/admin/creneaux/importer/coller" class="recherche-form">
+    <div class="champ">
+      <label for="lignes">Lignes copiées depuis le tableur</label>
+      <textarea id="lignes" name="lignes" rows="8" required aria-describedby="lignes-aide">
+{{ colle }}</textarea>
+      <p class="aide-champ" id="lignes-aide">Dans le tableur, sélectionnez les lignes, celle
+        des en-têtes comprise, copiez, puis collez ici.</p>
+    </div>
+    <button type="submit" class="bouton bouton-principal">Voir l'aperçu des lignes</button>
+  </form>
+</section>
+{% endblock %}

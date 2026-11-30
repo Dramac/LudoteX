@@ -1,6 +1,6 @@
 # Conception — Créneaux : tournois et programme réunis
 
-**Statut (lot creneaux-3) :**
+**Statut (lot creneaux-4) :**
 
 - **Livré au lot creneaux-1** : la liste des **lieux** (table
   `lieux_creneaux`, page d'administration « Lieux du programme », nombre de
@@ -20,8 +20,10 @@
   pour créer, modifier et dupliquer un tournoi ou un élément du programme,
   la case « C'est un tournoi », la duplication en chaîne ; les anciens
   formulaires redirigent vers elle.
-- **Pas encore livré** : l'import d'un tableur, les vues,
-  le gagnant, les responsables internes et la préparation des sorties de
+- **Livré au lot creneaux-4** : la **trame** `.xlsx` générée (§ 5.1),
+  l'**import** par fichier ou par collage avec aperçu (§ 5.2), l'**alerte de
+  capacité** des lieux (§ 6), dans l'aperçu et dans le bandeau de la fiche.
+- **Pas encore livré** : les vues, le gagnant, les responsables internes et la préparation des sorties de
   boîtes (lots suivants). Pour le public, rien ne change, sinon l'adresse
   des éléments du programme (l'ancienne redirige) et le nom d'un lieu tapé à
   la main, affiché sous le nom du lieu de la liste quand il y a été
@@ -341,9 +343,131 @@ ce soit.
 
 ## 5. Préparer le week-end
 
-Les § 5.1 et 5.2 (trame et import) décrivent un lot non livré, comme les § 6
-à 8 (capacité d'un lieu, vues, jour J) : ils rejoindront ce document avec les
-lots qui les livrent.
+Les § 7 et 8 (vues, jour J) décrivent des lots non livrés : ils rejoindront
+ce document avec eux.
+
+### 5.1 La trame (lot creneaux-4)
+
+`GET /admin/creneaux/trame.xlsx` (session admin, arbitrage 4) génère un
+classeur à la volée (`app/tournoi/trame.py`) ; rien n'est écrit, ni en base ni
+sur le disque. Toute cellule passe par `exports.ecrire_cellule` (SEC-06).
+
+- **Feuille « Programme »** : une ligne par créneau, **annulés compris** (un
+  réimport ne les fait pas passer pour absents), triée par début. Colonnes :
+  Réf · Tournoi · Jeu · Titre · Type · Format · Jour · Début · Fin · Lieu ·
+  Joueurs max · Boîtes · Inscription en ligne · Âge · Publics · Description.
+  `trame.COLONNES` porte l'ordre et les libellés, pour l'écriture et la
+  lecture. **Pas** de Responsable(s) ni de Consigne interne : ce sont des
+  portes (§ 9), elles arrivent avec leur lot.
+- **Réf** = « C » suivi de l'identifiant du créneau. Générer la trame n'écrit
+  donc rien, et un identifiant supprimé n'est jamais réattribué
+  (`AUTOINCREMENT`) : une vieille Réf ne désigne jamais un autre créneau. La
+  colonne `creneaux.ref` reste **inutilisée** (NULL partout).
+- **Jour** : une vraie date, affichée « samedi 14/11 ». Liste déroulante du
+  premier jour de l'événement (`evenement_date`, lu par la route) au dernier
+  jour où un créneau existe, deux jours au moins, un mois au plus. Sans date
+  d'événement, elle part du premier jour où un créneau existe ; sans créneau
+  non plus, pas de liste, et l'écran propose de régler la date.
+- **La nuit** (arbitrage 7) : un début **avant 6 h** (`trame.FIN_DE_NUIT`)
+  s'écrit et se lit sous le jour **qui précède** : dimanche 0 h 30 = « samedi »
+  + « 00:30 ». 6 h pile est déjà le jour même. Une fin plus tôt que le début =
+  le lendemain (règle de la fiche).
+- **Listes déroulantes** (Tournoi, Type, Format, Jour, Lieu, Inscription en
+  ligne), alimentées par une feuille masquée « Listes » : écrites dans la
+  validation elle-même, elles se couperaient à 255 caractères et aux virgules.
+  Elles proposent sans refuser.
+- **Feuille « Mode d'emploi »**, courte. En-tête et Réf figés, Réf sur le gris
+  neutre de la grille du planning.
+- **Nom du fichier** : `programme-<premier jour>.xlsx`, ou `programme.xlsx` ;
+  jamais le nom de l'association ni de l'événement.
+
+### 5.2 L'import (lot creneaux-4)
+
+`/admin/creneaux/importer` (session admin, `app/tournoi/routes_import.py`) :
+déposer un fichier ou **coller** les lignes copiées depuis le tableur, voir
+l'aperçu, corriger sur place, importer.
+
+**Une saisie est juste si la fiche le dit.** `fiche.enregistrer` est coupé en
+`fiche.verifier` (sans rien écrire) et `fiche.ecrire`. L'aperçu appelle le
+premier, la confirmation les deux ; les messages de refus sont ceux de la
+fiche. `importation.py` n'ajoute que ce que la fiche n'a pas à lire : un jour,
+une heure, un format, un oui/non tapés en texte.
+
+**Lecture tolérante** (`trame.py`) : colonnes reconnues par leur en-tête, dans
+n'importe quel ordre, sans casse, accents ni espaces ; colonne inconnue ignorée
+et nommée ; cellules en texte, nombre, date, heure, durée ou fraction de jour,
+« 1900-01-01 00:30 » compris ; jours « samedi 14/11 », « 14/11/2026 »,
+« samedi » ; formats « 1v1 », « 2v2 », « 4v4v4 », « FFA ». **Tournoi vide** :
+déduit du format (arbitrage 17). **Inscription en ligne vide** : oui pour un
+tournoi, comme la fiche. Seul un fichier illisible s'arrête, avec un message
+qui dit quoi faire.
+
+**Aucun état côté serveur** entre l'aperçu et la confirmation. L'aperçu est un
+formulaire qui porte toutes les lignes, en textes ; la confirmation les relit
+sans confiance, rebâtit le **même plan** (`importation.planifier`) sous le
+verrou d'écriture, et n'écrit que si :
+
+- l'**empreinte** de l'état n'a pas changé depuis l'aperçu. Grain : **tous**
+  les créneaux (colonnes lues ou écrites, publication, publics, le seul FAIT
+  d'avoir des inscrits ou des rencontres), les trois listes, les jours et les
+  modules. Pas seulement les créneaux à modifier : une ligne « inchangée »
+  écraserait une retouche faite entre-temps, un absent peut avoir reçu un
+  inscrit, un créneau neuf peut remplir un lieu. Le **nombre** d'inscrits n'y
+  entre pas : les inscriptions publiques feraient recommencer sans fin ;
+- **aucune ligne n'est à corriger** (corrigée sur place, mise de côté par sa
+  case, ou toutes d'un tap par **Importer sans les lignes à corriger**) ;
+- aucun lieu ni type inconnu n'attend une réponse que la personne n'a pas vue
+  (il peut apparaître avec une correction).
+
+Sinon rien n'est écrit et l'aperçu se réaffiche, recalculé, avec le motif.
+Tout s'écrit en une `services.transaction`.
+
+**Les boutons de l'aperçu se distinguent par `formaction`**, jamais par
+`name`/`value` : le script anti double-appui de `base.html` désactive les
+boutons pendant l'envoi, et un bouton désactivé n'envoie pas sa valeur. Le
+premier bouton du formulaire, celui de la touche Entrée, vérifie et n'importe
+jamais.
+
+**Règles de rapprochement.**
+
+- Réf vide ou **inconnue** : séance nouvelle (en brouillon). Réf **recopiée** :
+  la première ligne met à jour, les suivantes sont des séances nouvelles. Pas
+  de colonne Réf : signalé, tout est nouveau. Une séance nouvelle du même nom à
+  la même heure qu'une existante est signalée.
+- Un créneau modifié n'écrit que les champs **qui diffèrent**
+  (`Saisie.fournis`) : ce que la trame ne sait pas dire (lieu ou type archivé,
+  durée de plus d'un jour, membres par équipe) reste tel quel tant qu'on n'y
+  touche pas. Une colonne absente du fichier garde la valeur enregistrée. Il
+  garde aussi son état de publication ; un annulé le reste.
+- **Absents** du fichier : case **Annuler ce créneau**, décochée ; pas de case
+  avec des inscrits ou des rencontres. **Jamais de suppression** (arbitrage 3).
+- **Lieux et types inconnus** : création proposée, cochée, une case par nom ;
+  une entrée **archivée** de même nom est proposée à la reprise plutôt que
+  doublée. Arbitrage pour les types : même proposition que les lieux, cochée,
+  parce que laisser vide perdrait ce que le bureau a tapé ; décochée, un
+  créneau neuf n'a pas de type, un modifié garde le sien. Lieu décoché : texte
+  libre. **Publics inconnus** : signalés, ignorés.
+- **Changement de genre** : passe par la fiche (refusé avec des inscrits ;
+  élément publié devenu tournoi : même avertissement).
+- **Modules** : une ligne nouvelle ou modifiée dont le genre relève d'un module
+  désactivé est à corriger ; une ligne inchangée ne l'est pas.
+- **Jeux du catalogue** : arbitrage, le rapprochement avec un
+  `reference_titre` attend le lot de la sortie des boîtes, qui en a besoin.
+  L'import ne lit ni n'écrit `creneaux_jeux` : il ne délie donc jamais un jeu.
+- **Côté bénévoles**, rien : un texte sur l'import dans la gestion du
+  programme renverrait vers une page qui demande un mot de passe qu'ils n'ont
+  pas.
+
+**Bornes.** Fichier 2 Mo (`TAILLE_MAX_TRAME`, lu par `envois.lire_borne`) ;
+10 Mo décompressés et 300 membres, contrôlés **avant** d'ouvrir l'archive ; une
+DTD refusée (aucun classeur n'en a) ; 1000 lignes (la trame porte tous les
+créneaux, éditions passées comprises), 5000 parcourues, 100 colonnes, 600 000
+caractères. Formulaires ordinaires lus par `envois.lire_formulaire_borne` :
+collage 4 Mo, aperçu 8 Mo, sous les 20 Mo de nginx. Le fichier reste en
+mémoire.
+
+**Journal** : `programme_import`, des **nombres** seulement ; un refus écrit
+son motif, jamais un titre, un lieu ni un nom de fichier.
 
 ### 5.3 La fiche courte (lot creneaux-3)
 
@@ -445,6 +569,21 @@ retirer dans une version ultérieure.
 **Journal** : vocabulaire existant, selon le genre après enregistrement
 (`tournoi_cree` / `programme_cree`, `tournoi_modifie` / `programme_modifie`) ;
 un changement de genre est une modification du nouveau genre.
+
+## 6. Capacité d'un lieu (lot creneaux-4)
+
+Un créneau occupe `max(boites, 1)` tables de son lieu pendant sa durée
+(arbitrage 6). `capacite.depassements` (seul domicile, calcul pur) rend, pour
+chaque lieu qui a un nombre de tables, les **intervalles** où la somme dépasse
+ce nombre, avec le maximum atteint. Calcul exact sur les bornes : deux créneaux
+bout à bout ne se chevauchent pas, deux dépassements qui se touchent n'en font
+qu'un. Hors calcul : créneau annulé, sans lieu, sans début, lieu sans nombre de
+tables. Sans durée, celle des grilles (`grille.DUREE_DEFAUT_MIN`).
+
+Affiché, **jamais bloquant** : dans l'aperçu de l'import, l'import supposé fait
+(« Scène, samedi 14 novembre de 17 h à 19 h : 3 tables occupées pour 2 » ; la
+date est écrite, un programme peut garder plusieurs éditions) ; dans le bandeau
+de la fiche après enregistrement, pour le seul lieu du créneau et pendant lui.
 
 ## 9. Données personnelles
 
