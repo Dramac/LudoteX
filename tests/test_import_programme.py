@@ -1264,7 +1264,7 @@ def test_date_d_evenement_vide_ou_illisible(client, conn, valeur):
 
 
 def test_date_encore_reglee_sur_l_edition_precedente(client, conn):
-    """Non bloquant : averti sur les deux écrans, et chaque grand déplacement est signalé."""
+    """Averti sur les deux écrans ; le tournoi joué, déplacé d'un an, est à corriger."""
     ids = _edition_passee(conn)
     _regler_date(PASSE.isoformat())
     assert "peut-être celle de l'édition précédente" in _texte(client.get(ACCUEIL).text)
@@ -1273,9 +1273,8 @@ def test_date_encore_reglee_sur_l_edition_precedente(client, conn):
                                entetes=GENRE))
     page = _texte(r.text)
     assert "peut-être celle de l'édition précédente" in page
-    avertissement = importation.AVERTISSEMENT_DEPLACEE.format(jours=trame.MARGE_EDITION.days)
-    assert page.count(avertissement) == 1
-    assert "samedi 15 novembre à 14:00 → après, samedi 14 novembre 2026 à 14:00" in page
+    assert page.count(importation.ERREUR_DEPLACEE.format(jours=trame.MARGE_EDITION.days)) == 1
+    assert _compte(r.text) == {**NUL, "inchanges": 0, "modifies": 1, "corriger": 1}
 
 
 def test_date_passee_borne(client):
@@ -1437,3 +1436,76 @@ def test_creer_un_lieu_a_la_main_rattache_toujours_tout(conn):
     ids = _edition_passee(conn)
     lieu = programme.creer_entree(conn, "lieux", "Buvette")
     assert [_lu(conn, i)["id_lieu"] for i in ids] == [lieu, lieu]
+
+
+# ---------------------------------------------------------------------------
+# Grand déplacement d'une séance qui a des inscrits ou des rencontres : à corriger
+# ---------------------------------------------------------------------------
+def _seance_engagee(conn, par: str) -> int:
+    i = _creer(conn, titre="Vieux tournoi", est_tournoi=True)
+    if par == "inscription":
+        conn.execute("INSERT INTO inscriptions (id_creneau, pseudo, code_desinscription, "
+                     "date_inscription) VALUES (?, 'Pseudo', 'code', '2026-11-01')", (i,))
+    else:
+        conn.execute("INSERT INTO rencontres (id_creneau, ronde) VALUES (?, 1)", (i,))
+    conn.commit()
+    return i
+
+
+def _ligne_redatee(i, jour=date(2027, 11, 13)):
+    return _xlsx([trame.ref(i), "Vieux tournoi", jour, time(14, 0), time(16, 0)])
+
+
+ERREUR_REF = importation.ERREUR_DEPLACEE.split(",")[0]
+
+
+@pytest.mark.parametrize("par", ["inscription", "rencontre"])
+@pytest.mark.parametrize("sans_date", [False, True])
+def test_grand_deplacement_d_une_seance_engagee_a_corriger(client, conn, par, sans_date):
+    """La date de l'événement oubliée (ou absente) ne suffit plus à la déplacer."""
+    if sans_date:
+        _regler_date(None)
+    i = _seance_engagee(conn, par)
+    avant = _tous(conn)
+    page = _deposer(client, _ligne_redatee(i)).text
+    assert _compte(page) == {**NUL, "inchanges": 0, "corriger": 1}
+    assert ERREUR_REF in page and 'name="l0-ref"' in page
+    assert importation.AVERTISSEMENT_DEPLACEE.format(jours=30) not in page
+    # « Importer sans les lignes à corriger » ou une confirmation forcée : rien.
+    r = client.post(ACCUEIL + "/confirmer?action=importer",
+                    data={n: v for n, v, t, _ in _champs(page) if t != "checkbox"})
+    assert r.status_code == 409
+    assert _tous(conn) == avant
+
+
+def test_grand_deplacement_effacer_la_ref_cree_une_seance_nouvelle(client, conn):
+    i = _seance_engagee(conn, "inscription")
+    avant = _lu(conn, i)
+    page = _deposer(client, _ligne_redatee(i)).text
+    page = _confirmer(client, page, action="verifier", remplacer={"l0-ref": ""}).text
+    assert _compte(page) == {**NUL, "inchanges": 0, "nouveaux": 1, "absents": 1}
+    assert importation.ABSENT_INSCRITS in page
+    _confirmer(client, page)
+    assert _lu(conn, i) == avant
+    assert [_debut_local(c) for c in _tous(conn)] == ["14/11 14:00", "13/11 14:00"]
+
+
+def test_grand_deplacement_corriger_le_jour_suffit(client, conn):
+    i = _seance_engagee(conn, "inscription")
+    page = _deposer(client, _ligne_redatee(i)).text
+    page = _confirmer(client, page, action="verifier", remplacer={"l0-jour": "15/11/2026"}).text
+    assert _compte(page) == {**NUL, "inchanges": 0, "modifies": 1}
+
+
+@pytest.mark.parametrize("ecart, a_corriger", [(30, 0), (31, 1)])
+def test_grand_deplacement_borne(client, conn, ecart, a_corriger):
+    i = _seance_engagee(conn, "inscription")
+    page = _deposer(client, _ligne_redatee(i, SAMEDI + timedelta(days=ecart))).text
+    assert _compte(page)["corriger"] == a_corriger
+
+
+def test_grand_deplacement_sans_inscrit_reste_un_avertissement(client, conn):
+    i = _creer(conn, titre="Vieux tournoi", est_tournoi=True)
+    page = _deposer(client, _ligne_redatee(i)).text
+    assert _compte(page) == {**NUL, "inchanges": 0, "modifies": 1}
+    assert importation.AVERTISSEMENT_DEPLACEE.format(jours=30) in page and ERREUR_REF not in page

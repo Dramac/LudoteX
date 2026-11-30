@@ -86,8 +86,15 @@ AVERTISSEMENT_REF_PASSEE = (
     "Réf d'une édition passée : la séance sera créée, l'ancienne reste intacte."
 )
 AVERTISSEMENT_DEPLACEE = (
-    "Cette séance est déplacée de plus de {jours} jours, avec ses inscrits et ses scores. "
+    "Cette séance est déplacée de plus de {jours} jours. "
     "Pour en créer une nouvelle sans toucher à celle-ci, effacez sa Réf dans le fichier."
+)
+# Une séance qui porte des inscrits ou des scores ne se déplace pas aussi loin par
+# un import : c'est presque toujours un vieux fichier redaté.
+ERREUR_DEPLACEE = (
+    "Cette séance a des inscrits ou des rencontres, et le fichier la déplace de plus "
+    "de {jours} jours. Pour en créer une nouvelle, effacez cette Réf ; sinon, corrigez "
+    "le Jour. Si le déplacement est voulu, changez la date depuis sa fiche."
 )
 ERREUR_JOUR_PASSE = (
     "Ce jour est avant l'édition en cours, qui commence le {debut} : vérifiez l'année."
@@ -504,8 +511,11 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
         if actuel:
             if "moment" in changes and lu.jour and avant.jour \
                     and abs(lu.jour - avant.jour) > trame.MARGE_EDITION and not jour_passe:
-                e.avertissements.append(
-                    AVERTISSEMENT_DEPLACEE.format(jours=trame.MARGE_EDITION.days))
+                jours = trame.MARGE_EDITION.days
+                if e.id_creneau in engages:
+                    e.erreurs["ref"] = ERREUR_DEPLACEE.format(jours=jours)
+                else:
+                    e.avertissements.append(AVERTISSEMENT_DEPLACEE.format(jours=jours))
             e.differences = [(libelle, _affiche(champ, actuel[1], avant, listes.reference),
                               _affiche(champ, complets, lu, listes.reference))
                              for champ, libelle in _COMPARES if champ in changes]
@@ -577,9 +587,12 @@ def _saisie(textes: dict, lu: _Lu, changes: set[str], actuel: dict | None, id_ty
 
 
 def _colonnes_a_editer(erreurs: dict[str, str]) -> list[str]:
-    """Les champs à montrer : les fautifs, et les trois heures ensemble."""
+    """Les champs à montrer : les fautifs, et les trois heures ensemble.
+
+    Une Réf fautive (`ERREUR_DEPLACEE`) se corrige par elle ou par le Jour.
+    """
     colonnes = set(erreurs)
-    if colonnes & {"jour", "debut", "fin"}:
+    if colonnes & {"ref", "jour", "debut", "fin"}:
         colonnes |= {"jour", "debut", "fin"}
     return [cle for cle, _ in trame.COLONNES if cle in colonnes]
 

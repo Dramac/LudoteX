@@ -471,9 +471,12 @@ jamais.
 - **Jour avant l'édition en cours**, Réf vide, inconnue, ou d'une séance de
   l'édition que le fichier déplacerait : ligne **à corriger**. Une faute d'année
   ne crée ni ne déplace rien dans une édition passée.
-- **Déplacement de plus de la marge** dans l'édition : avertissement. C'est le
-  seul garde-fou quand la date d'événement manque ou date de l'an dernier : les
-  séances passées sont alors dans la portée, et une vieille Réf les modifie.
+- **Déplacement de plus de la marge** dans l'édition : ligne **à corriger** si la
+  séance a des inscrits ou des rencontres (Réf et Jour modifiables sur place ;
+  un déplacement voulu se fait depuis la fiche), **avertissement** sinon. C'est
+  le seul garde-fou quand la date d'événement manque ou date de l'an dernier :
+  les séances passées sont alors dans la portée, et une vieille Réf modifie
+  celles qui n'ont ni inscrit ni rencontre.
 - **La portée se recalcule** à chaque `planifier`, jamais lue du formulaire ; la
   date de l'événement entre dans l'empreinte. Capacité et doublons de nom se
   calculent dans l'édition. Les dates de l'aperçu portent leur année quand elle
