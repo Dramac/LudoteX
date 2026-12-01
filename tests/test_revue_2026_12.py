@@ -128,3 +128,40 @@ def test_ranger_entree_ne_range_rien(client):  # noqa: F811
     r = client.post("/admin/rangement/ranger/appliquer", data={"emplacement_texte": "X"},
                     follow_redirects=False)
     assert "msg=portee_inconnue" in r.headers["location"]
+
+
+# --- 38 : « Tout publier » et l'édition en cours -----------------------------
+def _edition(conn):  # noqa: F811
+    _regler_date(datetime.now(FUSEAU_LOCAL).date().isoformat())
+    auj = datetime.now(FUSEAU_LOCAL)
+    f = "%Y-%m-%dT%H:%M"
+    return (_creer(conn, titre="Neuve", date_heure=(auj + timedelta(days=1)).strftime(f), fin=""),
+            _creer(conn, titre="Vieille", date_heure=(auj - timedelta(days=300)).strftime(f), fin=""),
+            _creer(conn, titre="Sans date", date_heure="", fin=""))
+
+
+def _etats(conn):  # noqa: F811
+    return {r["intitule"]: r["etat"] for r in conn.execute("SELECT intitule, etat FROM creneaux")}
+
+
+def test_tout_publier_se_limite_a_l_edition(client, conn):  # noqa: F811
+    neuve, vieille, sans = _edition(conn)
+    assert "Tout publier (2)" in client.get("/programme/gestion").text
+    page = client.get("/programme/gestion/en-lot?vers=publie").text
+    assert "Neuve" in page and "Sans date" in page and "Vieille" not in page
+    # Un identifiant d'une édition passée glissé dans l'envoi est ignoré.
+    client.post("/programme/gestion/en-lot",
+                data={"vers": "publie", "ids": [str(neuve), str(vieille), str(sans)]})
+    assert _etats(conn) == {"Neuve": "publie", "Vieille": "brouillon", "Sans date": "publie"}
+
+
+def test_une_vieille_seance_se_publie_encore_seule_et_se_depublie_en_lot(client, conn):  # noqa: F811
+    _, vieille, _ = _edition(conn)
+    assert programme.changer_etat(conn, vieille, "publie")
+    client.post("/programme/gestion/en-lot", data={"vers": "brouillon", "ids": [str(vieille)]})
+    assert _etats(conn)["Vieille"] == "brouillon"
+
+
+def test_tout_publier_dit_ce_qu_il_laisse(client, conn):  # noqa: F811
+    _edition(conn)
+    assert "édition passée" in client.get("/programme/gestion").text

@@ -86,7 +86,7 @@
     {% else %}{{ total }} élément{{ 's' if total > 1 }}.{% endif %}
   </p>
 
-  {% if nb_brouillons or nb_publies %}
+  {% if nb_brouillons or nb_publies or nb_anciens %}
   <p class="rangement-actions">
     {% set qs = ('&' ~ retour) if retour else '' %}
     {% if nb_brouillons %}
@@ -96,6 +96,9 @@
       <a class="bouton-filtrer" href="/programme/gestion/en-lot?vers=brouillon{{ qs }}">Tout dépublier ({{ nb_publies }})</a>
     {% endif %}
   </p>
+  {% if nb_anciens %}
+  <p class="stats-note">« Tout publier » laisse {{ nb_anciens }} {{ pluriel(nb_anciens, "brouillon d'une édition passée", "brouillons d'une édition passée") }} : à publier un par un si besoin.</p>
+  {% endif %}
   <p class="stats-note">Ces deux boutons portent sur les éléments affichés ; les éléments annulés n'y sont jamais inclus. Une confirmation est demandée.
     Ces deux boutons ne touchent pas aux tournois : pour publier éléments et tournois d'un coup,
     <a class="lien" href="/creneaux/publier">Publier le programme</a>.</p>

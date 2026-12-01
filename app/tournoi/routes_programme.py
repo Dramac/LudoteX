@@ -74,7 +74,9 @@ from app.services import (
     nom_association,
 )
 from app.templating import templates
-from app.tournoi import creneaux, fiche, programme, routes_creneaux, vues
+from app.services import FUSEAU_LOCAL
+from app.tournoi import creneaux, fiche, programme, routes_creneaux, trame, vues
+from app.tournoi.grille import jour_de_programme
 from app.tournoi.db import get_connection
 from app.tournoi.models import ETATS_PROGRAMME
 
@@ -442,6 +444,8 @@ def gestion(request: Request, _=Depends(exiger_jeton),
         verbe = "publié" if fait == "publie" else "repassé en brouillon"
         compte_rendu = f"{n} élément{'s' if n > 1 else ''} {verbe}{'s' if n > 1 else ''}."
 
+    brouillons = [e for e in elements if e["etat"] == "brouillon"]
+    publiables = [e for e in brouillons if _publiable_en_lot(e)]
     return templates.TemplateResponse(
         request, "programme_gestion.html",
         {"elements": elements, "types_par_id": types_par_id, "types": types,
@@ -449,10 +453,22 @@ def gestion(request: Request, _=Depends(exiger_jeton),
          "transitions": programme.TRANSITIONS_PROGRAMME,
          "filtres": filtres, "puces": puces, "total": total,
          "retour": urlencode(filtres),
-         "nb_brouillons": sum(1 for e in elements if e["etat"] == "brouillon"),
+         "nb_brouillons": len(publiables),
+         "nb_anciens": len(brouillons) - len(publiables),
          "nb_publies": sum(1 for e in elements if e["etat"] == "publie"),
          "compte_rendu": compte_rendu},
     )
+
+
+def _publiable_en_lot(e: dict) -> bool:
+    """
+    « Tout publier » se limite à l'édition en cours, comme « Publier le programme » :
+    un vieux brouillon oublié ne devient pas public par accident. Il se publie seul.
+    """
+    jours = _jours_evenement()
+    reference = trame.reference_publication(jours[0] if jours else None,
+                                            jour_de_programme(datetime.now(FUSEAU_LOCAL)))
+    return trame.en_cours(e["date_heure"], reference)
 
 
 def _page_en_lot(request: Request, vers: str, filtres: dict, *, erreur: str | None = None):
@@ -460,7 +476,8 @@ def _page_en_lot(request: Request, vers: str, filtres: dict, *, erreur: str | No
     source = programme.SOURCES_EN_LOT[vers]
     conn = get_connection()
     try:
-        concernes = [e for e in _elements_filtres(conn, filtres) if e["etat"] == source]
+        concernes = [e for e in _elements_filtres(conn, filtres) if e["etat"] == source
+                     and (vers != "publie" or _publiable_en_lot(e))]
     finally:
         conn.close()
     if not concernes:
@@ -503,6 +520,9 @@ def en_lot_action(request: Request, _=Depends(exiger_jeton), vers: str = Form(""
         return RedirectResponse(_url_gestion(filtres), status_code=303)
     conn = get_connection()
     try:
+        if vers == "publie":
+            elements = (programme.get_element(conn, i) for i in ids)
+            ids = [e["id_element"] for e in elements if e and _publiable_en_lot(e)]
         changes = programme.changer_etat_en_lot(conn, ids, vers)
     except sqlite3.OperationalError:
         return _page_en_lot(
