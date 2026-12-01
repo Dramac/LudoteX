@@ -84,7 +84,11 @@
 </section>
 
 <section class="carte">
-  <form method="post" action="/admin/rangement/ranger/appliquer" id="form-ranger">
+  {# Entrée ne range rien : elle déclencherait le premier bouton, donc tout le filtre.
+     Sans JavaScript, ce premier bouton ne porte aucune portée, et le serveur refuse. #}
+  <form method="post" action="/admin/rangement/ranger/appliquer" id="form-ranger"
+        onkeydown="if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault();">
+    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Ne rien ranger</button>
     <input type="hidden" name="categorie" value="{{ categorie or '' }}">
     <input type="hidden" name="q" value="{{ q or '' }}">
     <input type="hidden" name="age" value="{{ age if age is not none else '' }}">
@@ -151,7 +155,9 @@
     {% else %}
       <div class="champ">
         <label for="emplacement_texte">Emplacement</label>
-        <input type="text" id="emplacement_texte" name="emplacement_texte" placeholder="ex. Étagère 2">
+        <input type="text" id="emplacement_texte" name="emplacement_texte" placeholder="ex. Étagère 2"
+               aria-describedby="emplacement-aide">
+        <p class="aide-champ" id="emplacement-aide">Puis touchez un des deux boutons « Appliquer » : la touche Entrée ne range rien.</p>
       </div>
     {% endif %}
 

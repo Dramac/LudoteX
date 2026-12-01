@@ -114,3 +114,17 @@ def test_import_sans_colonne_jour_garde_la_date(client, conn):  # noqa: F811
                                entetes=("Réf", "Titre", "Début")))
     assert importation.ERREUR_SANS_DATE not in r.text
     assert _lu(conn, i)["date_heure"] == avant
+
+
+# --- 36 : Entrée sur l'écran Ranger ------------------------------------------
+def test_ranger_entree_ne_range_rien(client):  # noqa: F811
+    page = client.get("/admin/rangement/ranger?tous=1").text
+    formulaire = page.split('id="form-ranger"', 1)
+    balise = formulaire[0].rsplit("<form", 1)[1] + formulaire[1].split(">", 1)[0]
+    assert "event.key === 'Enter'" in balise and "preventDefault" in balise
+    # Sans JavaScript, le premier bouton (celui d'Entrée) ne porte aucune portée.
+    premier = re.search(r"<button[^>]*>", formulaire[1].split("</form>")[0])[0]
+    assert 'type="submit"' in premier and "name=" not in premier and "value=" not in premier
+    r = client.post("/admin/rangement/ranger/appliquer", data={"emplacement_texte": "X"},
+                    follow_redirects=False)
+    assert "msg=portee_inconnue" in r.headers["location"]
