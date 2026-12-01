@@ -872,6 +872,30 @@ summary:focus-visible,
 #gagnant p, #gagnant .bouton { overflow-wrap: anywhere; }
 #gagnant select { max-width: 100%; }
 #gagnant #gagnant-inscrit, #gagnant #gagnant-nom { min-height: 44px; }
+/* Inscrire au comptoir (lot creneaux-6c, tournoi_inscrits.html) : une main, un écran de
+   téléphone. Le champ et son bouton d'abord, la liste ensuite, sans rien de collant.
+   Un pseudo sans espace ne déborde pas. Cibles de 44 px, 56 pour le bouton principal. */
+.inscrits { overflow-wrap: anywhere; }
+.inscrits h1 { margin: 0; }
+.inscrits-tete { margin: 0; color: var(--gris); }
+.inscrits-places { margin: 4px 0 8px; font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
+.inscrits-compte { display: block; font-size: 1rem; font-weight: 400; color: var(--gris); }
+.inscrits-public { margin: 8px 0; }
+.inscrits .resultat { padding: 10px 14px; margin: 8px 0; }
+.inscrits .resultat p { margin: 4px 0; }
+.inscrits .champ input { min-height: 48px; min-width: 0; font-size: 1.2rem; }
+.inscrits .recherche-form { grid-template-columns: minmax(0, 1fr); }
+.inscrits .bouton { min-height: 56px; padding: 14px; margin: 4px 0; }
+.inscrits-liste { list-style: none; margin: 0; padding: 0; }
+.inscrits-liste li { padding: 8px 0; border-bottom: 1px solid var(--bord); }
+.inscrits-nom { display: block; font-weight: 600; }
+.inscrits-incomplete { display: block; font-size: 0.85rem; color: var(--orange); }
+.inscrits-gestes { display: flex; flex-wrap: wrap; gap: 0 20px; }
+/* Liste des tournois : badge, « Inscrits » et « Gérer » passent à la ligne plutôt que de
+   déborder à 320 px. */
+.jeu-tournoi { flex-wrap: wrap; gap: 4px 12px; }
+.jeu-tournoi .jeu-lien { flex: 1 1 9rem; min-width: 0; overflow-wrap: anywhere; }
+.inscrits-gestes .lien { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 /* Le comptoir heure par heure (lot bilan-4, docs/ui-composants.md § 20).
    SVG dessiné par le serveur (app/comptoir.py), à sa taille NATURELLE dans
    un conteneur qui défile : jamais étiré ni écrasé (width: 100 % + min-width

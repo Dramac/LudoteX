@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 from app import formation, journal, modules, organisation
 from app import services as pret
 from app.services import FUSEAU_LOCAL, transaction
-from app.tournoi import (capacite, creneaux, fiche, importation, models, programme,
+from app.tournoi import (capacite, creneaux, fiche, importation, inscrits, models, programme,
                          publication, services, vues)
 from tests.test_import_programme import (  # noqa: F401 (fixtures réutilisées)
     _confirmer, _deposer, _regler, _xlsx, anonyme, client, conn)
@@ -275,7 +275,10 @@ def test_chaque_post_est_refuse_et_dit_comment_retablir(conn, benevole, chemin, 
     r = benevole.post(f"/tournoi/{t}/{chemin}", data=corps)
     page = unescape(r.text)
     assert r.status_code in (200, 409)
-    assert services.MESSAGES_REFUS_LANCEMENT["annule"] in page
+    # Lot creneaux-6c : l'ajout refusé reste sur l'écran des inscrits, saisie gardée.
+    attendu = inscrits.REFUS["annule"] if chemin == "participant" else \
+        services.MESSAGES_REFUS_LANCEMENT["annule"]
+    assert attendu in page
     # En un tap : un bouton qui rétablit est sur la page du refus.
     assert f'action="/tournoi/{t}/retablir"' in page or 'name="retablir"' in page
     assert _contenu(conn, t) == avant and _etat(conn, t) == "annule"
@@ -683,7 +686,10 @@ def test_page_de_gestion_d_un_annule(conn, benevole, etat, boutons, phrase):
     for absent in ("Annuler le tournoi", "Lancer le tournoi", "Ouvrir les inscriptions",
                    "Terminer le tournoi", "Saisir les scores", "Ajouter un participant"):
         assert absent not in page
-    assert PSEUDOS[0] in page and "Retirer" in page and "/supprimer" in page
+    # Lot creneaux-6c : la gestion dit le nombre ; la liste est sur l'écran des inscrits.
+    assert f'href="/tournoi/{t}/inscrits"' in page and "/supprimer" in page
+    liste = unescape(benevole.get(f"/tournoi/{t}/inscrits").text)
+    assert PSEUDOS[0] in liste and "/retirer" in liste and "Rétablir le tournoi" in liste
 
 
 def test_parcours_complet(conn, benevole, lignes):

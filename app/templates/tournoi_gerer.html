@@ -36,6 +36,14 @@
     </p>
   </section>
 
+  {# --- Inscrits : un seul endroit, l'écran de comptoir (lot creneaux-6c) --- #}
+  <section class="carte" aria-labelledby="gerer-inscrits">
+    <h2 id="gerer-inscrits">{{ "Équipes inscrites" if t.par_equipes else "Inscrits" }}
+      ({{ participants | length }}{% if t.nb_places %} / {{ t.nb_places }}{% endif %})</h2>
+    <a class="bouton bouton-secondaire" href="/tournoi/{{ t.id_tournoi }}/inscrits">
+Inscrire, corriger, retirer</a>
+  </section>
+
   {% include "_tournoi_gagnant.html" %}
 
   {# --- Transitions d'état --- #}
@@ -76,7 +84,7 @@
     {% endif %}
     {% if t.etat == "annonce" %}
       <p>Le public voit ce tournoi ; personne ne peut s'inscrire en ligne. Vous pouvez
-        ajouter les inscrits ci-dessous : leurs noms restent masqués au public.</p>
+        ajouter les inscrits ci-dessus : leurs noms restent masqués au public.</p>
     {% endif %}
     {% if "annonce" in transitions %}
       <form method="post" action="/tournoi/{{ t.id_tournoi }}/etat">
@@ -193,59 +201,6 @@
         <a class="bouton bouton-principal" href="/tournoi/{{ t.id_tournoi }}/arbre">
           Gérer l'arbre et les résultats</a>
       </p>
-    {% endif %}
-  </section>
-
-  {# --- Participants --- #}
-  <section class="carte">
-    <h2>{{ "Équipes" if t.par_equipes else "Participants" }}
-      ({{ participants | length }}{% if t.nb_places %} / {{ t.nb_places }}{% endif %})</h2>
-    {% if participants %}
-      <ul class="catalogue-liste">
-        {% for p in participants %}
-          <li class="jeu">
-            <span class="jeu-lien">
-              <span class="jeu-nom">{{ p.pseudo }}</span>
-              {% if t.par_equipes and p.membres_liste %}
-                <span class="jeu-categorie">{{ p.membres_liste | join(', ') }}</span>
-              {% endif %}
-            </span>
-            <form method="post"
-                  action="/tournoi/{{ t.id_tournoi }}/participant/{{ p.id_inscription }}/supprimer">
-              <button class="lien" type="submit"
-                      onclick='return confirm({{ ("Retirer " ~ p.pseudo ~ " ?") | tojson }});'>Retirer</button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p><em>Aucun{{ "e équipe" if t.par_equipes else " participant" }}.</em></p>
-    {% endif %}
-
-    {% if etat != "annule" %}
-    <form method="post" action="/tournoi/{{ t.id_tournoi }}/participant" class="recherche-form">
-      {% if t.par_equipes %}
-        <div class="champ">
-          <label for="pseudo">Ajouter une équipe</label>
-          <input type="text" id="pseudo" name="pseudo" maxlength="40" required
-                 placeholder="Nom de l'équipe">
-        </div>
-        {% for i in range(1, (t.taille_equipe or 2) + 1) %}
-          <div class="champ">
-            <label for="membre_{{ i }}">Membre {{ i }}</label>
-            <input type="text" id="membre_{{ i }}" name="membre_{{ i }}" maxlength="40"
-                   placeholder="Pseudo du membre (facultatif)">
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="champ">
-          <label for="pseudo">Ajouter un participant</label>
-          <input type="text" id="pseudo" name="pseudo" maxlength="40" required
-                 placeholder="Pseudo">
-        </div>
-      {% endif %}
-      <button type="submit" class="bouton bouton-secondaire">Ajouter</button>
-    </form>
     {% endif %}
   </section>
 

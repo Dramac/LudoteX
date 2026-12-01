@@ -406,6 +406,30 @@ que les éléments, et l'écran le dit.
   (« Annulés » sur `/tournois`, `/grille`).
 - **Bilan** : une ligne « Annulé », seulement s'il y en a ; ses inscrits restent comptés.
 
+### 4.9 Inscrire au comptoir (lot creneaux-6c, arbitrages 11 et 22)
+
+`/tournoi/<id>/inscrits` (`inscrits.py`, `routes_inscrits.py`) est le **seul** endroit où un
+bénévole inscrit, corrige et retire ; la gestion n'en garde que le nombre et un lien.
+L'inscription publique (`services.inscrire`) ne passe pas par là.
+
+- **Après un succès, redirection** : l'adresse porte l'identifiant de l'inscription, la page
+  relit le nom. Recharger n'inscrit rien, et aucun nom n'est dans une adresse. **Après un
+  refus**, page rendue au POST, saisie gardée, sans `no-store` : le navigateur ne saurait
+  pas la redemander, et le retour en arrière donnerait son erreur brute.
+- **Envoi rejoué** : un jeton par formulaire, gardé dans `inscriptions.jeton_envoi`. Même
+  jeton, même nom : la même inscription. Même jeton, autre nom : une question. Et « Inscrire
+  quand même » porte le nombre d'homonymes lus, si bien qu'il ne vaut pas pour un de plus.
+- **Questions** (une seule réponse, « Inscrire quand même ») : complet, déjà inscrit (casse,
+  espaces, formes Unicode et caractères invisibles ignorés). **Refus** : vide, trop long,
+  annulé, terminé, et lancé selon le mode. High score et ronde suisse (s'il reste une ronde
+  à tirer) prennent réellement la personne en compte ; élimination et round robin, non.
+- **« Rétablir le tournoi et inscrire »** n'est proposé, et ne rétablit, que si
+  l'inscription aboutit : pas de nom remis en public pour rien.
+- **Corriger et retirer** dans tout état, sur la seule inscription de **ce** tournoi. Corriger
+  garde code, rencontres et gagnant lié. Retirer se confirme sans JavaScript et dit ce qui en
+  dépend : une place vidée en second se lit comme un exempt, donc une victoire.
+- **Listes mêlées** : les membres se montrent quel que soit le format, aux bénévoles seuls.
+
 ## 5. Préparer le week-end
 
 Le § 8 (jour J) décrit un lot non livré : il rejoindra ce document avec lui.

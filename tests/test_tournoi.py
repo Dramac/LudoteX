@@ -558,7 +558,8 @@ def test_equipe_route_inscription(client):
     detail = client.get(f"/tournoi/{tid}").text
     assert "Les Renards" in detail and "Alice" not in detail
     # Côté bénévole (mode ouvert en test) : les membres sont visibles sur la gestion.
-    assert "Alice" in client.get(f"/tournoi/{tid}/gerer").text
+    # Lot creneaux-6c : les membres se lisent sur l'écran des inscrits.
+    assert "Alice" in client.get(f"/tournoi/{tid}/inscrits").text
 
 
 def test_equipe_inscription_incomplete_route(client):

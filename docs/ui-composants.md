@@ -869,3 +869,15 @@ Premier emploi : l'aperçu de l'import du programme (`admin_import_apercu.html`)
 
 `_frise_jour.html` est la frise verticale d'un jour (`.planning-*`), commune à l'accueil
 et à `/programme`.
+
+## 25. Saisie au comptoir — `.inscrits` (lot creneaux-6c)
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.inscrits` | Carte d'un écran de saisie répétée. | Le champ (48 px, `autofocus`, relié au message par `aria-describedby`) et son bouton principal (56 px) avant toute liste ; rien de collant. Bandeaux resserrés. |
+| `.inscrits-places`, `.inscrits-compte` | Ce qui reste, en grand, puis le détail. | En toutes lettres, jamais par la couleur. |
+| `.inscrits-liste`, `.inscrits-gestes` | La liste, un geste par lien de 44 px. | Le nom répété en `.sr-only` dans chaque lien. Un geste qui efface mène à une page de confirmation, sans `confirm()`. |
+| `.jeu-tournoi` | Ligne de la liste des tournois. | Badge et liens passent à la ligne à 320 px. |
+
+Une question (« Inscrire quand même ») est un **bouton secondaire** au-dessus du champ, qui garde
+le focus et la saisie : la touche Entrée ne confirme jamais à la place du bénévole.

@@ -356,10 +356,9 @@ CAPTURES: list[Capture] = [
     # ---------------- Tournois ----------------
     Capture(
         nom="module-tournois-gerer-inscriptions",
-        page="Module-Tournois", format="ordinateur", profil="benevole",
-        url="/tournoi/2/gerer", priorite="rouge",
-        selecteur="section.carte:has(h2:has-text('Participants'))",
-        alt="Liste des inscrits d'un tournoi, sur son écran de gestion",
+        page="Module-Tournois", format="telephone", profil="benevole",
+        url="/tournoi/2/inscrits", priorite="rouge",
+        alt="Écran des inscrits d'un tournoi, sur un téléphone",
     ),
     Capture(
         nom="module-tournois-public-classement",

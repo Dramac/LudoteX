@@ -256,6 +256,9 @@ ACTIONS = {
     "gagnants_purges",
     "participant_ajoute",
     "participant_supprime",
+    # Inscrit corrigé, ou ses membres effacés (lot creneaux-6c) : l'objet est le
+    # TOURNOI, jamais l'ancien nom ni le nouveau.
+    "participant_corrige",
     "tournois_jour_ouverts",
     "programme_cree",
     "programme_modifie",

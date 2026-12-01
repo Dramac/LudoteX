@@ -3,7 +3,7 @@
 {% block conteneur_extra %}contenu-large{% endblock %}
 
 {% macro carte_tournoi(t) %}
-  <li class="jeu">
+  <li class="jeu jeu-tournoi">
     <a class="jeu-lien" href="/tournoi/{{ t.id_tournoi }}">
       <span class="jeu-nom">{% if t.annule %}<s>{{ t.nom }}</s>{% else %}{{ t.nom }}{% endif %}</span>
       {# Sans titre spécifique, l'intitulé EST le nom du jeu : ne pas le répéter.
@@ -28,7 +28,8 @@
       <span class="badge badge-dispo">{{ t.nb_inscrits }} {{ pluriel(t.nb_inscrits, 'inscrit', 'inscrits') }}</span>
     {% endif %}
     {% if est_benevole(request) %}
-      <a class="lien" href="/tournoi/{{ t.id_tournoi }}/gerer">Gérer</a>
+      <a class="lien lien-cible" href="/tournoi/{{ t.id_tournoi }}/inscrits">Inscrits</a>
+      <a class="lien lien-cible" href="/tournoi/{{ t.id_tournoi }}/gerer">Gérer</a>
     {% endif %}
   </li>
 {% endmacro %}

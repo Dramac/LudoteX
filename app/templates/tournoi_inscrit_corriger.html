@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titre %}Corriger une inscription — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
+{% set action = "/tournoi/" ~ t.id_tournoi ~ "/inscrits" %}
+{% block contenu %}
+<section class="carte inscrits">
+  <h1>Corriger une inscription</h1>
+  <p class="inscrits-tete">{{ t.nom }} — <strong>{{ p.pseudo }}</strong></p>
+  {% if raisons %}
+    <div class="resultat resultat-attention" role="alert" id="inscrit-erreur">
+      {% for texte in textes %}<p>{{ texte }}</p>{% endfor %}
+      {% if quand_meme %}<p>Rien n'est enregistré pour l'instant.</p>{% endif %}
+    </div>
+  {% endif %}
+  {% if quand_meme %}
+    <form method="post" action="{{ action }}/{{ p.id_inscription }}/corriger">
+      <input type="hidden" name="pseudo" value="{{ saisie.pseudo }}">
+      {% if t.par_equipes %}<input type="hidden" name="avec_membres" value="1">{% endif %}
+      {% for m in saisie.membres %}<input type="hidden" name="membre_{{ loop.index }}" value="{{ m }}">{% endfor %}
+      <input type="hidden" name="homonymes" value="{{ homonymes }}">
+      <button type="submit" class="bouton bouton-secondaire" aria-describedby="inscrit-erreur">Enregistrer quand même</button>
+    </form>
+  {% endif %}
+  <form method="post" action="{{ action }}/{{ p.id_inscription }}/corriger" class="recherche-form">
+    <div class="champ">
+      <label for="inscrit-pseudo">{{ "Nom de l'équipe" if t.par_equipes else "Pseudo" }}</label>
+      <input type="text" id="inscrit-pseudo" name="pseudo" required autofocus autocomplete="off"
+             autocorrect="off" spellcheck="false" value="{{ saisie.pseudo }}"
+             aria-describedby="{{ 'inscrit-erreur ' if raisons }}inscrit-consigne"
+             {%- if raisons and raisons != ["membre_long"] %} aria-invalid="true"{% endif %}>
+      <p class="aide-champ" id="inscrit-consigne">{{ consigne }}</p>
+    </div>
+    {% if t.par_equipes %}
+      <input type="hidden" name="avec_membres" value="1">
+      {% include "_tournoi_inscrit_membres.html" %}
+    {% endif %}
+    <button type="submit" class="bouton bouton-principal">Enregistrer</button>
+  </form>
+  <p>Le code de désinscription, les rencontres et le gagnant ne changent pas. L'ancien nom est effacé.</p>
+  <a class="bouton bouton-secondaire" href="{{ action }}">Ne rien changer</a>
+</section>
+{% endblock %}

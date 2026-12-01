@@ -200,7 +200,8 @@ def test_pseudos_de_la_page_publique(visiteur, client, conn, etat, visibles):
         assert (PSEUDO in page) is visibles
         assert MEMBRE not in page
     assert "<dd>1</dd>" in re.sub(r"\s+", "", page)      # le nombre, lui, est dit
-    assert PSEUDO in client.get(f"/tournoi/{t}/gerer").text
+    # Lot creneaux-6c : la liste est sur l'écran des inscrits, plus sur la gestion.
+    assert PSEUDO in client.get(f"/tournoi/{t}/inscrits").text
 
 
 def test_aucun_pseudo_dans_aucune_page_publique(visiteur, conn):

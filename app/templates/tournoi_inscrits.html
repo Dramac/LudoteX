@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block titre %}Inscrits — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
+{#- Inscrire au comptoir (lot creneaux-6c). Le champ d'abord, la liste ensuite ; aucun
+    script propre à la page. Un formulaire par bouton : le script anti double-appui de
+    base.html fait perdre la valeur du bouton pressé. -#}
+{% macro caches(retablir) %}
+  <input type="hidden" name="jeton" value="{{ jeton }}" autocomplete="off">
+  <input type="hidden" name="pseudo" value="{{ saisie.pseudo }}">
+  {% for m in saisie.membres %}<input type="hidden" name="membre_{{ loop.index }}" value="{{ m }}">{% endfor %}
+  {% if retablir %}<input type="hidden" name="retablir" value="1">{% endif %}
+{% endmacro %}
+{% macro effectif(p) %}
+  {%- if t.par_equipes and t.taille_equipe and p.membres_liste | length < t.taille_equipe -%}
+    Équipe incomplète : {{ p.membres_liste | length }} {{ pluriel(p.membres_liste | length, "membre noté", "membres notés") }} sur {{ t.taille_equipe }}
+  {%- endif -%}
+{% endmacro %}
+{% set action = "/tournoi/" ~ t.id_tournoi ~ "/inscrits" %}
+{% set nb = inscrits | length %}
+{% set unite = ("équipe", "équipes") if t.par_equipes else ("inscrit", "inscrits") %}
+
+{% block contenu %}
+<section class="carte inscrits">
+  <h1>{{ t.nom }}</h1>
+  <p class="inscrits-tete">
+    {%- set meta = [] -%}
+    {%- if t.date_heure %}{% set _ = meta.append(t.date_heure | dt_local) %}{% endif -%}
+    {%- if t.emplacement %}{% set _ = meta.append(t.emplacement) %}{% endif -%}
+    {{ meta | join(" · ") }}</p>
+  <p class="inscrits-places">
+    {%- if places_restantes is none %}Sans limite
+    {%- elif places_restantes %}{{ places_restantes }} {{ pluriel(places_restantes, "place restante", "places restantes") }}
+    {%- else %}Complet{% endif %}
+    <span class="inscrits-compte">{{ nb }} {{ pluriel(nb, unite[0], unite[1]) }}
+      {%- if t.nb_places %} pour {{ t.nb_places }} {{ pluriel(t.nb_places, "place", "places") }}{% endif %}</span></p>
+
+  {% if fait == "inscrit" and fait_inscrit %}
+    <div class="resultat resultat-ok" role="status" id="inscrit-fait">
+      <p>Inscription enregistrée : <strong>{{ fait_inscrit.pseudo }}</strong></p>
+      {% if effectif(fait_inscrit) %}<p>{{ effectif(fait_inscrit) }}. Elle se complète avec « Corriger ».</p>{% endif %}
+    </div>
+  {% elif fait in ("corrige", "membres") and fait_inscrit %}
+    <div class="resultat resultat-ok" role="status" id="inscrit-fait">
+      <p>{{ "Correction enregistrée" if fait == "corrige" else "Membres effacés" }} : <strong>{{ fait_inscrit.pseudo }}</strong></p></div>
+  {% elif fait == "retire" %}
+    <div class="resultat resultat-ok" role="status" id="inscrit-fait"><p>Inscription retirée.</p></div>
+  {% elif fait == "rien" %}
+    <div class="resultat resultat-info" role="status" id="inscrit-fait"><p>Rien n'a changé.</p></div>
+  {% elif fait == "inconnue" %}
+    <div class="resultat resultat-attention" role="status" id="inscrit-fait">
+      <p>Cette inscription n'existe plus : rien n'a changé.</p></div>
+  {% endif %}
+
+  {% if raisons %}
+    <div class="resultat resultat-attention" role="alert" id="inscrit-erreur">
+      {% for texte in textes %}<p>{{ texte }}</p>{% endfor %}
+      {% if quand_meme %}<p>Rien n'est enregistré pour l'instant.</p>{% endif %}
+      {% if (quand_meme or refus_etat) and saisie.pseudo %}
+        <p>Nom saisi : <strong>{{ saisie.pseudo }}</strong></p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if quand_meme %}
+    <form method="post" action="{{ action }}">
+      {{ caches(saisie.retablir) }}
+      {# Ne confirme que ce que le bénévole vient de lire, ou avait déjà confirmé. #}
+      {% if "complet" in raisons or saisie.complet %}<input type="hidden" name="complet" value="1">{% endif %}
+      <input type="hidden" name="homonymes" value="{{ homonymes }}">
+      <button type="submit" class="bouton bouton-secondaire" aria-describedby="inscrit-erreur">{{ "Rétablir le tournoi et inscrire quand même" if saisie.retablir and etat_refus == "annule" else "Inscrire quand même" }}</button>
+    </form>
+  {% endif %}
+
+  {% if etat_refus == "annule" %}
+    {% if not raisons %}<p class="resultat resultat-attention">Ce tournoi est annulé : on n'y inscrit plus personne.</p>{% endif %}
+    {% if retablir_inscrit and etat_retabli == "lance" %}
+      <p>Rétabli, il redevient en cours : les noms des inscrits redeviennent publics.</p>
+    {% elif retablir_inscrit and etat_retabli == "annonce" %}
+      <p>Rétabli, il redevient annoncé : le public le voit, ses inscriptions restent fermées.</p>
+    {% endif %}
+    {% if "annule" in raisons and retablir_inscrit and saisie.pseudo %}
+      <form method="post" action="{{ action }}">
+        {{ caches(True) }}
+        <button type="submit" class="bouton bouton-principal" aria-describedby="inscrit-erreur">Rétablir le tournoi et inscrire</button>
+      </form>
+    {% elif not quand_meme %}
+      <form method="post" action="/tournoi/{{ t.id_tournoi }}/retablir">
+        <input type="hidden" name="retour" value="inscrits">
+        <button type="submit" class="bouton bouton-principal">Rétablir le tournoi</button>
+      </form>
+    {% endif %}
+  {% elif etat_refus %}
+    {% if not raisons %}<p class="resultat resultat-attention">{{ etat_refus_texte }}</p>{% endif %}
+    <a class="bouton bouton-secondaire" href="/tournoi/{{ t.id_tournoi }}/gerer">Gérer le tournoi</a>
+  {% else %}
+    <p class="inscrits-public" id="inscrit-public">
+      {%- if noms_publics %}Ces noms sont publics, sur la page du tournoi.
+      {%- elif t.etat == "brouillon" %}Ces noms ne sont pas publics : le tournoi est en brouillon. Ils le seront dès l'ouverture des inscriptions ou le lancement.
+      {%- else %}Ces noms ne sont pas publics. Ils le seront dès l'ouverture des inscriptions ou le lancement.
+      {%- endif %}</p>
+    {% if ronde_suivante %}
+      <p class="inscrits-public">Le tournoi est en cours : une personne ajoutée joue à partir de la ronde {{ ronde_suivante }}, avec 0 point.</p>
+    {% elif t.etat == "lance" %}
+      <p class="inscrits-public">Le tournoi est en cours : une personne ajoutée rejoint la saisie des scores.</p>
+    {% endif %}
+    <form method="post" action="{{ action }}" class="recherche-form">
+      <input type="hidden" name="jeton" value="{{ jeton }}" autocomplete="off">
+      <div class="champ">
+        <label for="inscrit-pseudo">{{ "Nom de l'équipe" if t.par_equipes else "Pseudo" }}</label>
+        <input type="text" id="inscrit-pseudo" name="pseudo" required autofocus autocomplete="off"
+               autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send"
+               value="{{ saisie.pseudo }}"
+               aria-describedby="{{ 'inscrit-erreur ' if raisons else 'inscrit-fait ' if fait }}inscrit-consigne inscrit-public"
+               {%- if raisons and raisons != ["membre_long"] %} aria-invalid="true"{% endif %}>
+        <p class="aide-champ" id="inscrit-consigne">{{ consigne }}</p>
+      </div>
+      {% if t.par_equipes %}
+        <details class="recherche fiche-options"{{ " open" if saisie.membres }}>
+          <summary>Membres (facultatif)</summary>
+          <div class="recherche-form">{% include "_tournoi_inscrit_membres.html" %}</div>
+        </details>
+      {% endif %}
+      <button type="submit" class="bouton bouton-principal">Inscrire</button>
+    </form>
+  {% endif %}
+</section>
+
+<section class="carte inscrits" aria-labelledby="inscrits-titre">
+  <h2 id="inscrits-titre">{{ "Équipes inscrites" if t.par_equipes else "Inscrits" }} ({{ nb }})</h2>
+  {% if inscrits %}
+    {% if nb > 1 %}<p class="aide-champ">Du dernier au premier inscrit.</p>{% endif %}
+    <ul class="inscrits-liste">
+      {% for p in inscrits %}
+        <li>
+          <span class="inscrits-nom">{{ p.pseudo }}</span>
+          {% if p.membres_liste %}<span class="jeu-categorie">Membres : {{ p.membres_liste | join(", ") }}</span>{% endif %}
+          {% if effectif(p) %}<span class="inscrits-incomplete">{{ effectif(p) }}</span>{% endif %}
+          <span class="inscrits-gestes">
+            <a class="lien" href="{{ action }}/{{ p.id_inscription }}/corriger">Corriger<span class="sr-only"> {{ p.pseudo }}</span></a>
+            <a class="lien" href="{{ action }}/{{ p.id_inscription }}/retirer">Retirer<span class="sr-only"> {{ p.pseudo }}</span></a>
+            {% if p.membres_liste and not t.par_equipes %}
+              <form method="post" action="{{ action }}/{{ p.id_inscription }}/membres">
+                <button type="submit" class="lien">Effacer les membres<span class="sr-only"> de {{ p.pseudo }}</span></button>
+              </form>
+            {% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p><em>{{ "Aucune équipe inscrite" if t.par_equipes else "Aucun inscrit" }} pour l'instant.</em></p>
+  {% endif %}
+  <p class="lien-fiche">
+    <a class="lien lien-cible" href="/tournoi/{{ t.id_tournoi }}/gerer">Gérer le tournoi</a>
+    &nbsp;·&nbsp;
+    <a class="lien lien-cible" href="/tournois">Tous les tournois</a>
+  </p>
+</section>
+{% endblock %}

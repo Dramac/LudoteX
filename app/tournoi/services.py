@@ -797,17 +797,21 @@ def ajouter_participant(conn: sqlite3.Connection, id_tournoi: int,
     return {"ok": True, **res}
 
 
-def supprimer_participant(conn: sqlite3.Connection, id_inscription: int) -> None:
+def supprimer_participant(conn: sqlite3.Connection, id_inscription: int,
+                          id_tournoi: int | None = None) -> bool:
     """
     Retire un participant (suppression d'inscription) — action bénévole. Sous
-    `secure_delete`, comme la désinscription.
+    `secure_delete`, comme la désinscription. `id_tournoi` : celui de l'adresse ; une
+    inscription d'un AUTRE tournoi n'est pas touchée. Faux si rien n'a été retiré.
     """
     conn.execute("PRAGMA secure_delete = ON")
-    conn.execute(
-        "DELETE FROM inscriptions WHERE id_inscription = ?", (id_inscription,)
-    )
+    fait = conn.execute(
+        "DELETE FROM inscriptions WHERE id_inscription = ? AND (? IS NULL OR id_creneau = ?)",
+        (id_inscription, id_tournoi, id_tournoi),
+    ).rowcount > 0
     conn.commit()
     vider_le_journal_d_ecriture(conn)
+    return fait
 
 
 def desinscrire(conn: sqlite3.Connection, code: str) -> dict:

@@ -52,7 +52,8 @@ def test_aucun_texte_dans_un_geste_hors_tojson():
                 else:
                     fautifs.append((chemin.name, m[1]))
     assert not fautifs
-    assert admis == 5            # un motif que l'expression ne lirait plus se verrait ici
+    # 4 depuis le lot creneaux-6c : « Retirer » un inscrit se confirme sur une page, sans script.
+    assert admis == 4            # un motif que l'expression ne lirait plus se verrait ici
 
 
 @pytest.mark.parametrize("texte", HOSTILES)
@@ -64,9 +65,31 @@ def test_retirer_un_inscrit_ne_lit_que_du_texte(client, texte):  # noqa: F811
                  "VALUES (?, ?, 'c', '2026-12-01')" % _colonne(conn), (t, texte))
     conn.commit()
     conn.close()
-    page = _gestes(client.get(f"/tournoi/{t}/gerer").text)
-    geste = next(g for g in page.gestes if "Retirer" in g)
-    assert _litteral(geste) == f"Retirer {texte} ?"
+    # Lot creneaux-6c : ni l'écran des inscrits, ni ses deux pages, n'ont de geste.
+    i = services.lister_inscriptions(tdb.get_connection(), t)[0]["id_inscription"]
+    for adresse in ("inscrits", f"inscrits/{i}/corriger", f"inscrits/{i}/retirer", "gerer"):
+        reponse = client.get(f"/tournoi/{t}/{adresse}")
+        page = _gestes(reponse.text)
+        assert reponse.status_code == 200 and not page.gestes and "img" not in page.balises
+        assert page.balises.count("script") <= 2          # ceux de base.html et de la gestion
+        if adresse != "gerer":
+            assert texte in "".join(_texte(reponse.text))
+
+
+def _texte(page):
+    """Le texte et les valeurs de champ, tels qu'un navigateur les lit."""
+    class Lecteur(HTMLParser):
+        morceaux = []
+
+        def handle_data(self, data):
+            self.morceaux.append(data)
+
+        def handle_starttag(self, tag, attrs):
+            self.morceaux += [v for n, v in attrs if n == "value" and v]
+    lecteur = Lecteur()
+    lecteur.morceaux = []
+    lecteur.feed(page)
+    return lecteur.morceaux
 
 
 def _colonne(conn):
@@ -84,10 +107,10 @@ def _litteral(geste: str) -> str:
 
 @pytest.mark.parametrize("texte", HOSTILES)
 @pytest.mark.parametrize("gabarit", [
-    "tournoi_gerer.html", "programme_gestion.html", "admin_rangement.html",
+    "programme_gestion.html", "admin_rangement.html",
     "admin_categories_signalement.html", "admin_programme_liste.html"])
 def test_chaque_geste_rendu_seul(gabarit, texte):
-    """Les cinq, chacun extrait de son gabarit et rendu avec un texte hostile."""
+    """Les quatre, chacun extrait de son gabarit et rendu avec un texte hostile."""
     source = (Path(__file__).parent.parent / "app/templates" / gabarit).read_text(encoding="utf-8")
     attribut = next(a for a in re.findall(r"on(?:click|submit)='.*?\}\}\);'", source, re.S)
                     if "tojson" in a)

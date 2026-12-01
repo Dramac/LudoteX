@@ -1,0 +1,12 @@
+{#- Champs des membres d'une équipe, communs à l'inscription et à « Corriger » (lot
+    creneaux-6c). `saisie.membres`, `nb_membres`, `raisons`. -#}
+{% for n in range(1, [nb_membres, saisie.membres | length] | max + 1) %}
+  <div class="champ">
+    <label for="membre_{{ n }}">Membre {{ n }} (facultatif)</label>
+    <input type="text" id="membre_{{ n }}" name="membre_{{ n }}" autocomplete="off" autocapitalize="words"
+           value="{{ saisie.membres[n - 1] if n <= saisie.membres | length else '' }}"
+           aria-describedby="membres-consigne{{ ' inscrit-erreur' if 'membre_long' in raisons }}"
+           {%- if "membre_long" in raisons and n <= saisie.membres | length and saisie.membres[n - 1] | length > nom_max %} aria-invalid="true"{% endif %}>
+  </div>
+{% endfor %}
+<p class="aide-champ" id="membres-consigne">Des pseudos, pas de noms complets. Ils ne sont jamais publics.</p>

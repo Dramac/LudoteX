@@ -198,18 +198,23 @@ def message_refus_migration(exc: Exception) -> str:
         cause=exc, base=get_database_path(), sauvegardes=sauvegardes)
 
 
-# Colonnes de `creneaux` ajoutées APRÈS la création de la table : une base de
+# Colonnes ajoutées APRÈS la création de leur table : une base de
 # développement de la série (jamais déployée) l'a déjà.
 _COLONNES_CRENEAUX = (("jamais_public", "INTEGER NOT NULL DEFAULT 0"),
                       models.COLONNE_GAGNANT_LIE)
 
 
+_COLONNES_INSCRIPTIONS = (models.COLONNE_JETON_ENVOI,)
+
+
 def _ajouter_colonnes_creneaux(conn: sqlite3.Connection) -> None:
-    """Ajoute à `creneaux` les colonnes qui lui manquent (idempotent)."""
-    existantes = {r[1] for r in conn.execute("PRAGMA table_info(creneaux)")}
-    for colonne, type_sql in _COLONNES_CRENEAUX:
-        if colonne not in existantes:
-            conn.execute(f"ALTER TABLE creneaux ADD COLUMN {colonne} {type_sql}")
+    """Ajoute à `creneaux` et `inscriptions` les colonnes qui leur manquent (idempotent)."""
+    for table, colonnes in (("creneaux", _COLONNES_CRENEAUX),
+                            ("inscriptions", _COLONNES_INSCRIPTIONS)):
+        existantes = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for colonne, type_sql in colonnes:
+            if colonne not in existantes:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {colonne} {type_sql}")
 
 
 def init_db(conn: sqlite3.Connection | None = None) -> dict:

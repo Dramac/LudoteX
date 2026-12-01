@@ -409,6 +409,7 @@ CREATE TABLE IF NOT EXISTS inscriptions (
     membres               TEXT,                          -- liste JSON des pseudos membres (équipes) ; NULL sinon
     code_desinscription   TEXT NOT NULL,                 -- jeton aléatoire (pas d'e-mail !)
     date_inscription      TEXT NOT NULL,                 -- horodatage (ISO 8601 UTC)
+    jeton_envoi           TEXT,                          -- jeton du formulaire (inscrits.py), rien de personnel
     FOREIGN KEY (id_creneau) REFERENCES creneaux (id_creneau) ON DELETE CASCADE
 );
 """
@@ -467,6 +468,11 @@ COLONNE_GAGNANT_LIE = (
     "id_inscription_gagnante",
     "INTEGER REFERENCES inscriptions (id_inscription) ON DELETE SET NULL",
 )
+
+# Le jeton d'envoi d'une inscription au comptoir (lot creneaux-6c) : un envoi rejoué
+# retrouve son inscription au lieu de la doubler. Dans le schéma d'une base neuve ou
+# migrée, et ajoutée à une base qui a déjà ses créneaux.
+COLONNE_JETON_ENVOI = ("jeton_envoi", "TEXT")
 
 # SCHÉMA COMPLET D'UNE BASE NEUVE, dans l'ordre imposé par les FK : les listes,
 # puis les créneaux et leurs index. Exécutable tel quel sur une base vide (les

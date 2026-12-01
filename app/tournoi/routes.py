@@ -26,8 +26,8 @@ CARTE DES URL
     /tournoi/{id}/retablir      [bénévole] défait l'annulation (POST)
     /tournoi/{id}/gagnant       [bénévole] dans `routes_gagnant.py`, avec /palmares
     /tournoi/{id}/etat          [bénévole] transition d'état (POST)
-    /tournoi/{id}/participant   [bénévole] ajout manuel (POST)
-    /tournoi/{id}/participant/{id_inscription}/supprimer [bénévole] (POST)
+    /tournoi/{id}/inscrits…     [bénévole] dans `routes_inscrits.py`, avec les anciens
+                                           POST /tournoi/{id}/participant…
     /tournoi/{id}/supprimer     [bénévole] page de confirmation (GET) + POST
 
 NOTE : les paramètres d'id utilisent le convertisseur `:int`, ce qui évite toute
@@ -681,8 +681,11 @@ def annuler_action(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
 
 @router.post("/tournoi/{id_tournoi:int}/retablir")
 def retablir_action(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
-                    etat: str = Form("")):
-    """Défait l'annulation (`services.retablir_tournoi`) ; `etat=brouillon` pour l'y rendre."""
+                    etat: str = Form(""), retour: str = Form("")):
+    """
+    Défait l'annulation (`services.retablir_tournoi`) ; `etat=brouillon` pour l'y rendre,
+    `retour=inscrits` pour revenir à l'écran des inscrits (liste fermée).
+    """
     conn = get_connection()
     try:
         rendu = services.retablir_tournoi(conn, id_tournoi,
@@ -694,47 +697,8 @@ def retablir_action(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
         return RedirectResponse("/tournois", status_code=303)
     if rendu:
         _journaliser_etat(request, t, rendu)
-    return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
-
-
-@router.post("/tournoi/{id_tournoi:int}/participant")
-async def ajouter_participant_action(request: Request, id_tournoi: int,
-                                     _=Depends(exiger_jeton), pseudo: str = Form("")):
-    """Ajout manuel d'un participant/équipe (bénévole ; membres via `membre_<n>`)."""
-    form = await request.form()
-    membres = _membres_du_formulaire(form)
-    conn = get_connection()
-    try:
-        t = services.get_tournoi(conn, id_tournoi)
-        res = services.ajouter_participant(conn, id_tournoi, pseudo, membres)
-    finally:
-        conn.close()
-    if res.get("raison") == "annule":
-        return _refus_annule(id_tournoi)
-    # JAMAIS le pseudo/nom d'équipe (§8) : objet = le tournoi concerné, pas qui
-    # y a été ajouté — la base tournoi.db garde qui, et elle seule.
-    journal.journaliser(
-        request, "tournois", "participant_ajoute",
-        objet=t["nom"] if t else None, ref=str(id_tournoi),
-    )
-    return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
-
-
-@router.post("/tournoi/{id_tournoi:int}/participant/{id_inscription:int}/supprimer")
-def supprimer_participant_action(request: Request, id_tournoi: int,
-                                 id_inscription: int, _=Depends(exiger_jeton)):
-    """Retire un participant d'un tournoi (bénévole)."""
-    conn = get_connection()
-    try:
-        t = services.get_tournoi(conn, id_tournoi)
-        services.supprimer_participant(conn, id_inscription)
-    finally:
-        conn.close()
-    journal.journaliser(
-        request, "tournois", "participant_supprime",
-        objet=t["nom"] if t else None, ref=str(id_tournoi),
-    )
-    return RedirectResponse(f"/tournoi/{id_tournoi}/gerer", status_code=303)
+    ecran = "inscrits" if retour == "inscrits" else "gerer"
+    return RedirectResponse(f"/tournoi/{id_tournoi}/{ecran}", status_code=303)
 
 
 @router.get("/tournoi/{id_tournoi:int}/supprimer")

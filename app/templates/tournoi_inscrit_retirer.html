@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titre %}Retirer une inscription — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
+{% set action = "/tournoi/" ~ t.id_tournoi ~ "/inscrits" %}
+{% block contenu %}
+<section class="carte inscrits">
+  <h1>Retirer une inscription</h1>
+  <div class="resultat resultat-attention">
+    <p>Retirer <strong>{{ p.pseudo }}</strong> de « {{ t.nom }} » ?</p>
+    {% if suites.rencontres %}
+      <p>Ce tournoi est déjà tiré : {{ suites.rencontres }} {{ pluriel(suites.rencontres, "rencontre", "rencontres") }}
+        {{- " (" ~ suites.jouees ~ " " ~ pluriel(suites.jouees, "jouée", "jouées") ~ ")" if suites.jouees }} {{ pluriel(suites.rencontres, "en dépend", "en dépendent") }}.
+        {{ pluriel(suites.rencontres, "Elle reste", "Elles restent") }}, sans ce nom, et l'adversaire peut s'y voir compter une victoire, même s'il avait perdu.
+        Si la personne abandonne seulement, ne la retirez pas.</p>
+    {% elif suites.score %}
+      <p>Son score quitte le classement.</p>
+    {% endif %}
+    {% if suites.gagnant %}
+      <p>C'est le gagnant enregistré : son nom quittera la page du tournoi et le palmarès.</p>
+    {% endif %}
+    <p>Son code de désinscription ne servira plus. Ce geste ne se défait pas.</p>
+  </div>
+  <form method="post" action="{{ action }}/{{ p.id_inscription }}/retirer">
+    <button type="submit" class="bouton bouton-orange">Oui, retirer</button>
+  </form>
+  <a class="bouton bouton-secondaire" href="{{ action }}">Non, ne rien changer</a>
+</section>
+{% endblock %}
