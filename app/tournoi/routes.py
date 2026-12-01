@@ -192,7 +192,7 @@ def ouvrir_aujourdhui(request: Request, _=Depends(exiger_jeton)):
 
     from app.services import FUSEAU_LOCAL
 
-    jour = datetime.now(FUSEAU_LOCAL).date()
+    jour = services.jour_de_programme(datetime.now(FUSEAU_LOCAL))
     conn = get_connection()
     try:
         n = services.ouvrir_tournois_du_jour(conn, jour)

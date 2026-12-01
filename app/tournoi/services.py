@@ -467,7 +467,8 @@ def retablir_tournoi(conn: sqlite3.Connection, id_tournoi: int, *,
 def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
     """
     Ouvre les inscriptions de tous les tournois EN BROUILLON ou ANNONCÉS dont la
-    date (heure locale) tombe le `jour` donné. Gain de temps le jour de l'événement.
+    date tombe le `jour` donné, au sens du programme (règle de la nuit : dimanche
+    0 h 30 est de samedi). Gain de temps le jour de l'événement.
 
     Ne touche pas aux tournois déjà ouverts/lancés/terminés ni à ceux d'un autre
     jour ou sans date. Renvoie le nombre de tournois ouverts.
@@ -481,7 +482,7 @@ def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
             "AND t.date_heure IS NOT NULL"
         ).fetchall():
             try:
-                if _local_naive(r["date_heure"]).date() == jour:
+                if jour_de_programme(_local_naive(r["date_heure"])) == jour:
                     ids.append(r["id_tournoi"])
             except (ValueError, TypeError):
                 continue
