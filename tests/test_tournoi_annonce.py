@@ -175,7 +175,7 @@ def test_boutons_de_la_page_de_gestion(client, conn):
 # Aucune inscription publique, aucun pseudo
 # ===========================================================================
 @pytest.mark.parametrize("en_ligne", [True, False])
-@pytest.mark.parametrize("etat", ["annonce", "brouillon"])
+@pytest.mark.parametrize("etat", ["annonce"])
 def test_inscription_publique_refusee(visiteur, conn, etat, en_ligne):
     t = _tournoi(conn, etat=etat, inscription_en_ligne=en_ligne)
     assert services.inscription_ouverte(conn, services.get_tournoi(conn, t)) is False

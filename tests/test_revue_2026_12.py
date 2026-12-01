@@ -53,3 +53,27 @@ def test_ouvrir_aujourd_hui_apres_minuit(client, conn, monkeypatch, heure, ouver
     client.post("/tournoi/ouvrir-aujourdhui")
     etat = conn.execute("SELECT etat FROM creneaux").fetchone()[0]
     assert etat == ("publie" if ouvert else "brouillon")
+
+
+# --- 31 : la page d'un tournoi en brouillon ----------------------------------
+@pytest.mark.parametrize("suite", ["", "/inscription", "/agenda.ics"])
+def test_tournoi_brouillon_introuvable_pour_le_visiteur(conn, visiteur, suite):  # noqa: F811
+    i = _creer(conn, titre="Surprise", est_tournoi=True)
+    r = visiteur.get(f"/tournoi/{i}{suite}")
+    assert r.status_code == 404 and "Surprise" not in r.text
+
+
+def test_tournoi_brouillon_refuse_l_inscription_sans_se_nommer(conn, visiteur):  # noqa: F811
+    i = _creer(conn, titre="Surprise", est_tournoi=True)
+    r = visiteur.post(f"/tournoi/{i}/inscription", data={"pseudo": "X"})
+    assert r.status_code == 404 and "Surprise" not in r.text
+    assert services.compter_inscriptions(conn, i) == 0
+
+
+def test_tournoi_brouillon_lu_par_un_benevole_et_public_une_fois_annonce(conn, visiteur):  # noqa: F811
+    i = _creer(conn, titre="Surprise", est_tournoi=True)
+    visiteur.cookies.set(auth.COOKIE_NAME, JETON)
+    assert "Surprise" in visiteur.get(f"/tournoi/{i}").text
+    visiteur.cookies.clear()
+    services.changer_etat(conn, i, "annonce")
+    assert "Surprise" in visiteur.get(f"/tournoi/{i}").text

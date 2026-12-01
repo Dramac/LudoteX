@@ -81,6 +81,15 @@ def _inscription_au_comptoir(request: Request) -> bool:
     return inscription_tournoi_reservee() and not auth.peut_ecrire(request)
 
 
+def _cache_au_visiteur(request: Request, t: dict | None) -> bool:
+    """
+    Un brouillon, annulé ou non, n'est pas public : le visiteur reçoit « introuvable »
+    (page, formulaire d'inscription, agenda), comme pour une animation.
+    """
+    return (t is not None and (t["etat"] == "brouillon" or bool(t["masque"]))
+            and not auth.peut_ecrire(request))
+
+
 def _membres_du_formulaire(form) -> list[str]:
     """
     Extrait les pseudos membres d'une équipe depuis les champs `membre_<n>`
@@ -262,8 +271,7 @@ def detail(request: Request, id_tournoi: int):
         if ailleurs is not None:
             return RedirectResponse(ailleurs, status_code=301)
         t = services.get_tournoi(conn, id_tournoi)
-        # Un brouillon annulé : le public ne l'a jamais vu, il n'a rien à apprendre.
-        if t is not None and t["masque"] and not auth.peut_ecrire(request):
+        if _cache_au_visiteur(request, t):
             t = None
         if t is not None:
             # Les noms ne sont lus que si la page les montre (`noms_publics`).
@@ -273,8 +281,7 @@ def detail(request: Request, id_tournoi: int):
             ouverte = services.inscription_ouverte(conn, t) and not au_comptoir
             restantes = services.places_restantes(conn, t)
             nom_gagnant = gagnant.lire_public(conn, t)
-            # La fiche d'un brouillon répond à qui a l'adresse : rien de plus n'y
-            # est montré qu'avant. Un annulé garde sa présentation, avec un bandeau ;
+            # La fiche d'un brouillon (bénévoles) reste courte. Un annulé garde sa présentation, avec un bandeau ;
             # ni pseudo, ni classement.
             if t["etat"] != "brouillon":
                 plus = programme.presentation(conn, id_tournoi)
@@ -329,8 +336,7 @@ def agenda_ics(request: Request, id_tournoi: int):
         # Un brouillon n'est pas public : son agenda dirait titre, horaire et
         # description à qui devine l'adresse. Un bénévole le télécharge.
         t = services.get_tournoi(conn, id_tournoi)
-        cache = bool(t) and t["etat"] == "brouillon" and not auth.peut_ecrire(request)
-        ics = None if cache else services.ical_tournoi(
+        ics = None if _cache_au_visiteur(request, t) else services.ical_tournoi(
             conn, id_tournoi, nom_evenement=nom, nom_association=asso
         )
     finally:
@@ -350,6 +356,8 @@ def inscription_formulaire(request: Request, id_tournoi: int):
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)
+        if _cache_au_visiteur(request, t):
+            t = None
         ouverte = bool(t) and services.inscription_ouverte(conn, t)
     finally:
         conn.close()
@@ -388,6 +396,8 @@ async def inscription_action(request: Request, id_tournoi: int,
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)
+        if _cache_au_visiteur(request, t):
+            return RedirectResponse(f"/tournoi/{id_tournoi}", status_code=303)
         res = (services.inscrire(conn, id_tournoi, pseudo, membres) if t
                else {"ok": False, "raison": "introuvable"})
     finally:
