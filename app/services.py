@@ -52,6 +52,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
+from app.db import vider_le_journal_d_ecriture
 from app import bgg, categories_jeu, classement
 
 # Fuseau de l'événement (saisies « 20h », « 2h du matin » = heure locale FR).
@@ -4277,6 +4278,7 @@ def effacer_annonce(conn: sqlite3.Connection, identifiant: int) -> dict | None:
         if ligne is None:
             return None
         conn.execute("DELETE FROM annonces_ecran WHERE id = ?", (identifiant,))
+    vider_le_journal_d_ecriture(conn)
     if ligne["texte"] and annonce_affichable(ligne["expire_le"]):
         return dict(ligne)
     return None
@@ -4292,6 +4294,7 @@ def effacer_toutes_les_annonces(conn: sqlite3.Connection) -> int:
     conn.execute("PRAGMA secure_delete = ON")
     with transaction(conn):
         cur = conn.execute("DELETE FROM annonces_ecran")
+    vider_le_journal_d_ecriture(conn)
     return cur.rowcount
 
 

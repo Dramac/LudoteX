@@ -33,6 +33,7 @@ from datetime import datetime, timedelta
 # docstring d'`ical_planning_benevole`). La valeur qui fait foi est réglée en
 # administration et vit dans la base de PRÊT, que ce module ne connaît pas.
 from app.config import DOMAINE_UID_ICS, NOM_ASSOCIATION
+from app.db import vider_le_journal_d_ecriture
 from app.planning.models import ETATS, NIVEAUX_PREFERENCE, TYPES_CRENEAU
 from app.services import FUSEAU_UTC, local_vers_utc_iso, maintenant
 
@@ -193,6 +194,7 @@ def purger_evenement(conn: sqlite3.Connection, id_evenement: int) -> None:
     conn.execute("PRAGMA secure_delete = ON")
     conn.execute("DELETE FROM evenements WHERE id_evenement = ?", (id_evenement,))
     conn.commit()
+    vider_le_journal_d_ecriture(conn)
 
 
 # ===========================================================================
@@ -630,6 +632,7 @@ def supprimer_benevole(conn: sqlite3.Connection, id_benevole: int) -> None:
     conn.execute("PRAGMA secure_delete = ON")
     conn.execute("DELETE FROM benevoles WHERE id_benevole = ?", (id_benevole,))
     conn.commit()
+    vider_le_journal_d_ecriture(conn)
 
 
 def compter_reponses(conn: sqlite3.Connection, id_evenement: int) -> int:

@@ -41,6 +41,7 @@ import sqlite3
 from typing import NamedTuple
 
 from app import services
+from app.db import vider_le_journal_d_ecriture
 
 # Même borne et même validation que le nom d'un jeu éphémère (lot 8a) : un
 # nom de jeu tapé au comptoir, une seule règle. `valider_nom` lève
@@ -204,6 +205,7 @@ def fusionner(conn: sqlite3.Connection, cle_source: str, cle_cible: str) -> int:
             return 0
         cur = conn.execute("UPDATE jeux_demandes SET cle = ?, nom = ? WHERE cle = ?",
                            (cle_cible, nom_cible, cle_source))
+    vider_le_journal_d_ecriture(conn)
     return cur.rowcount
 
 
@@ -216,6 +218,7 @@ def supprimer_groupe(conn: sqlite3.Connection, cle: str) -> int:
     conn.execute("PRAGMA secure_delete = ON")
     with services.transaction(conn):
         cur = conn.execute("DELETE FROM jeux_demandes WHERE cle = ?", (cle,))
+    vider_le_journal_d_ecriture(conn)
     return cur.rowcount
 
 
@@ -233,4 +236,5 @@ def purger(conn: sqlite3.Connection) -> int:
     conn.execute("PRAGMA secure_delete = ON")
     with services.transaction(conn):
         cur = conn.execute("DELETE FROM jeux_demandes")
+    vider_le_journal_d_ecriture(conn)
     return cur.rowcount

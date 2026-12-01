@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from app.db import TIMEOUT_ECRITURE_S
+from app.db import vider_le_journal_d_ecriture  # noqa: F401  (réexportée)
 from app.tournoi import models
 
 # ---------------------------------------------------------------------------
@@ -218,30 +218,6 @@ def champs_jeu_et_titre(intitule: str | None, jeu: str | None) -> tuple[str, str
     if not jeu_net:
         return "", intitule_net
     return jeu_net, ("" if intitule_net == jeu_net else intitule_net)
-
-
-# ---------------------------------------------------------------------------
-# Effacer un nom : le journal d'écriture aussi
-# ---------------------------------------------------------------------------
-# Au plus une demi-seconde : un lecteur en cours ne doit pas bloquer le geste.
-_ATTENTE_JOURNAL_MS = 500
-
-
-def vider_le_journal_d_ecriture(conn: sqlite3.Connection) -> bool:
-    """
-    Verse le journal d'écriture (WAL) dans la base et le tronque : sans cela, un nom
-    effacé y reste lisible tant qu'une autre connexion tient la base ouverte. À appeler
-    APRÈS le commit. Ne lève jamais et n'attend pas longtemps : faux si un lecteur en
-    cours l'a empêché (la fermeture de la dernière connexion s'en chargera).
-    """
-    try:
-        conn.execute(f"PRAGMA busy_timeout = {_ATTENTE_JOURNAL_MS}")
-        occupe = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
-    except sqlite3.OperationalError:
-        occupe = 1
-    finally:
-        conn.execute(f"PRAGMA busy_timeout = {int(TIMEOUT_ECRITURE_S * 1000)}")
-    return not occupe
 
 
 # ---------------------------------------------------------------------------

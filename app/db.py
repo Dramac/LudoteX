@@ -72,6 +72,32 @@ def get_database_path() -> Path:
     return Path(os.getenv("DATABASE_PATH", DEFAULT_DATABASE_PATH))
 
 
+# ---------------------------------------------------------------------------
+# Effacer un nom : le journal d'écriture aussi
+# ---------------------------------------------------------------------------
+# Au plus une demi-seconde : un lecteur en cours ne doit pas bloquer le geste.
+_ATTENTE_JOURNAL_MS = 500
+
+
+def vider_le_journal_d_ecriture(conn: sqlite3.Connection) -> bool:
+    """
+    Verse le journal d'écriture (WAL) dans la base et le tronque : sans cela, un nom
+    effacé y reste lisible tant qu'une autre connexion tient la base ouverte. À appeler
+    APRÈS le commit (sans effet dans une transaction). Ne lève jamais et n'attend pas longtemps : faux si un lecteur en
+    cours l'a empêché (la fermeture de la dernière connexion s'en chargera).
+    """
+    if conn.in_transaction:
+        return False
+    try:
+        conn.execute(f"PRAGMA busy_timeout = {_ATTENTE_JOURNAL_MS}")
+        occupe = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+    except sqlite3.OperationalError:
+        occupe = 1
+    finally:
+        conn.execute(f"PRAGMA busy_timeout = {int(TIMEOUT_ECRITURE_S * 1000)}")
+    return not occupe
+
+
 def get_connection() -> sqlite3.Connection:
     """
     Ouvre et configure une connexion SQLite.

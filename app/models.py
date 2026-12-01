@@ -66,6 +66,10 @@ COMMENT FAIRE ÉVOLUER LE SCHÉMA
 PRAGMAS = (
     "PRAGMA foreign_keys = ON;",
     "PRAGMA journal_mode = WAL;",
+    # Sur TOUTE connexion, comme la base tournois : une ligne modifiée ou une page
+    # déplacée laisse une COPIE du nom, que l'effacement suivant n'atteint plus. Déjà
+    # le défaut du SQLite de Debian ; posé ici, il ne dépend plus de la machine.
+    "PRAGMA secure_delete = ON;",
 )
 
 # ---------------------------------------------------------------------------
