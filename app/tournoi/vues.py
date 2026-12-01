@@ -163,7 +163,8 @@ def maintenant(liste: list[dict], instant: datetime) -> dict[str, list[dict]]:
 # ===========================================================================
 # « Aujourd'hui » : l'écran de salle (lot creneaux-6d)
 # ===========================================================================
-def aujourd_hui(conn: sqlite3.Connection, *, modules: set[str], instant: datetime) -> list[dict]:
+def aujourd_hui(conn: sqlite3.Connection, *, modules: set[str], instant: datetime,
+                joues: set[int] = frozenset()) -> list[dict]:
     """
     Ce que l'écran de salle montre du jour de programme d'`instant`, dans l'ordre
     d'affichage : ce qui a lieu, puis ce qui vient.
@@ -174,7 +175,8 @@ def aujourd_hui(conn: sqlite3.Connection, *, modules: set[str], instant: datetim
 
     « En cours » : commencé d'après l'heure et pas fini (`maintenant`), OU lancé, même en
     avance, même sans date, et jusqu'à `DEBORDEMENT` après sa fin prévue : le bureau joue
-    souvent sans lancer, et finit souvent en retard. Un tournoi terminé sort, passé ou non.
+    souvent sans lancer, et finit souvent en retard. Un tournoi terminé sort, passé ou non ;
+    `joues` : ceux que l'appelant sait joués sans qu'on les ait terminés, qui sortent aussi.
     """
     jour = _jour(instant)
     liste = seances(conn, modules=modules)
@@ -185,6 +187,8 @@ def aujourd_hui(conn: sqlite3.Connection, *, modules: set[str], instant: datetim
                    instant=instant) if source[e["source"]] in modules}
     en_cours, suite = [], []
     for s in liste:
+        if s["id"] in joues:
+            continue
         du_jour = s["debut"] is not None and _jour(s["debut"]) == jour
         lance = s["deroule"] == "lance" and (
             s["debut"] is None or instant < s["fin"] + DEBORDEMENT)

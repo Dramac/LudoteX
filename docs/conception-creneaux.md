@@ -767,7 +767,9 @@ de deux heures et sa règle du « jamais public ». Un module ne s'y tait que **
   retard ou sans date), parce que le bureau joue souvent sans lancer. Un tournoi terminé
   sort. Un tournoi lancé et jamais terminé sort tout seul **une heure après sa fin prévue**
   (`vues.DEBORDEMENT` ; décidé le 2026-12-01 : il ne reste pas jusqu'à 6 h). Lancé **sans
-  date**, il n'a pas de fin : il reste jusqu'à ce qu'on le termine.
+  date**, il n'a pas de fin : il reste jusqu'à ce qu'on le termine. Un tournoi **dont le gagnant est
+  saisi** sort aussitôt, même non terminé (décidé par Simon le 2026-12-01) : la route passe ces
+  identifiants (`joues`), `vues` ne lit aucune porte. Effacer le gagnant le fait revenir.
 - **Pages** : découpées par la page d'après les hauteurs mesurées (`paginer`), jamais d'après
   un nombre de lignes. Ce qui a lieu est répété en tête de chaque page, sur la moitié de la
   place au plus ; le reste passe dans les pages. Aucune séance n'est absente de toutes.

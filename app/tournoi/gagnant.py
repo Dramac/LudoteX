@@ -319,6 +319,12 @@ def palmares(conn: sqlite3.Connection, ref: date) -> list[dict]:
 # ===========================================================================
 # Écran de salle (lot creneaux-6d)
 # ===========================================================================
+def tournois_avec_gagnant(conn: sqlite3.Connection) -> set[int]:
+    """Les tournois qui ont un gagnant : leurs identifiants, aucun nom."""
+    return {i for (i,) in conn.execute(
+        f"SELECT t.id_tournoi FROM {_SOURCE_SQL} WHERE {_NOM_SQL} IS NOT NULL")}
+
+
 def du_jour(conn: sqlite3.Connection, ref: date, instant: datetime) -> list[dict]:
     """
     Les gagnants SAISIS pendant le jour de programme d'`instant`, le plus récent d'abord :

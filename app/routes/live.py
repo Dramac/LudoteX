@@ -617,7 +617,8 @@ def _collecter_donnees() -> dict:
         conn_t = get_tournoi_connection()
         try:
             if sources:
-                aujourdhui = vues.aujourd_hui(conn_t, modules=sources, instant=instant)
+                aujourdhui = vues.aujourd_hui(conn_t, modules=sources, instant=instant,
+                                              joues=gagnant.tournois_avec_gagnant(conn_t))
             if panneaux["gagnants"]:
                 gagnants = gagnant.du_jour(conn_t, reference, instant)
             if panneaux["tournois"] or compteur_tournois:

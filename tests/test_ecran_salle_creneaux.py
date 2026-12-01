@@ -64,7 +64,9 @@ def _p(conn, nom, heure="15:00", etat="publie", jour=JOUR, **champs):
 
 
 def _jour(conn, heure="14:18", jour=JOUR, modules=DEUX):
-    return vues.aujourd_hui(conn, modules=modules, instant=_instant(heure, jour))
+    # Comme la route : un tournoi qui a un gagnant est joué.
+    return vues.aujourd_hui(conn, modules=modules, instant=_instant(heure, jour),
+                            joues=gagnant.tournois_avec_gagnant(conn))
 
 
 def _statuts(conn, *a, **k):
@@ -158,6 +160,50 @@ def test_lance_et_jamais_termine_sort_une_heure_apres_sa_fin(conn, heure, montre
     assert vues.DEBORDEMENT == timedelta(hours=1)
     _t(conn, "Oublié", "14:00", "lance", duree_min=duree)
     assert _statuts(conn, heure) == ({"Oublié": "en_cours"} if montre else {})
+
+
+@pytest.mark.parametrize("etat, heure", [
+    ("lance", "14:00"), ("lance", "13:00"), ("lance", "15:00"), ("lance", None),
+    ("annonce", "14:00"), ("inscriptions", "14:00"), ("annonce", "15:00")])
+@pytest.mark.parametrize("inscrit", [True, False])
+def test_gagnant_saisi_sans_terminer_le_tournoi_sort(conn, etat, heure, inscrit):
+    """« Terminer aussi » décoché : il a un gagnant, il est joué. Effacé, il revient."""
+    if heure is None:
+        t = _t(conn, "Azul", etat=etat, date_heure=None)
+    else:
+        t = _t(conn, "Azul", heure, etat, duree_min=60)
+    _t(conn, "Autre", "14:00", "lance", duree_min=60)
+    avant = _statuts(conn)
+    assert set(avant) == {"Azul", "Autre"}                          # témoin
+    qui = ({"id_inscription": services.lister_inscriptions(conn, t)[0]["id_inscription"]}
+           if inscrit else {"nom": LIBRE})
+    assert gagnant.enregistrer(conn, t, **qui, terminer=False)["ok"]
+    assert set(_statuts(conn)) == {"Autre"}
+    if inscrit:                         # le gagnant part avec son inscription
+        services.supprimer_participant(conn, qui["id_inscription"])
+    else:
+        gagnant.effacer(conn, t)
+    assert _statuts(conn) == avant
+
+
+@pytest.mark.parametrize("module", ["tous", "benevoles"])
+def test_la_route_fait_sortir_un_tournoi_joue(conn, midi, visiteur, module):
+    """Même quand aucun nom ne se projette : il sort, sans que son gagnant soit dit."""
+    _regler("tournois", module)
+    t = _t(conn, "Azul", "14:00", "lance")
+    _t(conn, "Autre", "14:00", "lance")
+    assert {s["nom"] for s in _data(visiteur)["aujourdhui"]} == {"Azul", "Autre"}
+    assert gagnant.enregistrer(conn, t, nom=LIBRE, terminer=False)["ok"]
+    d = _data(visiteur)
+    assert {s["nom"] for s in d["aujourdhui"]} == {"Autre"}
+    assert (LIBRE in json.dumps(d)) is (module == "tous")
+
+
+def test_un_annule_qui_a_un_gagnant_reste_barre(conn):
+    t = _t(conn, "Azul", "15:00")
+    assert gagnant.enregistrer(conn, t, nom=LIBRE, terminer=False)["ok"]
+    assert services.annuler_tournoi(conn, t)
+    assert _statuts(conn) == {"Azul": "annule"}
 
 
 def test_un_tournoi_de_nuit_qui_deborde_passe_six_heures(conn):
@@ -347,14 +393,18 @@ def test_requetes_bornees_a_deux_cents_seances(conn, midi, visiteur, monkeypatch
         monkeypatch.setattr(live, "get_tournoi_connection", vrai)
         return sum(1 for s in n if s.lstrip().upper().startswith("SELECT")), d
     for i in range(2):
-        gagnant.enregistrer(conn, _t(conn, f"T{i}", "14:30", "inscriptions"), nom=f"G{i}")
+        # Un tournoi qui a un gagnant sort de la liste : les gagnants sont à part.
+        gagnant.enregistrer(conn, _t(conn, f"W{i}", "14:30"), nom=f"G{i}")
+        _t(conn, f"T{i}", "14:30", "inscriptions")
         _p(conn, f"P{i}", "14:30")
     avant, d = compter()
     assert len(d["aujourdhui"]) == 4
     for i in range(2, 100):
         t = services.creer_tournoi(conn, f"T{i}", date_heure=_a("14:30"))
         services.changer_etat(conn, t, "annonce")
-        gagnant.enregistrer(conn, t, nom=f"G{i}")
+        w = services.creer_tournoi(conn, f"W{i}", date_heure=_a("14:30"))
+        services.changer_etat(conn, w, "annonce")
+        gagnant.enregistrer(conn, w, nom=f"G{i}")
         _p(conn, f"P{i}", "14:30")
     apres, d = compter()
     assert len(d["aujourdhui"]) == 200 and d["gagnants"]["total"] == 100
