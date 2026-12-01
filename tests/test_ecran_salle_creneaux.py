@@ -79,8 +79,9 @@ def _statuts(conn, *a, **k):
     ("annonce", "20:00", "a_venir"), ("lance", "15:00", "en_cours"),
     ("annonce", "14:00", "en_cours"), ("inscriptions", "14:00", "en_cours"),
     ("lance", "14:00", "en_cours"),
-    # Lancé, et son heure de fin passée : il se joue encore tant qu'on ne l'a pas terminé.
-    ("lance", "10:00", "en_cours"), ("annonce", "10:00", None),
+    # Lancé, et son heure de fin passée (14:18 ici, durée 60 min) : il déborde peut-être,
+    # une heure au plus ; ensuite il a été oublié.
+    ("lance", "12:30", "en_cours"), ("lance", "10:00", None), ("annonce", "12:30", None),
     ("termine", "14:00", None), ("termine", "15:00", None),
     ("brouillon", "15:00", None), ("brouillon", "14:00", None),
     ("annule", "15:00", "annule"), ("annule", "14:00", None), ("annule", "17:00", None),
@@ -147,6 +148,35 @@ def test_sans_duree_une_heure(conn):
     assert vues.DUREE_DEFAUT_MIN == 60
     assert _statuts(conn, "14:59") == {"Contes": "en_cours"}
     assert _statuts(conn, "15:00") == {}
+
+
+@pytest.mark.parametrize("heure, montre", [
+    ("14:00", True), ("15:59", True), ("16:00", False), ("23:00", False)])
+@pytest.mark.parametrize("duree", [60, None])
+def test_lance_et_jamais_termine_sort_une_heure_apres_sa_fin(conn, heure, montre, duree):
+    """Fini à 15:00 : à l'écran jusqu'à 16:00, sans que personne n'ait rien à faire."""
+    assert vues.DEBORDEMENT == timedelta(hours=1)
+    _t(conn, "Oublié", "14:00", "lance", duree_min=duree)
+    assert _statuts(conn, heure) == ({"Oublié": "en_cours"} if montre else {})
+
+
+def test_un_tournoi_de_nuit_qui_deborde_passe_six_heures(conn):
+    lendemain = JOUR + timedelta(days=1)
+    _t(conn, "Nuit", "04:30", "lance", jour=lendemain, duree_min=60)
+    assert _statuts(conn, "06:29", lendemain) == {"Nuit": "en_cours"}
+    assert _statuts(conn, "06:30", lendemain) == {}
+
+
+def test_lance_en_avance_se_compte_depuis_sa_fin_prevue(conn):
+    _t(conn, "Tôt", "18:00", "lance", duree_min=60)
+    assert _statuts(conn, "19:59") == {"Tôt": "en_cours"}
+    assert _statuts(conn, "20:00") == {}
+
+
+def test_une_longue_seance_lancee_dure_autant_qu_elle(conn):
+    _t(conn, "Marathon", "10:00", "lance", duree_min=10 * 60)
+    assert _statuts(conn, "20:30") == {"Marathon": "en_cours"}
+    assert _statuts(conn, "21:00") == {}
 
 
 @pytest.mark.parametrize("quand", [None, "demain"])

@@ -40,6 +40,9 @@ from app.tournoi.grille import (
 
 # « Ensuite » : ce qui commence dans les deux heures, comme l'écran de salle.
 FENETRE_ENSUITE = timedelta(hours=2)
+# Un tournoi LANCÉ peut déborder de ce temps sur sa fin prévue ; au-delà, l'écran de
+# salle le tient pour oublié : personne n'a pensé à le terminer.
+DEBORDEMENT = timedelta(hours=1)
 # Au-delà, une séance continue sur le jour de programme suivant (« suite ») au
 # lieu d'étirer l'axe du premier.
 DUREE_LONGUE = timedelta(hours=12)
@@ -169,10 +172,9 @@ def aujourd_hui(conn: sqlite3.Connection, *, modules: set[str], instant: datetim
     et les places viennent de `programme.imminents`, avec sa fenêtre de deux heures et
     sa règle du « jamais public ».
 
-    « En cours » : commencé d'après l'heure et pas fini (`maintenant`), OU lancé, même
-    en avance, même après son heure de fin, même sans date : le bureau joue souvent
-    sans lancer, et lance parfois en retard. Un tournoi lancé un AUTRE jour et jamais
-    terminé ne compte pas. Un tournoi terminé sort, passé ou non.
+    « En cours » : commencé d'après l'heure et pas fini (`maintenant`), OU lancé, même en
+    avance, même sans date, et jusqu'à `DEBORDEMENT` après sa fin prévue : le bureau joue
+    souvent sans lancer, et finit souvent en retard. Un tournoi terminé sort, passé ou non.
     """
     jour = _jour(instant)
     liste = seances(conn, modules=modules)
@@ -184,7 +186,8 @@ def aujourd_hui(conn: sqlite3.Connection, *, modules: set[str], instant: datetim
     en_cours, suite = [], []
     for s in liste:
         du_jour = s["debut"] is not None and _jour(s["debut"]) == jour
-        lance = s["deroule"] == "lance" and (du_jour or s["debut"] is None)
+        lance = s["deroule"] == "lance" and (
+            s["debut"] is None or instant < s["fin"] + DEBORDEMENT)
         if s["id"] in en_ce_moment or lance:
             en_cours.append(_ligne(s, "en_cours", proches))
         elif du_jour and s["debut"] > instant and s["deroule"] != "termine":

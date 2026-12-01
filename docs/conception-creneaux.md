@@ -765,8 +765,9 @@ de deux heures et sa règle du « jamais public ». Un module ne s'y tait que **
 
 - **« En cours »** : commencé d'après l'heure et pas fini, **ou** lancé (même en avance, en
   retard ou sans date), parce que le bureau joue souvent sans lancer. Un tournoi terminé
-  sort ; un tournoi lancé un autre jour et jamais terminé ne compte pas. Contrepartie : un
-  tournoi lancé et oublié reste en tête jusqu'à 6 h.
+  sort. Un tournoi lancé et jamais terminé sort tout seul **une heure après sa fin prévue**
+  (`vues.DEBORDEMENT` ; décidé le 2026-12-01 : il ne reste pas jusqu'à 6 h). Lancé **sans
+  date**, il n'a pas de fin : il reste jusqu'à ce qu'on le termine.
 - **Pages** : découpées par la page d'après les hauteurs mesurées (`paginer`), jamais d'après
   un nombre de lignes. Ce qui a lieu est répété en tête de chaque page, sur la moitié de la
   place au plus ; le reste passe dans les pages. Aucune séance n'est absente de toutes.
