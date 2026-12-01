@@ -92,6 +92,10 @@ ERREUR_DEPLACEE = (
     "de {jours} jours. Pour en créer une nouvelle, effacez cette Réf ; sinon, corrigez "
     "le Jour. Si le déplacement est voulu, changez la date depuis sa fiche."
 )
+ERREUR_SANS_DATE = (
+    "Cette séance a des inscrits ou des rencontres, et le fichier lui retire sa date. "
+    "Remettez le Jour et le Début, ou laissez la ligne de côté."
+)
 ERREUR_JOUR_PASSE = (
     "Ce jour est avant l'édition en cours, qui commence le {debut} : vérifiez l'année."
 )
@@ -516,6 +520,9 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
                     e.erreurs["ref"] = ERREUR_DEPLACEE.format(jours=jours)
                 else:
                     e.avertissements.append(AVERTISSEMENT_DEPLACEE.format(jours=jours))
+            if "moment" in changes and avant.date_heure and not lu.date_heure \
+                    and e.id_creneau in engages:
+                e.erreurs.setdefault("jour", ERREUR_SANS_DATE)
             e.differences = [(libelle, _affiche(champ, actuel[1], avant, listes.reference),
                               _affiche(champ, complets, lu, listes.reference))
                              for champ, libelle in _COMPARES if champ in changes]

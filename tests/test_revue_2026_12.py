@@ -77,3 +77,40 @@ def test_tournoi_brouillon_lu_par_un_benevole_et_public_une_fois_annonce(conn, v
     visiteur.cookies.clear()
     services.changer_etat(conn, i, "annonce")
     assert "Surprise" in visiteur.get(f"/tournoi/{i}").text
+
+
+# --- 35 : vider le Jour d'une séance engagée ---------------------------------
+def _engager(conn, i, par):  # noqa: F811
+    if par == "inscription":
+        conn.execute("INSERT INTO inscriptions (id_creneau, pseudo, code_desinscription, "
+                     "date_inscription) VALUES (?, 'P', 'c', '2026-11-01')", (i,))
+    elif par == "rencontre":
+        conn.execute("INSERT INTO rencontres (id_creneau, ronde) VALUES (?, 1)", (i,))
+    conn.commit()
+
+
+@pytest.mark.parametrize("par, corriger", [("inscription", 1), ("rencontre", 1), (None, 0)])
+def test_import_vider_le_jour(client, conn, par, corriger):  # noqa: F811
+    i = _creer(conn, est_tournoi=True)
+    _engager(conn, i, par)
+    avant = _tous(conn)
+    page = _deposer(client, _xlsx([trame.ref(i), "Séance", "", "", ""])).text
+    assert _compte(page)["corriger"] == corriger
+    assert _compte(page)["modifies"] == 1 - corriger
+    if corriger:
+        r = client.post("/admin/creneaux/importer/confirmer?action=importer",
+                        data={n: v for n, v, t, _ in _champs(page) if t != "checkbox"})
+        assert r.status_code == 409 and _tous(conn) == avant
+        page = _confirmer(client, page, action="verifier", remplacer={
+            "l0-jour": "14/11/2026", "l0-debut": "14:00", "l0-fin": "16:00"}).text
+        assert _compte(page)["inchanges"] == 1
+
+
+def test_import_sans_colonne_jour_garde_la_date(client, conn):  # noqa: F811
+    i = _creer(conn, est_tournoi=True)
+    _engager(conn, i, "inscription")
+    avant = _lu(conn, i)["date_heure"]
+    r = _deposer(client, _xlsx([trame.ref(i), "Autre titre", time(14, 0)],
+                               entetes=("Réf", "Titre", "Début")))
+    assert importation.ERREUR_SANS_DATE not in r.text
+    assert _lu(conn, i)["date_heure"] == avant
