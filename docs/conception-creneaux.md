@@ -427,7 +427,8 @@ L'inscription publique (`services.inscrire`) ne passe pas par là.
   l'inscription aboutit : pas de nom remis en public pour rien.
 - **Corriger et retirer** dans tout état, sur la seule inscription de **ce** tournoi. Corriger
   garde code, rencontres et gagnant lié. Retirer se confirme sans JavaScript et dit ce qui en
-  dépend : une place vidée en second se lit comme un exempt, donc une victoire.
+  dépend : un résultat saisi reste, un match pas joué est gagné par forfait (`services.issue`,
+  seul domicile de la lecture d'une place vide, retrait et désinscription par code compris).
 - **Listes mêlées** : les membres se montrent quel que soit le format, aux bénévoles seuls.
 
 ## 5. Préparer le week-end

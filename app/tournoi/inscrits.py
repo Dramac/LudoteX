@@ -252,8 +252,8 @@ def vider_membres(conn: sqlite3.Connection, id_tournoi: int, id_inscription: int
 def consequences(conn: sqlite3.Connection, t: dict, id_inscription: int) -> dict:
     """
     Ce que « Retirer » emporte, dit AVANT : `{gagnant, rencontres, jouees, score}`. Les
-    rencontres ne disparaissent pas : la place se vide (`ON DELETE SET NULL`), et une
-    place vide en second se lit comme un exempt, donc une victoire de l'adversaire.
+    rencontres ne disparaissent pas : la place se vide (`ON DELETE SET NULL`), un
+    résultat saisi reste, un match pas joué devient un forfait (`services.issue`).
     """
     n, jouees, score = conn.execute(
         "SELECT COUNT(*), COALESCE(SUM(resultat IS NOT NULL AND participant_b IS NOT NULL), 0), "

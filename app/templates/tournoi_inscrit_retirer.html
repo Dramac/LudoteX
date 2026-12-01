@@ -9,8 +9,8 @@
     {% if suites.rencontres %}
       <p>Ce tournoi est déjà tiré : {{ suites.rencontres }} {{ pluriel(suites.rencontres, "rencontre", "rencontres") }}
         {{- " (" ~ suites.jouees ~ " " ~ pluriel(suites.jouees, "jouée", "jouées") ~ ")" if suites.jouees }} {{ pluriel(suites.rencontres, "en dépend", "en dépendent") }}.
-        {{ pluriel(suites.rencontres, "Elle reste", "Elles restent") }}, sans ce nom, et l'adversaire peut s'y voir compter une victoire, même s'il avait perdu.
-        Si la personne abandonne seulement, ne la retirez pas.</p>
+        {{ pluriel(suites.rencontres, "Elle reste", "Elles restent") }}, sans ce nom. Un résultat déjà saisi ne change pas.
+        Une rencontre sans résultat est gagnée par forfait par l'adversaire.</p>
     {% elif suites.score %}
       <p>Son score quitte le classement.</p>
     {% endif %}

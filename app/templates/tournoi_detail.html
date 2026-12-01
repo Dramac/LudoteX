@@ -145,6 +145,8 @@
                 <tr>
                   {% if m.bye %}
                     <td>{{ m.pseudo_a }}</td><td><em>exempt (bye)</em></td>
+                  {% elif m.place_vide %}
+                    {% include "_tournoi_place_vide.html" %}
                   {% else %}
                     <td>{{ m.pseudo_a }} <span class="palmares-val">vs</span> {{ m.pseudo_b }}</td>
                     <td>
@@ -178,6 +180,8 @@
               <tr>
                 {% if m.bye %}
                   <td>{{ m.pseudo_a }}</td><td><em>exempt (bye)</em></td>
+                {% elif m.place_vide %}
+                  {% include "_tournoi_place_vide.html" %}
                 {% else %}
                   <td>{{ m.pseudo_a }} <span class="palmares-val">vs</span> {{ m.pseudo_b }}</td>
                   <td>

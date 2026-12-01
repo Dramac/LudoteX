@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS inscriptions (
 # rencontres — parties/matchs (créée dès maintenant ; remplie par les modes de
 # scoring à l'étape suivante).
 # ---------------------------------------------------------------------------
-# participant_b NULL = « bye » (exempt). ON DELETE SET NULL sur les participants
+# participant_b NULL = « bye » (exempt) ou joueur retiré (`services.issue`). ON DELETE SET NULL sur les participants
 # pour ne pas casser l'historique si une inscription est retirée en cours de
 # tournoi (cas limite ; les modes de scoring décideront du traitement).
 SCHEMA_RENCONTRES = """

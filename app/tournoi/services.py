@@ -1034,6 +1034,9 @@ def classement_high_score(conn: sqlite3.Connection, id_tournoi: int) -> list[dic
 # Le classement agrège les points (victoire/nul/bye) sur toutes les rondes.
 RESULTATS = {"a", "b", "nul"}
 
+# Ce qui s'affiche à la place d'un joueur retiré d'une rencontre.
+PLACE_VIDE = "(retiré)"
+
 
 def format_points(points: float) -> str:
     """Affiche un total de points sans .0 superflu : 3.0 -> « 3 », 2.5 -> « 2,5 »."""
@@ -1054,6 +1057,23 @@ def _participants(conn: sqlite3.Connection, id_tournoi: int) -> dict[int, str]:
     }
 
 
+def issue(participant_a: int | None, participant_b: int | None,
+          resultat: str | None) -> str | None:
+    """
+    Qui l'emporte ('a', 'b', 'nul'), ou None. SEUL DOMICILE de la lecture d'une place vide.
+
+    Une place se vide quand son joueur est retiré ou se désinscrit (`ON DELETE SET NULL`).
+    Un résultat saisi reste, quel que soit celui qui part. Pas encore joué, l'autre gagne
+    par forfait, pour que la ronde ne se bloque pas. Un vrai exempt porte `resultat = 'a'`
+    dès sa création : il n'est pas un cas à part.
+    """
+    if resultat is not None:
+        return resultat
+    if (participant_a is None) != (participant_b is None):
+        return "a" if participant_b is None else "b"
+    return None
+
+
 def points_suisse(conn: sqlite3.Connection, id_tournoi: int) -> dict[int, float]:
     """Points cumulés par participant (victoire 1, nul 0,5, bye 1)."""
     pts: dict[int, float] = {pid: 0.0 for pid in _participants(conn, id_tournoi)}
@@ -1062,12 +1082,9 @@ def points_suisse(conn: sqlite3.Connection, id_tournoi: int) -> dict[int, float]
         (id_tournoi,),
     ):
         a, b, res = r["participant_a"], r["participant_b"], r["resultat"]
-        if b is None:                      # bye : A marque comme une victoire
-            if a in pts:
-                pts[a] += POINTS_BYE
-            continue
-        if res == "a":
-            if a in pts: pts[a] += POINTS_VICTOIRE
+        res = issue(a, b, res)
+        if res == "a":                     # place B vide : exempt ou forfait
+            if a in pts: pts[a] += POINTS_BYE if b is None else POINTS_VICTOIRE
         elif res == "b":
             if b in pts: pts[b] += POINTS_VICTOIRE
         elif res == "nul":
@@ -1093,15 +1110,19 @@ def _adversaires_passes(conn: sqlite3.Connection, id_tournoi: int) -> dict[int, 
 
 
 def _ont_eu_un_bye(conn: sqlite3.Connection, id_tournoi: int) -> set:
-    """Ensemble des participants ayant déjà bénéficié d'un bye."""
+    """
+    Ensemble des participants ayant déjà bénéficié d'un bye, ou d'un forfait. Une victoire
+    de A dont l'adversaire est parti ENSUITE ne se distingue pas d'un bye (même ligne) :
+    elle compte ici pour un bye, ce qui ne retire aucun point.
+    """
     return {
-        r["participant_a"]
-        for r in conn.execute(
-            "SELECT participant_a FROM rencontres "
-            "WHERE id_creneau = ? AND participant_b IS NULL",
+        pid for r in conn.execute(
+            "SELECT participant_a, participant_b FROM rencontres WHERE id_creneau = ? "
+            "AND ((participant_b IS NULL AND (resultat IS NULL OR resultat = 'a')) "
+            "  OR (participant_a IS NULL AND resultat IS NULL))",
             (id_tournoi,),
         )
-        if r["participant_a"] is not None
+        for pid in (r["participant_a"], r["participant_b"]) if pid is not None
     }
 
 
@@ -1114,11 +1135,11 @@ def ronde_courante(conn: sqlite3.Connection, id_tournoi: int) -> int:
 
 
 def ronde_complete(conn: sqlite3.Connection, id_tournoi: int, ronde: int) -> bool:
-    """True si toutes les rencontres (hors byes) de la ronde ont un résultat saisi."""
+    """True si chaque rencontre de la ronde a un résultat ; une place vide n'en attend pas."""
     n = conn.execute(
         "SELECT COUNT(*) FROM rencontres "
-        "WHERE id_creneau = ? AND ronde = ? AND participant_b IS NOT NULL "
-        "AND resultat IS NULL",
+        "WHERE id_creneau = ? AND ronde = ? AND participant_a IS NOT NULL "
+        "AND participant_b IS NOT NULL AND resultat IS NULL",
         (id_tournoi, ronde),
     ).fetchone()[0]
     return n == 0
@@ -1200,7 +1221,10 @@ def _generer_ronde_suisse(conn: sqlite3.Connection, id_tournoi: int, ronde: int)
 
 def rencontres_de_ronde(conn: sqlite3.Connection, id_tournoi: int,
                         ronde: int) -> list[dict]:
-    """Rencontres d'une ronde, avec pseudos résolus (B None = bye)."""
+    """
+    Rencontres d'une ronde, pseudos résolus. `bye` : un exempt. `place_vide` : un joueur a
+    été retiré ; plus rien à saisir, `_tournoi_place_vide.html` en dit l'issue.
+    """
     noms = _participants(conn, id_tournoi)
     lignes = []
     for r in conn.execute(
@@ -1208,16 +1232,27 @@ def rencontres_de_ronde(conn: sqlite3.Connection, id_tournoi: int,
         "ORDER BY id_rencontre",
         (id_tournoi, ronde),
     ):
+        a, b = r["participant_a"], r["participant_b"]
+        # En BO3, des manches saisies prouvent un match joué : pas un exempt.
+        bye = (b is None and a is not None and r["resultat"] == "a"
+               and r["score_a"] is None)
+        vide = not bye and (a is None or b is None)
+        qui_reste = "a" if a is not None else "b"
         lignes.append({
             "id_rencontre": r["id_rencontre"],
             "participant_a": r["participant_a"],
             "participant_b": r["participant_b"],
-            "pseudo_a": noms.get(r["participant_a"], "?"),
-            "pseudo_b": noms.get(r["participant_b"]) if r["participant_b"] else None,
+            "pseudo_a": noms.get(a, "?") if a else PLACE_VIDE,
+            "pseudo_b": noms.get(b) if b else (None if bye else PLACE_VIDE),
             "resultat": r["resultat"],
             "score_a": r["score_a"],
             "score_b": r["score_b"],
-            "bye": r["participant_b"] is None,
+            "bye": bye,
+            "place_vide": vide,
+            "reste": noms.get(a or b) if vide else None,
+            "forfait": vide and r["resultat"] is None,
+            "resultat_saisi": r["resultat"],     # `resultat` peut être une saisie refusée
+            "reste_gagne": vide and issue(a, b, r["resultat"]) == qui_reste,
         })
     return lignes
 
@@ -1255,7 +1290,7 @@ def enregistrer_manches(conn: sqlite3.Connection, id_tournoi: int, ronde: int,
             conn.execute(
                 "UPDATE rencontres SET score_a = ?, score_b = ?, resultat = ? "
                 "WHERE id_rencontre = ? AND id_creneau = ? AND ronde = ? "
-                "AND participant_b IS NOT NULL",
+                "AND participant_a IS NOT NULL AND participant_b IS NOT NULL",
                 (a, b, resultat, id_rencontre, id_tournoi, ronde),
             )
     return True
@@ -1286,7 +1321,7 @@ def enregistrer_resultats_suisse(conn: sqlite3.Connection, id_tournoi: int,
             conn.execute(
                 "UPDATE rencontres SET resultat = ? "
                 "WHERE id_rencontre = ? AND id_creneau = ? AND ronde = ? "
-                "AND participant_b IS NOT NULL",
+                "AND participant_a IS NOT NULL AND participant_b IS NOT NULL",
                 (valeur, id_rencontre, id_tournoi, ronde),
             )
     return True
@@ -1518,21 +1553,15 @@ def _generer_premier_tour_elimination(conn: sqlite3.Connection, id_tournoi: int)
 
 
 def _gagnants_du_tour(conn: sqlite3.Connection, id_tournoi: int, tour: int) -> list[int]:
-    """Vainqueurs d'un tour, dans l'ordre des rencontres (None si non joué)."""
+    """Vainqueurs d'un tour, dans l'ordre des rencontres (None : non joué, ou retiré)."""
     gagnants = []
     for r in conn.execute(
         "SELECT participant_a, participant_b, resultat FROM rencontres "
         "WHERE id_creneau = ? AND ronde = ? ORDER BY id_rencontre",
         (id_tournoi, tour),
     ):
-        if r["participant_b"] is None:
-            gagnants.append(r["participant_a"])
-        elif r["resultat"] == "a":
-            gagnants.append(r["participant_a"])
-        elif r["resultat"] == "b":
-            gagnants.append(r["participant_b"])
-        else:
-            gagnants.append(None)
+        gagne = issue(r["participant_a"], r["participant_b"], r["resultat"])
+        gagnants.append(r[f"participant_{gagne}"] if gagne in ("a", "b") else None)
     return gagnants
 
 

@@ -1,0 +1,9 @@
+{#- Deux cellules d'une rencontre dont un joueur (ou les deux) a été retiré : plus rien à saisir. -#}
+<td>{{ m.pseudo_a }} <span class="palmares-val">vs</span> {{ m.pseudo_b }}</td>
+<td><em>
+  {%- if not m.reste %}sans joueur
+  {%- elif m.forfait %}{{ m.reste }} gagne par forfait
+  {%- elif m.resultat_saisi == "nul" %}match nul
+  {%- elif m.reste_gagne %}victoire de {{ m.reste }}
+  {%- else %}{{ m.reste }} a perdu{% endif -%}
+</em>{% if m.score_a is not none %} <span class="palmares-val">({{ m.score_a }}–{{ m.score_b }})</span>{% endif %}</td>
