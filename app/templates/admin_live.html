@@ -97,48 +97,61 @@
   <h2>Panneaux affichés</h2>
   <form method="post" action="/admin/ecran-salle" class="recherche-form">
     {# Marqueur de version du formulaire (série tombola, lot 2) : sans lui,
-       la route sait que l'envoi vient d'une page ouverte avant la case
-       « Tombola », et n'éteint pas ce panneau. #}
+       la route sait que l'envoi vient d'une page ouverte avant une case née
+       depuis (« Tombola », « Gagnants »), et n'éteint pas son panneau. #}
     <input type="hidden" name="{{ champ_version_panneaux }}" value="{{ version_panneaux }}">
     {# <fieldset>/<legend> (patron d'admin_evenement.html) : l'ancien
        <label> ne visait aucun champ, et un lecteur d'écran l'annonçait seul,
-       sans le rattacher aux quatre cases. La légende est lue avant chacune. #}
+       sans le rattacher aux cases. La légende est lue avant chacune. #}
     <fieldset class="champ champ-groupe">
       <legend>Panneaux affichés en salle</legend>
       <label class="case">
         <input type="checkbox" name="panneau_chiffres" value="1"
                {% if panneaux.chiffres %}checked{% endif %}>
-        Barre de chiffres (jeux sortis, disponibles, total)
+        Barre de chiffres (jeux sortis, disponibles)
       </label>
       <label class="case">
         <input type="checkbox" name="panneau_tournois" value="1"
                {% if panneaux.tournois %}checked{% endif %}>
-        Panneau Tournois (en cours et prochains)
+        Tournois du jour (dans le panneau Aujourd'hui)
       </label>
       <label class="case">
         <input type="checkbox" name="panneau_programme" value="1"
                {% if panneaux.programme %}checked{% endif %}>
-        Panneau Animations (programme du week-end)
+        Animations du jour (dans le panneau Aujourd'hui)
       </label>
       <label class="case">
         <input type="checkbox" name="panneau_mouvements" value="1"
                {% if panneaux.mouvements %}checked{% endif %}>
-        Panneau Derniers prêts &amp; retours
+        Panneau Prêts &amp; retours
       </label>
       <label class="case">
         <input type="checkbox" name="panneau_tombola" value="1"
                {% if panneaux.tombola %}checked{% endif %}>
         Panneau Tombola (numéros à retirer, seulement s'il y en a)
       </label>
-      {% for nom, libelle in [("tournois", "Tournois"), ("programme", "Animations"), ("tombola", "Tombola")] %}
+      <label class="case">
+        <input type="checkbox" name="panneau_gagnants" value="1"
+               {% if panneaux.gagnants %}checked{% endif %}>
+        Gagnants des tournois du jour (panneau, et annonce de {{ minutes_bande_gagnant }} minutes)
+      </label>
+      {% for nom, libelle in [("tournois", "Tournois du jour"), ("programme", "Animations du jour"), ("tombola", "Tombola")] %}
         {% if panneaux[nom] and not panneaux_reels[nom] %}
-          <p class="stats-note">Le panneau {{ libelle }} est coché, mais son
+          <p class="stats-note">La case {{ libelle }} est cochée, mais son
             module est désactivé dans
             <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a> :
             il ne s'affichera pas en salle tant que le module reste désactivé.</p>
         {% endif %}
       {% endfor %}
-      {% if not (panneaux.chiffres or panneaux.tournois or panneaux.programme or panneaux.mouvements or panneaux.tombola) %}
+      {# Les gagnants sont des NOMS : pas plus ouverts en salle que le palmarès. #}
+      {% if panneaux.gagnants and not panneaux_reels.gagnants %}
+        <p class="stats-note">La case Gagnants est cochée, mais le module Tournois
+          est {{ "désactivé" if etat_tournois == "desactive" else "réservé aux bénévoles" }} dans
+          <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a> : aucun
+          nom de gagnant ne s'affiche en salle tant que le palmarès n'est pas
+          ouvert au public.</p>
+      {% endif %}
+      {% if not panneaux.values() | select | list %}
         <p class="stats-note">Aucun panneau coché : l'écran de salle n'affichera
           que le titre, l'horloge et les annonces. C'est possible (écran
           d'annonces seules), mais vérifiez que c'est bien ce que vous voulez.</p>

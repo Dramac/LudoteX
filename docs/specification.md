@@ -401,8 +401,8 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   préremplissage automatique, ajustement à la main par le bureau, publication
   aux bénévoles. Base séparée (§3.4), données personnelles assumées (§9.2).
   `docs/conception-planning.md`.
-- **Écran de salle** — tableau de bord projeté (chiffres du prêt, derniers
-  mouvements, tournois, programme), annonces limitées dans le temps — posées
+- **Écran de salle** — tableau de bord projeté (programme du jour, tombola, gagnants du
+  jour, chiffres du prêt, derniers mouvements), annonces limitées dans le temps — posées
   par le bureau et, s'il l'a permis, par les bénévoles ; plusieurs à la fois,
   elles défilent dans un même bandeau, et chacun peut effacer celles des
   autres —, alerte « rapportez
@@ -832,7 +832,8 @@ autre base que celle du prêt (§3.4) :
   octets** de la base et de ses archives, pas seulement sur le résultat d'une
   requête.
 - **Tournois** — le pseudo (ou nom d'équipe) des inscrits ; jamais d'e-mail. Le
-  **gagnant** d'un tournoi, un seul, **public** (page du tournoi, `/palmares`), tapé par
+  **gagnant** d'un tournoi, un seul, **public** (page du tournoi, `/palmares`, écran de salle
+  le jour de la saisie, si le palmarès est public), tapé par
   un bénévole même pour un non-inscrit : une porte, purgée par le bureau
   (`docs/conception-creneaux.md` § 9).
 

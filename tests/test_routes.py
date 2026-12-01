@@ -1696,11 +1696,13 @@ def test_live_page(client):
     r = client.get("/live")
     assert r.status_code == 200
     assert "Tableau de bord" in r.text
-    assert "Jeux sortis" in r.text and "Tournois en cours" in r.text
+    # Lot creneaux-6d : trois colonnes ; le compteur « tournois en cours » a disparu.
+    assert "Aujourd'hui" in r.text and "Prêts &amp; retours" in r.text
+    assert "Derniers gagnants" in r.text and "Tournois en cours" not in r.text
     assert "/live/data" in r.text          # le polling JS pointe bien vers l'endpoint
-    # Mise en page en deux zones (haut : annonce + chiffres | mouvements ;
-    # bas : tournois | animations).
-    assert 'id="zone-haute"' in r.text and 'id="zone-basse"' in r.text
+    # Mise en page en trois colonnes, sous la bande (lot creneaux-6d).
+    for colonne in ("col-jour", "col-centre", "col-flux"):
+        assert f'id="{colonne}"' in r.text
     # Le bouton « Menu de l'application » a été retiré à la refonte 16:9 :
     # personne ne clique sur un téléviseur, et il coûtait une bande de hauteur
     # sur toute la largeur.
@@ -1949,7 +1951,9 @@ def test_live_panneaux_tous_actifs_par_defaut(client):
     assert d["panneaux"] == {"chiffres": True, "tournois": True,
                              "programme": True, "mouvements": True,
                              # Module désactivé par défaut : il l'emporte.
-                             "tombola": False}
+                             "tombola": False,
+                             # Sixième panneau, lot creneaux-6d.
+                             "gagnants": True}
     assert "jeux" in d and "mouvements" in d
     assert "tournois_en_cours" in d and "nb_tournois_en_cours" in d
     assert d["animations"] == []          # panneau actif, rien à annoncer
@@ -1990,7 +1994,7 @@ def test_admin_ecran_salle_tous_panneaux_eteints(client, monkeypatch):
     d = client.get("/live/data").json()
     assert d["panneaux"] == {"chiffres": False, "tournois": False,
                              "programme": False, "mouvements": False,
-                             "tombola": False}
+                             "tombola": False, "gagnants": False}
     for absent in ("jeux", "mouvements", "tournois_en_cours",
                    "nb_tournois_en_cours", "animations"):
         assert absent not in d
@@ -2126,7 +2130,8 @@ def test_live_gabarit_jauge_et_troncature(client):
     # (« et N autres… » plutôt qu'une liste coupée en silence) sont bien dans
     # le gabarit — la logique elle-même est en JS, non exécutée sous pytest.
     page = client.get("/live").text
-    for formulation in ("places libres", "place libre", "complet",
+    # Lot creneaux-6d : « 4 places », le mot « libres » ne tient plus à droite du titre.
+    for formulation in ('place${s.places > 1 ? "s" : ""}', "complet", "annoncé",
                         "inscriptions ouvertes"):
         assert formulation in page
     assert "data-ligne" in page and "function tronquer" in page
@@ -2163,7 +2168,9 @@ def test_admin_effacer_annonce_ne_reinitialise_pas_les_panneaux(client, monkeypa
     assert d["panneaux"] == {"chiffres": True, "tournois": False,
                              "programme": False, "mouvements": True,
                              # Module désactivé par défaut : il l'emporte.
-                             "tombola": False}
+                             "tombola": False,
+                             # Page sans la case (lot creneaux-6d) : valeur gardée.
+                             "gagnants": True}
 
 
 # ---------------------------------------------------------------------------

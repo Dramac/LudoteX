@@ -279,6 +279,10 @@ est remplacée par un **nombre de pistes calculé**, le panneau des mouvements
 | non | oui | 2 pistes : Animations \| Mouvements |
 | non | non | 1 piste : les mouvements en pleine largeur |
 
+> **Depuis le lot creneaux-6d**, les animations et les tournois sont mêlés dans un seul
+> panneau, **Aujourd'hui** (`conception-creneaux.md` § 7). Les deux cases choisissent ses
+> sources ; les trois règles ci-dessous valent toujours.
+
 **Panneaux activables en administration** (décision Simon du 26 juillet 2026).
 Les quatre blocs de l'écran — panneau Tournois, panneau Derniers prêts &
 retours, barre de chiffres, panneau Animations — deviennent activables ou

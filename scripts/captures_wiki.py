@@ -418,6 +418,8 @@ CAPTURES: list[Capture] = [
         nom="module-ecran-salle-annonce",
         page="Module-Ecran-Salle", format="ordinateur", profil="visiteur",
         url="/live", priorite="orange",
+        # Un gagnant fictif reste un nom : le guide n'en montre aucun.
+        masques=("#gagnants .qui",),
         alt="Écran de salle avec une annonce dans le bandeau",
     ),
     # ---------------- Accueil (expliqué par la page Programme) ----------------

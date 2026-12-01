@@ -201,7 +201,7 @@ def message_refus_migration(exc: Exception) -> str:
 # Colonnes ajoutées APRÈS la création de leur table : une base de
 # développement de la série (jamais déployée) l'a déjà.
 _COLONNES_CRENEAUX = (("jamais_public", "INTEGER NOT NULL DEFAULT 0"),
-                      models.COLONNE_GAGNANT_LIE)
+                      models.COLONNE_GAGNANT_LIE, models.COLONNE_DATE_GAGNANT)
 
 
 _COLONNES_INSCRIPTIONS = (models.COLONNE_JETON_ENVOI,)

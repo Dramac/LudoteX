@@ -529,7 +529,9 @@ def test_avec_une_seule_annonce_aucun_repere(client):
     page = client.get("/live").text
     regle = page[page.index(".bandeau-annonce .repere-annonces {"):]
     assert "display: none;" in regle[:regle.index("}")]
-    assert "if (annonces.length >= 2)" in page
+    # Lot creneaux-6d : les nouveaux gagnants comptent dans le tour, le repère aussi.
+    assert "const total = annonces.length + gagnantsBande.length;" in page
+    assert "if (total >= 2)" in page
 
 
 # ---------------------------------------------------------------------------
@@ -733,7 +735,9 @@ def test_chemin_cloture_efface_tout_sur_les_octets_et_laisse_les_panneaux(client
     assert "annonces" not in d
     assert d["panneaux"] == avant == {"chiffres": True, "tournois": False,
                                       "programme": False, "mouvements": True,
-                                      "tombola": False}
+                                      "tombola": False,
+                                      # Page sans la case (lot creneaux-6d) : gardée.
+                                      "gagnants": True}
     octets = _octets_de_la_base(chemins)
     for marque in marques + ["TemoinClotureExpireeY9TG"]:
         assert marque.encode() not in octets

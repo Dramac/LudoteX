@@ -924,7 +924,8 @@ def _minutes_avant(date_heure_utc: str | None, reference: datetime) -> int | Non
 
 
 def imminents(
-    conn: sqlite3.Connection, minutes: int, *, inclure_annules: bool = False
+    conn: sqlite3.Connection, minutes: int, *, inclure_annules: bool = False,
+    instant: datetime | None = None,
 ) -> list[dict]:
     """
     Fusionne tournois ET éléments de programme dont le début tombe entre
@@ -950,14 +951,16 @@ def imminents(
     Les BROUILLONS de programme sont TOUJOURS exclus (jamais publics, comme
     les tournois). Les ANNULÉS, des deux sources, sont exclus par défaut
     (`inclure_annules=False`), inclus sur demande (écran de salle, qui doit
-    pouvoir les afficher barrés pendant leur fenêtre).
+    pouvoir les afficher barrés pendant leur fenêtre). `instant` : l'heure qu'il
+    est (défaut : celle de la machine).
     """
-    maintenant_dt = datetime.now(FUSEAU_UTC)
+    maintenant_dt = instant or datetime.now(FUSEAU_UTC)
     limite = maintenant_dt + timedelta(minutes=minutes)
 
     fusion: list[tuple[datetime, str, dict]] = []
 
-    for t in tournois_imminents(conn, minutes, inclure_annules=inclure_annules):
+    for t in tournois_imminents(conn, minutes, inclure_annules=inclure_annules,
+                                instant=maintenant_dt):
         try:
             dt = datetime.fromisoformat(t["date_heure"])
         except (ValueError, TypeError):

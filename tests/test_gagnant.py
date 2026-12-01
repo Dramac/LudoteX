@@ -681,7 +681,9 @@ def test_corriger_un_score_ne_change_pas_le_gagnant_mais_le_signale(benevole, co
 # ===========================================================================
 # Montrer : chaque état, chaque écran
 # ===========================================================================
-ECRANS_MUETS = ("/", "/grille", "/programme", "/live", "/live/data", "/tournois")
+# Lot creneaux-6d : l'écran de salle n'en est plus, il projette le gagnant du jour ; ses
+# règles ont leurs tests (`test_ecran_salle_creneaux.py`).
+ECRANS_MUETS = ("/", "/grille", "/programme", "/tournois")
 
 
 @pytest.mark.parametrize("etat", [*ETATS_OUVERTS, "annule", "brouillon"])

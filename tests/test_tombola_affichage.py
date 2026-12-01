@@ -236,10 +236,11 @@ def test_seule_la_case_tombola_cochee_n_avertit_pas(admin):
 
 def test_note_de_precedence_quand_le_module_est_desactive(admin):
     page = " ".join(admin.get("/admin/ecran-salle").text.split())
-    assert "Le panneau Tombola est coché, mais son module est désactivé" in page
+    # Lot creneaux-6d : « la case », car deux d'entre elles ne sont plus un panneau.
+    assert "La case Tombola est cochée, mais son module est désactivé" in page
     _etat("tous")
     page = " ".join(admin.get("/admin/ecran-salle").text.split())
-    assert "Le panneau Tombola est coché" not in page
+    assert "La case Tombola est cochée" not in page
 
 
 def test_durees_du_defilement_transmises_au_gabarit(visiteur):
@@ -260,7 +261,7 @@ def test_panneau_tombola_sans_innerhtml_ni_aria_live(visiteur):
     script = re.sub(r"//[^\n]*", "", gabarit[debut:fin])
     assert "innerHTML" not in script and "textContent" in script
     panneau = gabarit[gabarit.index('id="panneau-tombola"'):]
-    panneau = panneau[:panneau.index("</div>\n    </section>")]
+    panneau = panneau[:panneau.index("</section>")]      # une section depuis creneaux-6d
     assert "aria-live" not in panneau
     # Le défilement de la tombola ne partage AUCUNE variable avec celui des
     # annonces, et ne touche jamais au bandeau (D8).

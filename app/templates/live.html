@@ -11,26 +11,29 @@
        Tout est inline pour rester autonome (style.css de l'appli est
        pensé mobile-first ; cet écran a sa propre mise en page plein cadre).
 
-       MISE EN PAGE — deux zones, deux blocs chacune :
+       MISE EN PAGE — une bande, puis trois colonnes (lot creneaux-6d) :
 
-         ┌──────────────────────────────────────────┐
-         │ titre                             heure  │
-         ├────────────────────┬─────────────────────┤
-         │ annonce + chiffres │ derniers mouvements │  zone haute  (1 part)
-         ├────────────────────┼─────────────────────┤
-         │ tournois           │ animations          │  zone basse  (2 parts)
-         └────────────────────┴─────────────────────┘
+         ┌────────────────────────────────────────────────┐
+         │ titre                                    heure │
+         │ bande : alerte, sinon annonces et gagnants     │
+         ├──────────────────┬──────────────┬──────────────┤
+         │ Aujourd'hui      │ Tombola      │ chiffres     │
+         │ (programme du    ├──────────────┼──────────────┤
+         │ jour, par pages) │ Derniers     │ Prêts &      │
+         │                  │ gagnants     │ retours      │
+         └──────────────────┴──────────────┴──────────────┘
 
-       TOMBOLA (série tombola, lot 2) : un TROISIÈME bloc de la zone basse,
-       à droite des animations, et seulement tant qu'il reste des numéros à
-       retirer. La zone basse a la hauteur qu'il faut pour cinq numéros à
-       quatre chiffres en très grand ; la zone haute (un tiers de la
-       hauteur, un tiers de la largeur pour les mouvements) ne l'a pas.
-       Sans tombola, rien ne bouge : le bloc est absent.
+       Une colonne sans rien à montrer disparaît, et les autres prennent sa
+       place. La colonne du milieu : tombola et gagnants, l'un des deux, ou
+       aucun. RIEN N'EST COMPTÉ D'AVANCE : le nombre de lignes, le découpage
+       en pages et la taille des numéros se MESURENT (`tronquer`,
+       `paginer`, `ajusterTombola`), sur l'écran réel et sa police.
 
-       Le flux des prêts occupait auparavant une colonne pleine hauteur, au
-       détriment des tournois et des animations — l'information qu'un visiteur
-       vient chercher. Il partage désormais la zone haute avec les chiffres.
+       TOMBOLA : jamais plus petite que sur l'écran d'avant. Sa hauteur est
+       fixe, les gagnants prennent le reste : d'une page à l'autre, rien ne
+       bouge.
+
+       Les tailles sont en `em` : tout suit la taille de base ci-dessous.
        =================================================================== */
     :root {
       --fond: #0f172a;          /* bleu nuit */
@@ -47,6 +50,8 @@
       --annonce-texte: #fff7ed;
       --alerte-fond: #b91c1c;    /* rouge, distinct de l'ambre de l'annonce (D8) */
       --alerte-texte: #fef2f2;
+      --gagne-fond: #166534;     /* vert, la bande d'un gagnant : 🏆 et un mot l'accompagnent */
+      --gagne-texte: #f0fdf4;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
@@ -61,17 +66,18 @@
       font-size: clamp(14px, min(1.6vw, 2.9vh), 30px);
     }
 
-    /* Colonne flexbox plutôt qu'une grille à pistes positionnelles : le
-       bandeau d'annonce (masqué par défaut) ne doit jamais décaler quelle
-       piste hérite de l'espace restant. */
     .ecran {
       height: 100vh;
       display: flex;
       flex-direction: column;
-      gap: 1.1vw;
+      gap: 0.6em;
       /* Marges généreuses : beaucoup de téléviseurs rognent 2 à 5 % des bords
          (overscan). Rien de significatif ne doit tomber hors cadre. */
       padding: 2.4vh 2.4vw;
+    }
+    .sr {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap;
     }
 
     /* --- En-tête --- */
@@ -80,10 +86,16 @@
       display: flex;
       align-items: baseline;
       justify-content: space-between;
+      gap: 1em;
     }
-    .entete h1 { font-size: 2.1em; letter-spacing: -0.5px; }
+    /* Un nom d'événement très long se coupe, il ne pousse pas l'horloge. */
+    .entete h1 {
+      font-size: 1.7em; letter-spacing: -0.5px; line-height: 1.2;
+      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     .entete .horloge {
-      font-size: 2.1em;
+      flex: 0 0 auto;
+      font-size: 1.7em; line-height: 1.2;
       font-variant-numeric: tabular-nums;
       color: var(--accent);
       font-weight: 700;
@@ -113,7 +125,8 @@
       margin-left: 0.6em;
       vertical-align: middle;
     }
-    /* Le point qui bat est la seule animation de l'écran. Portée marginale :
+    /* Mouvement réduit : le point ne bat plus, et les changements de page se
+       font d'un coup (plus bas). Portée marginale :
        /live tourne sur le poste de projection, qui n'applique pas la
        préférence d'un visiteur — mais un membre du bureau qui ouvre la page
        sur son propre appareil, lui, l'a peut-être réglée. Le point reste
@@ -122,36 +135,23 @@
       .entete .horloge .point { animation: none; }
     }
 
-    /* --- Les deux zones ---
-       `flex: N 1 0` plutôt qu'une hauteur en pourcentage : si une zone est
-       entièrement éteinte en administration, l'autre récupère TOUTE la
-       hauteur sans le moindre calcul. Même principe à l'intérieur d'une zone
-       pour ses deux blocs — masquer un bloc suffit, le voisin s'étend seul.
-       C'est ce qui remplace l'ancienne mécanique de pistes `cols-1/2/3`. */
-    .zone {
-      display: flex;
-      gap: 1.1vw;
-      min-height: 0;
+    /* --- Les trois colonnes ---
+       `flex: N 1 0` plutôt qu'une largeur en pourcentage : une colonne masquée
+       rend sa place aux autres sans le moindre calcul. `min-width` et
+       `min-height: 0` sont INDISPENSABLES : sans eux, un bloc flex refuse de
+       descendre sous la taille de son contenu et déborde au lieu d'être rogné
+       (défaut vu en salle). */
+    .colonnes { flex: 1 1 0; min-height: 0; display: flex; gap: 0.67em; }
+    .colonne {
+      min-width: 0; min-height: 0;
+      display: flex; flex-direction: column; gap: 0.67em;
     }
-    .zone-haute { flex: 1 1 0; }
-    .zone-basse { flex: 2 1 0; }
-    /* `min-height: 0` est INDISPENSABLE : sans lui, un bloc flex refuse de
-       descendre sous la hauteur de son contenu et déborde par le bas, en
-       recouvrant la zone suivante au lieu d'être rogné (bug constaté en salle
-       sur la carte des chiffres, sous une annonce de deux lignes). */
-    .zone > * { flex: 1 1 0; min-width: 0; min-height: 0; }
-    /* Zone haute : deux tiers pour l'annonce et les chiffres, un tiers pour le
-       flux des prêts — secondaire, et le seul bloc dont on peut rogner la
-       largeur sans perdre d'information (les noms de jeux sont déjà tronqués
-       en fin de ligne). */
-    .zone-haute > .bloc-info { flex: 2 1 0; }
-    .zone-haute > .panneau   { flex: 1 1 0; }
-
-    /* Colonne gauche de la zone haute : l'annonce chapeaute les chiffres. */
-    .bloc-info {
-      display: flex; flex-direction: column; gap: 0.8vw;
-      overflow: hidden;   /* filet : jamais de débordement sur la zone du bas */
-    }
+    #col-jour { flex: 38 1 0; }
+    #col-centre { flex: 36 1 0; }
+    #col-flux { flex: 26 1 0; }
+    /* Sans colonne du milieu : le programme respire, le flux aussi. */
+    .colonnes.sans-centre #col-jour { flex-grow: 62; }
+    .colonnes.sans-centre #col-flux { flex-grow: 38; }
 
     /* --- Bandeau d'annonce libre, piloté depuis /admin/ecran-salle --- */
     .bandeau-annonce {
@@ -159,9 +159,9 @@
       display: none;   /* affiché en JS seulement quand une annonce est active */
       background: var(--annonce-fond);
       color: var(--annonce-texte);
-      border-radius: 0.8vw;
-      padding: 0.8vw 1.4vw;
-      font-size: 1.45em;
+      border-radius: 0.36em;
+      padding: 0.31em 0.64em;
+      font-size: 1.4em;
       font-weight: 700;
       align-items: baseline;
       gap: 0.7em;
@@ -171,8 +171,8 @@
        lot 2). Elles sont TOUTES dans le DOM, EMPILÉES dans la même cellule
        de grille ; une seule est visible. Une annonce masquée l'est par
        `visibility`, qui garde sa place : la bande prend donc la hauteur de
-       la PLUS LONGUE, sans aucune mesure en JS, et la carte des chiffres
-       juste dessous ne saute plus à chaque changement d'annonce. */
+       la PLUS LONGUE, sans aucune mesure en JS, et les colonnes juste
+       dessous ne sautent plus à chaque changement d'annonce. */
     .bandeau-annonce .pile-annonces {
       flex: 1 1 auto;
       min-width: 0;
@@ -180,7 +180,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
     /* 200 caractères tiennent en deux lignes à cette largeur ; au-delà, on
-       borne plutôt que de laisser l'annonce manger la carte des chiffres.
+       borne plutôt que de laisser l'annonce manger les colonnes.
        Trois lignes au plus PAR ANNONCE. Un texte sans espace se coupe où il
        peut au lieu de sortir du cadre. */
     .bandeau-annonce .annonce-item {
@@ -199,6 +199,11 @@
       opacity: 1;
       transition: opacity 150ms ease 150ms, visibility 0s linear 0s;
     }
+    /* Le GAGNANT d'un tournoi entre dans le tour (lot creneaux-6d), dans la même
+       pile : la bande passe au vert pendant sa page, avec 🏆 et un mot. Le
+       fond change d'un coup, sans fondu : jamais un texte sur la couleur de
+       l'autre plus longtemps qu'un changement de page. */
+    .bandeau-annonce.gagne { background: var(--gagne-fond); color: var(--gagne-texte); }
     /* Repère « 2/4 » : seulement à partir de deux annonces (masqué en JS
        sinon, l'écran à une annonce reste celui d'avant). Mêmes couleurs que
        la bande, aucune couleur nouvelle. */
@@ -229,9 +234,9 @@
       display: none;   /* affiché en JS seulement quand une alerte est active */
       background: var(--alerte-fond);
       color: var(--alerte-texte);
-      border-radius: 0.8vw;
-      padding: 0.8vw 1.4vw;
-      font-size: 1.45em;
+      border-radius: 0.36em;
+      padding: 0.31em 0.64em;
+      font-size: 1.4em;
       font-weight: 700;
       align-items: baseline;
       gap: 0.7em;
@@ -242,54 +247,36 @@
       overflow: hidden;
     }
 
-    /* --- Barre de compteurs : les trois chiffres ne doivent pas écraser
-       l'information vivante (tournois, animations, mouvements). --- */
+    /* --- Compteurs --- */
     .barre-chiffres {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      gap: 1.3vw;
+      flex: 0 0 auto;
+      display: flex; justify-content: space-around; align-items: center;
       background: var(--carte);
       border: 1px solid var(--bordure);
-      border-radius: 1vw;
-      padding: 0.6vw 1.4vw;
+      border-radius: 0.6em;
+      padding: 0.33em;
     }
-    .barre-chiffres .item {
-      display: flex;
-      align-items: baseline;
-      gap: 0.5em;
-    }
+    /* Flux éteint par le bureau : les chiffres prennent toute la colonne. */
+    .barre-chiffres.seule { flex: 1 1 0; }
+    .barre-chiffres.seule .nombre { font-size: 4.5em; }
+    .barre-chiffres.seule .libelle { font-size: 1.1em; }
+    .barre-chiffres .item { text-align: center; }
     .barre-chiffres .nombre {
-      font-size: 2.1em; font-weight: 800; line-height: 1;
+      display: block;
+      font-size: 1.87em; font-weight: 700; line-height: 1.1;
       font-variant-numeric: tabular-nums;
     }
-    .barre-chiffres .detail {
-      display: flex;
-      flex-direction: column;
-      line-height: 1.25;
-    }
-    .barre-chiffres .libelle {
-      font-size: 0.78em; color: var(--attenue);
-      text-transform: uppercase; letter-spacing: 0.5px;
-    }
-    .barre-chiffres .sous { font-size: 0.72em; color: var(--attenue); }
-    .barre-chiffres .separateur {
-      align-self: stretch;
-      width: 1px;
-      background: var(--bordure);
-    }
+    .barre-chiffres .libelle { font-size: 0.72em; color: var(--attenue); }
     .nombre.sortis { color: var(--orange); }
     .nombre.dispo  { color: var(--vert); }
-    .nombre.poch   { color: var(--accent); }
 
     /* --- Panneaux --- */
     .panneau {
+      flex: 1 1 0;
       background: var(--carte);
       border: 1px solid var(--bordure);
-      border-radius: 1vw;
-      padding: 1vw 1.3vw;
+      border-radius: 0.6em;
+      padding: 0.53em 0.73em;
       display: flex;
       flex-direction: column;
       min-height: 0;
@@ -297,129 +284,128 @@
     }
     .panneau h2 {
       flex: 0 0 auto;
-      font-size: 1.4em; margin-bottom: 0.5vw;
-      border-bottom: 2px solid var(--bordure); padding-bottom: 0.4vw;
+      display: flex; align-items: baseline; gap: 0.4em;
+      white-space: nowrap;
+      font-size: 1.2em; margin-bottom: 0.11em;
+      border-bottom: 2px solid var(--bordure); padding-bottom: 0.17em;
     }
-    /* Zone haute : chaque ligne de titre coûte deux lignes de contenu dans un
-       bloc trois fois moins haut que ceux du bas. */
-    .zone-haute .panneau h2 { font-size: 1.15em; margin-bottom: 0.35vw; }
+    /* « page 1/2 », « 2/3 » : un indicateur, qui reste même sans fondu. */
+    .panneau h2 .repere {
+      margin-left: auto; flex: 0 0 auto;
+      font-size: 0.7em; font-weight: 400; color: var(--attenue);
+      font-variant-numeric: tabular-nums;
+    }
     /* `overflow: hidden` + troncature explicite en JS : une liste plus longue
        que son panneau se termine par « et N autres… » plutôt que de disparaître
        en silence. L'écran ne doit jamais mentir sur ce qu'il ne montre pas. */
-    .liste { flex: 1 1 auto; overflow: hidden; min-height: 0; }
-    .liste.courte { flex: 0 1 auto; }
-    .reste {
-      color: var(--attenue); font-size: 0.9em; font-style: italic;
-      padding-top: 0.3vw;
-    }
-    .vide { color: var(--attenue); font-size: 1.1em; padding: 0.6vw 0; font-style: italic; }
-    .bloc-titre {
-      flex: 0 0 auto;
-      font-size: 0.95em; color: var(--attenue); margin: 0.6vw 0 0.3vw;
-      text-transform: uppercase; letter-spacing: 1px;
-    }
-    .bloc-titre:first-of-type { margin-top: 0.2vw; }
+    .liste { flex: 1 1 0; overflow: hidden; min-height: 0; }
+    .reste, .vide { color: var(--attenue); font-style: italic; }
+    .reste { font-size: 0.85em; padding-top: 0.2em; }
+    .vide { padding: 0.33em 0; }
 
-    /* --- Ligne d'agenda (tournois à venir, animations) ---
+    /* --- Ligne du programme du jour ---
        L'HEURE est la clé de lecture : colonne fixe à gauche, chiffres
        tabulaires alignés d'une ligne à l'autre, couleur d'accent. Le regard
        descend la colonne des heures, puis se porte sur le titre. */
     .ligne {
-      display: flex; align-items: baseline; gap: 0.8em;
-      padding: 0.45vw 0; border-bottom: 1px solid var(--bordure);
+      position: relative;
+      display: flex; align-items: baseline; gap: 0.6em;
+      padding: 0.23em 0; border-bottom: 1px solid var(--bordure);
     }
     .ligne .heure {
-      flex: 0 0 auto;
-      font-size: 1.5em; font-weight: 800; color: var(--accent);
-      font-variant-numeric: tabular-nums; line-height: 1.1;
+      flex: 0 0 auto; min-width: 2.9em;
+      font-size: 1.15em; font-weight: 800; color: var(--accent);
+      font-variant-numeric: tabular-nums;
     }
-    .ligne .corps { flex: 1 1 auto; min-width: 0; }
-    .ligne .nom {
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden;
-      font-size: 1.3em; font-weight: 700;
+    .ligne .icone { flex: 0 0 auto; width: 1.2em; overflow: hidden; white-space: nowrap; }
+    .ligne .corps { flex: 1 1 0; min-width: 0; }
+    .ligne .haut, .ligne .bas {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 0.6em;
     }
-    .ligne .sous { display: block; font-size: 0.95em; color: var(--attenue); }
-    .ligne .meta {
-      flex: 0 0 auto; font-size: 1em; color: var(--attenue); white-space: nowrap;
+    .ligne .nom, .ligne .lieu {
+      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
-    .ligne .places { flex: 0 0 auto; font-size: 1em; white-space: nowrap; }
-    .ligne .places.libres  { color: var(--vert); }
-    .ligne .places.complet { color: var(--rouge); font-weight: 700; }
+    .ligne .nom { font-size: 1.05em; font-weight: 700; }
+    .ligne .lieu { font-size: 0.8em; color: var(--attenue); }
+    .ligne .droite { flex: 0 0 auto; font-size: 0.85em; color: var(--attenue); white-space: nowrap; }
+    .ligne .droite.libres { color: var(--vert); }
+    .ligne .droite.complet { color: var(--rouge); font-weight: 700; }
+    .ligne .droite.en-cours { color: var(--vert); font-weight: 700; }
+    .ligne .delai { flex: 0 0 auto; font-size: 0.72em; font-weight: 700; color: var(--accent); white-space: nowrap; }
 
-    /* Élément le plus proche : mis en avant sobrement, et seul à porter le
-       délai « dans N min » — sur les lignes suivantes l'heure suffit, le
-       délai n'ajoutait que du bruit. */
+    /* La prochaine séance : mise en avant sobrement, et seule à porter le
+       délai « dans N min » — sur les lignes suivantes l'heure suffit. */
     .ligne.bientot {
       background: var(--carte-2);
-      border-bottom-color: transparent;
-      border-left: 0.3em solid var(--accent);
-      padding-left: 0.6em;
-    }
-    .ligne .dans {
-      display: block; font-size: 0.55em; font-weight: 600; color: var(--accent);
-      text-transform: uppercase; letter-spacing: 0.5px;
+      border-left: 0.27em solid var(--accent);
+      padding-left: 0.4em;
     }
 
-    /* Animation ou tournoi annulé : barré et grisé, mais TOUJOURS affiché pendant
-       son créneau — des gens l'attendent, la faire disparaître sans rien dire
-       serait pire que de l'afficher. */
-    /* Pas d'`opacity` : elle mettait « annulé » à 2,5:1 (mesuré), illisible de loin.
-       --attenue reste à 5,7:1, l'étiquette à 5,3:1. */
+    /* Séance annulée : barrée et grisée, mais TOUJOURS affichée pendant sa
+       fenêtre — des gens l'attendent, la faire disparaître sans rien dire
+       serait pire que de l'afficher. Pas d'`opacity` : elle mettait « annulé »
+       à 2,5:1 (mesuré), illisible de loin. --attenue reste à 5,7:1,
+       l'étiquette à 5,3:1. */
     .ligne.annule .nom { color: var(--attenue); text-decoration: line-through; }
     .ligne.annule .heure { color: var(--attenue); }
     .etiquette-annule {
-      font-size: 0.6em; font-weight: 700; color: var(--rouge);
-      text-transform: uppercase; letter-spacing: 0.5px; margin-left: 0.5em;
-      display: inline-block;   /* le barré du nom ne la traverse pas */
+      flex: 0 0 auto;
+      font-size: 0.75em; font-weight: 700; color: var(--rouge);
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    /* Changement de page : un fondu bref, sans jamais laisser un texte pâle. */
+    @keyframes apparait { from { opacity: 0; } to { opacity: 1; } }
+    .ligne.apparait { animation: apparait 300ms ease; }
+
+    /* --- Derniers gagnants --- */
+    .gagnant {
+      display: flex; align-items: baseline; gap: 0.6em;
+      padding: 0.23em 0; border-bottom: 1px solid var(--bordure);
+    }
+    .gagnant .nom {
+      flex: 1 1 0; min-width: 0; font-size: 1.05em; font-weight: 700;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .gagnant .qui {
+      flex: 0 0 auto; max-width: 52%; font-weight: 700; color: var(--orange);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
 
     /* --- Flux des mouvements ---
-       Une pastille de couleur porte le sens (orange = sortie, vert = retour) ;
-       le mot n'est plus qu'une confirmation en tout petit. Le NOM DU JEU
-       redevient l'élément le plus gros de la ligne. */
+       Le MOT dit le geste, la couleur le double (orange = sortie, vert =
+       retour). Le nom du jeu est l'élément le plus gros de la ligne. */
     .mouv {
-      display: grid;
-      grid-template-columns: auto 3em 1fr auto;
-      align-items: baseline; gap: 0.5em;
-      padding: 0.25vw 0; border-bottom: 1px solid var(--bordure);
-    }
-    .mouv .pastille {
-      width: 0.45em; height: 0.45em; border-radius: 50%;
-      align-self: center;
+      display: flex; align-items: baseline; gap: 0.5em;
+      font-size: 0.82em;
+      padding: 0.2em 0; border-bottom: 1px solid var(--bordure);
     }
     .mouv .genre {
-      font-size: 0.62em; text-transform: uppercase; letter-spacing: 0.5px;
-      white-space: nowrap;
+      flex: 0 0 auto; min-width: 4.7em;
+      font-size: 0.75em; text-transform: uppercase; white-space: nowrap;
     }
-    .mouv.pret   .pastille { background: var(--orange); }
-    .mouv.pret   .genre    { color: var(--orange); }
-    .mouv.retour .pastille { background: var(--vert); }
-    .mouv.retour .genre    { color: var(--vert); }
-    /* Typographie resserrée : le flux ne dispose plus que d'un demi-bloc de la
-       zone haute. Il est secondaire (il montre que ça vit), les tournois et
-       les animations passent avant. Ce qui ne tient pas est annoncé par
-       « et N autres… » plutôt que coupé en silence. */
+    .mouv.pret   .genre { color: var(--orange); }
+    .mouv.retour .genre { color: var(--vert); }
     .mouv .nom {
-      font-size: 0.9em; font-weight: 600;
+      flex: 1 1 0; min-width: 0; font-size: 1.05em; font-weight: 600;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .mouv .quand {
-      font-size: 0.8em; color: var(--attenue);
-      font-variant-numeric: tabular-nums; white-space: nowrap;
+      flex: 0 0 auto; font-size: 0.9em; color: var(--attenue);
+      font-variant-numeric: tabular-nums;
     }
-    .mouv:last-child { border-bottom: none; }
 
-    /* --- Panneau Tombola (série tombola, lot 2) ---
+    /* --- Panneau Tombola (série tombola, lot 2 ; lot creneaux-6d) ---
        Une PAGE par tirage, qui défilent avec leur propre minuterie. Toutes
        les pages sont dans le DOM, EMPILÉES dans la même cellule de grille
        (patron du bandeau d'annonces) : une page masquée l'est par
-       `visibility`, sans jamais changer la hauteur de quoi que ce soit. Le
-       panneau, lui, a la hauteur de la zone basse : ses voisins ne bougent
-       pas d'une page à l'autre.
+       `visibility`, sans jamais changer la hauteur de quoi que ce soit.
        Couleurs : celles de l'écran, aucune nouvelle. */
+    #panneau-tombola { flex: 0 0 auto; }
+    /* Panneau des gagnants absent : la tombola prend toute la colonne. */
+    #panneau-tombola.seule { flex: 1 1 0; }
     .pile-tombola {
       flex: 1 1 auto;
+      height: 12.5em;
       min-height: 0;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -439,56 +425,47 @@
       opacity: 1;
       transition: opacity 150ms ease 150ms, visibility 0s linear 0s;
     }
-    .page-tombola .tete {
+    /* Quatre choses sur une ligne, et aucune ne se coupe : l'heure du tirage
+       est ce que l'on compare à son ticket. `ajusterTete` réduit l'heure et
+       « Nouveau » (`--reduit`) juste de ce qu'il faut, selon la police. */
+    #panneau-tombola h2 { --reduit: 1; gap: calc(0.35em * var(--reduit)); }
+    #panneau-tombola .quand {
       flex: 0 0 auto;
-      display: flex; align-items: baseline; gap: 0.6em; flex-wrap: wrap;
-    }
-    .page-tombola .quand {
-      font-size: 1.3em; font-weight: 700; color: var(--accent);
+      font-size: calc(0.75em * var(--reduit)); color: var(--accent);
       font-variant-numeric: tabular-nums;
     }
     /* « Nouveau » est un MOT, pas une couleur seule : lisible en niveaux de
        gris comme par un daltonien. */
-    .page-tombola .nouveau {
-      font-size: 0.85em; font-weight: 800; text-transform: uppercase;
-      letter-spacing: 0.5px;
+    #panneau-tombola .nouveau {
+      flex: 0 0 auto;
+      font-size: calc(0.6em * var(--reduit)); font-weight: 800; text-transform: uppercase;
       background: var(--orange); color: var(--fond);
-      border-radius: 0.3em; padding: 0.05em 0.45em;
+      border-radius: 0.3em; padding: 0.05em 0.35em;
+      align-self: center;
     }
-    .repere-tombola {
-      margin-left: auto;
-      font-size: 0.9em; color: var(--attenue);
-      font-variant-numeric: tabular-nums; white-space: nowrap;
-    }
-    /* Les numéros : TRÈS grands, jamais coupés (`white-space: nowrap`), et
-       ramenés en JS (`ajusterTombola`) si un tirage ne tient pas — un
-       gagnant qui ne lit pas son numéro ne vient pas chercher son lot. */
+    /* Les numéros : TRÈS grands, jamais coupés (`white-space: nowrap`). La
+       taille est la plus grande qui tient (`ajusterTombola`) : un gagnant qui
+       ne lit pas son numéro ne vient pas chercher son lot. L'écart entre deux
+       numéros suit la taille des chiffres (0,95 fois) : réduire les uns
+       réduit l'autre, « 4086 9268 » ne se lit jamais d'un trait. */
     .page-tombola .numeros {
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-height: 0;
       display: flex; flex-wrap: wrap; align-content: center;
       justify-content: center;
-      gap: 0.1em 0.55em;
-      font-size: 3.4em; font-weight: 800; line-height: 1.1;
+      gap: 0.2em 0.95em;
+      font-weight: 800; line-height: 1.05;
       font-variant-numeric: tabular-nums;
     }
     .page-tombola .numeros span { white-space: nowrap; }
-    /* Avec la tombola, tournois et animations n'ont plus qu'un TIERS de la
-       largeur : la jauge (« inscriptions ouvertes », « 4 places libres / 12 »)
-       et le nombre de joueurs, insécables, mangeaient le nom du tournoi
-       (« To F… », mesuré à l'essai). Elles passent alors SOUS le nom, à
-       droite. Classe posée seulement quand le panneau est affiché : sans
-       tombola, l'écran ne change pas d'un pixel. */
-    .zone-basse.avec-tombola .ligne { flex-wrap: wrap; row-gap: 0; }
-    .zone-basse.avec-tombola .ligne .places,
-    .zone-basse.avec-tombola .ligne .meta { flex: 1 0 100%; text-align: right; }
     .consigne-tombola {
       flex: 0 0 auto;
-      font-size: 0.95em; color: var(--attenue); text-align: center;
-      padding-top: 0.3vw;
+      font-size: 0.85em; font-style: italic; color: var(--attenue); text-align: center;
+      padding-top: 0.2em;
     }
     @media (prefers-reduced-motion: reduce) {
       .page-tombola, .page-tombola.courante { transition: none; }
+      .ligne.apparait { animation: none; }
     }
   </style>
 </head>
@@ -501,74 +478,55 @@
       </div>
     </header>
 
-    <section class="zone zone-haute" id="zone-haute">
-      <div class="bloc-info" id="bloc-info">
-        <section class="bandeau-alerte" id="bandeau-alerte-tournoi">
-          <span class="puce-alerte">⏰</span><span id="alerte-tournoi-texte"></span>
-        </section>
-        {# Pas d'aria-live ici, volontairement : un lecteur d'écran lirait un
-           texte toutes les huit secondes. /live est un affichage de
-           projection. #}
-        <section class="bandeau-annonce" id="bandeau-annonce">
-          <span class="puce-annonce">📣</span><span class="pile-annonces" id="pile-annonces"></span><span class="repere-annonces" id="repere-annonces"></span>
-        </section>
+    <section class="bandeau-alerte" id="bandeau-alerte-tournoi">
+      <span class="puce-alerte">⏰</span><span id="alerte-tournoi-texte"></span>
+    </section>
+    {# Pas d'aria-live ici, volontairement : un lecteur d'écran lirait un
+       texte toutes les huit secondes. /live est un affichage de
+       projection. #}
+    <section class="bandeau-annonce" id="bandeau-annonce">
+      <span class="puce-annonce" id="puce-annonce">📣</span><span class="pile-annonces" id="pile-annonces"></span><span class="repere-annonces" id="repere-annonces"></span>
+    </section>
 
+    <div class="colonnes" id="colonnes">
+      <div class="colonne" id="col-jour">
+        <section class="panneau" id="panneau-jour">
+          <h2><span aria-hidden="true">📅</span> Aujourd'hui <span class="repere" id="repere-jour"></span></h2>
+          <div class="liste" id="jour"></div>
+        </section>
+      </div>
+
+      <div class="colonne" id="col-centre">
+        {# Pas d'aria-live, comme le bandeau des annonces : un lecteur d'écran
+           lirait une page toutes les douze secondes. #}
+        <section class="panneau" id="panneau-tombola">
+          <h2><span aria-hidden="true">🎟️</span> Tombola <span class="quand" id="tombola-quand"></span><span class="nouveau" id="tombola-nouveau">Nouveau</span><span class="repere" id="repere-tombola"></span></h2>
+          <div class="pile-tombola" id="pile-tombola"></div>
+          <div class="consigne-tombola">Présentez votre ticket pour retirer votre lot.</div>
+        </section>
+        <section class="panneau" id="panneau-gagnants">
+          <h2><span aria-hidden="true">🏅</span> Derniers gagnants</h2>
+          <div class="liste" id="gagnants"></div>
+        </section>
+      </div>
+
+      <div class="colonne" id="col-flux">
         <section class="barre-chiffres" id="barre-chiffres">
           <div class="item">
             <span class="nombre sortis" id="c-sortis">–</span>
-            <span class="detail">
-              <span class="libelle">Jeux sortis</span>
-              <span class="sous"><span id="c-total">–</span> au total</span>
-            </span>
+            <span class="libelle">sortis</span>
           </div>
-          <span class="separateur"></span>
           <div class="item">
             <span class="nombre dispo" id="c-dispo">–</span>
-            <span class="detail">
-              <span class="libelle">Jeux disponibles</span>
-              <span class="sous">prêts à emprunter</span>
-            </span>
-          </div>
-          <span class="separateur" id="sep-tournois"></span>
-          <div class="item" id="item-tournois">
-            <span class="nombre poch" id="c-tournois">–</span>
-            <span class="detail">
-              <span class="libelle">Tournois en cours</span>
-              <span class="sous">en ce moment</span>
-            </span>
+            <span class="libelle">disponibles</span>
           </div>
         </section>
+        <section class="panneau" id="panneau-mouvements">
+          <h2><span aria-hidden="true">🔄</span> Prêts &amp; retours</h2>
+          <div class="liste" id="mouvements"></div>
+        </section>
       </div>
-
-      <div class="panneau" id="panneau-mouvements">
-        <h2>🔄 Prêts &amp; retours</h2>
-        <div class="liste" id="mouvements"></div>
-      </div>
-    </section>
-
-    <section class="zone zone-basse" id="zone-basse">
-      <div class="panneau" id="panneau-tournois">
-        <h2>🏆 Tournois</h2>
-        <div class="bloc-titre">En cours</div>
-        <div class="liste courte" id="t-en-cours"></div>
-        <div class="bloc-titre">Prochains (2 h)</div>
-        <div class="liste" id="t-a-venir"></div>
-      </div>
-
-      <div class="panneau" id="panneau-programme">
-        <h2>🎲 Animations</h2>
-        <div class="bloc-titre">Prochaines (2 h)</div>
-        <div class="liste" id="p-a-venir"></div>
-      </div>
-
-      {# Pas d'aria-live, comme le bandeau des annonces : un lecteur d'écran
-         lirait une page toutes les douze secondes. #}
-      <div class="panneau" id="panneau-tombola">
-        <h2>🎟️ Tombola</h2>
-        <div class="pile-tombola" id="pile-tombola"></div>
-        <div class="consigne-tombola">Présentez votre ticket pour retirer votre lot.</div>
-      </div>
-    </section>
+    </div>
   </div>
 
   <script>
@@ -582,163 +540,215 @@
     // Durée de chaque page du panneau Tombola : `live.DUREE_PAGE_TOMBOLA_S`,
     // transmise par le gabarit elle aussi.
     const DUREE_PAGE_TOMBOLA_MS = {{ duree_page_tombola_s }} * 1000;
+    // Durée de chaque page d'« Aujourd'hui » : `live.DUREE_PAGE_JOUR_S`.
+    const DUREE_PAGE_JOUR_MS = {{ duree_page_jour_s }} * 1000;
     // Au-delà de ce nombre d'échecs consécutifs (~30 s), l'écran se déclare
     // "hors ligne" plutôt que de continuer à paraître vivant figé.
     const SEUIL_ECHECS_HORS_LIGNE = 3;
     let echecsConsecutifs = 0;
 
-    function echapper(s) {
-      const d = document.createElement("div");
-      d.textContent = s == null ? "" : String(s);
-      return d.innerHTML;
+    // Tout ce qui s'affiche passe par `textContent`, NULLE PART par du balisage
+    // écrit en texte : les titres sont saisis par le bureau, et les noms des
+    // gagnants viennent parfois d'une inscription publique.
+    function element(balise, classe, texte) {
+      const el = document.createElement(balise);
+      if (classe) el.className = classe;
+      if (texte != null) el.textContent = String(texte);
+      return el;
     }
 
-    function sousTitre(lieu) {
-      // « Où ça se passe » : la question qui suit immédiatement l'heure.
-      // Jamais de ligne vide quand le champ n'est pas renseigné.
-      return lieu ? `<span class="sous">${echapper(lieu)}</span>` : "";
+    function isole(classe, texte) {
+      // Un nom écrit de droite à gauche n'inverse pas ce qui l'entoure.
+      return element("bdi", classe, texte);
     }
 
-    function delai(minutes) {
-      // Affiché sur la seule première ligne (la plus proche), sous l'heure.
-      if (minutes == null) return "";
-      return minutes === 0
-        ? '<span class="dans">maintenant</span>'
-        : `<span class="dans">dans ${minutes} min</span>`;
+    // --- Aujourd'hui (lot creneaux-6d) ---
+    // Le serveur choisit les séances (`vues.aujourd_hui`) ; la page ne fait que
+    // les dessiner et les couper en pages, d'après la place MESURÉE. SON
+    // PROPRE ÉTAT et sa propre minuterie, la troisième : rien de partagé avec
+    // les annonces ni la tombola. La page courante est repérée par les
+    // IDENTIFIANTS de ses séances : /live/data est relu toutes les 10 s, et
+    // un rafraîchissement ne ramène pas en page 1.
+    let pagesJour = [];          // [[ligne, …], …], sans la tête
+    let pageJour = 0;
+    let idsPageJour = [];        // identifiants affichés, hors tête
+
+    function libellePlaces(s) {
+      // Le vocabulaire des places (tournois seulement). Annoncé : des
+      // inscriptions pas encore ouvertes ne s'affichent pas en places ;
+      // complet (liste papier) reste une information utile. Sans plafond, on
+      // n'invente pas de chiffre.
+      if (s.genre !== "tournoi") return null;
+      if (s.places === 0) return { texte: "complet", classe: "complet" };
+      if (s.annonce) return { texte: "annoncé", classe: "" };
+      if (s.places == null) return { texte: "inscriptions ouvertes", classe: "long" };
+      return { texte: `${s.places} place${s.places > 1 ? "s" : ""}`, classe: "libres" };
     }
 
-    function libellePlaces(restantes, total, annonce) {
-      // Annoncé : des inscriptions pas encore ouvertes ne s'affichent pas en
-      // « places libres ». Complet (liste papier) reste une information utile.
-      if (annonce && restantes !== 0) {
-        return '<span class="places">annoncé</span>';
+    function ligneJour(s) {
+      const ligne = element("div", "ligne");
+      ligne.dataset.ligne = "";
+      ligne.dataset.id = s.id;
+      if (s.statut === "annule") ligne.classList.add("annule");
+      if (s.prochaine) ligne.classList.add("bientot");
+      const icone = element("span", "icone", s.icone);
+      icone.setAttribute("aria-hidden", "true");
+      const corps = element("div", "corps");
+      const haut = element("div", "haut");
+      const bas = element("div", "bas");
+      corps.append(haut, bas);
+      haut.append(element("span", "sr", s.nature + " :"), element("span", "nom", s.nom));
+      let lieu = s.lieu || "";
+      if (s.statut === "en_cours") {
+        haut.append(element("span", "droite en-cours", "en cours"));
+      } else if (s.statut === "annule") {
+        haut.append(element("span", "etiquette-annule", "annulé"));
+      } else if (s.detail) {
+        const places = libellePlaces(s);
+        if (places && places.classe === "long") {
+          // Trop long pour tenir à droite du titre sans le manger.
+          lieu = lieu ? `${lieu} · ${places.texte}` : places.texte;
+        } else if (places) {
+          haut.append(element("span", "droite " + places.classe, places.texte));
+        }
       }
-      // Sans plafond, on n'invente pas de chiffre ; à zéro, « complet » est
-      // une information utile, pas un échec à masquer.
-      if (restantes == null) {
-        return '<span class="places">inscriptions ouvertes</span>';
+      if (s.detail && lieu) bas.append(element("span", "lieu", lieu));
+      if (s.prochaine && s.minutes != null) {
+        const delai = element("span", "delai",
+                              s.minutes === 0 ? "maintenant" : `dans ${s.minutes} min`);
+        delai.style.marginLeft = "auto";
+        bas.append(delai);
       }
-      if (restantes === 0) {
-        return '<span class="places complet">complet</span>';
-      }
-      const mot = restantes > 1 ? "places libres" : "place libre";
-      const sur = total == null ? "" : ` / ${total}`;
-      return `<span class="places libres">${restantes} ${mot}${sur}</span>`;
+      ligne.append(element("span", "heure", s.heure), icone, corps);
+      return ligne;
     }
 
-    function rendreTournoisEnCours(liste) {
-      const el = document.getElementById("t-en-cours");
-      if (!liste.length) {
-        el.innerHTML = '<div class="vide">Aucun tournoi en cours.</div>';
-        return;
+    function paginer(lignes, dispo) {
+      // `lignes` : [{id, h, enCours}], hauteurs mesurées. Rend `{tete, pages}` :
+      // la tête (ce qui a lieu maintenant) est répétée sur CHAQUE page, sans
+      // jamais prendre plus de la moitié de la place, ni celle de la plus
+      // haute des autres lignes. Les séances en cours qui n'y tiennent pas
+      // passent dans les pages : aucune séance n'est absente de toutes.
+      const total = lignes.reduce((s, l) => s + l.h, 0);
+      if (total <= dispo) return { tete: [], pages: lignes.length ? [lignes] : [] };
+      const plafond = Math.min(dispo / 2, dispo - Math.max(...lignes.map(l => l.h)));
+      const tete = [];
+      let hTete = 0;
+      for (const l of lignes) {
+        if (!l.enCours || hTete + l.h > plafond) break;
+        tete.push(l);
+        hTete += l.h;
       }
-      // Inscriptions closes : ni heure ni places ici. Le nombre de joueurs dit
-      // l'ampleur de ce qui se joue — le mode de scoring, lui, n'aidait
-      // personne à décider quoi que ce soit.
-      el.innerHTML = liste.map(t => `
-        <div class="ligne" data-ligne>
-          <span class="corps">
-            <span class="nom">${echapper(t.nom)}</span>
-            ${sousTitre(t.lieu)}
-          </span>
-          <span class="meta">${t.nb_inscrits} ${t.nb_inscrits > 1 ? "joueurs" : "joueur"}</span>
-        </div>`).join("");
+      const pages = [];
+      let y = Infinity;
+      for (const l of lignes.slice(tete.length)) {
+        if (y + l.h > dispo) { pages.push([]); y = hTete; }
+        pages[pages.length - 1].push(l);
+        y += l.h;
+      }
+      return { tete, pages };
     }
 
-    function rendreTournoisAVenir(liste) {
-      const el = document.getElementById("t-a-venir");
-      if (!liste.length) {
-        el.innerHTML = '<div class="vide">Rien dans les 2 prochaines heures.</div>';
-        return;
-      }
-      // Triée par heure croissante côté serveur : le premier élément est donc
-      // le plus proche, seul à être mis en avant et à porter le délai.
-      // Annulé : barré et dit, sans places ni délai, comme une animation annulée.
-      el.innerHTML = liste.map((t, i) => {
-        const bientot = i === 0 && !t.annule;
-        const marque = t.annule
-          ? '<span class="etiquette-annule">annulé</span>' : "";
-        return `
-        <div class="ligne${bientot ? " bientot" : ""}${t.annule ? " annule" : ""}" data-ligne>
-          <span class="heure">${echapper(t.heure)}${bientot ? delai(t.minutes_avant) : ""}</span>
-          <span class="corps">
-            <span class="nom">${echapper(t.nom)}${marque}</span>
-            ${sousTitre(t.lieu)}
-          </span>
-          ${t.annule ? "" : libellePlaces(t.places_restantes, t.nb_places, t.annonce)}
-        </div>`;
-      }).join("");
+    function montrerPageJour(anime) {
+      const boite = document.getElementById("jour");
+      const visibles = new Set((pagesJour[pageJour] || []).map(l => l.id));
+      boite.querySelectorAll(".ligne").forEach(el => {
+        const enTete = el.dataset.tete === "1";
+        const montre = enTete || visibles.has(Number(el.dataset.id));
+        el.style.display = montre ? "" : "none";
+        el.classList.toggle("apparait", !!anime && montre && !enTete);
+      });
+      idsPageJour = [...visibles];
+      document.getElementById("repere-jour").textContent =
+        pagesJour.length > 1 ? `page ${pageJour + 1}/${pagesJour.length}` : "";
     }
 
-    function rendreAnimations(liste) {
-      // Animations, ateliers, initiations, temps forts. Même traitement visuel
-      // que les tournois à venir : rien ne doit laisser croire à une
-      // hiérarchie entre les deux sources.
-      const el = document.getElementById("p-a-venir");
-      if (!liste.length) {
-        el.innerHTML = '<div class="vide">Rien dans les 2 prochaines heures.</div>';
-        return;
-      }
-      el.innerHTML = liste.map((a, i) => {
-        const bientot = i === 0 && !a.annule;
-        const icone = a.icone ? echapper(a.icone) + " " : "";
-        const marque = a.annule
-          ? '<span class="etiquette-annule">annulé</span>' : "";
-        return `
-        <div class="ligne${bientot ? " bientot" : ""}${a.annule ? " annule" : ""}" data-ligne>
-          <span class="heure">${echapper(a.heure)}${bientot ? delai(a.minutes_avant) : ""}</span>
-          <span class="corps">
-            <span class="nom">${icone}${echapper(a.nom)}${marque}</span>
-            ${sousTitre(a.lieu)}
-          </span>
-        </div>`;
-      }).join("");
+    function rendreJour(liste) {
+      const boite = document.getElementById("jour");
+      boite.replaceChildren(...liste.map(ligneJour));
+      // Mesure : toutes les lignes visibles, dans la largeur réelle.
+      const lignes = Array.from(boite.children).map((el, i) => ({
+        id: Number(el.dataset.id), el, enCours: liste[i].statut === "en_cours",
+        h: el.getBoundingClientRect().height,
+      }));
+      const { tete, pages } = paginer(lignes, boite.clientHeight);
+      tete.forEach(l => { l.el.dataset.tete = "1"; });
+      pagesJour = pages;
+      // Où en était-on ? La page qui porte la première séance encore là de
+      // celles qu'on lisait ; à défaut, le même rang.
+      const repere = idsPageJour.find(id => pages.some(p => p.some(l => l.id === id)));
+      const retrouvee = pages.findIndex(p => p.some(l => l.id === repere));
+      pageJour = retrouvee >= 0 ? retrouvee
+        : Math.max(0, Math.min(pageJour, pages.length - 1));
+      montrerPageJour(false);
+    }
+
+    function avancerJour() {
+      // Minuterie INDÉPENDANTE de rafraichir() et des deux autres défilements.
+      if (pagesJour.length < 2) return;
+      pageJour = (pageJour + 1) % pagesJour.length;
+      montrerPageJour(true);
     }
 
     function rendreMouvements(liste) {
       const el = document.getElementById("mouvements");
       if (!liste.length) {
-        el.innerHTML = '<div class="vide">Aucun mouvement pour l\'instant.</div>';
+        el.replaceChildren(element("div", "vide", "Aucun mouvement pour l'instant."));
         return;
       }
-      el.innerHTML = liste.map(m => {
+      el.replaceChildren(...liste.map(m => {
         const estPret = m.type === "pret";
         // Le mot vient du serveur (routes/live.py::_genre_mouvement, lot
         // comptoir-3) : « prêt », « retour », « tournoi », « démo »…
         const genre = m.genre;
-        return `
-        <div class="mouv ${estPret ? "pret" : "retour"}" data-ligne>
-          <span class="pastille"></span>
-          <span class="genre">${echapper(genre)}</span>
-          <span class="nom">${echapper(m.nom)}</span>
-          <span class="quand">${echapper(m.heure)}</span>
-        </div>`;
-      }).join("");
+        const ligne = element("div", "mouv " + (estPret ? "pret" : "retour"));
+        ligne.dataset.ligne = "";
+        ligne.append(element("span", "genre", genre), element("span", "nom", m.nom),
+                     element("span", "quand", m.heure));
+        return ligne;
+      }));
     }
 
-    function tronquer(liste) {
+    function rendreGagnants(liste) {
+      // ⚠️ Des noms PUBLICS (pseudo ou équipe), choisis par le serveur : le plus
+      // récent d'abord. Reconstruits à chaque lecture : un nom effacé quitte
+      // l'écran au rafraîchissement suivant.
+      const el = document.getElementById("gagnants");
+      if (!liste.length) {
+        el.replaceChildren(element("div", "vide", "Pas encore de gagnant aujourd'hui."));
+        return;
+      }
+      el.replaceChildren(...liste.map(g => {
+        const ligne = element("div", "gagnant");
+        ligne.dataset.ligne = "";
+        ligne.append(isole("nom", g.titre), isole("qui", g.nom));
+        return ligne;
+      }));
+    }
+
+    function tronquer(liste, total, muet) {
       // Masque les lignes qui ne tiennent pas dans la hauteur du panneau et
-      // annonce combien il en reste. Rejoué à chaque rendu, donc après toute
-      // apparition/disparition de l'annonce ou d'un panneau voisin.
-      if (!liste) return;
+      // annonce combien il en reste (`total` : ce qui existe, si le serveur
+      // n'a pas tout envoyé). `muet` : le flux des prêts n'a pas de fin, « et
+      // N autres » n'y voudrait rien dire. Rejoué à chaque rendu, donc après
+      // toute apparition ou disparition de la bande ou d'un panneau voisin.
       const lignes = Array.from(liste.querySelectorAll("[data-ligne]"));
       lignes.forEach(l => { l.style.display = ""; });
       const note = liste.querySelector(".reste");
       if (note) note.remove();
-      if (liste.scrollHeight <= liste.clientHeight) return;
+      const enPlus = Math.max(0, (total || 0) - lignes.length);
+      const deborde = () => liste.scrollHeight > liste.clientHeight;
+      if (!deborde() && !enPlus) return;
 
-      const marque = document.createElement("div");
-      marque.className = "reste";
-      marque.textContent = "et 1 autre…";
-      liste.appendChild(marque);   // la note occupe de la place : elle compte
+      const marque = element("div", "reste", "et 1 autre…");
+      if (!muet) liste.appendChild(marque);   // la note occupe de la place : elle compte
 
-      let caches = 0;
+      let caches = enPlus;
       for (let i = lignes.length - 1; i >= 0; i--) {
-        if (liste.scrollHeight <= liste.clientHeight) break;
+        if (!deborde()) break;
         lignes[i].style.display = "none";
         caches += 1;
       }
-      if (caches === 0) { marque.remove(); return; }
       marque.textContent = `et ${caches} autre${caches > 1 ? "s" : ""}…`;
     }
 
@@ -754,6 +764,13 @@
     let annonces = [];          // [{id, texte}], dans l'ordre de pose
     let idCourant = null;       // identifiant de l'annonce visible
     let alerteVisible = false;  // D8 : l'alerte suspend le défilement
+    // Les NOUVEAUX GAGNANTS (lot creneaux-6d) passent à la fin de chaque tour des
+    // annonces, chacun la même durée. Leur état est À PART : `idCourant` ne
+    // bouge pas pendant leurs pages, et le tour des annonces reprend où il
+    // en était. Le serveur dit lesquels, et pendant combien de temps.
+    let gagnantsBande = [];     // [{id, titre, nom}], du plus ancien au plus récent
+    let gagnantCourant = null;  // identifiant du gagnant affiché, ou null : une annonce
+    const TITRE_BANDE_MAX = 60; // un titre interminable ne chasse pas le nom
 
     function suivante(liste, id) {
       return liste.find(a => a.id > id) || liste[0];
@@ -765,7 +782,8 @@
       // uniquement (jamais innerHTML) : le texte vient d'une saisie libre.
       const pile = document.getElementById("pile-annonces");
       const ids = new Set(liste.map(a => a.id));
-      pile.querySelectorAll(".annonce-item").forEach(el => {
+      // `[data-id]` : les gagnants, dans la même pile, ne sont pas à elle.
+      pile.querySelectorAll(".annonce-item[data-id]").forEach(el => {
         if (!ids.has(Number(el.dataset.id))) el.remove();
       });
       liste.forEach(a => {
@@ -781,15 +799,50 @@
       });
     }
 
+    function synchroniserGagnants(liste) {
+      // Même patron que la pile des annonces, éléments distincts. Le nom est
+      // isolé (`bdi`) et écrit en texte.
+      const pile = document.getElementById("pile-annonces");
+      const ids = new Set(liste.map(g => g.id));
+      pile.querySelectorAll(".gagnant-item").forEach(el => {
+        if (!ids.has(Number(el.dataset.gagnant))) el.remove();
+      });
+      liste.forEach(g => {
+        let el = pile.querySelector(`.gagnant-item[data-gagnant="${g.id}"]`);
+        if (!el) {
+          el = element("span", "annonce-item gagnant-item");
+          el.dataset.gagnant = g.id;
+          pile.append(el);
+        }
+        const lettres = Array.from(g.titre);
+        const titre = lettres.length > TITRE_BANDE_MAX
+          ? lettres.slice(0, TITRE_BANDE_MAX - 1).join("") + "…" : g.titre;
+        if (el.dataset.titre !== titre || el.dataset.nom !== g.nom) {
+          el.dataset.titre = titre;
+          el.dataset.nom = g.nom;
+          // Une tournure qui s'accorde avec un pseudo comme avec une équipe.
+          el.replaceChildren(isole("", titre), " : victoire pour ", isole("", g.nom), ". Bravo !");
+        }
+      });
+    }
+
     function montrerCourante() {
       document.querySelectorAll("#pile-annonces .annonce-item").forEach(el => {
-        el.classList.toggle("courante", Number(el.dataset.id) === idCourant);
+        el.classList.toggle("courante", el.dataset.gagnant
+          ? Number(el.dataset.gagnant) === gagnantCourant
+          : gagnantCourant === null && Number(el.dataset.id) === idCourant);
       });
-      // Repère « 2/4 » à partir de deux annonces seulement.
+      const gagne = gagnantCourant !== null;
+      document.getElementById("bandeau-annonce").classList.toggle("gagne", gagne);
+      document.getElementById("puce-annonce").textContent = gagne ? "🏆" : "📣";
+      // Repère « 2/4 » à partir de deux pages seulement (annonces, puis gagnants).
       const repere = document.getElementById("repere-annonces");
-      if (annonces.length >= 2) {
-        const rang = annonces.findIndex(a => a.id === idCourant) + 1;
-        repere.textContent = `${rang}/${annonces.length}`;
+      const total = annonces.length + gagnantsBande.length;
+      if (total >= 2) {
+        const rang = gagne
+          ? annonces.length + gagnantsBande.findIndex(g => g.id === gagnantCourant) + 1
+          : annonces.findIndex(a => a.id === idCourant) + 1;
+        repere.textContent = `${rang}/${total}`;
         repere.style.display = "inline";
       } else {
         repere.textContent = "";
@@ -797,24 +850,47 @@
       }
     }
 
-    function rendreAnnonces(liste) {
+    function rendreAnnonces(liste, gagnants) {
       annonces = liste || [];
+      const avant = gagnantsBande.findIndex(g => g.id === gagnantCourant);
+      gagnantsBande = gagnants || [];
       synchroniserPile(annonces);
+      synchroniserGagnants(gagnantsBande);
       // L'annonce courante a disparu (effacée, expirée) : on passe à la
       // suivante, sans attendre la fin de ses huit secondes.
       if (!annonces.some(a => a.id === idCourant)) {
         idCourant = annonces.length ? suivante(annonces, idCourant ?? 0).id : null;
       }
+      // Un gagnant effacé pendant sa page la quitte tout de suite : le gagnant
+      // qui a pris sa place dans le tour, sinon les annonces.
+      if (gagnantCourant !== null && !gagnantsBande.some(g => g.id === gagnantCourant)) {
+        gagnantCourant = gagnantsBande[avant] ? gagnantsBande[avant].id : null;
+      }
+      // Zéro annonce : la bande appartient aux gagnants.
+      if (gagnantCourant === null && !annonces.length && gagnantsBande.length) {
+        gagnantCourant = gagnantsBande[0].id;
+      }
       montrerCourante();
       document.getElementById("bandeau-annonce").style.display =
-        (annonces.length && !alerteVisible) ? "flex" : "none";
+        (annonces.length + gagnantsBande.length && !alerteVisible) ? "flex" : "none";
     }
 
     function avancer() {
       // Minuterie INDÉPENDANTE de rafraichir(). Pendant l'alerte tournoi, le
       // défilement est suspendu : il reprend ensuite là où il en était.
-      if (alerteVisible || annonces.length < 2) return;
-      idCourant = suivante(annonces, idCourant).id;
+      if (alerteVisible || annonces.length + gagnantsBande.length < 2) return;
+      if (gagnantCourant !== null) {
+        const rang = gagnantsBande.findIndex(g => g.id === gagnantCourant);
+        if (rang + 1 < gagnantsBande.length) gagnantCourant = gagnantsBande[rang + 1].id;
+        else if (annonces.length) {
+          gagnantCourant = null;
+          idCourant = suivante(annonces, idCourant).id;
+        } else gagnantCourant = gagnantsBande[0].id;
+      } else if (gagnantsBande.length && suivante(annonces, idCourant) === annonces[0]) {
+        gagnantCourant = gagnantsBande[0].id;   // fin du tour : `idCourant` reste
+      } else {
+        idCourant = suivante(annonces, idCourant).id;
+      }
       montrerCourante();
     }
 
@@ -832,7 +908,7 @@
       }
     }
 
-    function rendreBandeauInfo(alerteTexte, listeAnnonces) {
+    function rendreBandeauInfo(alerteTexte, listeAnnonces, nouveauxGagnants) {
       // L'alerte tournoi passe devant le défilement des annonces (D8) : une
       // seule bande visible à la fois, jamais deux empilées. Les annonces
       // reprennent d'elles-mêmes dès que l'alerte s'efface (fenêtre expirée
@@ -840,7 +916,7 @@
       // côté saisie. Elles restent synchronisées pendant l'alerte.
       alerteVisible = !!alerteTexte;
       rendreAlerteTournoi(alerteTexte);
-      rendreAnnonces(listeAnnonces);
+      rendreAnnonces(listeAnnonces, nouveauxGagnants);
     }
 
     // --- Défilement de la tombola (série tombola, lot 2) ---
@@ -871,27 +947,13 @@
           page = document.createElement("div");
           page.className = "page-tombola";
           page.dataset.id = t.tirage_id;
-          const tete = document.createElement("div");
-          tete.className = "tete";
-          const quand = document.createElement("span");
-          quand.className = "quand";
-          const nouveau = document.createElement("span");
-          nouveau.className = "nouveau";
-          nouveau.textContent = "Nouveau";
-          const repere = document.createElement("span");
-          repere.className = "repere-tombola";
-          tete.append(quand, nouveau, repere);
           const numeros = document.createElement("div");
           numeros.className = "numeros";
-          page.append(tete, numeros);
+          page.append(numeros);
           const apres = Array.from(pile.children)
             .find(e => Number(e.dataset.id) > t.tirage_id);
           pile.insertBefore(page, apres || null);
         }
-        const titre = `Tirage de ${t.heure}`;
-        const quand = page.querySelector(".quand");
-        if (quand.textContent !== titre) quand.textContent = titre;
-        page.querySelector(".nouveau").style.display = t.nouveau ? "" : "none";
         const texte = t.numeros.join(" ");
         const boite = page.querySelector(".numeros");
         if (boite.dataset.texte !== texte) {
@@ -901,7 +963,7 @@
             s.textContent = String(n);
             return s;
           }));
-          boite.style.fontSize = "";   // la taille sera réajustée
+          boite.dataset.ajuste = "";   // la taille sera réajustée
         }
       });
     }
@@ -909,29 +971,63 @@
     function montrerTirage() {
       document.querySelectorAll("#pile-tombola .page-tombola").forEach(el => {
         el.classList.toggle("courante", Number(el.dataset.id) === tirageCourant);
-        // Repère « 2/3 » à partir de deux tirages seulement.
-        const rang = tirages.findIndex(t => t.tirage_id === Number(el.dataset.id)) + 1;
-        el.querySelector(".repere-tombola").textContent =
-          tirages.length >= 2 ? `${rang}/${tirages.length}` : "";
       });
+      // L'en-tête du panneau suit la page : heure du tirage, « Nouveau », et
+      // le repère « 2/3 » à partir de deux tirages seulement.
+      const rang = tirages.findIndex(t => t.tirage_id === tirageCourant);
+      const courant = tirages[rang];
+      document.getElementById("tombola-quand").textContent =
+        courant ? `tirage de ${courant.heure}` : "";
+      document.getElementById("tombola-nouveau").style.display =
+        courant && courant.nouveau ? "" : "none";
+      document.getElementById("repere-tombola").textContent =
+        tirages.length >= 2 ? `${rang + 1}/${tirages.length}` : "";
+      ajusterTete();
     }
 
+    function ajusterTete() {
+      const h2 = document.querySelector("#panneau-tombola h2");
+      let reduit = 1;
+      h2.style.setProperty("--reduit", reduit);
+      while (h2.scrollWidth > h2.clientWidth && reduit > 0.5) {
+        reduit -= 0.04;
+        h2.style.setProperty("--reduit", reduit);
+      }
+    }
+
+    // Bornes de la taille des numéros, en multiples de la taille de base : un
+    // seul numéro s'affiche en très grand, sans occuper tout le panneau.
+    const NUMEROS_MAX_EM = 5.6;
+    const NUMEROS_MIN_PX = 10;
+
     function ajusterTombola() {
-      // Filet contre la troncature : si les numéros d'un tirage ne tiennent
-      // pas dans le panneau (écran bas, colonne étroite), on réduit LEUR
-      // taille par paliers, page par page, jusqu'à ce qu'ils tiennent. Jamais
-      // un numéro coupé ou caché.
+      // La plus grande taille à laquelle TOUS les numéros d'un tirage tiennent,
+      // page par page, par dichotomie : jamais un numéro coupé ou caché, et
+      // un ou deux numéros restants s'affichent plus grands. On mesure les
+      // numéros eux-mêmes : centrés, ils débordent aussi par le haut, ce que
+      // `scrollHeight` ne dit pas.
+      const base = parseFloat(getComputedStyle(document.body).fontSize);
       document.querySelectorAll("#pile-tombola .numeros").forEach(boite => {
-        boite.style.fontSize = "";
-        let taille = parseFloat(getComputedStyle(boite).fontSize);
-        let essais = 0;
-        while (essais < 30 && taille > 10 &&
-               (boite.scrollHeight > boite.clientHeight + 1 ||
-                boite.scrollWidth > boite.clientWidth + 1)) {
-          taille *= 0.92;
+        const cle = [boite.clientWidth, boite.clientHeight, base].join("x");
+        if (boite.dataset.ajuste === cle) return;
+        const cadre = boite.getBoundingClientRect();
+        const tient = taille => {
           boite.style.fontSize = taille + "px";
-          essais += 1;
+          return Array.from(boite.children).every(n => {
+            const r = n.getBoundingClientRect();
+            return r.left >= cadre.left - 0.5 && r.right <= cadre.right + 0.5
+              && r.top >= cadre.top - 0.5 && r.bottom <= cadre.bottom + 0.5;
+          });
+        };
+        let bas = NUMEROS_MIN_PX, haut = base * NUMEROS_MAX_EM;
+        if (!tient(haut)) {
+          while (haut - bas > 0.5) {
+            const milieu = (bas + haut) / 2;
+            if (tient(milieu)) bas = milieu; else haut = milieu;
+          }
+          tient(bas);
         }
+        boite.dataset.ajuste = cle;
       });
     }
 
@@ -981,75 +1077,61 @@
       // Panneaux réglés depuis /admin/ecran-salle. Le défaut « tout affiché »
       // couvre aussi une réponse ancienne dépourvue de ce champ.
       const p = d.panneaux || { chiffres: true, tournois: true, programme: true, mouvements: true };
-      const tournois = d.tournois_en_cours || [];
-      const aVenir = d.tournois_a_venir || [];
-      const animations = d.animations || [];
+      const jour = d.aujourdhui || [];
+      // Les gagnants du jour, le plus récent d'abord. Le serveur omet la clé
+      // quand il n'y a rien à montrer, ou rien le droit de montrer.
+      const gagnants = d.gagnants || { liste: [], total: 0 };
 
       if (d.titre) {
         document.getElementById("titre").textContent = d.titre;
         document.title = d.titre + " — Tableau de bord";
       }
-      rendreBandeauInfo(d.alerte_tournoi, d.annonces);
+      rendreBandeauInfo(d.alerte_tournoi, d.annonces,
+                        gagnants.liste.filter(g => g.nouveau).reverse());
 
-      // --- Barre de chiffres ---
-      afficher("barre-chiffres", !!p.chiffres, "flex");
       if (p.chiffres && d.jeux) {
         document.getElementById("c-sortis").textContent = d.jeux.sortis;
         document.getElementById("c-dispo").textContent = d.jeux.disponibles;
-        document.getElementById("c-total").textContent = d.jeux.total;
       }
-      // Le compteur de tournois disparaît si le module est désactivé : le
-      // serveur omet alors le champ (jamais de « 0 » trompeur).
-      const compteurTournois = d.nb_tournois_en_cours != null;
-      afficher("item-tournois", compteurTournois, "flex");
-      afficher("sep-tournois", compteurTournois);
-      if (compteurTournois) {
-        document.getElementById("c-tournois").textContent = d.nb_tournois_en_cours;
-      }
-
       // L'horloge NE dépend PAS de d.horodatage pour l'affichage (elle tique
       // localement, voir tiquerHorloge) : ce champ ne sert qu'à garder /live
       // et /live/data concordants dans les données brutes.
-      if (p.tournois) {
-        rendreTournoisEnCours(tournois);
-        rendreTournoisAVenir(aVenir);
-      }
-      if (p.programme) rendreAnimations(animations);
       if (p.mouvements) rendreMouvements(d.mouvements || []);
+      rendreGagnants(gagnants.liste);
       // Tombola : le serveur omet la clé quand le panneau est éteint ou vide.
       const tombola = d.tombola || [];
       rendreTombola(tombola);
 
       // --- Ce qui est visible ---
       // Un panneau garde sa place s'il est ACTIVÉ et a quelque chose à
-      // montrer. Le flux des mouvements fait exception : il affiche « aucun
-      // mouvement pour l'instant », qui est une information utile en salle.
-      // Le panneau tournois, lui, ne mérite pas une demi-zone pour un simple
-      // message.
-      const montreTournois = !!p.tournois && (tournois.length > 0 || aVenir.length > 0);
-      const montreProgramme = !!p.programme && animations.length > 0;
-      const montreMouvements = !!p.mouvements;
+      // montrer. Deux exceptions : le flux des mouvements affiche « aucun
+      // mouvement pour l'instant », information utile en salle ; les gagnants
+      // accompagnent la tombola même vides, pour que sa place ne change pas
+      // à la première victoire.
+      const montreJour = (!!p.tournois || !!p.programme) && jour.length > 0;
       const montreTombola = tombola.length > 0;
-      const montreInfo = !!p.chiffres || !!(d.annonces && d.annonces.length)
-        || !!d.alerte_tournoi;
+      const montreGagnants = !!p.gagnants && (gagnants.liste.length > 0 || montreTombola);
+      const montreChiffres = !!p.chiffres, montreMouvements = !!p.mouvements;
 
-      afficher("bloc-info", montreInfo, "flex");
-      afficher("panneau-mouvements", montreMouvements, "flex");
-      afficher("panneau-tournois", montreTournois, "flex");
-      afficher("panneau-programme", montreProgramme, "flex");
+      afficher("col-jour", montreJour, "flex");
       afficher("panneau-tombola", montreTombola, "flex");
-      // Une zone entièrement éteinte disparaît et rend sa hauteur à l'autre ;
-      // à l'intérieur d'une zone, le bloc restant s'étend de lui-même (flex).
+      afficher("panneau-gagnants", montreGagnants, "flex");
+      afficher("col-centre", montreTombola || montreGagnants, "flex");
+      afficher("barre-chiffres", montreChiffres, "flex");
+      afficher("panneau-mouvements", montreMouvements, "flex");
+      afficher("col-flux", montreChiffres || montreMouvements, "flex");
       // Tout éteindre est un usage assumé (écran d'annonces seules).
-      afficher("zone-haute", montreInfo || montreMouvements, "flex");
-      afficher("zone-basse", montreTournois || montreProgramme || montreTombola, "flex");
-      document.getElementById("zone-basse").classList.toggle("avec-tombola", montreTombola);
+      document.getElementById("colonnes").classList
+        .toggle("sans-centre", !montreTombola && !montreGagnants);
+      document.getElementById("panneau-tombola").classList.toggle("seule", !montreGagnants);
+      document.getElementById("barre-chiffres").classList.toggle("seule", !montreMouvements);
 
-      // Troncature APRÈS mise en place : les hauteurs ne sont connues qu'une
+      // Mesures APRÈS mise en place : les hauteurs ne sont connues qu'une
       // fois les panneaux visibles et dimensionnés.
-      ["mouvements", "t-en-cours", "t-a-venir", "p-a-venir"]
-        .forEach(id => tronquer(document.getElementById(id)));
-      if (montreTombola) ajusterTombola();
+      rendreJour(montreJour ? jour : []);
+      tronquer(document.getElementById("gagnants"), gagnants.total);
+      tronquer(document.getElementById("mouvements"), 0, true);
+      if (montreTombola) { ajusterTete(); ajusterTombola(); }
     }
 
     function tiquerHorloge() {
@@ -1089,6 +1171,7 @@
     setInterval(tiquerHorloge, 1000);       // horloge locale, indépendante du réseau
     setInterval(rafraichir, INTERVALLE_MS); // puis mise à jour des données en boucle
     setInterval(avancer, DUREE_DEFILEMENT_MS); // défilement, indépendant des données
+    setInterval(avancerJour, DUREE_PAGE_JOUR_MS); // pages d'« Aujourd'hui »
     redemarrerTombola();                    // pages de la tombola, à leur rythme
     // Un redimensionnement (rotation d'écran, changement de résolution TV)
     // change ce qui tient à l'écran : on recalcule la troncature.

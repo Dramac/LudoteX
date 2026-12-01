@@ -11,6 +11,10 @@ par tournoi, tapé par un bénévole même sans inscription (docs/conception-cre
 - `gagnant` : un texte libre, pour la liste papier. Aucun code de désinscription ne
   l'efface : seuls un bénévole (corriger, effacer) ou le bureau (purge).
 
+Une troisième, `date_gagnant` : l'instant de la SAISIE (lot creneaux-6d). L'écran de salle
+montre les gagnants saisis dans la journée (`du_jour`) et annonce les nouveaux quinze
+minutes. Elle ne dit que quand, jamais qui.
+
 Les AUTRES modules n'écrivent jamais ces colonnes et ne lisent jamais le nom : ni
 grille, ni programme, ni `.ics`, ni trame, ni export, ni statistiques.
 
@@ -30,7 +34,7 @@ import sqlite3
 import unicodedata
 from datetime import date, datetime
 
-from app.services import maintenant, transaction
+from app.services import FUSEAU_LOCAL, maintenant, transaction
 from app.tournoi import services, trame
 from app.tournoi.creneaux import (
     ETATS_TOURNOI_NON_LISTES,
@@ -41,6 +45,9 @@ from app.tournoi.creneaux import (
 from app.tournoi.grille import _local_naive, jour_de_programme, label_jour
 
 NOM_MAX = services.PSEUDO_MAX
+
+# Un nouveau gagnant est annoncé dans la bande de l'écran de salle pendant ce temps.
+DUREE_BANDE_S = 15 * 60
 
 # La consigne sous le champ, citée mot pour mot par le wiki.
 CONSIGNE = "Un pseudo ou un nom d'équipe, pas de nom complet : il sera public."
@@ -206,6 +213,7 @@ def _enregistrer(conn, id_tournoi, id_inscription, nom, terminer, vide_efface, p
             return {"ok": True, "fait": "rien", "etats": []}
         return {"ok": True, "fait": "efface" if _effacer(conn, id_tournoi) else "rien",
                 "etats": []}
+    avant, instant = lire(conn, id_tournoi), maintenant()
     etats = []
     if raison == "annule":
         etats.append(services.retablir_tournoi(conn, id_tournoi))
@@ -213,9 +221,11 @@ def _enregistrer(conn, id_tournoi, id_inscription, nom, terminer, vide_efface, p
         services._ecrire_etat(conn, id_tournoi, "annonce")
         etats.append("annonce")
     conn.execute(
-        "UPDATE creneaux SET gagnant = ?, id_inscription_gagnante = ?, date_modification = ? "
+        "UPDATE creneaux SET gagnant = ?, id_inscription_gagnante = ?, date_modification = ?, "
+        "date_gagnant = CASE WHEN ? THEN date_gagnant ELSE ? END "
         "WHERE id_creneau = ? AND est_tournoi = 1",
-        (nom or None, id_inscription, maintenant(), id_tournoi))
+        (nom or None, id_inscription, instant,
+         _meme_gagnant(avant, _saisi(conn, nom, id_inscription)), instant, id_tournoi))
     etat = services.get_tournoi(conn, id_tournoi)["etat"]
     if terminer and "termine" in services.TRANSITIONS.get(etat, set()):
         services._ecrire_etat(conn, id_tournoi, "termine")
@@ -223,9 +233,33 @@ def _enregistrer(conn, id_tournoi, id_inscription, nom, terminer, vide_efface, p
     return {"ok": True, "fait": "enregistre", "etats": etats}
 
 
+def _saisi(conn: sqlite3.Connection, nom: str, id_inscription: int | None) -> dict:
+    """Le gagnant qu'on enregistre, sous la forme que rend `lire`."""
+    if id_inscription is not None:
+        nom = conn.execute("SELECT pseudo FROM inscriptions WHERE id_inscription = ?",
+                           (id_inscription,)).fetchone()[0]
+    return {"nom": nom, "id_inscription": id_inscription}
+
+
+def _meme_gagnant(avant: dict | None, apres: dict) -> bool:
+    """
+    Est-ce une CORRECTION ? L'annonce en salle ne se relance alors pas. D'un inscrit à
+    un autre, la personne change. D'un texte à un autre, rien ne distingue une faute
+    corrigée d'une autre personne : c'est une correction (« Effacer », puis saisir,
+    relance). Entre un texte et un inscrit, c'est le nom qui décide.
+    """
+    if avant is None:
+        return False
+    if avant["id_inscription"] and apres["id_inscription"]:
+        return avant["id_inscription"] == apres["id_inscription"]
+    if not avant["id_inscription"] and not apres["id_inscription"]:
+        return True
+    return nettoyer(avant["nom"]).casefold() == nettoyer(apres["nom"]).casefold()
+
+
 def _effacer(conn: sqlite3.Connection, id_tournoi: int) -> bool:
     return conn.execute(
-        "UPDATE creneaux SET gagnant = NULL, id_inscription_gagnante = NULL, "
+        "UPDATE creneaux SET gagnant = NULL, id_inscription_gagnante = NULL, date_gagnant = NULL, "
         f"date_modification = ? WHERE id_creneau = ? AND {_PORTE_SQL}",
         (maintenant(), id_tournoi)).rowcount > 0
 
@@ -280,6 +314,34 @@ def palmares(conn: sqlite3.Connection, ref: date) -> list[dict]:
             "tournois": sorted(jours[jour], key=lambda t: (
                 t["instant"], t["titre"].casefold(), t["id_tournoi"]))})
     return resultat
+
+
+# ===========================================================================
+# Écran de salle (lot creneaux-6d)
+# ===========================================================================
+def du_jour(conn: sqlite3.Connection, ref: date, instant: datetime) -> list[dict]:
+    """
+    Les gagnants SAISIS pendant le jour de programme d'`instant`, le plus récent d'abord :
+    `{id, titre, nom, nouveau}`. Ce que le palmarès ne montre pas (tournoi masqué, autre
+    édition) n'y est pas non plus. `nouveau` : saisi depuis moins de `DUREE_BANDE_S`.
+
+    ⚠️ Des noms, projetés en salle : l'appelant vérifie que le palmarès est ouvert au public.
+    """
+    jour, lignes = jour_de_programme(instant.astimezone(FUSEAU_LOCAL)), []
+    for l in conn.execute(
+            f"SELECT t.id_tournoi, t.nom AS titre, t.date_heure, g.date_gagnant, {_NOM_SQL} AS nom "
+            f"FROM {_SOURCE_SQL} WHERE {TOURNOI_PUBLIC_SQL} AND {_NOM_SQL} IS NOT NULL "
+            "AND g.date_gagnant IS NOT NULL ORDER BY g.date_gagnant DESC, t.id_tournoi DESC"):
+        try:
+            saisi = datetime.fromisoformat(l["date_gagnant"])
+            age = (instant - saisi).total_seconds()
+        except (TypeError, ValueError):     # illisible, ou sans fuseau : jamais annoncé
+            continue
+        if (jour_de_programme(saisi.astimezone(FUSEAU_LOCAL)) == jour
+                and trame.en_cours(l["date_heure"], ref)):
+            lignes.append({"id": l["id_tournoi"], "titre": l["titre"], "nom": l["nom"],
+                           "nouveau": 0 <= age < DUREE_BANDE_S})
+    return lignes
 
 
 # ===========================================================================

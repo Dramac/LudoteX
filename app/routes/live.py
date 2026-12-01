@@ -4,8 +4,13 @@ Route du TABLEAU DE BORD TEMPS RÉEL `/live` (affichage salle, écran 16:9).
 But : projeter en salle, pendant l'événement, un panorama qui se rafraîchit tout
 seul — jeux sortis / disponibles, tournois en cours et à venir, et le flux des
 derniers prêts/retours. Page PUBLIQUE en LECTURE SEULE : aucune action, aucun
-jeton bénévole requis, aucune donnée personnelle (le numéro de pochette, lié à
-une pièce d'identité, n'est volontairement jamais affiché ici).
+jeton bénévole requis. Le numéro de pochette, lié à une pièce d'identité, n'est
+volontairement jamais affiché ici.
+
+⚠️ UNE donnée personnelle, acceptée (lot creneaux-6d, arbitrage 10) : le NOM du
+gagnant d'un tournoi (pseudo ou équipe, jamais les membres), le jour de sa saisie,
+et seulement si le palmarès est lui-même ouvert au public (`panneaux_actifs`). Les
+deux réponses sont donc `no-store` et `noindex`.
 
 Deux routes publiques :
 - GET /live      : la page (HTML plein écran, mise en page 16:9).
@@ -34,7 +39,7 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app import journal, services, tombola
 from app.auth import exiger_jeton
@@ -43,9 +48,10 @@ from app.modules import lire_etat_module, module_visible
 from app.routes import tombola as routes_tombola
 from app.services import FUSEAU_LOCAL
 from app.templating import templates
-from app.tournoi import programme
+from app.tournoi import gagnant, programme, vues
 from app.tournoi import services as tournoi_services
 from app.tournoi.db import get_connection as get_tournoi_connection
+from app.tournoi.routes_gagnant import ENTETES_NOMS, _reference
 
 router = APIRouter(tags=["live"])
 
@@ -61,11 +67,16 @@ def _genre_mouvement(m: dict) -> str:
     return sortie["nom"] if sortie else "prêt"
 
 
-# Nombre de lignes du flux des derniers mouvements. Le flux occupe désormais un
-# demi-bloc de la zone haute (et non plus une colonne pleine hauteur) : au-delà,
-# les lignes en trop ne tiendraient de toute façon pas à l'écran — la page les
-# tronque avec un « et N autres… », mais autant ne pas les transporter.
-NB_MOUVEMENTS = 8
+# Nombre de lignes du flux des derniers mouvements : de quoi remplir sa colonne
+# pleine hauteur sur tout écran (21 lignes mesurées en 16:10, chiffres éteints
+# compris une trentaine). La page montre celles qui tiennent.
+NB_MOUVEMENTS = 40
+# Noms de gagnants envoyés au plus : la colonne en montre moins de vingt, et le
+# reste est compté (« et N autres… »), pas nommé. Aucun nom ne part pour rien.
+NB_GAGNANTS = 20
+# États du module `tournois` qui ouvrent le palmarès au public : les seuls où un nom
+# se projette. Plus strict que la règle de projection des autres panneaux, à dessein.
+ETATS_PALMARES_PUBLIC = ("tous", "discret")
 # Le titre de l'écran de salle n'a plus de réglage à lui : c'est le NOM DE
 # L'ÉVÉNEMENT (« Gestion de l'événement »), et à défaut le nom de l'association.
 # L'ancienne clé `live_titre` a été reprise dans `evenement_nom` par
@@ -92,6 +103,10 @@ DUREE_DEFILEMENT_S = 8
 # l'écran au moment où la page change. Même règle : transmise au gabarit,
 # jamais recopiée en JS (verrouillé par un test).
 DUREE_PAGE_TOMBOLA_S = 12
+
+# Durée d'affichage de CHAQUE PAGE d'« Aujourd'hui » (lot creneaux-6d). Troisième
+# constante, même règle : transmise au gabarit, jamais recopiée en JS.
+DUREE_PAGE_JOUR_S = 10
 
 # Alerte tournoi « rapportez les exemplaires » (docs/conception-alerte-tournoi.md).
 # Calcul à la lecture, aucune écriture en base : exactement le patron de
@@ -144,17 +159,26 @@ CLES_PANNEAUX = {
     # Série tombola, lot 2 : affiché seulement s'il y a des numéros à
     # retirer — sans tombola, l'écran reste celui d'avant.
     "tombola":    "live_panneau_tombola",
+    # Lot creneaux-6d : le panneau « Derniers gagnants » ET l'annonce d'un nouveau.
+    "gagnants":   "live_panneau_gagnants",
 }
 
 # Le formulaire des panneaux (`POST /admin/ecran-salle`) lit ses cases PAR
 # PRÉSENCE. Une page d'administration ouverte AVANT la mise à jour n'a pas la
 # case « Tombola » : sans précaution, son prochain envoi éteindrait le panneau
 # sans que le bureau l'ait voulu. Le formulaire porte donc ce marqueur caché ;
-# sans lui, les panneaux nés après la version 1 (`PANNEAUX_DEPUIS_V2`)
-# gardent leur valeur actuelle.
+# un panneau né APRÈS la version qu'il porte (`PANNEAUX_DEPUIS`) garde sa valeur
+# actuelle. Sans marqueur, ou illisible : version 1.
 CHAMP_VERSION_PANNEAUX = "panneaux_v"
-VERSION_PANNEAUX = "2"
-PANNEAUX_DEPUIS_V2 = ("tombola",)
+VERSION_PANNEAUX = "3"
+PANNEAUX_DEPUIS = {"tombola": 2, "gagnants": 3}
+
+
+def panneaux_inconnus_de(version: str) -> list[str]:
+    """Les panneaux que ne connaissait pas une page portant ce marqueur."""
+    version = version.strip()
+    connue = int(version) if re.fullmatch(r"[0-9]{1,4}", version) else 1
+    return [nom for nom, depuis in PANNEAUX_DEPUIS.items() if connue < depuis]
 
 
 def titre_ecran(conn) -> str:
@@ -212,7 +236,17 @@ def panneaux_actifs(conn) -> dict[str, bool]:
     # les numéros (règle de projection, pas celle des liens).
     if lire_etat_module(conn, "tombola") == "desactive":
         actifs["tombola"] = False
+    # ⚠️ Les gagnants ne suivent PAS cette règle de projection : ce sont des noms.
+    # Palmarès fermé au public (module `tournois` réservé aux bénévoles ou désactivé) :
+    # aucun nom en salle non plus.
+    if lire_etat_module(conn, "tournois") not in ETATS_PALMARES_PUBLIC:
+        actifs["gagnants"] = False
     return actifs
+
+
+def _maintenant() -> datetime:
+    """L'instant qui décide du programme du jour et des gagnants du jour."""
+    return datetime.now(timezone.utc)
 
 
 def annonces_affichees(conn) -> list[dict]:
@@ -572,11 +606,20 @@ def _collecter_donnees() -> dict:
     en_cours: list[dict] = []
     a_venir: list[dict] = []
     animations: list[dict] = []
+    aujourdhui: list[dict] = []
+    gagnants: list[dict] = []
     tournois: list = []
     imminents: list = []
-    if panneaux["tournois"] or compteur_tournois or panneaux["programme"]:
+    instant = _maintenant()
+    sources = {nom for nom in ("tournois", "programme") if panneaux[nom]}
+    if sources or compteur_tournois or panneaux["gagnants"]:
+        reference = _reference() if panneaux["gagnants"] else None
         conn_t = get_tournoi_connection()
         try:
+            if sources:
+                aujourdhui = vues.aujourd_hui(conn_t, modules=sources, instant=instant)
+            if panneaux["gagnants"]:
+                gagnants = gagnant.du_jour(conn_t, reference, instant)
             if panneaux["tournois"] or compteur_tournois:
                 tournois = tournoi_services.lister_tournois(conn_t, inclure_brouillons=False)
                 # Annulés compris, affichés barrés comme une animation annulée. Un
@@ -668,6 +711,23 @@ def _collecter_donnees() -> dict:
         total, disponibles = jeux
         resultat["jeux"] = {"total": total, "disponibles": disponibles,
                             "sortis": total - disponibles}
+    # « Aujourd'hui » : la seule lecture du programme par la page. `titre` devient
+    # `nom`, comme dans le reste du JSON.
+    if sources:
+        resultat["aujourdhui"] = [
+            {"id": s["id"], "genre": s["genre"], "nature": s["nature"], "icone": s["icone"],
+             "nom": s["titre"], "heure": s["heure"], "lieu": s["lieu"], "statut": s["statut"],
+             "detail": s["detail"], "prochaine": s["prochaine"], "minutes": s["minutes"],
+             "places": s["places"], "annonce": s["annonce"]}
+            for s in aujourdhui]
+    # Absente quand il n'y a rien à montrer, ou rien le droit de montrer.
+    if gagnants:
+        resultat["gagnants"] = {"liste": gagnants[:NB_GAGNANTS], "total": len(gagnants)}
+    # COMPATIBILITÉ, le temps d'une version (1.39.x) : un téléviseur qui a chargé
+    # /live AVANT la mise à jour continue d'interroger /live/data sans se recharger,
+    # et lit les quatre clés ci-dessous (`nb_tournois_en_cours`, `tournois_en_cours`,
+    # `tournois_a_venir`, `animations`). La page d'aujourd'hui n'en lit aucune. À
+    # retirer à la version suivante, avec leurs lectures plus haut.
     if compteur_tournois:
         resultat["nb_tournois_en_cours"] = len(en_cours)
     if panneaux["tournois"]:
@@ -728,13 +788,18 @@ def live(request: Request):
     return templates.TemplateResponse(
         request, "live.html",
         {"data": _collecter_donnees(), "duree_defilement_s": DUREE_DEFILEMENT_S,
-         "duree_page_tombola_s": DUREE_PAGE_TOMBOLA_S})
+         "duree_page_tombola_s": DUREE_PAGE_TOMBOLA_S,
+         "duree_page_jour_s": DUREE_PAGE_JOUR_S},
+        headers=ENTETES_NOMS)
 
 
 @router.get("/live/data")
 def live_data():
-    """Données fraîches du tableau de bord (JSON), interrogées en boucle par la page."""
-    return _collecter_donnees()
+    """
+    Données fraîches du tableau de bord (JSON), interrogées en boucle par la page.
+    `no-store` : un intermédiaire ne garde pas le nom d'un gagnant effacé depuis.
+    """
+    return JSONResponse(_collecter_donnees(), headers=ENTETES_NOMS)
 
 
 # ---------------------------------------------------------------------------

@@ -198,11 +198,11 @@ secondes par `/live/data`.
 | --- | --- | --- |
 | Clé de défilement | `tirage_id` | Patron des annonces ; ce n'est pas une donnée sensible. |
 | Ordre | Récent d'abord sur l'accueil et `/tombola` ; **ancien d'abord** dans `/live/data` | Le défilement suit l'ordre des tirages, un nouveau tirage rejoint la fin du tour — et la page **saute dessus** dès qu'il apparaît. |
-| Emplacement sur `/live` | **Troisième bloc de la zone basse** (option a) | Mesuré : la zone basse (405 × 397 px à 1280 × 720) affiche cinq numéros à quatre chiffres en 59 px sans troncature ; la zone haute (un tiers de la hauteur) n'en aurait permis qu'une fraction. Contrepartie mesurée et corrigée : tournois et animations n'ont plus qu'un tiers de la largeur, la jauge passe alors sous le nom (classe `avec-tombola`, posée seulement quand le panneau est affiché). |
+| Emplacement sur `/live` | **Depuis le lot creneaux-6d : colonne du milieu, au-dessus des gagnants**, hauteur fixe. Au lot 2 : troisième bloc de la zone basse (option a) | **Lot creneaux-6d**, mesuré en 1920 × 1080 : cinq numéros à quatre chiffres 86 px → 96 px, écart 47 px → 91 px ; jamais sous la taille d'avant, de un à cinq numéros et de un à quatre chiffres. **Lot 2**, mesuré : la zone basse (405 × 397 px à 1280 × 720) affiche cinq numéros à quatre chiffres en 59 px sans troncature ; la zone haute (un tiers de la hauteur) n'en aurait permis qu'une fraction. Contrepartie mesurée et corrigée : tournois et animations n'ont plus qu'un tiers de la largeur, la jauge passe alors sous le nom (classe `avec-tombola`, posée seulement quand le panneau est affiché). |
 | Durée d'une page | **12 s**, `live.DUREE_PAGE_TOMBOLA_S`, constante sœur | Une annonce se lit ; un tirage se **cherche** (on compare cinq numéros à son ticket). |
 | Marque « Nouveau » | **5 minutes**, `tombola.DUREE_NOUVEAU_TIRAGE_S`, calculée par le **serveur** | L'horloge du poste de projection n'entre pas en jeu. Un mot, pas une couleur seule. |
-| Taille des numéros | Très grands, puis **réduits par paliers en JS** si un tirage ne tient pas | Un numéro coupé est le défaut à éviter : un gagnant qui ne lit pas son numéro ne vient pas chercher son lot. |
-| Page admin restée ouverte avant la mise à jour | **Marqueur caché** `panneaux_v=2` (option a) | Les cases se lisent par présence : sans marqueur, une case `tombola` absente garde sa valeur au lieu d'être décochée. |
+| Taille des numéros | **La plus grande qui tient**, par dichotomie (lot creneaux-6d ; avant, une taille fixe réduite par paliers). L'écart entre deux numéros vaut 0,95 fois la taille des chiffres | Un ou deux numéros restants s'affichent donc plus grands. Un numéro coupé est le défaut à éviter : un gagnant qui ne lit pas son numéro ne vient pas chercher son lot. |
+| Page admin restée ouverte avant la mise à jour | **Marqueur caché** `panneaux_v` (option a), comparé à la version de naissance de chaque panneau (`live.PANNEAUX_DEPUIS`, lot creneaux-6d) | Les cases se lisent par présence : sans marqueur, une case `tombola` absente garde sa valeur au lieu d'être décochée. |
 | Rafraîchir `/tombola` | Un lien **Actualiser** et l'heure de mise à jour, **pas** de `meta refresh` | WCAG 2.2.1 : un rechargement automatique fait perdre sa position à un lecteur d'écran. |
 | Accueil : combien de numéros | **Tous** | Mesuré à 375 × 667 : 30 numéros en 7 tirages font un bloc de 849 px. Couper aux deux derniers tirages ferait croire à un visiteur que son numéro n'est pas sorti. |
 | Accueil : pour qui | `module_visible` (fiche A3) | Pour un visiteur, le bloc n'apparaît qu'en état « tous ». En « discret », `/tombola` répond mais l'accueil ne la montre pas. |
@@ -211,7 +211,8 @@ secondes par `/live/data`.
 `live.CLES_PANNEAUX`, cochée par défaut, éteinte seulement par l'état
 « désactivé » du module (règle de projection : les états « bénévoles » et
 « discret » le laissent allumé). Il n'apparaît **que** s'il reste des numéros
-à retirer : sans tombola, l'écran est identique au pixel près (mesuré). Il ne
+à retirer. Sans tombola, les gagnants prennent la colonne ; sans gagnant non plus,
+elle disparaît. Il ne
 touche jamais le bandeau des annonces ni l'alerte tournoi (D8).
 
 ## 9. Corriger une faute de frappe dans le tirage d'origine (lot 2)

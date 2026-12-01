@@ -8,6 +8,8 @@ ce que montrent les listes publiques (`creneaux.TOURNOI_PUBLIC_SQL` et
 les annulés, toujours dits. Aucune colonne privée n'est lue : ni notes internes du
 bureau, ni résultat, ni inscription.
 
+L'écran de salle en montre la journée (`aujourd_hui`, lot creneaux-6d).
+
 Le reste est du calcul pur. Tout s'y fait en UTC : la nuit du changement d'heure
 garde sa vraie longueur, et l'heure locale n'est qu'un texte.
 
@@ -21,7 +23,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 
 from app.services import FUSEAU_LOCAL, FUSEAU_UTC
-from app.tournoi import capacite, trame
+from app.tournoi import capacite, programme, trame
 from app.tournoi.creneaux import (
     ELEMENT_PUBLIC_SQL,
     ELEMENTS_SQL,
@@ -48,6 +50,7 @@ DUREE_MAX_MIN = 14 * 24 * 60
 # sans paraître en chevaucher un autre.
 LARGEUR_MIN = 50
 
+ICONE_DEFAUT = "🎲"
 NATURE_TOURNOI = "Tournoi"
 NATURE_DEFAUT = "Animation"
 AUTRE_LIEU = "Autre lieu"
@@ -151,6 +154,70 @@ def maintenant(liste: list[dict], instant: datetime) -> dict[str, list[dict]]:
     return {
         "en_cours": [s for s in datees if s["debut"] <= instant < s["fin"]],
         "ensuite": [s for s in datees if instant < s["debut"] <= instant + FENETRE_ENSUITE],
+    }
+
+
+# ===========================================================================
+# « Aujourd'hui » : l'écran de salle (lot creneaux-6d)
+# ===========================================================================
+def aujourd_hui(conn: sqlite3.Connection, *, modules: set[str], instant: datetime) -> list[dict]:
+    """
+    Ce que l'écran de salle montre du jour de programme d'`instant`, dans l'ordre
+    d'affichage : ce qui a lieu, puis ce qui vient.
+
+    Aucune règle de visibilité ici : les séances sont celles de `seances` ; les ANNULÉES
+    et les places viennent de `programme.imminents`, avec sa fenêtre de deux heures et
+    sa règle du « jamais public ».
+
+    « En cours » : commencé d'après l'heure et pas fini (`maintenant`), OU lancé, même
+    en avance, même après son heure de fin, même sans date : le bureau joue souvent
+    sans lancer, et lance parfois en retard. Un tournoi lancé un AUTRE jour et jamais
+    terminé ne compte pas. Un tournoi terminé sort, passé ou non.
+    """
+    jour = _jour(instant)
+    liste = seances(conn, modules=modules)
+    en_ce_moment = {s["id"] for s in maintenant(liste, instant)["en_cours"]}
+    source = {"tournoi": "tournois", "programme": "programme"}
+    proches = {e["id"]: e for e in programme.imminents(
+                   conn, int(FENETRE_ENSUITE.total_seconds() // 60), inclure_annules=True,
+                   instant=instant) if source[e["source"]] in modules}
+    en_cours, suite = [], []
+    for s in liste:
+        du_jour = s["debut"] is not None and _jour(s["debut"]) == jour
+        lance = s["deroule"] == "lance" and (du_jour or s["debut"] is None)
+        if s["id"] in en_ce_moment or lance:
+            en_cours.append(_ligne(s, "en_cours", proches))
+        elif du_jour and s["debut"] > instant and s["deroule"] != "termine":
+            suite.append(_ligne(s, "a_venir", proches))
+    for e in proches.values():
+        debut = _utc(e["date_heure"])
+        if e["etat"] == "annule" and debut and _jour(debut) == jour:
+            suite.append(_ligne({
+                "id": e["id"], "genre": e["source"], "titre": e["intitule"], "debut": debut,
+                "nature": NATURE_TOURNOI if e["source"] == "tournoi" else NATURE_DEFAUT,
+                "icone": "🏆" if e["source"] == "tournoi" else e["icone"],
+                "lieu": e["lieu"]}, "annule", proches))
+    suite.sort(key=lambda l: (l["debut"], l["titre"].casefold(), l["id"]))
+    for ligne in suite:
+        if ligne["detail"] and ligne["statut"] != "annule":
+            ligne["prochaine"] = True
+            break
+    return en_cours + suite
+
+
+def _ligne(s: dict, statut: str, proches: dict[int, dict]) -> dict:
+    """
+    Une séance telle que l'écran de salle la dessine. `detail` : ce qui a lieu ou
+    commence dans les deux heures montre aussi lieu, places et délai.
+    """
+    e = proches.get(s["id"], {})
+    return {
+        "id": s["id"], "genre": s["genre"], "titre": s["titre"], "statut": statut,
+        "nature": s["nature"], "icone": s["icone"] or ICONE_DEFAUT, "debut": s["debut"],
+        "heure": s["debut"].astimezone(FUSEAU_LOCAL).strftime("%H:%M") if s["debut"] else "",
+        "lieu": s["lieu"], "detail": bool(e) or statut == "en_cours", "prochaine": False,
+        "minutes": e.get("minutes_avant", 0), "places": e.get("places_restantes"),
+        "annonce": bool(e.get("annonce")),
     }
 
 

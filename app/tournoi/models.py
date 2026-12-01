@@ -367,6 +367,7 @@ CREATE TABLE IF NOT EXISTS creneaux (
     bo3                   INTEGER NOT NULL DEFAULT 0,
     restriction_nombre    INTEGER,
     gagnant               TEXT,                          -- PORTE (§9) : texte libre, public (exclusif de id_inscription_gagnante)
+    date_gagnant          TEXT,                          -- instant de SAISIE du gagnant (UTC ISO), rien de personnel ; NULL = jamais annoncé
     ancien_id_tournoi     INTEGER,                       -- origine (redirections) ; unique quand renseigné
     ancien_id_element     INTEGER,                       -- origine (redirections) ; unique quand renseigné
     date_creation         TEXT NOT NULL,
@@ -473,6 +474,10 @@ COLONNE_GAGNANT_LIE = (
 # retrouve son inscription au lieu de la doubler. Dans le schéma d'une base neuve ou
 # migrée, et ajoutée à une base qui a déjà ses créneaux.
 COLONNE_JETON_ENVOI = ("jeton_envoi", "TEXT")
+
+# L'instant où le gagnant a été saisi (lot creneaux-6d) : `date_modification` bouge pour
+# autre chose. Un gagnant d'avant reste à NULL, l'écran de salle ne l'annonce jamais.
+COLONNE_DATE_GAGNANT = ("date_gagnant", "TEXT")
 
 # SCHÉMA COMPLET D'UNE BASE NEUVE, dans l'ordre imposé par les FK : les listes,
 # puis les créneaux et leurs index. Exécutable tel quel sur une base vide (les

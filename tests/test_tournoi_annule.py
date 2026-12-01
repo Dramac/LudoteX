@@ -589,13 +589,15 @@ def test_live_aucune_alerte_rapportez(conn, visiteur, etat):
     d = visiteur.get("/live/data").json()
     assert "alerte_tournoi" not in d
     d.pop("tournois_a_venir")
+    d.pop("aujourdhui")             # lot creneaux-6d : barré dans sa fenêtre, là aussi
     assert "Carcassonne" not in str(d)
 
 
 def test_live_le_script_dit_annule_en_toutes_lettres(visiteur):
     page = visiteur.get("/live").text
-    script = page.split("function rendreTournoisAVenir")[1].split("function rendreAnimations")[0]
-    assert "etiquette-annule" in script and ">annulé<" in script
+    # Lot creneaux-6d : tournois et animations se dessinent par la même fonction.
+    script = page.split("function ligneJour")[1].split("function paginer")[0]
+    assert '"etiquette-annule", "annulé"' in script
 
 
 def test_imminents(conn):

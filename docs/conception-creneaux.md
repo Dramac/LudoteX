@@ -28,7 +28,9 @@
   publique d'un tournoi complétée, règle de la nuit sur les frises.
 - **Livré au lot creneaux-6b** : le **gagnant** d'un tournoi, le **palmarès** `/palmares`
   et sa purge par le bureau (§ 9).
-- **Pas encore livré** : l'annonce du gagnant sur l'écran de salle, les responsables internes et la préparation des sorties de
+- **Livré au lot creneaux-6d** : l'**écran de salle** en trois colonnes, le programme du
+  jour (§ 7), les gagnants du jour et leur annonce (§ 9).
+- **Pas encore livré** : les responsables internes et la préparation des sorties de
   boîtes (lots suivants). Pour le public, rien ne change, sinon l'adresse
   des éléments du programme (l'ancienne redirige) et le nom d'un lieu tapé à
   la main, affiché sous le nom du lieu de la liste quand il y a été
@@ -126,7 +128,7 @@ garde les lectures (vues, écran de salle, statistiques) simples.
 | Interne (portes, § 9) | `consigne_interne`, `responsables` |
 | Publication | `etat` : `brouillon` · `publie` · `annule` |
 | Tournoi | `est_tournoi` 0/1 NOT NULL DEFAULT 0, `inscription_en_ligne`, `par_equipes`, `taille_equipe`, `etat_tournoi`, `mode_scoring`, `nb_rondes`, `bo3`, `restriction_nombre` |
-| Résultat | `gagnant` (porte, § 9) **ou** `id_inscription_gagnante` (lien vers une inscription) |
+| Résultat | `gagnant` (porte, § 9) **ou** `id_inscription_gagnante` (lien vers une inscription) ; `date_gagnant`, l'instant de la saisie |
 | Origine | `ancien_id_tournoi`, `ancien_id_element` (chacun unique quand renseigné, index unique partiel), `date_creation`, `date_modification` |
 
 **Deux états au lieu d'un.** La publication (`etat`) dit si le public voit le
@@ -755,6 +757,24 @@ plus coupée à minuit et l'heure dite est celle de sa vraie fin. Les couloirs s
 calculent sur les lignes dessinées (pas de 30 minutes) : une séance courte n'en cache
 plus une autre.
 
+**Écran de salle** (`vues.aujourd_hui`, lot creneaux-6d) : le jour de programme, ce qui a
+lieu puis ce qui vient. Aucune règle de visibilité propre : les séances sont celles de
+`seances` ; les annulées et les places viennent de `programme.imminents`, avec sa fenêtre
+de deux heures et sa règle du « jamais public ». Un module ne s'y tait que **désactivé**
+(règle de projection), ou si le bureau a décoché sa case.
+
+- **« En cours »** : commencé d'après l'heure et pas fini, **ou** lancé (même en avance, en
+  retard ou sans date), parce que le bureau joue souvent sans lancer. Un tournoi terminé
+  sort ; un tournoi lancé un autre jour et jamais terminé ne compte pas. Contrepartie : un
+  tournoi lancé et oublié reste en tête jusqu'à 6 h.
+- **Pages** : découpées par la page d'après les hauteurs mesurées (`paginer`), jamais d'après
+  un nombre de lignes. Ce qui a lieu est répété en tête de chaque page, sur la moitié de la
+  place au plus ; le reste passe dans les pages. Aucune séance n'est absente de toutes.
+- **Trois minuteries** (annonces 8 s, tombola 12 s, pages du jour 10 s), chacune son état,
+  hors de `rendre()`. La page courante se repère par les identifiants de ses séances.
+- **Compatibilité d'une version** : `/live/data` garde les clés d'avant pour un téléviseur
+  resté sur l'ancienne page (à retirer après la 1.39.x).
+
 **Page publique d'un tournoi** : type, format, publics et description quand ils sont
 remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon.
 
@@ -764,7 +784,7 @@ remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon.
 | --- | --- | --- | --- |
 | `responsables` | bureau (trame), bénévoles (fiche) | bénévoles, bureau ; **jamais public, jamais journalisé, jamais sur l'écran de salle ni dans les `.ics`** | purge par le bureau ; vidé à la duplication d'édition |
 | `consigne_interne` | idem | idem | idem |
-| `gagnant` (texte libre) | bénévoles | **public** : page du tournoi, palmarès de l'édition ; écran de salle au lot 6d | un bénévole (corriger, effacer), purge par le bureau, suppression du créneau ; **aucun code de désinscription** |
+| `gagnant` (texte libre) | bénévoles | **public** : page du tournoi, palmarès de l'édition ; écran de salle le jour de la saisie | un bénévole (corriger, effacer), purge par le bureau, suppression du créneau ; **aucun code de désinscription** |
 | `id_inscription_gagnante` (lien) | bénévoles | idem, par le pseudo de l'inscription | idem, **et** désinscription ou retrait de l'inscrit |
 | inscriptions | public ou bénévole | existant | désinscription, suppression du créneau |
 
@@ -788,10 +808,21 @@ dans le guide RGPD.
   reste possible dans tout état. Tout vide efface, seulement si la page montrait un gagnant.
 - **Scoring** : le premier est proposé une fois le tournoi joué, jamais enregistré ; rien
   en cas d'ex aequo. Une divergence ultérieure se signale, sans rien changer.
-- **Montrer** : page du tournoi et `/palmares`, tant que le tournoi est public ; nulle part
-  ailleurs. Les deux pages portent `X-Robots-Tag: noindex` et `Cache-Control: no-store`.
+- **Montrer** : page du tournoi, `/palmares` et écran de salle (ci-dessous), tant que le
+  tournoi est public ; nulle part ailleurs. Ces pages portent `X-Robots-Tag: noindex` et `Cache-Control: no-store`.
   Édition en cours au sens de `trame.en_cours` ; sans date d'événement, la borne est
   aujourd'hui, pour que les éditions passées ne redeviennent pas publiques.
+- **Écran de salle** (`gagnant.du_jour`, lot creneaux-6d) : les gagnants **saisis** pendant le
+  jour de programme, de l'édition en cours ; une bande de 15 minutes (`DUREE_BANDE_S`). Le
+  nom y est aussi ouvert que le palmarès, **jamais davantage** : module `tournois` en
+  « bénévoles » ou « désactivé », aucun nom, ni au panneau, ni à la bande, ni dans
+  `/live/data`. C'est plus strict que la règle de projection des autres panneaux, à dessein.
+  20 noms envoyés au plus, le reste est compté. `/live` et `/live/data` en `no-store`.
+- **`date_gagnant`** : posée à la saisie, effacée avec le nom, NULL pour un gagnant d'avant
+  (jamais annoncé). **Corriger ne relance pas la bande** (`gagnant._meme_gagnant`) : même
+  inscrit, ou texte remplacé par un texte, ou même nom d'un texte à un inscrit. Un autre
+  inscrit la relance. Entre deux textes, rien ne distingue une faute corrigée d'une autre
+  personne : effacer, puis saisir, relance.
 - **Purger** (`/admin/palmares`) : éditions passées, en cours, ou toutes ; ni inscriptions,
   ni scores. La clôture le rappelle.
 - **Décocher « C'est un tournoi »** avec un gagnant est refusé. `fiche.enregistrer` vérifie

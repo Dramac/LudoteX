@@ -552,7 +552,8 @@ def lister_tournois(
 
 
 def tournois_imminents(
-    conn: sqlite3.Connection, fenetre_minutes: int = 60, *, inclure_annules: bool = False
+    conn: sqlite3.Connection, fenetre_minutes: int = 60, *, inclure_annules: bool = False,
+    instant: datetime | None = None,
 ) -> list[dict]:
     """
     Tournois publics dont le début est PROCHE : compris entre maintenant et
@@ -562,9 +563,10 @@ def tournois_imminents(
     ou déjà commencés/passés. Triés par heure de début croissante.
 
     `inclure_annules` : l'écran de salle montre, barré, un tournoi annulé pendant sa
-    fenêtre, comme une animation annulée.
+    fenêtre, comme une animation annulée. `instant` : l'heure qu'il est (défaut :
+    celle de la machine).
     """
-    maintenant_dt = datetime.now(FUSEAU_UTC)
+    maintenant_dt = instant or datetime.now(FUSEAU_UTC)
     limite = maintenant_dt + timedelta(minutes=fenetre_minutes)
     lignes = conn.execute(
         f"""

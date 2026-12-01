@@ -3661,6 +3661,8 @@ def _page_ecran_salle(request: Request, message=None, saisie_alerte: dict | None
         annonces_affichees, annonces_pour_liste, duree_tour,
         lire_alerte_detaillee, panneaux_actifs, reglages_panneaux, titre_ecran,
     )
+    from app.modules import lire_etat_module
+    from app.tournoi import gagnant
 
     conn = get_connection()
     try:
@@ -3672,6 +3674,7 @@ def _page_ecran_salle(request: Request, message=None, saisie_alerte: dict | None
         # désactivé prend le dessus).
         panneaux = reglages_panneaux(conn)
         panneaux_reels = panneaux_actifs(conn)
+        etat_tournois = lire_etat_module(conn, "tournois")
         # Aperçu (point C) : ce qui est RÉELLEMENT affiché en salle en ce
         # moment, donc calculé avec la même fonction que /live. Un texte
         # expiré n'est plus « rappelable » : il n'apparaît pas, et il est
@@ -3704,6 +3707,8 @@ def _page_ecran_salle(request: Request, message=None, saisie_alerte: dict | None
          "longueur_annonce": services.LONGUEUR_ANNONCE,
          "annonce_benevoles": benevoles,
          "panneaux": panneaux, "panneaux_reels": panneaux_reels,
+         "etat_tournois": etat_tournois,
+         "minutes_bande_gagnant": gagnant.DUREE_BANDE_S // 60,
          "champ_version_panneaux": CHAMP_VERSION_PANNEAUX,
          "version_panneaux": VERSION_PANNEAUX,
          "alerte": alerte,
@@ -3780,6 +3785,7 @@ def ecran_salle_enregistrer(
     panneau_programme: str = Form(""),
     panneau_mouvements: str = Form(""),
     panneau_tombola: str = Form(""),
+    panneau_gagnants: str = Form(""),
     panneaux_v: str = Form(""),
 ):
     """
@@ -3800,29 +3806,30 @@ def ecran_salle_enregistrer(
     if (garde := _garde(request)):
         return garde
     from app.routes.live import (
-        AJOUT_VIDE, CLES_PANNEAUX, PANNEAUX_DEPUIS_V2, VERSION_PANNEAUX,
-        enregistrer_annonce, message_annonce, reglages_panneaux,
+        AJOUT_VIDE, CLES_PANNEAUX, enregistrer_annonce, message_annonce,
+        panneaux_inconnus_de, reglages_panneaux,
     )
 
     # Cases à cocher : une case décochée n'est pas transmise par le navigateur,
     # d'où la lecture par présence. Seul le formulaire des panneaux atteint
-    # désormais cette route : il envoie toujours ses cinq cases.
+    # désormais cette route : il envoie toujours toutes ses cases.
     choix_panneaux = {
         "chiffres": bool(panneau_chiffres),
         "tournois": bool(panneau_tournois),
         "programme": bool(panneau_programme),
         "mouvements": bool(panneau_mouvements),
         "tombola": bool(panneau_tombola),
+        "gagnants": bool(panneau_gagnants),
     }
     conn = get_connection()
     try:
-        # Page d'administration ouverte AVANT la mise à jour (pas de marqueur
-        # `panneaux_v`) : elle ne connaît pas les panneaux nés depuis, dont
-        # l'absence ne vaut donc PAS « décoché ». Ils gardent leur valeur.
-        if panneaux_v.strip() != VERSION_PANNEAUX:
-            actuels = reglages_panneaux(conn)
-            for nom in PANNEAUX_DEPUIS_V2:
-                choix_panneaux[nom] = actuels[nom]
+        # Page d'administration ouverte AVANT la mise à jour (marqueur
+        # `panneaux_v` absent ou plus ancien) : elle ne connaît pas les panneaux
+        # nés depuis, dont l'absence ne vaut donc PAS « décoché ». Ils gardent
+        # leur valeur.
+        actuels = reglages_panneaux(conn)
+        for nom in panneaux_inconnus_de(panneaux_v):
+            choix_panneaux[nom] = actuels[nom]
         for nom, cle in CLES_PANNEAUX.items():
             services.ecrire_parametre(conn, cle, "1" if choix_panneaux[nom] else "0")
     finally:
