@@ -213,7 +213,7 @@
             <form method="post"
                   action="/tournoi/{{ t.id_tournoi }}/participant/{{ p.id_inscription }}/supprimer">
               <button class="lien" type="submit"
-                      onclick="return confirm('Retirer {{ p.pseudo }} ?');">Retirer</button>
+                      onclick='return confirm({{ ("Retirer " ~ p.pseudo ~ " ?") | tojson }});'>Retirer</button>
             </form>
           </li>
         {% endfor %}

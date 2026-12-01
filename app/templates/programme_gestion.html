@@ -159,7 +159,7 @@
             {% endif %}
             {% if "annule" in possibles %}
               <form method="post" action="/programme/{{ e.id_element }}/etat" class="rangement-form-inline"
-                    onsubmit="return confirm('Annuler « {{ e.intitule }} » ?');">
+                    onsubmit='return confirm({{ ("Annuler « " ~ e.intitule ~ " » ?") | tojson }});'>
                 {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
                 <input type="hidden" name="etat" value="annule">
                 <button type="submit" class="bouton-filtrer">Annuler</button>
