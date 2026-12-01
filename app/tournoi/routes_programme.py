@@ -60,7 +60,7 @@ from urllib.parse import parse_qs, urlencode
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import journal
+from app import auth, journal
 from app.auth import exiger_jeton
 from app.db import get_connection as get_pret_connection
 from app.modules import module_visible
@@ -316,7 +316,10 @@ def agenda_ics(request: Request, id_element: int):
         ailleurs = creneaux.redirection(conn, "programme", id_element, "/agenda.ics")
         if ailleurs is not None:
             return RedirectResponse(ailleurs, status_code=301)
-        ics = programme.ical_element(
+        # Même règle que l'agenda d'un tournoi : jamais un brouillon au visiteur.
+        e = programme.get_element(conn, id_element)
+        cache = bool(e) and e["etat"] == "brouillon" and not auth.peut_ecrire(request)
+        ics = None if cache else programme.ical_element(
             conn, id_element, nom_evenement=nom, nom_association=asso
         )
     finally:

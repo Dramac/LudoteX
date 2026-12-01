@@ -313,7 +313,8 @@ def detail(request: Request, id_tournoi: int):
 def agenda_ics(request: Request, id_tournoi: int):
     """
     Télécharge l'événement du tournoi au format iCalendar (.ics) — « Ajouter à
-    mon agenda ». Public, sans donnée personnelle. 404 si pas de date.
+    mon agenda ». Public, sans donnée personnelle. 404 si pas de date, ou
+    pour un visiteur si c'est un brouillon.
     """
     # Le nom de l'événement ET celui de l'association vivent dans la base de
     # PRÊT : c'est la route qui va les chercher et les transmet, jamais le
@@ -325,7 +326,11 @@ def agenda_ics(request: Request, id_tournoi: int):
         ailleurs = creneaux.redirection(conn, "tournoi", id_tournoi, "/agenda.ics")
         if ailleurs is not None:
             return RedirectResponse(ailleurs, status_code=301)
-        ics = services.ical_tournoi(
+        # Un brouillon n'est pas public : son agenda dirait titre, horaire et
+        # description à qui devine l'adresse. Un bénévole le télécharge.
+        t = services.get_tournoi(conn, id_tournoi)
+        cache = bool(t) and t["etat"] == "brouillon" and not auth.peut_ecrire(request)
+        ics = None if cache else services.ical_tournoi(
             conn, id_tournoi, nom_evenement=nom, nom_association=asso
         )
     finally:
