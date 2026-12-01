@@ -82,7 +82,7 @@
           {% if t.usage_count == 0 %}
           <form method="post" action="{{ base }}/{{ id_entree }}/supprimer"
                 class="rangement-form-inline"
-                onsubmit="return confirm('Supprimer définitivement « {{ t.nom }} » ? Cette action est irréversible.');">
+                onsubmit='return confirm({{ ("Supprimer définitivement « " ~ t.nom ~ " » ? Cette action est irréversible.") | tojson }});'>
             <button type="submit" class="bouton-filtrer">Supprimer</button>
           </form>
           {% endif %}

@@ -6,6 +6,11 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 1.38.1 — 2026-12-01
+
+- **Correctif de sécurité** : les messages de confirmation (retirer un inscrit, annuler un élément du programme, supprimer une entrée de liste) affichent désormais les noms comme du simple texte, quels que soient leurs caractères.
+- **Un nom avec une apostrophe** n'empêche plus la confirmation de s'afficher avant de retirer ou de supprimer.
+
 ## 1.38.0 — 2026-11-29
 
 - **Nouveau module « Nos rendez-vous », désactivé au départ : activez-le dans Fonctionnalités.** Il sert aux rendez-vous hors événement ; le bureau peut tout préparer avant, depuis l'administration, sous **Hors événement**.
