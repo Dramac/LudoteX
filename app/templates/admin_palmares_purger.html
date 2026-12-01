@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{#- Confirmation sans JS de la purge des gagnants : un nombre, jamais un nom. -#}
+{% block titre %}Purger les gagnants — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Purger les gagnants</h1>
+  <div class="resultat resultat-attention">
+    <p><strong>{{ nombre }} {{ pluriel(nombre, "gagnant", "gagnants") }}</strong>
+      {{ {"passees": "des éditions passées", "en_cours": "de l'édition en cours", "toutes": "de toutes les éditions"}[grain] }}
+      {{ pluriel(nombre, "sera effacé", "seront effacés") }}.</p>
+    <p><strong>C'est définitif.</strong> Seuls les gagnants sont effacés : <strong>les inscriptions et les
+      scores restent</strong>, et un pseudo inscrit reste visible là où la liste des inscrits l'est.
+      Les sauvegardes déjà faites gardent les gagnants jusqu'à leur effacement automatique,
+      {{ duree_archives }} jours au plus ; une sauvegarde téléchargée les garde tant que vous la gardez.</p>
+  </div>
+  <form method="post" action="/admin/palmares/purger" class="edition-supprimer">
+    <input type="hidden" name="grain" value="{{ grain }}">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      Je confirme vouloir effacer ces gagnants.
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-principal">Purger</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lieux-cible" href="/admin/palmares">Annuler</a></p>
+</section>
+{% endblock %}

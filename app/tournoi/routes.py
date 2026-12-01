@@ -24,6 +24,7 @@ CARTE DES URL
     /tournoi/{id}/dupliquer     [bénévole] → /creneaux/{id}/dupliquer (idem)
     /tournoi/{id}/annuler       [bénévole] page de confirmation (GET) + POST
     /tournoi/{id}/retablir      [bénévole] défait l'annulation (POST)
+    /tournoi/{id}/gagnant       [bénévole] dans `routes_gagnant.py`, avec /palmares
     /tournoi/{id}/etat          [bénévole] transition d'état (POST)
     /tournoi/{id}/participant   [bénévole] ajout manuel (POST)
     /tournoi/{id}/participant/{id_inscription}/supprimer [bénévole] (POST)
@@ -48,7 +49,7 @@ from app.services import (
     pluriel,
 )
 from app.templating import templates
-from app.tournoi import creneaux, fiche, programme, routes_creneaux, services
+from app.tournoi import creneaux, fiche, gagnant, programme, routes_creneaux, services
 from app.tournoi.db import get_connection
 
 router = APIRouter(tags=["tournoi"])
@@ -252,6 +253,7 @@ def detail(request: Request, id_tournoi: int):
     participants, nb_inscrits, ouverte, restantes = [], 0, False, None
     classement, rondes, tours, vainqueur, confrontations = None, None, None, None, None
     plus: dict = {}
+    nom_gagnant = None
     au_comptoir = _inscription_au_comptoir(request)
     conn = get_connection()
     try:
@@ -270,6 +272,7 @@ def detail(request: Request, id_tournoi: int):
                 participants = services.lister_inscriptions(conn, id_tournoi)
             ouverte = services.inscription_ouverte(conn, t) and not au_comptoir
             restantes = services.places_restantes(conn, t)
+            nom_gagnant = gagnant.lire_public(conn, t)
             # La fiche d'un brouillon répond à qui a l'adresse : rien de plus n'y
             # est montré qu'avant. Un annulé garde sa présentation, avec un bandeau ;
             # ni pseudo, ni classement.
@@ -298,8 +301,11 @@ def detail(request: Request, id_tournoi: int):
          "inscription_ouverte": ouverte, "places_restantes": restantes,
          "inscription_au_comptoir": au_comptoir,
          "classement": classement, "rondes": rondes,
-         "tours": tours, "vainqueur": vainqueur, "confrontations": confrontations},
+         "tours": tours, "vainqueur": vainqueur, "confrontations": confrontations,
+         "nom_gagnant": nom_gagnant},
         status_code=200 if t else 404,
+        # Un gagnant y reste affiché : la page ne s'indexe plus (comme /palmares).
+        headers={"X-Robots-Tag": "noindex", "Cache-Control": "no-store"} if nom_gagnant else None,
     )
 
 
@@ -471,12 +477,23 @@ def nouveau_creer(
 
 @router.get("/tournoi/{id_tournoi:int}/gerer")
 def gerer(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
-          refus: str = ""):
+          refus: str = "", gagnant: str = ""):
     """
     Tableau de gestion bénévole : infos, état, participants, actions.
 
     `refus` : code d'un lancement refusé (voir `MESSAGES_REFUS_LANCEMENT`) ;
     un code inconnu est ignoré, le texte affiché ne vient jamais de l'URL.
+    `gagnant` : ce qui vient d'être fait du gagnant, liste fermée dans le gabarit.
+    """
+    return rendre_gerer(request, id_tournoi, refus=refus, fait_gagnant=gagnant)
+
+
+def rendre_gerer(request: Request, id_tournoi: int, *, refus: str = "", fait_gagnant: str = "",
+                 refus_gagnant: str | None = None, saisie_gagnant: dict | None = None,
+                 status_code: int = 200):
+    """
+    La page de gestion. `refus_gagnant` et `saisie_gagnant` : un enregistrement du
+    gagnant refusé, rendu en réponse au POST (aucun nom ne passe par l'adresse).
     """
     conn = get_connection()
     try:
@@ -484,8 +501,15 @@ def gerer(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
         participants = services.lister_inscriptions(conn, id_tournoi) if t else []
         restantes = services.places_restantes(conn, t) if t else None
         retabli = services.etat_retabli(conn, id_tournoi) if t else None
+        g = gagnant.contexte(conn, t) if t else None
     finally:
         conn.close()
+    if saisie_gagnant is None and g:
+        # Le gagnant enregistré, sinon la proposition, jamais enregistrée d'office.
+        a = g["actuel"] or {}
+        saisie_gagnant = {"inscrit": str(a.get("id_inscription") or g["propose"] or ""),
+                          "nom": a["nom"] if a and not a["id_inscription"] else "",
+                          "terminer": True}
     etat = t["etat"] if t and not t["annule"] else "annule"
     return templates.TemplateResponse(
         request, "tournoi_gerer.html",
@@ -495,10 +519,16 @@ def gerer(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
          "libelles_etats": organisation.LIBELLES_ETATS_TOURNOI,
          "modes": services.MODES_SCORING,
          "etat_retabli": retabli,
+         "g": g, "saisie": saisie_gagnant, "fait_gagnant": fait_gagnant,
+         "refus_gagnant": refus_gagnant,
+         "refus_gagnant_texte": gagnant.REFUS.get(refus_gagnant),
+         "saisie_inscrit_nom": next((p["pseudo"] for p in participants if saisie_gagnant
+                                     and str(p["id_inscription"]) == saisie_gagnant["inscrit"]), ""),
+         "consigne_gagnant": gagnant.CONSIGNE, "nom_max": gagnant.NOM_MAX,
          # Un refus « annulé » ne se redit pas une fois le tournoi rétabli.
          "message_refus": services.MESSAGES_REFUS_LANCEMENT.get(refus)
          if refus != "annule" or retabli else None},
-        status_code=200 if t else 404,
+        status_code=status_code if t else 404,
     )
 
 

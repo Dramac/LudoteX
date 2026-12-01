@@ -26,7 +26,7 @@ Ce module écrit dans `creneaux` directement (les lots 3 à 8 le font, voir
 docs/conception-creneaux.md § 4.5) ; les fonctions de `services.py` et
 `programme.py` gardent leur sens. Il ne lit QUE la base tournois. Les colonnes
 PORTES (`responsables`, `consigne_interne`, `gagnant`) ne sont ni écrites ni
-recopiées : elles ouvriront avec leurs lots (6 et 7).
+recopiées : `gagnant` a son module (`gagnant.py`), les autres ouvriront au lot 7.
 """
 
 from __future__ import annotations
@@ -80,6 +80,11 @@ MESSAGE_DECOCHER_AVEC_INSCRITS = (
     "Ce tournoi a {n} {inscrits} : il reste un tournoi, la case est recochée. "
     "Pour en faire un élément du programme, retirez d'abord les inscrits "
     "depuis « Gérer le tournoi », puis décochez la case."
+)
+MESSAGE_DECOCHER_AVEC_GAGNANT = (
+    "Ce tournoi a un gagnant enregistré : il reste un tournoi, la case est recochée. "
+    "Pour en faire un élément du programme, effacez d'abord le gagnant depuis "
+    "« Gérer le tournoi », puis décochez la case."
 )
 
 # Libellés des nombres, pour les messages.
@@ -376,12 +381,15 @@ def enregistrer(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie
         `Resultat` : `erreurs` (champ -> message) quand la saisie est refusée,
         rien n'est alors écrit.
     """
-    v = verifier(conn, id_creneau, saisie, genre_attendu=genre_attendu)
-    if v.introuvable:
-        return Resultat(id_creneau=id_creneau, introuvable=True)
-    if v.erreurs:
-        return Resultat(id_creneau=id_creneau, erreurs=v.erreurs, est_tournoi=v.est_tournoi)
-    return ecrire(conn, v)
+    # Un seul verrou : ni inscrit ni gagnant ne peut s'ajouter entre la vérification
+    # et l'écriture (un élément du programme porterait un nom que plus rien ne montre).
+    with transaction(conn):
+        v = verifier(conn, id_creneau, saisie, genre_attendu=genre_attendu)
+        if v.introuvable:
+            return Resultat(id_creneau=id_creneau, introuvable=True)
+        if v.erreurs:
+            return Resultat(id_creneau=id_creneau, erreurs=v.erreurs, est_tournoi=v.est_tournoi)
+        return ecrire(conn, v)
 
 
 def verifier(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie, *,
@@ -414,6 +422,8 @@ def verifier(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie, *
                 n=inscrits or n,
                 inscrits=("inscrit" if inscrits == 1 else "inscrits") if inscrits
                 else ("rencontre" if n == 1 else "rencontres"))
+        elif actuel["gagnant"] is not None or actuel["id_inscription_gagnante"] is not None:
+            erreurs["est_tournoi"] = MESSAGE_DECOCHER_AVEC_GAGNANT
 
     # --- Quoi --------------------------------------------------------------
     if saisie.donne("jeu") or saisie.donne("titre"):

@@ -241,7 +241,7 @@ migrations et son initialisation :
 | Base | Contenu | Données personnelles |
 |---|---|---|
 | Prêt | catalogue, exemplaires, prêts, pochettes, réglages, rangement, carnet de maintenance | aucune dans le modèle (§9.1) |
-| Tournois | tournois, inscriptions, rencontres, programme du week-end | pseudo des inscrits |
+| Tournois | tournois, inscriptions, rencontres, programme du week-end | pseudo des inscrits, gagnant d'un tournoi |
 | Planning | événements, postes, créneaux, bénévoles, disponibilités, affectations | assumées (§9.2) |
 
 **L'invariant : un service ne lit jamais une autre base que la sienne.**
@@ -391,7 +391,8 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
 - **Tournois** — quatre modes de scoring (high score, ronde suisse, round
   robin, élimination directe), tournois par équipes, inscription publique par
   pseudo avec un code de désinscription (**l'e-mail n'est jamais demandé ni
-  stocké**), inscription réservable aux bénévoles, export calendrier.
+  stocké**), inscription réservable aux bénévoles, export calendrier,
+  gagnant enregistré par un bénévole et palmarès public de l'édition.
   `docs/conception-tournois.md`.
 - **Programme du week-end** — animations et temps forts hors tournoi, grille
   publique, reprise sur l'écran de salle et l'accueil.
@@ -830,7 +831,10 @@ autre base que celle du prêt (§3.4) :
   séparée, purge par le bureau. Une suppression promise s'entend **sur les
   octets** de la base et de ses archives, pas seulement sur le résultat d'une
   requête.
-- **Tournois** — le pseudo (ou nom d'équipe) des inscrits ; jamais d'e-mail.
+- **Tournois** — le pseudo (ou nom d'équipe) des inscrits ; jamais d'e-mail. Le
+  **gagnant** d'un tournoi, un seul, **public** (page du tournoi, `/palmares`), tapé par
+  un bénévole même pour un non-inscrit : une porte, purgée par le bureau
+  (`docs/conception-creneaux.md` § 9).
 
 ### 9.3 Site vitrine et newsletter — hors de ce dépôt
 

@@ -566,9 +566,10 @@ def test_la_duplication_ne_recopie_jamais_les_portes(chemin):
 
 def test_aucun_chemin_n_ecrit_les_portes():
     """
-    `responsables`, `consigne_interne` et `gagnant` existent depuis ce lot,
-    mais aucune requête d'écriture de l'application ne les nomme hors du
-    schéma (`models.py`), et les services ignorent ces noms s'ils arrivent.
+    `responsables` et `consigne_interne` existent depuis ce lot, mais aucune
+    requête d'écriture de l'application ne les nomme hors du schéma (`models.py`),
+    et les services ignorent ces noms s'ils arrivent. `gagnant` ne s'écrit que
+    dans son module (lot creneaux-6b).
     """
     portes = ("responsables", "consigne_interne", "gagnant")
     fautifs = []
@@ -577,7 +578,8 @@ def test_aucun_chemin_n_ecrit_les_portes():
             continue
         for texte in _chaines_de_code(fichier):
             if re.search(r"\b(INSERT|UPDATE)\b", texte) and any(
-                    re.search(rf"\b{p}\b", texte) for p in portes):
+                    re.search(rf"\b{p}\b", texte) for p in portes
+                    if not (p == "gagnant" and fichier.name == "gagnant.py")):
                 fautifs.append(f"{fichier.relative_to(RACINE)}: {texte[:60]!r}")
     assert fautifs == []
 

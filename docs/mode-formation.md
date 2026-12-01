@@ -100,7 +100,8 @@ entièrement les **trois** bases de l'instance de formation :
 - **Tournois** : plusieurs tournois d'exemple couvrant les états et les modes —
   un brouillon, un ouvert aux inscriptions, un par équipes, un high score en
   cours (avec scores), une ronde suisse, une élimination directe, et un tournoi
-  terminé avec classement. Leur intitulé est le **nom du jeu** seul, comme le
+  terminé avec classement et son gagnant, un autre joué sur papier avec un gagnant
+  fictif écrit à la main. Leur intitulé est le **nom du jeu** seul, comme le
   propose le formulaire : ni le mot « Tournoi », ni l'état, ni le mode de
   scoring, que les écrans affichent déjà. Un seul porte un **titre spécifique**
   (« Coupe des familles »), pour illustrer le champ facultatif.

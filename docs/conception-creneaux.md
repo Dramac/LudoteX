@@ -26,7 +26,9 @@
 - **Livré au lot creneaux-5** : les **vues** (§ 7) : grille par lieu `/grille`,
   calendrier de `/programme` (tournois compris), « En ce moment / Ensuite », page
   publique d'un tournoi complétée, règle de la nuit sur les frises.
-- **Pas encore livré** : le gagnant, les responsables internes et la préparation des sorties de
+- **Livré au lot creneaux-6b** : le **gagnant** d'un tournoi, le **palmarès** `/palmares`
+  et sa purge par le bureau (§ 9).
+- **Pas encore livré** : l'annonce du gagnant sur l'écran de salle, les responsables internes et la préparation des sorties de
   boîtes (lots suivants). Pour le public, rien ne change, sinon l'adresse
   des éléments du programme (l'ancienne redirige) et le nom d'un lieu tapé à
   la main, affiché sous le nom du lieu de la liste quand il y a été
@@ -124,7 +126,7 @@ garde les lectures (vues, écran de salle, statistiques) simples.
 | Interne (portes, § 9) | `consigne_interne`, `responsables` |
 | Publication | `etat` : `brouillon` · `publie` · `annule` |
 | Tournoi | `est_tournoi` 0/1 NOT NULL DEFAULT 0, `inscription_en_ligne`, `par_equipes`, `taille_equipe`, `etat_tournoi`, `mode_scoring`, `nb_rondes`, `bo3`, `restriction_nombre` |
-| Résultat | `gagnant` (porte, § 9) |
+| Résultat | `gagnant` (porte, § 9) **ou** `id_inscription_gagnante` (lien vers une inscription) |
 | Origine | `ancien_id_tournoi`, `ancien_id_element` (chacun unique quand renseigné, index unique partiel), `date_creation`, `date_modification` |
 
 **Deux états au lieu d'un.** La publication (`etat`) dit si le public voit le
@@ -311,7 +313,8 @@ bougé. La traduction vit dans `app/tournoi/creneaux.py`, un seul domicile :
   répond « introuvable », comme avant ;
 - **duplication** : recopie ce qu'elle recopiait (le lieu tel quel, rattaché
   ou libre) ; les colonnes portes (`responsables`, `consigne_interne`,
-  `gagnant`) ne sont jamais recopiées, ni écrites par aucun chemin.
+  `gagnant`) et `id_inscription_gagnante` ne sont jamais recopiées ; seul `gagnant.py`
+  écrit le gagnant (§ 9), rien n'écrit encore les deux autres.
 
 Plus rien ne lit les anciennes tables hors de `migration_creneaux.py` et des
 schémas (un test le vérifie dans `app/` et `scripts/`).
@@ -625,7 +628,7 @@ c'est celui de l'administration et des adresses (`docs/vocabulaire.md`).
   silence un tournoi individuel dont l'inscription ne demanderait pas
   d'équipe.
 - **Pas dans la fiche** : `responsables`, `consigne_interne`, `gagnant`
-  (portes, lots 6 et 7), les états (pages de gestion), les jeux liés (page
+  (portes : § 9 pour le gagnant, lot 7 pour les autres), les états (pages de gestion), les jeux liés (page
   existante, lien depuis la fiche d'un élément en modification).
 
 **Cocher, décocher « C'est un tournoi ».**
@@ -736,15 +739,46 @@ remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon.
 | --- | --- | --- | --- |
 | `responsables` | bureau (trame), bénévoles (fiche) | bénévoles, bureau ; **jamais public, jamais journalisé, jamais sur l'écran de salle ni dans les `.ics`** | purge par le bureau ; vidé à la duplication d'édition |
 | `consigne_interne` | idem | idem | idem |
-| `gagnant` | bénévoles | **public** : écran de salle (annonce à la saisie), palmarès de l'édition | purge par le bureau (édition entière) |
+| `gagnant` (texte libre) | bénévoles | **public** : page du tournoi, palmarès de l'édition ; écran de salle au lot 6d | un bénévole (corriger, effacer), purge par le bureau, suppression du créneau ; **aucun code de désinscription** |
+| `id_inscription_gagnante` (lien) | bénévoles | idem, par le pseudo de l'inscription | idem, **et** désinscription ou retrait de l'inscrit |
 | inscriptions | public ou bénévole | existant | désinscription, suppression du créneau |
 
 `responsables`, `consigne_interne` et `gagnant` sont des **portes** (un texte
-libre où quelqu'un finira par taper un nom). Elles existent dans le schéma
-défini par le lot creneaux-1, que rien ne crée encore, et **aucun écran ne les
-écrit** : chacune sera ouverte par son lot, avec sa consigne sous le champ
-(« prénoms seulement, pour l'organisation » ; « pseudo, pas de nom
-complet »), sa purge et sa ligne dans le guide RGPD.
+libre où quelqu'un finira par taper un nom). `gagnant` est ouverte depuis le lot
+creneaux-6b. **Aucun écran n'écrit les deux autres** : leur lot les ouvrira, avec
+consigne sous le champ (« prénoms seulement, pour l'organisation »), purge et ligne
+dans le guide RGPD.
+
+**Le gagnant** (`app/tournoi/gagnant.py`, lot creneaux-6b). Un seul, sans les membres.
+
+- **Deux colonnes exclusives.** Un inscrit gagnant est un **lien**
+  (`ON DELETE SET NULL`), jamais une copie de son nom : se désinscrire l'efface sans
+  comparer des noms, que deux inscrits peuvent partager. La liste papier s'écrit en
+  **texte**. La colonne du lien s'ajoute par `ALTER TABLE` sur toute base, neuve comprise :
+  dans `SCHEMA_CRENEAUX`, le renommage de l'ancienne `inscriptions` par la migration
+  aurait détourné sa clé étrangère.
+- **Saisir** : annoncé, ouvert, en cours, terminé. Refus en brouillon et annulé, relu sous
+  le verrou, avec la sortie en un tap (« Rétablir / Annoncer et enregistrer »). Une case,
+  cochée, termine aussi le tournoi : ses inscrits n'en deviennent pas publics. **Effacer**
+  reste possible dans tout état. Tout vide efface, seulement si la page montrait un gagnant.
+- **Scoring** : le premier est proposé une fois le tournoi joué, jamais enregistré ; rien
+  en cas d'ex aequo. Une divergence ultérieure se signale, sans rien changer.
+- **Montrer** : page du tournoi et `/palmares`, tant que le tournoi est public ; nulle part
+  ailleurs. Les deux pages portent `X-Robots-Tag: noindex` et `Cache-Control: no-store`.
+  Édition en cours au sens de `trame.en_cours` ; sans date d'événement, la borne est
+  aujourd'hui, pour que les éditions passées ne redeviennent pas publiques.
+- **Purger** (`/admin/palmares`) : éditions passées, en cours, ou toutes ; ni inscriptions,
+  ni scores. La clôture le rappelle.
+- **Décocher « C'est un tournoi »** avec un gagnant est refusé. `fiche.enregistrer` vérifie
+  et écrit sous un seul verrou.
+- **Jamais** un nom dans le journal, une adresse ou le texte d'un refus.
+
+**Effacer sur les octets : deux pièges mesurés.** `secure_delete` au seul moment d'effacer
+ne suffit pas : modifier une ligne ou déplacer une page laisse des copies du nom dans
+l'espace libre, que l'effacement suivant n'atteint plus. Il est donc posé sur **toute**
+connexion (`models.PRAGMAS`). Et le journal d'écriture garde le nom tant qu'une autre
+connexion tient la base ouverte : chaque effacement le tronque
+(`creneaux.vider_le_journal_d_ecriture`), une demi-seconde d'attente au plus.
 
 **Les anciennes inscriptions ne sont pas gardées.** Garder les anciennes
 `inscriptions` dans une table renommée casserait deux promesses faites aux

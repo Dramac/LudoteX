@@ -36,6 +36,8 @@
     </p>
   </section>
 
+  {% include "_tournoi_gagnant.html" %}
+
   {# --- Transitions d'état --- #}
   <section class="carte">
     <h2>État du tournoi</h2>
@@ -58,6 +60,9 @@
       {% else %}
         <p>Rétabli, il redevient <strong>{{ libelles_etats[etat_retabli] }}</strong>, avec ses
           scores : les noms des inscrits redeviennent visibles sur sa page.</p>
+      {% endif %}
+      {% if g.actuel and etat_retabli != "brouillon" %}
+        <p>Son gagnant redevient public, sur sa page et au palmarès.</p>
       {% endif %}
       <form method="post" action="/tournoi/{{ t.id_tournoi }}/retablir">
         <button class="bouton bouton-principal" type="submit">Rétablir le tournoi</button>

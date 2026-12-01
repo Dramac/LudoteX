@@ -64,6 +64,10 @@ colonnes vivent aujourd'hui dans `creneaux` (docs/conception-creneaux.md §3).
 PRAGMAS = (
     "PRAGMA foreign_keys = ON;",
     "PRAGMA journal_mode = WAL;",
+    # Sur TOUTE connexion, pas seulement au moment d'effacer : une ligne qu'on modifie
+    # ou qu'une page déplace laisse derrière elle une COPIE du pseudo, que l'effacement
+    # suivant n'atteint plus (mesuré : lot creneaux-6b).
+    "PRAGMA secure_delete = ON;",
 )
 
 # Valeurs autorisées pour `etat` (machine à états). Exposées pour les services
@@ -330,9 +334,9 @@ SCHEMA_ANCIENNES_TABLES = (
 #
 # PORTES (docs/conception-creneaux.md §9) : `responsables`, `consigne_interne`
 # et `gagnant` sont des textes libres où quelqu'un finira par taper un nom.
-# Créées au démarrage depuis le lot creneaux-2, mais AUCUN chemin ne les écrit
-# (un test le vérifie) ; chacune sera ouverte par son lot, avec sa consigne
-# sous le champ, sa purge et sa ligne dans wiki/Rgpd.md.
+# `gagnant` est ouverte (lot creneaux-6b) et ne s'écrit que dans `gagnant.py`.
+# Les deux autres existent, mais AUCUN chemin ne les écrit (un test le vérifie) ;
+# leur lot les ouvrira, avec consigne sous le champ, purge et ligne dans wiki/Rgpd.md.
 SCHEMA_CRENEAUX = """
 CREATE TABLE IF NOT EXISTS creneaux (
     id_creneau            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -362,7 +366,7 @@ CREATE TABLE IF NOT EXISTS creneaux (
     nb_rondes             INTEGER,
     bo3                   INTEGER NOT NULL DEFAULT 0,
     restriction_nombre    INTEGER,
-    gagnant               TEXT,                          -- PORTE (§9) : pseudo ou nom d'équipe, public
+    gagnant               TEXT,                          -- PORTE (§9) : texte libre, public (exclusif de id_inscription_gagnante)
     ancien_id_tournoi     INTEGER,                       -- origine (redirections) ; unique quand renseigné
     ancien_id_element     INTEGER,                       -- origine (redirections) ; unique quand renseigné
     date_creation         TEXT NOT NULL,
@@ -454,9 +458,20 @@ SCHEMA_CRENEAUX_TABLES = (
     SCHEMA_RENCONTRES_CRENEAUX,
 )
 
+# Le gagnant quand c'est un INSCRIT (lot creneaux-6b) : son nom se lit dans
+# l'inscription, et disparaît avec elle. Ajoutée par ALTER TABLE, sur une base neuve
+# comme sur une autre, et surtout PAS dans `SCHEMA_CRENEAUX` : la migration crée
+# `creneaux` avant de renommer l'ancienne `inscriptions`, et SQLite réécrirait la
+# référence vers la table renommée, puis supprimée.
+COLONNE_GAGNANT_LIE = (
+    "id_inscription_gagnante",
+    "INTEGER REFERENCES inscriptions (id_inscription) ON DELETE SET NULL",
+)
+
 # SCHÉMA COMPLET D'UNE BASE NEUVE, dans l'ordre imposé par les FK : les listes,
 # puis les créneaux et leurs index. Exécutable tel quel sur une base vide (les
 # tests le font sur une base en mémoire). `db.init_db` ne l'exécute PAS d'un
 # bloc : sur une base d'avant, il glisse la migration entre les listes et les
 # créneaux (voir sa docstring).
-SCHEMA_STATEMENTS = SCHEMA_LISTES + SCHEMA_CRENEAUX_TABLES + INDEX_CRENEAUX
+SCHEMA_STATEMENTS = SCHEMA_LISTES + SCHEMA_CRENEAUX_TABLES + INDEX_CRENEAUX + (
+    f"ALTER TABLE creneaux ADD COLUMN {' '.join(COLONNE_GAGNANT_LIE)};",)

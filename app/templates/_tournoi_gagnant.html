@@ -1,0 +1,103 @@
+{#- Gagnant d'un tournoi, sur sa page de gestion (lot creneaux-6b). Une PORTE : la
+    consigne reste sous le champ. `g` : `gagnant.contexte`. Après un refus, la saisie
+    revient, et le champ fautif reprend le focus, relié à son message.
+
+    Deux boutons ne se partagent pas un formulaire : le script anti double-appui de
+    base.html fait perdre la valeur du bouton pressé. -#}
+{% macro caches(inscrit, nom) %}
+  <input type="hidden" name="inscrit" value="{{ inscrit }}">
+  <input type="hidden" name="nom" value="{{ nom }}">
+  {% if saisie.terminer %}<input type="hidden" name="terminer" value="1">{% endif %}
+  {% if g.actuel %}<input type="hidden" name="avec_gagnant" value="1">{% endif %}
+{% endmacro %}
+{% set action = "/tournoi/" ~ t.id_tournoi ~ "/gagnant" %}
+{% set refus_etat = refus_gagnant in ("annule", "brouillon") %}
+<section class="carte" id="gagnant" aria-labelledby="gagnant-titre">
+  <h2 id="gagnant-titre">Gagnant</h2>
+
+  {% if fait_gagnant in ("enregistre", "enregistre_termine") and g.actuel %}
+    <div class="resultat resultat-ok" role="status"><p>Gagnant enregistré
+      {%- if fait_gagnant == "enregistre_termine" %}, tournoi terminé{% endif %}.
+      <a class="lien lieux-cible" href="/palmares">Voir le palmarès</a></p></div>
+  {% elif fait_gagnant == "efface" and not g.actuel %}
+    <div class="resultat resultat-ok" role="status"><p>Gagnant effacé.</p></div>
+  {% elif fait_gagnant == "rien" %}
+    <div class="resultat resultat-attention" role="status"><p>Rien n'a changé : aucun nom n'était indiqué.</p></div>
+  {% endif %}
+
+  {% if g.actuel %}
+    <p>Gagnant : <strong>{{ g.actuel.nom }}</strong>
+      {%- if not g.saisissable %} — masqué au public tant que le tournoi est {{ "annulé" if etat == "annule" else "en brouillon" }}{% endif %}</p>
+    {% if g.diverge %}
+      <p class="resultat resultat-attention">Le classement donne un autre premier que le gagnant
+        enregistré. Corriger un score ne change pas le gagnant : corrigez-le ici si besoin.</p>
+    {% endif %}
+  {% endif %}
+
+  {% if refus_gagnant %}
+    <p class="resultat resultat-attention" role="alert" id="gagnant-erreur">{{ refus_gagnant_texte }}</p>
+  {% endif %}
+
+  {% if refus_etat %}
+    {# La sortie en un tap : le bouton dit ce qu'il va rendre public. #}
+    <form method="post" action="{{ action }}">
+      {{ caches(saisie.inscrit, saisie.nom) }}
+      <input type="hidden" name="publier" value="1">
+      <p>Nom saisi : <strong>{{ saisie.nom or saisie_inscrit_nom }}</strong></p>
+      <button type="submit" class="bouton bouton-principal" autofocus aria-describedby="gagnant-erreur">
+        {{ "Rétablir le tournoi et enregistrer" if refus_gagnant == "annule" and etat_retabli != "brouillon" else "Annoncer au public et enregistrer" }}</button>
+    </form>
+  {% elif refus_gagnant == "deux" and saisie_inscrit_nom %}
+    <form method="post" action="{{ action }}">{{ caches(saisie.inscrit, "") }}
+      <button type="submit" class="bouton bouton-secondaire" autofocus aria-describedby="gagnant-erreur">Garder l'inscrit : {{ saisie_inscrit_nom }}</button></form>
+    <form method="post" action="{{ action }}">{{ caches("", saisie.nom) }}
+      <button type="submit" class="bouton bouton-secondaire">Garder le nom écrit : {{ saisie.nom }}</button></form>
+  {% elif not g.saisissable %}
+    <p>Le gagnant se saisit une fois le tournoi {{ "rétabli" if etat == "annule" else "annoncé" }}.</p>
+  {% endif %}
+
+  {% if g.saisissable and not (refus_gagnant == "deux" and saisie_inscrit_nom) %}
+  <form method="post" action="{{ action }}" class="recherche-form">
+    {% if g.actuel %}<input type="hidden" name="avec_gagnant" value="1">{% endif %}
+    {% if participants %}
+    <div class="champ">
+      <label for="gagnant-inscrit">{{ "Équipe inscrite" if t.par_equipes else "Inscrit" }}</label>
+      <select id="gagnant-inscrit" name="inscrit"
+              {%- if refus_gagnant == "inscrit_absent" %} aria-invalid="true" autofocus aria-describedby="gagnant-erreur"
+              {%- elif g.propose or g.ex_aequo %} aria-describedby="gagnant-propose"{% endif %}>
+        <option value="">Aucun (écrire un nom ci-dessous)</option>
+        {% for p in participants %}
+          <option value="{{ p.id_inscription }}"{{ " selected" if saisie.inscrit == p.id_inscription | string }}>{{ p.pseudo }}</option>
+        {% endfor %}
+      </select>
+      {% if g.propose and not refus_gagnant %}
+        <p class="aide-champ" id="gagnant-propose">Premier du classement, proposé. Rien n'est enregistré tant que vous n'avez pas touché « Enregistrer le gagnant ».</p>
+      {% elif g.ex_aequo and not g.actuel %}
+        <p class="aide-champ" id="gagnant-propose">{{ g.ex_aequo }} premiers ex aequo au classement : choisissez.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="champ">
+      <label for="gagnant-nom">{{ "Ou un nom (liste papier)" if participants else "Nom du gagnant" }}</label>
+      <input type="text" id="gagnant-nom" name="nom" maxlength="{{ nom_max }}" autocomplete="off"
+             value="{{ saisie.nom }}" aria-describedby="gagnant-consigne{{ ' gagnant-vide' if g.actuel }}{{ ' gagnant-erreur' if refus_gagnant in ('long', 'deux') }}"
+             {%- if refus_gagnant in ("long", "deux") %} aria-invalid="true" autofocus{% endif %}>
+      <p class="aide-champ" id="gagnant-consigne">{{ consigne_gagnant }}</p>
+      {% if g.actuel %}<p class="aide-champ" id="gagnant-vide">Enregistrer sans nom ni inscrit choisi efface le gagnant.</p>{% endif %}
+    </div>
+    {% if "termine" in transitions %}
+    <label class="case case-fiche">
+      <input type="checkbox" name="terminer" value="1"{{ " checked" if saisie.terminer }}>
+      Terminer aussi le tournoi
+    </label>
+    {% endif %}
+    <button type="submit" class="bouton bouton-principal">Enregistrer le gagnant</button>
+  </form>
+  {% endif %}
+
+  {% if g.actuel %}
+    <form method="post" action="{{ action }}/effacer">
+      <button type="submit" class="bouton bouton-secondaire">Effacer le gagnant</button>
+    </form>
+  {% endif %}
+</section>

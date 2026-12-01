@@ -200,7 +200,8 @@ def message_refus_migration(exc: Exception) -> str:
 
 # Colonnes de `creneaux` ajoutées APRÈS la création de la table : une base de
 # développement de la série (jamais déployée) l'a déjà.
-_COLONNES_CRENEAUX = (("jamais_public", "INTEGER NOT NULL DEFAULT 0"),)
+_COLONNES_CRENEAUX = (("jamais_public", "INTEGER NOT NULL DEFAULT 0"),
+                      models.COLONNE_GAGNANT_LIE)
 
 
 def _ajouter_colonnes_creneaux(conn: sqlite3.Connection) -> None:

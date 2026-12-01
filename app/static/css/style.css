@@ -862,6 +862,16 @@ summary:focus-visible,
 .palmares-nom { font-weight: 600; }
 .palmares-val { color: var(--gris); }
 .palmares-val small { color: #6b7075; }
+/* Gagnant d'un tournoi (lot creneaux-6b). Un pseudo sans espace ne déborde pas. */
+.palmares-gagnant { font-weight: 700; color: var(--texte); overflow-wrap: anywhere; min-width: 0; }
+.palmares-liste .jeu { flex-wrap: wrap; }
+.palmares-liste .jeu-lien { min-height: 44px; flex: 1 1 11rem; overflow-wrap: anywhere; }
+.palmares-liste .palmares-gagnant { flex: 0 1 auto; }
+/* L'en-tête collant ne recouvre pas le titre à l'arrivée sur l'ancre. */
+#gagnant { scroll-margin-top: 110px; }
+#gagnant p, #gagnant .bouton { overflow-wrap: anywhere; }
+#gagnant select { max-width: 100%; }
+#gagnant #gagnant-inscrit, #gagnant #gagnant-nom { min-height: 44px; }
 /* Le comptoir heure par heure (lot bilan-4, docs/ui-composants.md § 20).
    SVG dessiné par le serveur (app/comptoir.py), à sa taille NATURELLE dans
    un conteneur qui défile : jamais étiré ni écrasé (width: 100 % + min-width

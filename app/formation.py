@@ -110,8 +110,9 @@ from app.planning import demo as planning_demo
 from app.planning import services as planning_services
 from app.services import FUSEAU_LOCAL, local_vers_utc_iso, slug_titre
 from app.tournoi import db as tournoi_db
-from app.tournoi import programme
+from app.tournoi import gagnant, programme
 from app.tournoi import services as tournoi_services
+from app.tournoi.creneaux import vider_le_journal_d_ecriture
 
 # Journal du serveur (pas le journal d'activité de l'application, qui n'a rien
 # à voir) : même logger que les autres avertissements de démarrage, pour qu'un
@@ -587,6 +588,7 @@ def _vider_base_tournoi(conn: sqlite3.Connection) -> None:
     for table in ("rencontres", "inscriptions", "creneaux_jeux", "creneaux_publics", "creneaux"):
         conn.execute(f"DELETE FROM {table}")
     conn.commit()
+    vider_le_journal_d_ecriture(conn)
 
 
 def _inscrire_plusieurs(conn: sqlite3.Connection, id_tournoi: int, n: int) -> int:
@@ -641,11 +643,11 @@ def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None) -> 
 
     if noms is None:
         noms = noms_jeux_formation(NB_JEUX)
-    jeux = random.sample(noms, min(len(noms), 9))
-    # Neuf jeux DISTINCTS : l'intitulé d'un tournoi étant désormais le nom du
+    jeux = random.sample(noms, min(len(noms), 10))
+    # Dix jeux DISTINCTS : l'intitulé d'un tournoi étant désormais le nom du
     # jeu, deux tournois du même jeu seraient indiscernables dans la liste.
-    for n in noms_jeux_formation(9):
-        if len(jeux) >= 9:
+    for n in noms_jeux_formation(10):
+        if len(jeux) >= 10:
             break
         if n not in jeux:
             jeux.append(n)
@@ -733,7 +735,18 @@ def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None) -> 
     id_t = _tournoi_lance(conn, jeu(6), n=5, mode="high_score")
     _scores_high_score(conn, id_t)
     tournoi_services.changer_etat(conn, id_t, "termine")
+    gagnant.enregistrer(conn, id_t, id_inscription=gagnant.premiers(
+        conn, tournoi_services.get_tournoi(conn, id_t))[0])
     total_inscrits += 5
+    nb_tournois += 1
+
+    # 8. Joué sur papier, terminé sans inscrit : un gagnant écrit à la main.
+    id_t = tournoi_services.creer_tournoi(
+        conn, jeu(9), jeu=jeu(9), age="tout public", duree_min=60,
+        date_heure=_date_locale_dans(-180),
+    )
+    tournoi_services.changer_etat(conn, id_t, "annonce")
+    gagnant.enregistrer(conn, id_t, nom=_EQUIPES[0][0], terminer=True)
     nb_tournois += 1
 
     return {"tournois": nb_tournois, "inscrits": total_inscrits}

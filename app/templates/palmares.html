@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{#- Palmarès public de l'édition en cours (lot creneaux-6b) : des pseudos, non indexé (en-tête posé par la route). -#}
+{% block titre %}Palmarès — Tournois — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Palmarès</h1>
+  {% set evenement = nom_evenement() %}
+  {% if evenement %}<p class="rappel-evenement">{{ evenement }}</p>{% endif %}
+  <p><a class="lien lieux-cible" href="/tournois">← Tous les tournois</a></p>
+  {% if not jours %}<p><em>Aucun gagnant pour le moment.</em></p>{% endif %}
+</section>
+
+{% for j in jours %}
+<section aria-labelledby="palmares-{{ loop.index }}">
+  <h2 class="dispo-titre" id="palmares-{{ loop.index }}">{{ j.label }}</h2>
+  <ul class="catalogue-liste palmares-liste">
+    {% for t in j.tournois %}
+      <li class="jeu">
+        <a class="jeu-lien" href="/tournoi/{{ t.id_tournoi }}">
+          <span class="jeu-nom">{{ t.titre }}</span>
+          <span class="jeu-categorie">{{ [t.heure, t.jeu] | select | join(" · ") }}</span>
+        </a>
+        <span class="palmares-gagnant"><span aria-hidden="true">🏆</span><span class="sr-only">Gagnant :</span> {{ t.gagnant }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

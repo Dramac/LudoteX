@@ -45,6 +45,11 @@
       <dd>{{ nb_inscrits }}{% if t.nb_places %} / {{ t.nb_places }}{% endif %}</dd>
     </dl>
 
+    {% if nom_gagnant %}
+      <p class="palmares-gagnant palmares-gagnant--page"><span aria-hidden="true">🏆</span> Gagnant : <strong>{{ nom_gagnant }}</strong></p>
+      <p><a class="lien lieux-cible" href="/palmares">Voir le palmarès</a></p>
+    {% endif %}
+
     {% if plus.description %}
       <p class="descriptif">{{ plus.description }}</p>
     {% endif %}

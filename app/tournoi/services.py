@@ -19,7 +19,8 @@ RGPD : aucune adresse e-mail n'est jamais stockée. Le code de désinscription e
 le seul jeton conservé (et affiché à l'écran à l'inscription). Effacer une
 inscription (désinscription, retrait par un bénévole, suppression du tournoi)
 se fait sous `PRAGMA secure_delete = ON` : le pseudo ne survit pas dans les
-pages libérées du fichier (arbitrage 19 de la série creneaux).
+pages libérées du fichier (arbitrage 19 de la série creneaux), ni dans le journal
+d'écriture (lot creneaux-6b).
 
 CRÉNEAUX (lot creneaux-2) : un tournoi est un créneau `est_tournoi = 1` de la
 table `creneaux`, et ses inscriptions et rencontres pointent `id_creneau`. Les
@@ -57,6 +58,7 @@ from app.tournoi.creneaux import (
     filtre_type_public,
     id_uid,
     lieu_saisi,
+    vider_le_journal_d_ecriture,
 )
 from app.tournoi.models import ETATS, ETATS_TOURNOI_CRENEAU
 
@@ -352,6 +354,7 @@ def supprimer_tournoi(conn: sqlite3.Connection, id_tournoi: int) -> None:
         "DELETE FROM creneaux WHERE id_creneau = ? AND est_tournoi = 1", (id_tournoi,)
     )
     conn.commit()
+    vider_le_journal_d_ecriture(conn)
 
 
 def changer_etat(conn: sqlite3.Connection, id_tournoi: int, nouvel_etat: str) -> bool:
@@ -803,6 +806,7 @@ def supprimer_participant(conn: sqlite3.Connection, id_inscription: int) -> None
         "DELETE FROM inscriptions WHERE id_inscription = ?", (id_inscription,)
     )
     conn.commit()
+    vider_le_journal_d_ecriture(conn)
 
 
 def desinscrire(conn: sqlite3.Connection, code: str) -> dict:
@@ -830,6 +834,7 @@ def desinscrire(conn: sqlite3.Connection, code: str) -> dict:
         "DELETE FROM inscriptions WHERE id_inscription = ?", (row["id_inscription"],)
     )
     conn.commit()
+    vider_le_journal_d_ecriture(conn)
     return {"ok": True, "pseudo": row["pseudo"], "id_tournoi": row["id_tournoi"]}
 
 

@@ -687,8 +687,10 @@ def test_page_tournoi_complete(conn, visiteur):
     for mot in ("⚡ Défi", models.LIBELLES_FORMATS["un_contre_un"], "Public visé", "Trois"):
         assert mot in page
     assert "Trois &lt;b&gt;manches" in r
-    for mot in ("boîte", "Boîte", *PORTES.values()):
+    # Le gagnant y est public (lot creneaux-6b) ; les deux autres portes, jamais.
+    for mot in ("boîte", "Boîte", PORTES["responsables"], PORTES["consigne_interne"]):
         assert mot not in page
+    assert PORTES["gagnant"] in page
 
 
 def test_page_tournoi_vide_n_a_rien_de_plus(conn, visiteur):

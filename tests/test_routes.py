@@ -1359,7 +1359,7 @@ def test_formation_mode_actif(client, monkeypatch):
     assert "réinitialisées" in r_reset.text
     # Compteurs annoncés dans le message (jeux + tournois multiples + planning).
     assert "60 jeux" in r_reset.text
-    assert "9 tournois" in r_reset.text
+    assert "10 tournois" in r_reset.text
     catalogue = client.get("/catalogue")
     assert catalogue.status_code == 200
     # L'exemplaire de la fixture (Catan, id 001) a bien été effacé : les jeux de

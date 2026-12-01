@@ -248,6 +248,12 @@ ACTIONS = {
     "tournoi_lance",
     "tournoi_resultats_saisis",
     "tournoi_ronde_generee",
+    # Gagnant d'un tournoi (lot creneaux-6b) : l'objet est le TOURNOI, jamais le nom du
+    # gagnant, refus compris (`detail` : un code fermé). La purge du bureau ne porte
+    # qu'un nombre et le grain.
+    "tournoi_gagnant_enregistre",
+    "tournoi_gagnant_efface",
+    "gagnants_purges",
     "participant_ajoute",
     "participant_supprime",
     "tournois_jour_ouverts",
