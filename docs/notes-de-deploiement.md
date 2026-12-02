@@ -83,7 +83,7 @@ est installée.
 
 ---
 
-## À paraître
+## 2.0.0 — 2026-12-02
 
 ### Tournois et programme réunis en créneaux : rien à faire à la mise à jour ; le retour arrière perd les inscriptions
 
@@ -108,6 +108,22 @@ sauvegardes (`/var/lib/ludotex/sauvegardes/` sur une installation par
 défaut), depuis **Données & sauvegarde** de l'administration. Tout ce qui a
 été saisi entre la mise à jour et le retour arrière est alors perdu : le
 noter avant.
+
+### Recharger l'écran de salle après la mise à jour
+
+L'écran de salle (`/live`) est refait en trois colonnes. Un écran resté
+ouvert pendant la mise à jour garde l'ancienne disposition, sans les
+nouveautés de cette version : il reste lisible, car `/live/data` garde ses
+anciennes clés le temps de cette version, mais ne se met pas de lui-même à
+la nouvelle page.
+
+1. Une fois `update.sh` terminé, sur l'appareil qui projette l'écran de
+   salle (téléviseur, ordinateur relié au projecteur), recharger la page :
+   touche F5, ou fermer l'onglet et rouvrir l'adresse.
+2. Ce qu'on doit voir : trois colonnes, « Aujourd'hui » à gauche.
+
+Rien à défaire en cas de retour arrière : recharger de même la page après
+avoir réinstallé l'ancienne version.
 
 ## 1.36.0 — 2026-11-17
 

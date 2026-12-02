@@ -77,13 +77,21 @@ Déploiement : VPS Debian/Ubuntu, nginx, systemd, HTTPS Let's Encrypt.
   ni purgé), libellé d'appareil (bureau), annonces de l'écran de salle
   (publiques, 12 h au plus, jamais journalisées ni archivées), nom d'un jeu
   éphémère (tout bénévole), nom d'un jeu demandé (bénévoles et bureau, jamais
-  public ni journalisé, purge par le bureau). Données personnelles assumées :
+  public ni journalisé, purge par le bureau), gagnant d'un tournoi (tout
+  bénévole, même pour un non-inscrit ; **public** : page du tournoi,
+  `/palmares` et, le jour de la saisie, écran de salle, aucun nom en salle si
+  le palmarès n'est pas public ; jamais journalisé ; effacé par un bénévole ou
+  purgé par le bureau), responsables et consigne interne d'une séance
+  (bénévoles et bureau ; **jamais publics** ni journalisés ; copiés dans la
+  trame téléchargée, que la purge n'atteint pas ; purge par le bureau).
+  Données personnelles assumées :
   le planning (base séparée, finalité unique, purge par le bureau) et le
   pseudo de tournoi. Les textes que le bureau publie (identité, programme,
   tournois) et les noms d'objets ne sont pas des portes. Liste complète, avec
   qui lit et ce qui efface : `wiki/Rgpd.md`. Une suppression promise se
-  vérifie sur les **octets** de la base et de l'archive (`secure_delete`,
-  `VACUUM`), pas par un `SELECT`.
+  vérifie sur les **octets** de la base et de l'archive (`secure_delete` sur
+  **toute** connexion, journal d'écriture tronqué, `VACUUM`), pas par un
+  `SELECT`.
 
 ## Les trois bases — invariant
 
@@ -138,7 +146,7 @@ test qui interdit d'y écrire hors vocabulaire.
 
 ## État de l'application
 
-**Dernière version au dépôt : 1.38.1** (`VERSION` et `CHANGELOG.md`, verrouillés
+**Dernière version au dépôt : 2.0.0** (`VERSION` et `CHANGELOG.md`, verrouillés
 par `tests/test_version_coherente.py`). **La version servie en production ne
 figure pas ici** : elle se lit sur `/apropos`, puis sur `/sante` dès qu'une
 version qui l'y publie est déployée. Le **total de tests** non plus : il se lit
@@ -152,14 +160,24 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
   « pochette pas vide », jeux demandés au comptoir, clôture de fin d'événement.
 - **Statistiques** (`/stats`) — comptoir, achats, ce qui plaît, organisation
   (bénévoles seuls), période par édition, exports Excel et PDF.
+- **Séances : tournois et programme** — un tournoi et une animation sont des
+  séances d'une même table (`creneaux`, base des tournois ;
+  `docs/conception-creneaux.md`), saisies sur une fiche courte ou importées
+  d'une trame `.xlsx` limitée à l'édition en cours, publiées d'un coup ;
+  lieux de la salle et leurs tables ; jeux liés par référence seule (sans clé
+  étrangère vers la base de prêt) et préparation des sorties de boîtes au
+  scanner ; responsables et consigne interne (jamais publics, purge par le
+  bureau). Vues : calendrier public filtrable (`/programme`), grille par
+  lieu (`/grille`).
 - **Tournois** (`/tournois`) — quatre modes de scoring (`MODES_SCORING`),
   équipes, BO3, inscription publique avec code de désinscription (**e-mail
-  jamais stocké**), `.ics`, duplication.
-- **Programme** (`/programme`) — grille publique filtrable, jeux liés par
-  référence seule (sans clé étrangère vers la base de prêt).
+  jamais stocké**) ou au comptoir par un bénévole, tournoi annoncé sans
+  inscription en ligne, annulation réversible, gagnant et palmarès public
+  (`/palmares`, purge par le bureau), `.ics`, duplication.
 - **Planning bénévoles** (`/planning`, base séparée) — questionnaire,
   préremplissage glouton, grille d'ajustement **sans JS**, `.ics`.
-- **Écran de salle** (`/live`) — tableau temps réel, annonces qui défilent
+- **Écran de salle** (`/live`) — trois colonnes : programme du jour,
+  tombola et gagnants du jour, chiffres et mouvements ; annonces qui défilent
   (bénévoles via `/live/annonce` si le bureau l'a permis), alerte automatique
   avant chaque tournoi.
 - **Rendez-vous hors événement** (`/rendez-vous`, `/admin/rendez-vous`,
