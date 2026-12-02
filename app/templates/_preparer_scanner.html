@@ -1,0 +1,72 @@
+{# Préparer la sortie des boîtes (lot creneaux-8), en tête du scanner : ce que le
+   bénévole regarde déjà. Inclus par scanner.html ; jamais au public (le scanner est
+   derrière le jeton), jamais à l'écran de salle. #}
+{% from "_preparer.html" import detail_boites, bouton_preparer %}
+
+{% if preparation_arretee %}
+  <p class="resultat resultat-attention" role="alert">📦 La préparation s'est arrêtée :
+    {{ preparation_arretee }} Les boîtes déjà sorties le restent.</p>
+{% endif %}
+{% if prep_refus_texte %}
+  <p class="resultat resultat-attention" role="alert">📦 Rien à préparer : {{ prep_refus_texte }}</p>
+{% endif %}
+
+{# Le résultat d'un scan : annoncé, et une sortie en un tap quand rien n'a été fait. #}
+{% if sortie %}
+  <div class="resultat resultat-{{ sortie.niveau }} preparer-resultat"
+       role="{{ 'status' if sortie.niveau == 'ok' else 'alert' }}">
+    <p class="resultat-consigne">{{ '✓' if sortie.niveau == 'ok' else '📦' }} {{ sortie.texte }}</p>
+    {% if sortie.forcer %}
+      <form method="post" action="/scanner/sortir/forcer" class="preparer-form">
+        <input type="hidden" name="code" value="{{ sortie.code }}">
+        <button type="submit" class="bouton bouton-orange">La sortir quand même</button>
+      </form>
+    {% endif %}
+    {% if sortie.fiche %}
+      <p><a class="lien" href="/pret/{{ sortie.code }}">Ouvrir sa fiche de prêt</a></p>
+    {% endif %}
+    {% if sortie.niveau != 'ok' %}
+      <p><a class="bouton bouton-secondaire preparer-rien" href="/scanner">Ne rien faire, scanner la suivante</a></p>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if preparation %}
+  {% set s = preparation %}
+  <section class="preparer-encart preparer-mode" aria-labelledby="preparer-titre">
+    <h2 id="preparer-titre">📦 Préparation : {{ s.intitule }}</h2>
+    <p class="preparer-quand">{{ s.heure or 'Sans heure' }}{% if s.lieu %}, {{ s.lieu }}{% endif %}
+      — sortie {{ s.mots.pour }}</p>
+    <p class="preparer-compteur" aria-live="polite"><strong>{{ s.sorties }} / {{ s.boites }}</strong>
+      {{ pluriel(s.sorties, 'boîte sortie', 'boîtes sorties') }}</p>
+    <p>{{ s.nom_jeu }} : {{ detail_boites(s) }}</p>
+    <form method="post" action="/scanner/preparer/arreter" class="preparer-form">
+      <button type="submit" class="bouton bouton-secondaire">Arrêter</button>
+    </form>
+  </section>
+{% elif propositions %}
+  <section class="preparer-encart preparer-propositions" aria-labelledby="propositions-titre">
+    <h2 id="propositions-titre">📦 Boîtes à sortir bientôt</h2>
+    <ul class="preparer-liste">
+      {% for s in propositions %}
+      <li>
+        <p><strong>{{ s.intitule }}</strong>, {{ s.heure }}{% if s.lieu %}, {{ s.lieu }}{% endif %} :
+          {{ detail_boites(s) }}</p>
+        <div class="preparer-gestes">
+          {{ bouton_preparer(s) }}
+          <form method="post" action="/scanner/preparer/pas-besoin" class="preparer-form">
+            <input type="hidden" name="id_creneau" value="{{ s.id_creneau }}">
+            <button type="submit" class="bouton bouton-secondaire">Pas besoin</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% if nb_masquees and not preparation %}
+  <form method="post" action="/scanner/preparer/remontrer" class="preparer-masquees">
+    <span>{{ nb_masquees }} {{ pluriel(nb_masquees, 'séance masquée', 'séances masquées') }} sur cet appareil (« Pas besoin »).</span>
+    <button type="submit" class="bouton-filtrer">Les montrer à nouveau</button>
+  </form>
+{% endif %}

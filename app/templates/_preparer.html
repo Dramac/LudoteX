@@ -1,0 +1,55 @@
+{# Préparer la sortie des boîtes d'une séance (lot creneaux-8) — macros partagées
+   par le scanner (proposition, mode en cours) et les pages de gestion d'une séance
+   (tournoi, jeux liés). Tout passe par les paramètres ; `s` est une séance
+   complétée par `routes/preparer.py` (compteur, boîtes, rangement). #}
+
+{# Ce qu'il faut savoir avant d'aller chercher les boîtes : combien, combien de
+   libres, où elles sont rangées, et ce qui manque (jeu disparu, aucune boîte). #}
+{% macro detail_boites(s) %}
+  {% set reste = s.boites - s.sorties %}
+  <span class="preparer-compte">{{ s.boites }} {{ pluriel(s.boites, 'boîte', 'boîtes') }} à sortir
+    — {{ s.disponibles }} {{ pluriel(s.disponibles, 'disponible', 'disponibles') }}{% if s.sorties %},
+    {{ s.sorties }} déjà {{ pluriel(s.sorties, 'sortie', 'sorties') }}{% endif %}</span>
+  {% for t in s.titres %}
+    {% if not t.nom %}
+      <br><span class="preparer-manque">⚠ Un jeu lié n'est plus au catalogue.</span>
+    {% elif not t.au_parc %}
+      <br><span class="preparer-manque">⚠ Aucune boîte de {{ t.nom }} au catalogue.</span>
+    {% elif t.emplacements and t.emplacements[0][0] %}
+      <br><span class="preparer-ou">{% if s.titres|length > 1 %}{{ t.nom }} : {% endif %}rangées :
+        {% for lieu, n in t.emplacements %}{% if not loop.first %}, {% endif %}{{ lieu or 'sans emplacement' }} ({{ n }}){% endfor %}</span>
+    {% endif %}
+  {% endfor %}
+  {% if s.disponibles < reste %}
+    <br><span class="preparer-manque">⚠ Pas assez de boîtes libres : sortez celles qui sont là, ou une boîte d'un autre jeu.</span>
+  {% endif %}
+{% endmacro %}
+
+{# Le bouton « Préparer » : pose le cookie et ouvre le scanner, caméra prête. #}
+{% macro bouton_preparer(s, libelle='Préparer') %}
+  <form method="post" action="/scanner/preparer" class="preparer-form">
+    <input type="hidden" name="id_creneau" value="{{ s.id_creneau }}">
+    <button type="submit" class="bouton bouton-principal preparer-bouton">📦 {{ libelle }}</button>
+  </form>
+{% endmacro %}
+
+{# Le bloc d'une page de gestion : préparer quand on veut, sans fenêtre ni « Pas besoin ».
+   `prep` vient de `preparer.bloc_gestion` ; `url_jeux` mène aux jeux liés. #}
+{% macro bloc_gestion(prep, url_jeux) %}
+<section class="carte preparer-gestion" aria-labelledby="preparer-gestion-titre">
+  <h2 id="preparer-gestion-titre">📦 Sortir les boîtes</h2>
+  {% if prep.seance %}
+    {% set s = prep.seance %}
+    <p>{{ s.nom_jeu }} : {{ detail_boites(s) }}</p>
+    {% if s.fini %}
+      <p class="resultat resultat-ok" role="status">Les {{ s.boites }} boîtes sont sorties.</p>
+    {% else %}
+      {{ bouton_preparer(s, 'Préparer la sortie des boîtes') }}
+      <p class="aide-champ">Le scanner s'ouvre : chaque boîte scannée sort {{ s.mots.pour }}, jusqu'à {{ s.boites }}.</p>
+    {% endif %}
+  {% else %}
+    <p>{{ prep.texte }}</p>
+  {% endif %}
+  {% if url_jeux %}<p><a class="lien" href="{{ url_jeux }}">Choisir les jeux liés</a></p>{% endif %}
+</section>
+{% endmacro %}

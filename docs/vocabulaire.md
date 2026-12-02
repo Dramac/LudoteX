@@ -30,6 +30,8 @@ le même mot.
 | Récurrence identifiée (lieu par défaut, règle de date, horaire) | **rendez-vous régulier** | module Rendez-vous |
 | Jeu qui a servi à un rendez-vous, noté au scan ou sur la liste de fin ; jamais un prêt | **jeu joué** (« Joué ce soir », « Joué aujourd'hui ») | module Rendez-vous |
 | Départ d'une valise (un emplacement) avec ses jeux, pour un ou plusieurs rendez-vous, jusqu'à son retour contrôlé ; jamais un prêt | **sortie de valise**, à l'écran « Valises » ; un jeu y est **revenu**, **manquant** ou **retrouvé** | module Rendez-vous |
+| Aller chercher les boîtes d'une séance et les sortir avant son début ; les gestes | **Préparer** (au scanner), **Préparer la sortie des boîtes** (gestion), **Pas besoin**, **Les montrer à nouveau**, **Arrêter**, **La sortir quand même**, **Ne rien faire, scanner la suivante**. Une boîte y est **sortie pour un tournoi** ou **pour une démo**, comme au comptoir | scanner, gestion d'un tournoi, jeux liés |
+| Titre du catalogue rattaché à un tournoi ou un élément du programme | **jeu lié** ; **Choisir les jeux liés**, **Lier**, **Retirer** | gestion des tournois et du programme |
 | Place d'une boîte de jeu, à l'événement ou au local | **rangement**, et **emplacement** pour une place nommée de la liste | module Rangement |
 
 ## Règles

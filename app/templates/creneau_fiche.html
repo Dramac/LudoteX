@@ -278,6 +278,13 @@
       <a class="lien" href="/programme/{{ id_creneau }}/jeux{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Choisir les jeux liés</a>
       <small>(enregistrez d'abord vos modifications)</small>
     </p>
+    {% elif actuel and actuel.est_tournoi and tournois_actif %}
+    {# Un tournoi a ses jeux liés depuis le lot creneaux-8 : les boîtes à sortir. #}
+    <p class="champ">
+      <span>Jeux liés : {{ nb_jeux or "aucun" }}</span><br>
+      <a class="lien" href="/tournoi/{{ id_creneau }}/jeux">Choisir les jeux liés</a>
+      <small>(enregistrez d'abord vos modifications)</small>
+    </p>
     {% endif %}
 
     <button type="submit" class="bouton bouton-principal">

@@ -49,7 +49,9 @@ from app.services import (
     pluriel,
 )
 from app.templating import templates
+from app.routes import preparer
 from app.tournoi import creneaux, fiche, gagnant, interne, programme, routes_creneaux, services
+from app.tournoi import routes_programme
 from app.tournoi.db import get_connection
 
 router = APIRouter(tags=["tournoi"])
@@ -545,13 +547,78 @@ def rendre_gerer(request: Request, id_tournoi: int, *, refus: str = "", fait_gag
          # Un refus « annulé » ne se redit pas une fois le tournoi rétabli.
          "message_refus": services.MESSAGES_REFUS_LANCEMENT.get(refus)
          if refus != "annule" or retabli else None,
-         "interne": textes_internes, "libelles_internes": interne.LIBELLES},
+         "interne": textes_internes, "libelles_internes": interne.LIBELLES,
+         # Préparer la sortie des boîtes (lot creneaux-8) : la route lit les deux bases.
+         "prep": preparer.bloc_gestion(id_tournoi) if t else None},
         status_code=status_code if t else 404,
         # Des prénoms de bénévoles : pas de cache. Jamais sur une page rendue en réponse
         # à un POST (le retour arrière y finirait en erreur brute, CR 6c).
         headers={"Cache-Control": "no-store"} if request.method == "GET"
         and any((textes_internes or {}).values()) else None,
     )
+
+
+# ---------------------------------------------------------------------------
+# Jeux liés d'un tournoi (lot creneaux-8) : la page des jeux liés du programme,
+# même table (`creneaux_jeux`), même écran, sous l'adresse du tournoi.
+# ---------------------------------------------------------------------------
+def _url_jeux_tournoi(id_tournoi: int, q: str = "", msg: str | None = None) -> str:
+    from urllib.parse import urlencode
+    params = {k: v for k, v in {"q": q.strip(), "msg": msg}.items() if v}
+    return f"/tournoi/{id_tournoi}/jeux" + ("?" + urlencode(params) if params else "")
+
+
+def _tournoi_ou_none(id_tournoi: int) -> dict | None:
+    conn = get_connection()
+    try:
+        return services.get_tournoi(conn, id_tournoi)
+    finally:
+        conn.close()
+
+
+@router.get("/tournoi/{id_tournoi:int}/jeux")
+def jeux_tournoi(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
+                 q: str = "", msg: str = ""):
+    """Jeux du catalogue liés au tournoi ; sans lien, les titres au nom proche du texte « Jeu »."""
+    t = _tournoi_ou_none(id_tournoi)
+    if t is None:
+        return RedirectResponse("/tournois", status_code=303)
+    return routes_programme.rendre_jeux(
+        request, id_creneau=id_tournoi, intitule=t["nom"], jeu=t["jeu"] or t["nom"],
+        base=f"/tournoi/{id_tournoi}", q=q, msg=msg, retour_qs="",
+        url_retour=f"/tournoi/{id_tournoi}/gerer", libelle_retour="← Retour à la gestion du tournoi",
+        url_gestion=None, est_tournoi=True)
+
+
+@router.post("/tournoi/{id_tournoi:int}/jeux/lier")
+def jeux_tournoi_lier(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
+                      reference_titre: str = Form(""), q: str = Form("")):
+    """Lie un titre du catalogue au tournoi (vérifié dans la base de prêt)."""
+    t = _tournoi_ou_none(id_tournoi)
+    if t is None:
+        return RedirectResponse("/tournois", status_code=303)
+    ok, nom = routes_programme.lier_par_route(request, id_tournoi, reference_titre,
+                                              module="tournois", action="tournoi_modifie",
+                                              intitule=t["nom"])
+    if nom is None:
+        msg = "Ce jeu n'est plus au catalogue : rien n'a été lié."
+    else:
+        msg = f"« {nom} » lié." if ok else f"« {nom} » était déjà lié."
+    return RedirectResponse(_url_jeux_tournoi(id_tournoi, q, msg), status_code=303)
+
+
+@router.post("/tournoi/{id_tournoi:int}/jeux/delier")
+def jeux_tournoi_delier(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
+                        reference_titre: str = Form(""), q: str = Form("")):
+    """Retire un jeu du tournoi (y compris un jeu qui n'existe plus au catalogue)."""
+    t = _tournoi_ou_none(id_tournoi)
+    if t is None:
+        return RedirectResponse("/tournois", status_code=303)
+    ok = routes_programme.delier_par_route(request, id_tournoi, reference_titre,
+                                           module="tournois", action="tournoi_modifie",
+                                           intitule=t["nom"])
+    return RedirectResponse(_url_jeux_tournoi(id_tournoi, q, "Jeu retiré." if ok else None),
+                            status_code=303)
 
 
 @router.get("/tournoi/{id_tournoi:int}/editer")

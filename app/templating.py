@@ -120,6 +120,23 @@ templates.env.globals["rangement_visible"] = services.rangement_visible
 # docs/audit-ux-2026-07-18.md). Usage : {% set rgt = rangement_actif(request) %}
 templates.env.globals["rangement_actif"] = services.rangement_actif
 
+
+def preparation_en_cours(request) -> bool:
+    """
+    Cet appareil prépare-t-il la sortie des boîtes d'une séance (lot creneaux-8) ?
+    Comme le mode rangement, la préparation change le sens du scan : un bandeau le
+    dit sur toutes les pages. Lecture du SEUL cookie, sans base : la séance se
+    vérifie au scanner, qui arrête une préparation devenue impossible.
+    """
+    from app import auth
+    from app.routes.preparer import COOKIE_PREPARER
+
+    return (request.cookies.get(COOKIE_PREPARER) or "").strip().isdigit() \
+        and auth.peut_ecrire(request)
+
+
+templates.env.globals["preparation_en_cours"] = preparation_en_cours
+
 # Nom de l'événement en cours (« Festival du Jeu 2026 »), réglé depuis
 # /admin/evenement — à ne pas confondre avec `nom_association`, réglé depuis
 # /admin/identite (repli .env) et qui, lui, ne change pas d'une édition à

@@ -1,6 +1,6 @@
 # Conception — Créneaux : tournois et programme réunis
 
-**Statut (lot creneaux-7) :**
+**Statut (lot creneaux-8) :**
 
 - **Livré au lot creneaux-1** : la liste des **lieux** (table
   `lieux_creneaux`, page d'administration « Lieux du programme », nombre de
@@ -32,7 +32,9 @@
   jour (§ 7), les gagnants du jour et leur annonce (§ 9).
 - **Livré au lot creneaux-7** : les **responsables** et la **consigne interne** d'une
   séance (fiche, trame, import, gestion), et leur purge par le bureau (§ 9).
-- **Pas encore livré** : la préparation des sorties de boîtes (lot suivant). Pour le public, rien ne change, sinon l'adresse
+- **Livré au lot creneaux-8** : les **jeux liés d'un tournoi** et la **préparation de la
+  sortie des boîtes** au début d'une séance (§ 8).
+- Pour le public, rien ne change, sinon l'adresse
   des éléments du programme (l'ancienne redirige) et le nom d'un lieu tapé à
   la main, affiché sous le nom du lieu de la liste quand il y a été
   rattaché.
@@ -436,8 +438,6 @@ L'inscription publique (`services.inscrire`) ne passe pas par là.
 
 ## 5. Préparer le week-end
 
-Le § 8 (jour J) décrit un lot non livré : il rejoindra ce document avec lui.
-
 ### 5.1 La trame (lot creneaux-4)
 
 `GET /admin/creneaux/trame.xlsx` (session admin, arbitrage 4) génère un
@@ -794,6 +794,79 @@ de deux heures et sa règle du « jamais public ». Un module ne s'y tait que **
 
 **Page publique d'un tournoi** : type, format, publics et description quand ils sont
 remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon.
+
+## 8. Le jour J
+
+Inscrire au comptoir (§ 4.9), le gagnant (§ 9) et le scoring complet, inchangé, sont
+décrits ailleurs. Ce paragraphe porte la **préparation des sorties de boîtes** (lot
+creneaux-8, arbitrages 6 et 8).
+
+### 8.1 Quel jeu : les jeux liés d'un tournoi
+
+Un tournoi a ses **jeux liés** comme une animation : même table (`creneaux_jeux`, par
+`reference_titre`, sans clé étrangère vers la base de prêt), même écran, à l'adresse
+`/tournoi/<id>/jeux` (module `tournois`) ; `/programme/<id>/jeux` reste celle d'une
+animation. La gestion du tournoi et la fiche y mènent. Sans jeu lié, la page propose les
+titres du catalogue dont le nom contient le texte « Jeu » (sinon son mot le plus long,
+quatre lettres au moins), **sans jamais lier d'office**. Un titre disparu du catalogue,
+ou sans boîte au parc, est dit, jamais une erreur.
+
+### 8.2 Quand et où c'est proposé
+
+`app/tournoi/sorties.py` (base des tournois seule) :
+
+- **Fenêtre** : `FENETRE_PREPARER_MIN = 120` minutes avant le début, jusqu'au début
+  (fenêtre « à venir » de l'écran de salle, au-delà du plus long délai par défaut de
+  l'alerte « rapportez les exemplaires »). Constante, pas un réglage.
+- **Séance proposée** : publiée, ni annulée ni lancée (un tournoi annoncé ou aux
+  inscriptions ouvertes, une animation publiée), avec une date, `boites` ≥ 1 et au moins
+  un jeu lié, dont le module n'est pas désactivé, et pas déjà entièrement sortie.
+- **Où** : un bloc en tête du **scanner**, une ligne par séance, la plus proche
+  d'abord : « Azul, 14 h 30, Mezzanine : 4 boîtes à sortir — 3 disponibles », où elles
+  sont rangées si le rangement le sait, et ce qui manque. Deux gestes : **Préparer** et
+  **Pas besoin**. Jamais au public, jamais sur l'écran de salle.
+- **Pas besoin** : cookie d'appareil `preparer_pas_besoin` (identifiants, 30 au plus,
+  24 h), rien en base. Une valeur illisible est ignorée. « Les montrer à nouveau » efface
+  le cookie.
+- **Sur la gestion** (tournoi, page des jeux liés d'une animation) : le même décompte et
+  **Préparer la sortie des boîtes**, à toute heure ; la préparation n'exige ni la
+  fenêtre ni la publication, seulement une séance ni annulée ni terminée, avec des boîtes
+  et un jeu lié (`sorties.refus`, vocabulaire fermé `REFUS`).
+
+### 8.3 Sortir : un mode du scanner
+
+Patron du mode rangement. **Préparer** pose le cookie d'appareil `preparer_seance`
+(l'identifiant, 6 h) et efface celui du rangement (un seul mode à la fois ; activer le
+rangement arrête la préparation). Le scanner pose alors `data-scan-cible="/scanner/sortir?code="` :
+chaque QR sort la boîte pour la séance ; la **saisie de secours** fait de même sans
+JavaScript. Un bandeau le dit sur toutes les autres pages, avec **Arrêter**.
+
+- **Motif** : un tournoi sort `tournoi`, une animation `demo` (choisi au lot 8). Règle
+  de `sortir_sans_pochette` : pochette 0, hors statistiques, `/sortis` et la clôture
+  inchangés, retour par « Rendre » ou le retour de tournoi. Journal : `sortie_tournoi`
+  ou `sortie_demo` (module `pret`), aucune action neuve.
+- **Aucun lien en base** entre une sortie et sa séance : le prêt garde son modèle. Le
+  **compteur** se calcule (`services.etat_preparation`) : boîtes des titres liés sorties
+  sans pochette, du motif de la séance, pas rendues, depuis **6 h du jour de programme**
+  de la séance (`sorties.debut_du_jour`, règle de la nuit). Limite assumée : deux séances
+  du même jeu le même jour partagent le compte ; une boîte sortie la veille n'y est pas.
+- **Une transaction par scan** (`services.sortir_pour_seance`) : boîte, titre, compte et
+  écriture sont lus et écrits sous le même verrou. Deux bénévoles ne sortent jamais la
+  même boîte, ni une de trop ; le compteur est celui de la base.
+- **Refus, chacun avec sa sortie en un tap** : boîte d'un autre jeu ou compte atteint →
+  **La sortir quand même** (une boîte d'un autre jeu ne compte pas) ou **Ne rien faire** ;
+  déjà sortie → sa fiche de prêt ; retirée, inconnue → le message du scanner. Serveur
+  occupé → rien n'est sorti, rescanner.
+- **Fin automatique** au compte : le cookie s'efface, « préparation terminée ».
+  **Arrêter** à tout moment ; reprendre repart du compte lu en base. Une séance annulée,
+  supprimée ou dont le module est désactivé arrête la préparation au prochain écran,
+  qui le dit.
+
+### 8.4 Le pont entre les deux bases
+
+`app/routes/preparer.py` (sans route) lit la séance par `tournoi.sorties` et les boîtes par
+`services.etat_preparation` / `sortir_pour_seance`, et transmet références, motif, borne
+et nombre de l'une à l'autre. Aucun service ne traverse.
 
 ## 9. Données personnelles
 

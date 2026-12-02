@@ -7,7 +7,9 @@
      /scanner/ranger au lieu de /pret/<id> (mode rangement, §4.a).
    - data-scan-debug : mode diagnostic (?debug=1), qui affiche les temps de
      décodage sous la ligne de statut. Absent = aucune mesure, aucun coût. #}
-{% block body_attrs %}{% if rangement.actif %} data-rangement="1"{% endif %}{% if scan_debug %} data-scan-debug="1"{% endif %}{% endblock %}
+{# - data-scan-cible pendant une PRÉPARATION (lot creneaux-8) : chaque QR sort la
+     boîte pour la séance (/scanner/sortir) ; la cible explicite l'emporte. #}
+{% block body_attrs %}{% if preparation %} data-scan-cible="/scanner/sortir?code="{% elif rangement.actif %} data-rangement="1"{% endif %}{% if scan_debug %} data-scan-debug="1"{% endif %}{% endblock %}
 
 {% block contenu %}
 {% if rangement.actif %}
@@ -27,6 +29,9 @@
 
 <section class="carte">
   <h1>Scanner un jeu</h1>
+  {# Préparer la sortie des boîtes (lot creneaux-8) : sous le titre, au-dessus de
+     la caméra — ses titres de niveau 2 suivent le h1. #}
+  {% include "_preparer_scanner.html" %}
 
   {# Retour après « Joué ce soir » (lot soirees-3) : la caméra repart pour
      la boîte suivante, la phrase dit ce qui vient d'être noté. #}
@@ -55,7 +60,10 @@
   </div>
   <canvas id="canvas" hidden></canvas>
   <p class="scanner-aide">
-    {% if rangement.actif %}
+    {% if preparation %}
+      Visez le QR code de l'étiquette : la boîte est sortie {{ preparation.mots.pour }}
+      pour « {{ preparation.intitule }} », sans ouvrir sa fiche.
+    {% elif rangement.actif %}
       Visez le QR code de l'étiquette : la boîte est rangée automatiquement à
       l'emplacement actif, sans ouvrir sa fiche.
     {% else %}
@@ -65,7 +73,7 @@
     Votre téléphone ne demandera l'autorisation caméra qu'une seule fois.
   </p>
 
-  {% if not rangement.actif %}
+  {% if not rangement.actif and not preparation %}
   <details class="recherche"{% if rangement.incoherent %} id="rangement" open{% endif %}>
     <summary>🗄️ Activer le mode rangement</summary>
     {% if rangement.pendant_rendez_vous %}
@@ -89,8 +97,11 @@
 
 {{ saisie_manuelle(
      action="/scanner/saisie",
-     bouton='Ranger cette boîte' if rangement.actif else 'Ouvrir la fiche de prêt',
-     aide='QR illisible ou caméra capricieuse ? Tapez le code de la boîte à ranger.'
+     bouton='Sortir cette boîte' if preparation else
+            ('Ranger cette boîte' if rangement.actif else 'Ouvrir la fiche de prêt'),
+     aide='QR illisible ou caméra capricieuse ? Tapez le code de la boîte à sortir.'
+          if preparation else
+          'QR illisible ou caméra capricieuse ? Tapez le code de la boîte à ranger.'
           if rangement.actif else
           'QR illisible ou caméra capricieuse ? Tapez le code de la boîte.',
      code_saisi=code_saisi, erreur=erreur, erreur_id='code-erreur', lettres=lettres,

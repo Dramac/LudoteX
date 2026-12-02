@@ -496,12 +496,14 @@ def jeux_par_element(conn: sqlite3.Connection) -> dict[int, list[str]]:
 
 def lier_jeu(conn: sqlite3.Connection, id_element: int, reference_titre: str) -> bool:
     """
-    Lie un jeu à un élément. False (rien n'est fait) si l'élément n'existe pas,
-    si la référence est vide ou si le jeu est déjà lié. La route a vérifié que
-    le titre existe dans la base de prêt.
+    Lie un jeu à un créneau, élément de programme OU tournoi (lot creneaux-8 : un
+    tournoi a ses jeux liés, même table, même écran). False (rien n'est fait) si le
+    créneau n'existe pas, si la référence est vide ou si le jeu est déjà lié. La
+    route a vérifié que le titre existe dans la base de prêt.
     """
     ref = (reference_titre or "").strip()
-    if not ref or get_element(conn, id_element) is None:
+    if not ref or conn.execute("SELECT 1 FROM creneaux WHERE id_creneau = ?",
+                               (id_element,)).fetchone() is None:
         return False
     cur = conn.execute(
         "INSERT OR IGNORE INTO creneaux_jeux (id_creneau, reference_titre) VALUES (?, ?)",

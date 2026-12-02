@@ -1762,6 +1762,31 @@ button.lien {
 }
 .rangement-quitter:hover { background: rgba(255, 255, 255, 0.15); }
 
+/* Préparer la sortie des boîtes d'une séance (lot creneaux-8). Le bandeau global
+   reprend celui du mode rangement ; son bouton atteint 44 px (une main, en
+   marchant vers l'étagère). Aucune couleur propre : celles des résultats. */
+.preparer-quitter { min-height: 44px; padding: 6px 14px; }
+/* Encart dans la carte du scanner, sous son titre : une carte dans la carte. */
+.preparer-encart { border: 2px solid var(--bord); border-radius: 12px; padding: 12px; margin: 0 0 16px; }
+.preparer-encart h2 { margin-top: 0; }
+.preparer-liste { list-style: none; padding: 0; margin: 0; }
+.preparer-liste > li { padding: 8px 0; border-bottom: 1px solid var(--bord); }
+.preparer-liste > li:last-child { border-bottom: none; }
+.preparer-liste p { margin: 0 0 8px; }
+.preparer-gestes { display: flex; gap: 8px; flex-wrap: wrap; }
+.preparer-gestes .preparer-form { flex: 1 1 9rem; }
+.preparer-form { margin: 0; }
+.preparer-form .bouton { margin: 4px 0; min-height: 48px; padding: 12px 16px; font-size: 1.1rem; }
+.preparer-ou { color: var(--gris); }
+.preparer-manque { color: var(--orange); font-weight: 600; }
+.preparer-compteur { font-size: 1.6rem; margin: 4px 0 8px; }
+.preparer-quand { margin: 0; color: var(--gris); }
+.preparer-resultat { text-align: left; }
+.preparer-resultat .bouton { min-height: 48px; padding: 12px 16px; font-size: 1.1rem; text-align: center; }
+a.preparer-rien { text-decoration: none; }
+.preparer-masquees { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 16px; }
+.preparer-masquees .bouton-filtrer { min-height: 44px; }
+
 /* Filigrane : texte « FORMATION » répété en diagonale, en surimpression très
    légère sur tout le contenu (pointer-events: none -> n'intercepte aucun clic).
    Pur CSS (image de fond SVG encodée en donnée), aucun JavaScript. */

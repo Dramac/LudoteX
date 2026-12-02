@@ -705,6 +705,100 @@ def _url_jeux(id_element: int, q: str = "", retour: str = "", **extra) -> str:
     return f"/programme/{id_element}/jeux" + ("?" + urlencode(params) if params else "")
 
 
+def _suggestions(conn_pret, jeu: str | None, exclus: list[str]) -> tuple[str, list[dict]]:
+    """
+    Titres du catalogue dont le nom ressemble au texte « Jeu » d'une séance sans jeu
+    lié (lot creneaux-8) : le texte entier, sinon son mot le plus long (4 lettres au
+    moins). Proposés, JAMAIS liés d'office. `(texte cherché, titres)`.
+    """
+    texte = " ".join((jeu or "").split())
+    essais = [texte] + sorted((m for m in texte.split() if len(m) >= 4), key=len, reverse=True)[:1]
+    for essai in essais:
+        if not essai:
+            continue
+        trouves = [t for t in lister_catalogue(conn_pret, q=essai) if t["reference_titre"] not in exclus]
+        if trouves:
+            return essai, trouves[:NB_RESULTATS_JEUX]
+    return texte, []
+
+
+def rendre_jeux(request: Request, *, id_creneau: int, intitule: str, jeu: str | None,
+                base: str, q: str, msg: str, retour_qs: str, url_retour: str,
+                libelle_retour: str, url_gestion: str | None, est_tournoi: bool):
+    """
+    La page des jeux liés d'une séance, tournoi ou animation (même table, même écran ;
+    lot creneaux-8). `base` : le préfixe des formulaires (`/programme/<id>` ou
+    `/tournoi/<id>`). Sans jeu lié ni recherche, elle propose les titres au nom proche
+    du texte « Jeu ». Elle montre aussi la préparation de la sortie des boîtes.
+    """
+    from app.routes import preparer
+
+    conn = get_connection()
+    try:
+        refs = programme.jeux_element(conn, id_creneau)
+    finally:
+        conn.close()
+    q = q.strip()
+    resultats, trop, suggestion = [], False, None
+    conn_pret = get_pret_connection()
+    try:
+        if q:
+            trouves = [t for t in lister_catalogue(conn_pret, q=q) if t["reference_titre"] not in refs]
+            resultats, trop = trouves[:NB_RESULTATS_JEUX], len(trouves) > NB_RESULTATS_JEUX
+        elif not refs and jeu:
+            suggestion, resultats = _suggestions(conn_pret, jeu, refs)
+    finally:
+        conn_pret.close()
+    return templates.TemplateResponse(
+        request, "programme_jeux.html",
+        {"base": base, "intitule": intitule, "est_tournoi": est_tournoi,
+         "jeux": _jeux_lies(refs, public=False), "q": q, "resultats": resultats,
+         "suggestion": suggestion, "trop": trop, "message": msg or None, "retour": retour_qs,
+         "url_retour": url_retour, "libelle_retour": libelle_retour, "url_gestion": url_gestion,
+         "prep": preparer.bloc_gestion(id_creneau)},
+    )
+
+
+def lier_par_route(request: Request, id_creneau: int, reference_titre: str, *,
+                   module: str, action: str, intitule: str | None) -> tuple[bool, str | None]:
+    """
+    Lie un titre VÉRIFIÉ dans la base de prêt (la route traverse, jamais le service).
+    `(lié, nom)` ; nom None : le titre n'est plus au catalogue, rien n'est lié.
+    """
+    ref = reference_titre.strip()
+    conn_pret = get_pret_connection()
+    try:
+        nom = noms_titres(conn_pret, [ref]).get(ref)
+    finally:
+        conn_pret.close()
+    if nom is None:
+        return False, None
+    conn = get_connection()
+    try:
+        ok = programme.lier_jeu(conn, id_creneau, ref)
+    finally:
+        conn.close()
+    if ok:
+        journal.journaliser(request, module, action, objet=f"{intitule} : jeu lié, {nom}",
+                            ref=str(id_creneau))
+    return ok, nom
+
+
+def delier_par_route(request: Request, id_creneau: int, reference_titre: str, *,
+                     module: str, action: str, intitule: str | None) -> bool:
+    """Retire un jeu de la séance (y compris un jeu qui n'existe plus au catalogue)."""
+    conn = get_connection()
+    try:
+        ok = programme.delier_jeu(conn, id_creneau, reference_titre.strip())
+    finally:
+        conn.close()
+    if ok:
+        journal.journaliser(request, module, action,
+                            objet=f"{intitule} : jeu retiré, {reference_titre.strip()}",
+                            ref=str(id_creneau))
+    return ok
+
+
 @router.get("/programme/{id_element:int}/jeux")
 def jeux_page(request: Request, id_element: int, _=Depends(exiger_jeton),
               q: str = "", retour: str = "", msg: str = ""):
@@ -713,58 +807,39 @@ def jeux_page(request: Request, id_element: int, _=Depends(exiger_jeton),
     conn = get_connection()
     try:
         e = programme.get_element(conn, id_element)
-        refs = programme.jeux_element(conn, id_element) if e else []
+        jeu = conn.execute("SELECT jeu FROM creneaux WHERE id_creneau = ?",
+                           (id_element,)).fetchone() if e else None
     finally:
         conn.close()
     if e is None:
         return RedirectResponse(_url_gestion(filtres), status_code=303)
-
-    q = q.strip()
-    resultats, trop = [], False
-    if q:
-        conn_pret = get_pret_connection()
-        try:
-            trouves = [t for t in lister_catalogue(conn_pret, q=q) if t["reference_titre"] not in refs]
-        finally:
-            conn_pret.close()
-        resultats, trop = trouves[:NB_RESULTATS_JEUX], len(trouves) > NB_RESULTATS_JEUX
     retour_qs = urlencode(filtres)
-    return templates.TemplateResponse(
-        request, "programme_jeux.html",
-        {"e": e, "jeux": _jeux_lies(refs, public=False), "q": q, "resultats": resultats,
-         "trop": trop, "message": msg or None, "retour": retour_qs,
-         "url_edition": f"/programme/{id_element}/editer"
-                        + (f"?{urlencode({'retour': retour_qs})}" if retour_qs else ""),
-         "url_gestion": _url_gestion(filtres)},
-    )
+    return rendre_jeux(
+        request, id_creneau=id_element, intitule=e["intitule"], jeu=jeu[0] if jeu else None,
+        base=f"/programme/{id_element}", q=q, msg=msg, retour_qs=retour_qs,
+        url_retour=f"/programme/{id_element}/editer"
+                   + (f"?{urlencode({'retour': retour_qs})}" if retour_qs else ""),
+        libelle_retour="← Retour à l'élément", url_gestion=_url_gestion(filtres),
+        est_tournoi=False)
 
 
 @router.post("/programme/{id_element:int}/jeux/lier")
 def jeux_lier(request: Request, id_element: int, _=Depends(exiger_jeton),
               reference_titre: str = Form(""), q: str = Form(""), retour: str = Form("")):
     """Lie un jeu du catalogue (vérifié dans la base de prêt) puis revient à la page."""
-    conn_pret = get_pret_connection()
-    try:
-        nom = noms_titres(conn_pret, [reference_titre.strip()]).get(reference_titre.strip())
-    finally:
-        conn_pret.close()
-    if nom is None:
-        return RedirectResponse(_url_jeux(
-            id_element, q, retour, msg="Ce jeu n'est plus au catalogue : rien n'a été lié."),
-            status_code=303)
     conn = get_connection()
     try:
         e = programme.get_element(conn, id_element)
-        ok = programme.lier_jeu(conn, id_element, reference_titre.strip())
     finally:
         conn.close()
     if e is None:
         return RedirectResponse("/programme/gestion", status_code=303)
-    if ok:
-        journal.journaliser(
-            request, "programme", "programme_modifie",
-            objet=f"{e['intitule']} : jeu lié, {nom}", ref=str(id_element),
-        )
+    ok, nom = lier_par_route(request, id_element, reference_titre, module="programme",
+                             action="programme_modifie", intitule=e["intitule"])
+    if nom is None:
+        return RedirectResponse(_url_jeux(
+            id_element, q, retour, msg="Ce jeu n'est plus au catalogue : rien n'a été lié."),
+            status_code=303)
     return RedirectResponse(_url_jeux(
         id_element, q, retour, msg=f"« {nom} » lié." if ok else f"« {nom} » était déjà lié."),
         status_code=303)
@@ -777,16 +852,12 @@ def jeux_delier(request: Request, id_element: int, _=Depends(exiger_jeton),
     conn = get_connection()
     try:
         e = programme.get_element(conn, id_element)
-        ok = programme.delier_jeu(conn, id_element, reference_titre.strip())
     finally:
         conn.close()
     if e is None:
         return RedirectResponse("/programme/gestion", status_code=303)
-    if ok:
-        journal.journaliser(
-            request, "programme", "programme_modifie",
-            objet=f"{e['intitule']} : jeu retiré, {reference_titre.strip()}", ref=str(id_element),
-        )
+    ok = delier_par_route(request, id_element, reference_titre, module="programme",
+                          action="programme_modifie", intitule=e["intitule"])
     return RedirectResponse(_url_jeux(id_element, q, retour, msg="Jeu retiré." if ok else None),
                             status_code=303)
 

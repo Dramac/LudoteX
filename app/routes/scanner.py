@@ -44,8 +44,12 @@ import re
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
-from app import admin_auth, jeux_rendez_vous, services
+import sqlite3
+
+from app import admin_auth, jeux_rendez_vous, journal, services
 from app.auth import exiger_jeton
+from app.routes import preparer
+from app.tournoi import sorties
 from app.db import get_connection
 from app.templating import templates
 
@@ -130,13 +134,48 @@ def _contexte_scanner(conn, request: Request, etat: dict, **extra) -> dict:
         ),
         "lien_bascule": services.lien_bascule_clavier(request),
     }
+    # Préparer la sortie des boîtes d'une séance (lot creneaux-8). Lue à chaque
+    # rendu : le compteur vient de la base, il suit ce que font les autres.
+    seance, arretee = preparer.active(conn, request)
+    if preparer.COOKIE_PREPARER in (extra.get("cookies") or {}):
+        seance = None  # la réponse efface le cookie : préparation finie
+    ctx["preparation"] = seance
+    ctx["preparation_arretee"] = preparer_refus_texte(arretee)
+    ctx["propositions"], ctx["nb_masquees"] = (
+        ([], 0) if seance or etat["actif"] else preparer.propositions(conn, request))
     ctx.update(extra)
+    ctx["prep_refus_texte"] = preparer_refus_texte(ctx.get("prep_refus"))
     return ctx
+
+
+def preparer_refus_texte(code: str | None) -> str | None:
+    """La phrase d'un refus de préparation (code FERMÉ, jamais un texte venu de l'URL)."""
+    if not code:
+        return None
+    return sorties.REFUS.get(code)
+
+
+def _page(conn, request: Request, etat: dict, **extra):
+    """
+    Rend scanner.html. Une préparation dont la séance ne se prépare plus (annulée,
+    supprimée, module désactivé…) s'arrête ici : son cookie est effacé, et l'écran
+    le dit (`preparation_arretee`).
+    """
+    ctx = _contexte_scanner(conn, request, etat, **extra)
+    reponse = templates.TemplateResponse(request, "scanner.html", ctx)
+    if ctx["preparation_arretee"]:
+        reponse.delete_cookie(preparer.COOKIE_PREPARER)
+    for nom, (valeur, duree) in (extra.get("cookies") or {}).items():
+        if valeur is None:
+            reponse.delete_cookie(nom)
+        else:
+            preparer.cookie(reponse, request, nom, valeur, duree)
+    return reponse
 
 
 @router.get("/scanner")
 def scanner(request: Request, debug: str = "", lettres: str = "", joue: str = "",
-            rdv: str = "", ex: str = "", _=Depends(exiger_jeton)):
+            rdv: str = "", ex: str = "", prep: str = "", _=Depends(exiger_jeton)):
     """
     Page du scanner caméra.
 
@@ -169,11 +208,10 @@ def scanner(request: Request, debug: str = "", lettres: str = "", joue: str = ""
         etat = _etat_rangement(conn, request)
         confirmation = (jeux_rendez_vous.confirmation(conn, joue, rdv, ex, retour="scanner")
                         if joue and admin_auth.admin_connecte(request) else None)
-        ctx = _contexte_scanner(conn, request, etat, scan_debug=debug == "1",
-                                confirmation_joue=confirmation)
+        return _page(conn, request, etat, scan_debug=debug == "1",
+                     confirmation_joue=confirmation, prep_refus=prep)
     finally:
         conn.close()
-    return templates.TemplateResponse(request, "scanner.html", ctx)
 
 
 @router.get("/scanner/saisie")
@@ -207,12 +245,18 @@ def saisie_manuelle(request: Request, code: str = "", lettres: str = "",
         etat = _etat_rangement(conn, request)
 
         if not saisi:
-            return templates.TemplateResponse(
-                request, "scanner.html",
-                _contexte_scanner(conn, request, etat, erreur="Veuillez saisir un code.", code_saisi=""),
-            )
+            return _page(conn, request, etat, erreur="Veuillez saisir un code.", code_saisi="")
 
         id_exemplaire, proches = services.resoudre_code_saisi(conn, saisi)
+
+        # Préparation d'une séance en cours (lot creneaux-8) : le code tapé sort la
+        # boîte pour la séance, comme le scan caméra — c'est le chemin sans JavaScript.
+        seance, _arretee = preparer.active(conn, request)
+        if seance is not None:
+            if id_exemplaire is None:
+                return _page(conn, request, etat, code_saisi=saisi,
+                             erreur=services.message_code_introuvable(saisi, proches))
+            return _sortir(conn, request, etat, seance, id_exemplaire)
 
         if etat["actif"]:
             resultat = (
@@ -222,28 +266,19 @@ def saisie_manuelle(request: Request, code: str = "", lettres: str = "",
                 if id_exemplaire else None
             )
             if resultat is None:
-                return templates.TemplateResponse(
-                    request, "scanner.html",
-                    _contexte_scanner(
+                return _page(
                         conn, request, etat,
                         erreur=services.message_code_introuvable(saisi, proches),
                         code_saisi=saisi,
-                    ),
-                )
+                    )
             if resultat["retiree_le"]:
-                return templates.TemplateResponse(
-                    request, "scanner.html",
-                    _contexte_scanner(conn, request, etat,
+                return _page(conn, request, etat,
                                       erreur=services.message_boite_retiree(resultat),
-                                      code_saisi=""),
-                )
-            return templates.TemplateResponse(
-                request, "scanner.html",
-                _contexte_scanner(
+                                      code_saisi="")
+            return _page(
                     conn, request, etat,
                     confirmation_rangement=f"{resultat['nom']} rangé en {etat['label']}.",
-                ),
-            )
+                )
 
         # Hors mode rangement : comportement historique (ouvre la fiche de prêt).
         # QR éphémère encore vierge (lot comptoir-8a) : absent de la base,
@@ -251,14 +286,11 @@ def saisie_manuelle(request: Request, code: str = "", lettres: str = "",
         if id_exemplaire is None and not proches:
             id_exemplaire = services.code_ephemere_saisi(saisi)
         if id_exemplaire is None:
-            return templates.TemplateResponse(
-                request, "scanner.html",
-                _contexte_scanner(
+            return _page(
                     conn, request, etat,
                     erreur=services.message_code_introuvable(saisi, proches),
                     code_saisi=saisi,
-                ),
-            )
+                )
     finally:
         conn.close()
 
@@ -290,38 +322,26 @@ def ranger(request: Request, code: str = "", lettres: str = "",
     try:
         etat = _etat_rangement(conn, request)
         if not etat["actif"]:
-            return templates.TemplateResponse(request, "scanner.html", _contexte_scanner(conn, request, etat))
+            return _page(conn, request, etat)
 
         if not id_exemplaire:
-            return templates.TemplateResponse(
-                request, "scanner.html",
-                _contexte_scanner(conn, request, etat, erreur="Code manquant.", code_saisi=""),
-            )
+            return _page(conn, request, etat, erreur="Code manquant.", code_saisi="")
 
         resultat = services.affecter_emplacement(conn, id_exemplaire, etat["contexte"], etat["valeur"])
         if resultat is None:
-            return templates.TemplateResponse(
-                request, "scanner.html",
-                _contexte_scanner(
+            return _page(
                     conn, request, etat,
                     erreur=services.message_code_introuvable(id_exemplaire),
                     code_saisi=id_exemplaire,
-                ),
-            )
+                )
         if resultat["retiree_le"]:
-            return templates.TemplateResponse(
-                request, "scanner.html",
-                _contexte_scanner(conn, request, etat,
+            return _page(conn, request, etat,
                                   erreur=services.message_boite_retiree(resultat),
-                                  code_saisi=""),
-            )
-        return templates.TemplateResponse(
-            request, "scanner.html",
-            _contexte_scanner(
+                                  code_saisi="")
+        return _page(
                 conn, request, etat,
                 confirmation_rangement=f"{resultat['nom']} rangé en {etat['label']}.",
-            ),
-        )
+            )
     finally:
         conn.close()
 
@@ -355,6 +375,9 @@ def rangement_activer(
         conn.close()
 
     reponse = RedirectResponse("/scanner", status_code=303)
+    if valeur and request.cookies.get(preparer.COOKIE_PREPARER):
+        # Un seul mode à la fois : ranger arrête la préparation (lot creneaux-8).
+        reponse.delete_cookie(preparer.COOKIE_PREPARER)
     if valeur:
         reponse.set_cookie(
             COOKIE_RANGEMENT, services.valeur_cookie_rangement(contexte, valeur),
@@ -380,4 +403,169 @@ def rangement_quitter(request: Request, retour: str = Form(""), _=Depends(exiger
     destination = retour if _retour_interne(retour) else "/scanner"
     reponse = RedirectResponse(destination, status_code=303)
     reponse.delete_cookie(COOKIE_RANGEMENT)
+    return reponse
+
+
+# ===========================================================================
+# PRÉPARER LA SORTIE DES BOÎTES D'UNE SÉANCE (lot creneaux-8, arbitrage 8)
+# Patron du mode rangement : un cookie d'appareil (`preparer.COOKIE_PREPARER`),
+# une cible de scan propre (`/scanner/sortir`), la saisie de secours qui fait la
+# même chose sans JavaScript. Le pont entre les deux bases est `routes/preparer.py`.
+# ===========================================================================
+def _est_verrou(erreur: sqlite3.OperationalError) -> bool:
+    texte = str(erreur).lower()
+    return "lock" in texte or "busy" in texte
+
+
+def _phrase_sortie(info: dict | None, code: str) -> str:
+    return f"{info['nom']} ({info['id_exemplaire']})" if info else f"La boîte « {code} »"
+
+
+def _sortir(conn, request: Request, etat: dict, seance: dict, id_exemplaire: str,
+            forcer: bool = False):
+    """
+    Sort une boîte pour la séance en préparation et réaffiche le scanner, caméra
+    prête pour la suivante. Jamais une erreur : chaque refus dit pourquoi et offre
+    une sortie en un tap (« Ne rien faire », « La sortir quand même », la fiche).
+    Fin automatique quand le compte est atteint : le cookie s'efface.
+    """
+    try:
+        res = services.sortir_pour_seance(
+            conn, id_exemplaire, motif=seance["motif"], refs=seance["refs"],
+            depuis=seance["depuis"], boites=seance["boites"], forcer=forcer)
+    except sqlite3.OperationalError as erreur:
+        if not _est_verrou(erreur):
+            raise
+        return _page(conn, request, etat, sortie={
+            "niveau": "attention", "code": id_exemplaire,
+            "texte": "Le serveur était occupé : rien n'a été sorti. Scannez la boîte à nouveau."})
+    issue, info = res["issue"], res["info"]
+    nom = _phrase_sortie(info, id_exemplaire)
+    mots = seance["mots"]
+    if info is not None:
+        journal.journaliser(request, "pret", mots["action_journal"], objet=info["nom"],
+                            ref=info["reference_titre"], ok=issue == "sortie",
+                            detail=None if issue == "sortie" else issue)
+    if issue == "inconnue":
+        return _page(conn, request, etat, erreur=services.message_code_introuvable(id_exemplaire),
+                     code_saisi=id_exemplaire)
+    if issue == "retiree":
+        return _page(conn, request, etat, erreur=services.message_boite_retiree(info),
+                     code_saisi="")
+    compte = f"{res['sorties']} / {seance['boites']}"
+    if issue == "sortie":
+        if res["sorties"] >= seance["boites"]:
+            return _page(conn, request, etat, cookies={preparer.COOKIE_PREPARER: (None, 0)},
+                         sortie={"niveau": "ok", "fin": True,
+                                 "texte": f"{nom} sorti {mots['pour']} : {compte}. "
+                                          f"Les {seance['boites']} boîtes de « {seance['intitule']} » "
+                                          "sont sorties : préparation terminée."})
+        return _page(conn, request, etat, sortie={
+            "niveau": "ok", "texte": f"{nom} sorti {mots['pour']} : {compte}."})
+    if issue == "deja_sortie":
+        en_cours = services.sortie_sans_pochette(res.get("motif_en_cours"))
+        comment = en_cours["pour"] if en_cours else "(prêté au public)"
+        return _page(conn, request, etat, sortie={
+            "niveau": "attention", "code": id_exemplaire, "fiche": True,
+            "texte": f"{nom} est déjà sorti {comment} : rien n'a changé."})
+    if issue == "autre_titre":
+        jeu = "" if seance["nom_jeu"] == seance["intitule"] else f" ({seance['nom_jeu']})"
+        texte = (f"{nom} n'est pas un jeu de la séance « {seance['intitule']} »{jeu}. "
+                 "Rien n'a été sorti.")
+    else:  # de_trop
+        texte = (f"Les {seance['boites']} boîtes de « {seance['intitule']} » sont déjà "
+                 f"sorties ({compte}). {nom} n'a pas été sorti.")
+    return _page(conn, request, etat, sortie={
+        "niveau": "attention", "code": id_exemplaire, "forcer": True, "texte": texte})
+
+
+@router.get("/scanner/sortir")
+def sortir(request: Request, code: str = "", lettres: str = "", _=Depends(exiger_jeton)):
+    """
+    Cible du scan caméra pendant une préparation (`data-scan-cible` de scanner.html).
+    Le code arrive d'un QR décodé : exact, comme pour `/scanner/ranger`. Préparation
+    finie ou arrêtée entre-temps : le scanner normal, sans rien écrire.
+    """
+    id_exemplaire = (code or "").strip()
+    conn = get_connection()
+    try:
+        etat = _etat_rangement(conn, request)
+        seance, _arretee = preparer.active(conn, request)
+        if seance is None:
+            return _page(conn, request, etat)
+        if not id_exemplaire:
+            return _page(conn, request, etat, erreur="Code manquant.", code_saisi="")
+        return _sortir(conn, request, etat, seance, id_exemplaire)
+    finally:
+        conn.close()
+
+
+@router.post("/scanner/sortir/forcer")
+def sortir_forcer(request: Request, code: str = Form(""), _=Depends(exiger_jeton)):
+    """« La sortir quand même » : une boîte d'un autre jeu, ou au-delà du compte."""
+    conn = get_connection()
+    try:
+        etat = _etat_rangement(conn, request)
+        seance, _arretee = preparer.active(conn, request)
+        if seance is None or not code.strip():
+            return _page(conn, request, etat)
+        return _sortir(conn, request, etat, seance, code.strip(), forcer=True)
+    finally:
+        conn.close()
+
+
+def _retour(retour: str) -> str:
+    return retour if retour and _retour_interne(retour) else "/scanner"
+
+
+@router.post("/scanner/preparer")
+def preparer_commencer(request: Request, id_creneau: str = Form(""),
+                       retour: str = Form(""), _=Depends(exiger_jeton)):
+    """
+    « Préparer » : pose le cookie de la séance et ouvre le scanner, caméra prête. Le
+    mode rangement s'arrête (un seul mode à la fois). Une séance qui ne se prépare
+    pas : le scanner dit pourquoi (`?prep=<code>`, vocabulaire fermé), rien n'est posé.
+    """
+    conn = get_connection()
+    try:
+        _seance, code = preparer.lire(conn, id_creneau.strip())
+    finally:
+        conn.close()
+    if code:
+        return RedirectResponse(f"/scanner?prep={code}", status_code=303)
+    reponse = RedirectResponse("/scanner", status_code=303)
+    preparer.cookie(reponse, request, preparer.COOKIE_PREPARER, str(int(id_creneau)),
+                    preparer.DUREE_COOKIE_PREPARER)
+    if request.cookies.get(COOKIE_RANGEMENT):
+        reponse.delete_cookie(COOKIE_RANGEMENT)
+    return reponse
+
+
+@router.post("/scanner/preparer/arreter")
+def preparer_arreter(request: Request, retour: str = Form(""), _=Depends(exiger_jeton)):
+    """« Arrêter » : efface le cookie ; les boîtes déjà sorties le restent."""
+    reponse = RedirectResponse(_retour(retour), status_code=303)
+    reponse.delete_cookie(preparer.COOKIE_PREPARER)
+    return reponse
+
+
+@router.post("/scanner/preparer/pas-besoin")
+def preparer_pas_besoin(request: Request, id_creneau: str = Form(""),
+                        retour: str = Form(""), _=Depends(exiger_jeton)):
+    """« Pas besoin » : masque la proposition de cette séance sur CET appareil."""
+    ids = preparer.ids_pas_besoin(request)
+    reponse = RedirectResponse(_retour(retour), status_code=303)
+    if id_creneau.strip().isdigit():
+        ident = int(id_creneau.strip())
+        ids = [i for i in ids if i != ident] + [ident]
+        preparer.cookie(reponse, request, preparer.COOKIE_PAS_BESOIN,
+                        preparer.valeur_pas_besoin(ids), preparer.DUREE_COOKIE_PAS_BESOIN)
+    return reponse
+
+
+@router.post("/scanner/preparer/remontrer")
+def preparer_remontrer(request: Request, retour: str = Form(""), _=Depends(exiger_jeton)):
+    """« Les montrer à nouveau » : défait tous les « Pas besoin » de cet appareil."""
+    reponse = RedirectResponse(_retour(retour), status_code=303)
+    reponse.delete_cookie(preparer.COOKIE_PAS_BESOIN)
     return reponse

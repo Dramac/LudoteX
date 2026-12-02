@@ -63,6 +63,18 @@
       </form>
     </div>
     {% endif %}
+    {# Préparation des boîtes d'une séance (lot creneaux-8) : même raison que le
+       mode rangement — le scan sort la boîte au lieu d'ouvrir l'écran de prêt.
+       Pas sur le scanner lui-même, qui montre le compteur et « Arrêter ». #}
+    {% if not request.url.path.startswith('/scanner') and preparation_en_cours(request) %}
+    <div class="rangement-bandeau-global">
+      <span>📦 Préparation des boîtes en cours — <a class="rangement-choisir" href="/scanner">revenir au scanner</a></span>
+      <form method="post" action="/scanner/preparer/arreter">
+        <input type="hidden" name="retour" value="{{ request.url.path }}">
+        <button type="submit" class="rangement-quitter preparer-quitter">Arrêter</button>
+      </form>
+    </div>
+    {% endif %}
     <header class="bandeau">
       <a class="bandeau-titre" href="/">{{ nom_association }}</a>
       {# DEUX rendus du même menu (fragments partagés, un seul point de

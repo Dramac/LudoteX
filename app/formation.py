@@ -631,7 +631,8 @@ def _tournoi_lance(conn: sqlite3.Connection, jeu: str, n: int,
 FORMATION_RESPONSABLES = "Alex et Sam"
 
 
-def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None) -> dict:
+def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None,
+                    references: dict[str, str] | None = None) -> dict:
     """
     Vide puis repeuple la base des TOURNOIS avec plusieurs tournois d'exemple
     couvrant les différents états et modes de scoring.
@@ -683,6 +684,12 @@ def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None) -> 
     # lisent (gestion du tournoi, fiche) et ce que la purge efface.
     interne.ecrire(conn, id_t, responsables=FORMATION_RESPONSABLES,
                    consigne_interne="Feuilles de score dans la caisse bleue, sous le comptoir.")
+    # Préparer la sortie des boîtes (lot creneaux-8) : quatre tables, le jeu du
+    # catalogue lié. Il commence dans 45 minutes : le scanner le propose.
+    conn.execute("UPDATE creneaux SET boites = 4 WHERE id_creneau = ?", (id_t,))
+    conn.commit()
+    if (references or {}).get(jeu(1)):
+        programme.lier_jeu(conn, id_t, references[jeu(1)])
     nb_tournois += 1
 
     # 2 bis. Annoncé : visible du public, inscriptions pas ouvertes, deux inscrits
@@ -899,6 +906,10 @@ def peupler() -> dict:
         # soit la source. Un seul chemin, donc jamais un tournoi « Catan » sur
         # un site de formation dont le catalogue est celui de l'association.
         noms = _noms_en_base(conn_pret, NB_JEUX)
+        # La route du pont, ici l'orchestration : la base des tournois ne lit pas
+        # celle de prêt, on lui transmet les références des noms tirés.
+        references = {r[1]: r[0] for r in conn_pret.execute(
+            "SELECT reference_titre, nom FROM titres ORDER BY reference_titre DESC")}
     finally:
         conn_pret.close()
 
@@ -906,7 +917,7 @@ def peupler() -> dict:
     try:
         # Même base, même connexion, dans cet ordre : peupler_tournoi vide la
         # base (programme compris), peupler_programme la complète ensuite.
-        resume.update(peupler_tournoi(conn_tournoi, noms))
+        resume.update(peupler_tournoi(conn_tournoi, noms, references))
         resume.update(peupler_programme(conn_tournoi, noms))
     finally:
         conn_tournoi.close()

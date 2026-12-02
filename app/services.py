@@ -1924,6 +1924,115 @@ def sortir_tournoi_si_disponible(conn: sqlite3.Connection,
     return sortir_sans_pochette_si_disponible(conn, id_exemplaire, MOTIF_TOURNOI)
 
 
+# ---------------------------------------------------------------------------
+# PRÉPARER LA SORTIE DES BOÎTES D'UNE SÉANCE (lot creneaux-8, arbitrage 8)
+#
+# La séance (nombre de boîtes, jeux liés) vit dans la base des TOURNOIS ; ces
+# fonctions n'en reçoivent que des valeurs — références, motif, borne de temps,
+# nombre — transmises par la route (`routes/scanner.py`), qui fait le pont. Rien
+# ne relie une sortie à sa séance en base : le prêt garde son modèle, et le
+# compteur se CALCULE (sorties sans pochette ouvertes des titres liés, du motif de
+# la séance, depuis 6 h le jour de la séance : `tournoi.sorties.debut_du_jour`).
+# ---------------------------------------------------------------------------
+def _compter_sorties_preparees(conn: sqlite3.Connection, refs, motif: str,
+                               depuis: str) -> int:
+    refs = list(dict.fromkeys(r for r in refs if r))
+    if not refs:
+        return 0
+    marques = ", ".join("?" * len(refs))
+    return conn.execute(
+        f"""
+        SELECT COUNT(*) FROM prets p
+        JOIN exemplaires e ON e.id_exemplaire = p.id_exemplaire
+        WHERE e.reference_titre IN ({marques}) AND p.date_retour IS NULL
+          AND p.motif = ? AND p.date_sortie >= ?
+        """, (*refs, motif, depuis),
+    ).fetchone()[0]
+
+
+def etat_preparation(conn: sqlite3.Connection, refs, motif: str, depuis: str) -> dict:
+    """
+    Où en est la préparation d'une séance, lu dans la base de PRÊT.
+
+    Returns:
+        {"sorties": boîtes des titres liés sorties pour la séance (voir plus haut),
+         "disponibles": boîtes au parc et pas sorties, tous titres liés,
+         "titres": [{"reference_titre", "nom" (None si le titre n'existe plus),
+                     "au_parc" (boîtes non retirées), "disponibles",
+                     "emplacements": [(libellé ou None, nombre)], par nombre décroissant}]}
+        Un titre introuvable ou sans boîte est rendu tel quel : l'écran le DIT.
+    """
+    refs = list(dict.fromkeys(r for r in refs if r))
+    noms = noms_titres(conn, refs)
+    titres, total = [], 0
+    for ref in refs:
+        boites = conn.execute(
+            f"""
+            SELECT e.id_exemplaire,
+                   EXISTS (SELECT 1 FROM prets p WHERE p.id_exemplaire = e.id_exemplaire
+                           AND p.date_retour IS NULL) AS sortie
+            FROM exemplaires e
+            WHERE e.reference_titre = ? AND {condition_au_parc("e")}
+            ORDER BY e.id_exemplaire
+            """, (ref,),
+        ).fetchall()
+        libres = [b["id_exemplaire"] for b in boites if not b["sortie"]]
+        par_lieu: dict = {}
+        for ident in libres:
+            lieu = emplacement_actuel(conn, ident)
+            par_lieu[lieu] = par_lieu.get(lieu, 0) + 1
+        total += len(libres)
+        titres.append({
+            "reference_titre": ref, "nom": noms.get(ref), "au_parc": len(boites),
+            "disponibles": len(libres),
+            "emplacements": sorted(par_lieu.items(),
+                                   key=lambda x: (-x[1], x[0] is None, x[0] or "")),
+        })
+    return {"sorties": _compter_sorties_preparees(conn, refs, motif, depuis),
+            "disponibles": total, "titres": titres}
+
+
+def sortir_pour_seance(conn: sqlite3.Connection, id_exemplaire: str, *, motif: str,
+                       refs, depuis: str, boites: int, forcer: bool = False) -> dict:
+    """
+    Sort une boîte scannée pour la séance en préparation, SOUS UNE SEULE
+    transaction : contrôle et écriture sont indivisibles. Deux bénévoles qui
+    préparent la même séance n'obtiennent jamais la même boîte, et le compteur
+    lu après l'écriture est celui de la base, pas celui de l'écran.
+
+    Règle de la sortie : celle de `sortir_sans_pochette` (pochette 0, hors
+    statistiques, retour inchangé). `forcer` (« La sortir quand même ») lève les
+    deux refus de la séance — autre titre, compte déjà atteint — jamais ceux de la
+    boîte (inconnue, retirée, déjà sortie).
+
+    Returns:
+        {"issue": …, "info": info_exemplaire ou None, "sorties": compteur après} ;
+        `issue` ∈ {"inconnue", "retiree", "deja_sortie", "autre_titre", "de_trop",
+        "sortie"}. Pour « deja_sortie », `motif_en_cours` dit le motif du prêt ouvert.
+    """
+    if motif not in SORTIES_SANS_POCHETTE:
+        raise ValueError(f"motif de sortie sans pochette inconnu : {motif!r}")
+    refs = list(dict.fromkeys(r for r in refs if r))
+    with transaction(conn):
+        info = info_exemplaire(conn, id_exemplaire)
+        compte = _compter_sorties_preparees(conn, refs, motif, depuis)
+        resultat = {"info": info, "sorties": compte}
+        if info is None:
+            return {**resultat, "issue": "inconnue"}
+        if info["retiree_le"]:
+            return {**resultat, "issue": "retiree"}
+        courant = pret_en_cours(conn, id_exemplaire)
+        if courant is not None:
+            return {**resultat, "issue": "deja_sortie", "motif_en_cours": courant["motif"]}
+        if not forcer and info["reference_titre"] not in refs:
+            return {**resultat, "issue": "autre_titre"}
+        if not forcer and compte >= boites:
+            return {**resultat, "issue": "de_trop"}
+        sortir_sans_pochette(conn, id_exemplaire, motif)
+        return {**resultat, "issue": "sortie",
+                "sorties": _compter_sorties_preparees(conn, refs, motif, depuis)}
+
+
 def _effacer_pochette(conn: sqlite3.Connection, id_pret: int) -> None:
     """
     Efface le numéro de pochette d'une ligne de prêt CLOSE ; ne committe pas.

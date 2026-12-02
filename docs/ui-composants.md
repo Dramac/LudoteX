@@ -881,3 +881,15 @@ et à `/programme`.
 
 Une question (« Inscrire quand même ») est un **bouton secondaire** au-dessus du champ, qui garde
 le focus et la saisie : la touche Entrée ne confirme jamais à la place du bénévole.
+
+## 26. Préparer la sortie des boîtes — `.preparer-*` (lot creneaux-8)
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `_preparer.html` | Macros `detail_boites`, `bouton_preparer`, `bloc_gestion`. | Seul domicile du décompte (« 4 boîtes à sortir — 3 disponibles », où, ce qui manque) : scanner et gestion l'importent. |
+| `.preparer-encart` | Bloc de la préparation dans la carte du scanner, sous son `h1`. | Jamais une carte au-dessus du `h1` : ses titres de niveau 2 sauteraient un niveau (test d'accessibilité). |
+| `.preparer-liste`, `.preparer-gestes` | Propositions du scanner, une ligne par séance. | **Préparer** (principal) et **Pas besoin** (secondaire) côte à côte, 48 px ; passent l'un sous l'autre à 320 px. Une liste courte, jamais un bandeau par séance. |
+| `.preparer-compteur` | « 2 / 4 boîtes sorties » du mode en cours. | En chiffres et en mots, `aria-live="polite"`. |
+| `.preparer-resultat` | Résultat d'un scan. | `role="status"` pour un succès, `role="alert"` pour un refus ; un refus offre toujours un geste en un tap (**La sortir quand même** en orange, **Ne rien faire** en secondaire). |
+| `.preparer-manque` | Ce qui manque (jeu disparu, aucune boîte, pas assez de libres). | Orange sémantique, et le texte le dit : jamais la couleur seule. |
+| `.preparer-quitter` | **Arrêter** du bandeau global. | Habit de `.rangement-quitter`, 44 px de haut. |

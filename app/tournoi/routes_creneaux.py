@@ -166,7 +166,7 @@ def rendre_fiche(request: Request, *, id_creneau: int | None, saisie: fiche.Sais
         "premier_fautif": ordre[0] if ordre else "",
         "titre_page": titre_page, "genre_tournoi": genre_tournoi,
         "case_visible": tournois_actif, "case_fixe": tournois_actif and not programme_actif,
-        "programme_actif": programme_actif,
+        "programme_actif": programme_actif, "tournois_actif": tournois_actif,
         "types": types, "publics": publics, "lieux": lieux,
         "formats": [(f, LIBELLES_FORMATS[f]) for f in FORMATS],
         "trop_plein": trop_plein,

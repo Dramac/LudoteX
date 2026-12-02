@@ -48,6 +48,10 @@
 Inscrire, corriger, retirer</a>
   </section>
 
+  {# --- Sortir les boîtes (lot creneaux-8) : jeux liés et préparation --- #}
+  {% from "_preparer.html" import bloc_gestion %}
+  {{ bloc_gestion(prep, "/tournoi/" ~ t.id_tournoi ~ "/jeux") }}
+
   {% include "_tournoi_gagnant.html" %}
 
   {# --- Transitions d'état --- #}
