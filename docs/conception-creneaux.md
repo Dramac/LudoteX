@@ -1,6 +1,6 @@
 # Conception — Créneaux : tournois et programme réunis
 
-**Statut (lot creneaux-5) :**
+**Statut (lot creneaux-7) :**
 
 - **Livré au lot creneaux-1** : la liste des **lieux** (table
   `lieux_creneaux`, page d'administration « Lieux du programme », nombre de
@@ -30,8 +30,9 @@
   et sa purge par le bureau (§ 9).
 - **Livré au lot creneaux-6d** : l'**écran de salle** en trois colonnes, le programme du
   jour (§ 7), les gagnants du jour et leur annonce (§ 9).
-- **Pas encore livré** : les responsables internes et la préparation des sorties de
-  boîtes (lots suivants). Pour le public, rien ne change, sinon l'adresse
+- **Livré au lot creneaux-7** : les **responsables** et la **consigne interne** d'une
+  séance (fiche, trame, import, gestion), et leur purge par le bureau (§ 9).
+- **Pas encore livré** : la préparation des sorties de boîtes (lot suivant). Pour le public, rien ne change, sinon l'adresse
   des éléments du programme (l'ancienne redirige) et le nom d'un lieu tapé à
   la main, affiché sous le nom du lieu de la liste quand il y a été
   rattaché.
@@ -462,9 +463,11 @@ sur le disque. Toute cellule passe par `exports.ecrire_cellule` (SEC-06).
   réimport ne les fait pas passer pour absents), triée par début. Colonnes :
   Réf · Tournoi · Jeu · Titre · Type · Format · Jour · Début · Fin · Lieu ·
   Joueurs max · Boîtes · Inscription en ligne · Âge · Publics · Description.
+  Responsable(s) · Consigne interne (lot creneaux-7 : deux **portes**, § 9,
+  en dernier, loin de ce qu'on remplit pour le public ; jamais de Gagnant).
   `trame.COLONNES` porte l'ordre et les libellés, pour l'écriture et la
-  lecture. **Pas** de Responsable(s) ni de Consigne interne : ce sont des
-  portes (§ 9), elles arrivent avec leur lot.
+  lecture. Le fichier téléchargé emporte ces deux textes : l'écran d'import et
+  le mode d'emploi le disent, et la purge ne l'atteint pas.
 - **Réf** = « C » suivi de l'identifiant du créneau. Générer la trame n'écrit
   donc rien, et un identifiant supprimé n'est jamais réattribué
   (`AUTOINCREMENT`) : une vieille Réf ne désigne jamais un autre créneau. La
@@ -542,6 +545,13 @@ jamais.
   la première ligne met à jour, les suivantes sont des séances nouvelles. Pas
   de colonne Réf : signalé, tout est nouveau. Une séance nouvelle du même nom à
   la même heure qu'une existante est signalée.
+- **Une cellule vide efface**, dans toute colonne présente (Description, Âge, Lieu…
+  comme les deux portes) ; une colonne **absente** garde la valeur enregistrée.
+  Exceptions : Tournoi (vide = déduit du format) et Inscription en ligne (vide = oui).
+  Pour les portes (lot creneaux-7), l'aperçu dit « ajouté », « modifié » ou « effacé »,
+  **jamais le texte** ; un texte trop long met la ligne à corriger, avec la borne et
+  sans le texte. Elles entrent dans l'empreinte : une retouche par la fiche entre
+  l'aperçu et l'import fait recommencer.
 - Un créneau modifié n'écrit que les champs **qui diffèrent**
   (`Saisie.fournis`) : ce que la trame ne sait pas dire (lieu ou type archivé,
   durée de plus d'un jour, membres par équipe) reste tel quel tant qu'on n'y
@@ -654,9 +664,13 @@ c'est celui de l'administration et des adresses (`docs/vocabulaire.md`).
   **refusés** (choisir Équipes ou vider le champ), pour ne pas créer en
   silence un tournoi individuel dont l'inscription ne demanderait pas
   d'équipe.
-- **Pas dans la fiche** : `responsables`, `consigne_interne`, `gagnant`
-  (portes : § 9 pour le gagnant, lot 7 pour les autres), les états (pages de gestion), les jeux liés (page
-  existante, lien depuis la fiche d'un élément en modification).
+- **Organisation interne** (lot creneaux-7), cinquième groupe, **replié** : Responsable(s)
+  et Consigne interne, deux portes (§ 9), la consigne sous chaque champ. Un champ caché
+  (`interne`) dit que la page les montrait : une fiche ouverte avant la mise à jour ne les
+  efface pas. Les anciens formulaires n'y touchent pas.
+- **Pas dans la fiche** : `gagnant` (porte, § 9, page de gestion), les états (pages de
+  gestion), les jeux liés (page existante, lien depuis la fiche d'un élément en
+  modification).
 
 **Cocher, décocher « C'est un tournoi ».**
 
@@ -785,7 +799,7 @@ remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon.
 
 | Champ | Qui l'écrit | Qui le lit | Effacement |
 | --- | --- | --- | --- |
-| `responsables` | bureau (trame), bénévoles (fiche) | bénévoles, bureau ; **jamais public, jamais journalisé, jamais sur l'écran de salle ni dans les `.ics`** | purge par le bureau ; vidé à la duplication d'édition |
+| `responsables` | bureau (trame), bénévoles (fiche) | bénévoles (fiche, gestion du tournoi, gestion du programme), bureau (trame) ; **jamais public, jamais journalisé, jamais sur l'écran de salle, la grille ni dans les `.ics`** | un bénévole (vider le champ), un import (cellule vide), purge par le bureau, suppression de la séance, réinitialisation de la formation ; jamais recopié par la duplication |
 | `consigne_interne` | idem | idem | idem |
 | `gagnant` (texte libre) | bénévoles | **public** : page du tournoi, palmarès de l'édition ; écran de salle le jour de la saisie | un bénévole (corriger, effacer), purge par le bureau, suppression du créneau ; **aucun code de désinscription** |
 | `id_inscription_gagnante` (lien) | bénévoles | idem, par le pseudo de l'inscription | idem, **et** désinscription ou retrait de l'inscrit |
@@ -793,9 +807,35 @@ remplis, jamais les boîtes ; rien de plus sur la fiche d'un brouillon.
 
 `responsables`, `consigne_interne` et `gagnant` sont des **portes** (un texte
 libre où quelqu'un finira par taper un nom). `gagnant` est ouverte depuis le lot
-creneaux-6b. **Aucun écran n'écrit les deux autres** : leur lot les ouvrira, avec
-consigne sous le champ (« prénoms seulement, pour l'organisation »), purge et ligne
-dans le guide RGPD.
+creneaux-6b, les deux autres depuis le lot creneaux-7.
+
+**Responsables et consigne interne** (`app/tournoi/interne.py`, lot creneaux-7,
+arbitrage 9). Des prénoms de bénévoles et une consigne d'organisation.
+
+- **Seul domicile** : `interne.py` (noms, libellés, consignes sous le champ, bornes,
+  nettoyage, lecture, purge). La fiche et l'import écrivent par `fiche.ecrire`, la
+  trame exporte par `trame.COLONNES` ; aucun autre module ne nomme ces colonnes (un
+  test l'interdit). `vues.py` ne les lit pas.
+- **Saisie** : espaces réduits (retours à la ligne compris), caractères de contrôle et
+  d'inversion du sens de lecture retirés ; vide = effacé. Bornes : 200 caractères pour
+  les responsables (quelques prénoms, pas une liste de bénévoles), 500 pour la consigne
+  (deux phrases). Au-delà, **refus** avec la borne, saisie gardée, jamais le texte dans
+  le message ; pas de `maxlength`, qui couperait un collage sans un mot.
+- **Consignes sous le champ** : « Prénoms seulement, pour l'organisation. Lu par les
+  bénévoles, jamais affiché au public. » ; « Lue par les bénévoles, jamais par le
+  public : pas de nom complet, pas de numéro de téléphone. » Ni autocomplétion, ni liste
+  de bénévoles, aucun lien avec le planning.
+- **Lire** : la fiche, la gestion d'un tournoi, la gestion du programme (bénévoles), la
+  trame (bureau). Ces pages, lues en `GET` avec un texte, portent `Cache-Control:
+  no-store`. **Pas** sur `/grille`, même pour un bénévole (elle se projette et
+  s'imprime), ni sur `/live`, les pages publiques, les `.ics`, le palmarès, l'accueil,
+  les statistiques, le journal, une adresse ou un message de refus.
+- **Purger** (`/admin/organisation-interne`, page sœur du palmarès) : même grain
+  (éditions passées, en cours, toutes), au mot de passe, module désactivé compris ;
+  confirmation sans JavaScript avec le **nombre** de séances. N'efface que ces deux
+  colonnes. La clôture le rappelle. Journal : `internes_purges`, un nombre et le grain.
+- **Ce que la purge n'atteint pas** : une trame déjà téléchargée, une sauvegarde
+  téléchargée, les archives du serveur faites avant (jusqu'à leur rotation).
 
 **Le gagnant** (`app/tournoi/gagnant.py`, lot creneaux-6b). Un seul, sans les membres.
 

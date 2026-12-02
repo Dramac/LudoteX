@@ -564,22 +564,47 @@ def test_la_duplication_ne_recopie_jamais_les_portes(chemin):
         conn.close()
 
 
+# Où une requête d'écriture peut nommer une porte. `gagnant` : son module (lot
+# creneaux-6b). `responsables` et `consigne_interne` (lot creneaux-7, raison du
+# changement de ce test) : `interne.py` seul ; la fiche et l'import les écrivent par
+# `fiche.ecrire`, dont la requête est bâtie sur les clés vérifiées, sans les nommer.
+_ECRIVAINS_DES_PORTES = {"gagnant": {"gagnant.py"},
+                         "responsables": {"interne.py"}, "consigne_interne": {"interne.py"}}
+
+
 def test_aucun_chemin_n_ecrit_les_portes():
     """
-    `responsables` et `consigne_interne` existent depuis ce lot, mais aucune
-    requête d'écriture de l'application ne les nomme hors du schéma (`models.py`),
-    et les services ignorent ces noms s'ils arrivent. `gagnant` ne s'écrit que
-    dans son module (lot creneaux-6b).
+    Aucune requête d'écriture de l'application ne nomme une porte hors du schéma
+    (`models.py`) et des modules permis ci-dessus ; les services ignorent ces noms
+    s'ils arrivent (test suivant).
     """
-    portes = ("responsables", "consigne_interne", "gagnant")
     fautifs = []
     for fichier in (RACINE / "app").rglob("*.py"):
         if fichier.name == "models.py" and fichier.parent.name == "tournoi":
             continue
         for texte in _chaines_de_code(fichier):
             if re.search(r"\b(INSERT|UPDATE)\b", texte) and any(
-                    re.search(rf"\b{p}\b", texte) for p in portes
-                    if not (p == "gagnant" and fichier.name == "gagnant.py")):
+                    re.search(rf"\b{p}\b", texte) for p, permis in _ECRIVAINS_DES_PORTES.items()
+                    if fichier.name not in permis):
+                fautifs.append(f"{fichier.relative_to(RACINE)}: {texte[:60]!r}")
+    assert fautifs == []
+
+
+def test_seul_interne_nomme_les_deux_portes_internes():
+    """
+    Lot creneaux-7 : hors du schéma, seul `interne.py` écrit les noms `responsables` et
+    `consigne_interne` dans du code (une clé, une requête). Les autres modules passent par
+    `interne.COLONNES`. Un nouveau lecteur (vue publique, export, `.ics`, écran de salle)
+    devrait donc les nommer, et ce test le refuse.
+    """
+    fautifs = []
+    for fichier in (RACINE / "app").rglob("*.py"):
+        if fichier.parent.name == "tournoi" and fichier.name in ("models.py", "interne.py"):
+            continue
+        for texte in _chaines_de_code(fichier):
+            if re.fullmatch(r"\s*(responsables|consigne_interne)\s*", texte) or (
+                    re.search(r"\b(responsables|consigne_interne)\b", texte)
+                    and re.search(r"\b(SELECT|INSERT|UPDATE|FROM|WHERE|SET)\b", texte)):
                 fautifs.append(f"{fichier.relative_to(RACINE)}: {texte[:60]!r}")
     assert fautifs == []
 

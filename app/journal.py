@@ -254,6 +254,10 @@ ACTIONS = {
     "tournoi_gagnant_enregistre",
     "tournoi_gagnant_efface",
     "gagnants_purges",
+    # Responsables et consignes internes des séances (lot creneaux-7) : jamais un texte,
+    # ni à l'écriture (fiche, import : `tournoi_modifie`, `programme_import`), ni à la
+    # purge du bureau, qui ne porte qu'un nombre de séances et le grain.
+    "internes_purges",
     "participant_ajoute",
     "participant_supprime",
     # Inscrit corrigé, ou ses membres effacés (lot creneaux-6c) : l'objet est le

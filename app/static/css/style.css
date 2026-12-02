@@ -1996,6 +1996,9 @@ body.mode-formation::after {
 .champ-erreur { margin: 4px 0 0; }
 .case-fiche { min-height: 44px; }
 .case-fiche input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; }
+/* Élément d'une grille : sans `min-width: 0`, un volet ouvert prend la largeur
+   naturelle de ses champs et déborde à 200 % de zoom (mesuré au lot creneaux-7). */
+.fiche-options { min-width: 0; }
 .fiche-options > summary { padding-block: 10px; line-height: 24px; }
 .fiche-options[open] > summary { margin-bottom: 4px; }
 .fiche-options > * + * { margin-top: 12px; }

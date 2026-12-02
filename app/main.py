@@ -48,6 +48,7 @@ from app.routes import (acces, admin, catalogue, images, jeux_demandes, live,
 from app.templating import templates
 from app.tournoi import routes as tournoi_routes
 from app.tournoi import (routes_creneaux, routes_gagnant, routes_grille, routes_import,
+                         routes_interne,
                          routes_inscrits,
                          routes_programme)
 from app.tournoi.db import init_db_ou_arreter as init_tournoi_db
@@ -100,6 +101,9 @@ app.include_router(routes_gagnant.router,   dependencies=[garde_module("tournois
 # Inscrire au comptoir (lot 6c) : même clé, jeton dans chaque route.
 app.include_router(routes_inscrits.router,  dependencies=[garde_module("tournois")])   # /tournoi/*/inscrits (bénévole)
 app.include_router(routes_gagnant.router_admin)                                # /admin/palmares          (mot de passe)
+# Responsables et consignes des séances (lot creneaux-7) : purge au mot de passe, ouverte
+# module désactivé comme celle du palmarès.
+app.include_router(routes_interne.router_admin)                                # /admin/organisation-interne (mot de passe)
 # Grille par lieu (série creneaux, lot 5) : publique, deux clés comme la fiche ;
 # ce que chaque module y verse se règle dans `modules.modules_montres`.
 app.include_router(routes_grille.router,

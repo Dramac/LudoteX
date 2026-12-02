@@ -335,8 +335,10 @@ SCHEMA_ANCIENNES_TABLES = (
 # PORTES (docs/conception-creneaux.md §9) : `responsables`, `consigne_interne`
 # et `gagnant` sont des textes libres où quelqu'un finira par taper un nom.
 # `gagnant` est ouverte (lot creneaux-6b) et ne s'écrit que dans `gagnant.py`.
-# Les deux autres existent, mais AUCUN chemin ne les écrit (un test le vérifie) ;
-# leur lot les ouvrira, avec consigne sous le champ, purge et ligne dans wiki/Rgpd.md.
+# `responsables` et `consigne_interne` sont ouvertes au lot creneaux-7 : lues et
+# écrites par la fiche, la trame et l'import, lues par les seuls écrans bénévoles,
+# purgées par le bureau, jamais recopiées par la duplication ; leur seul domicile est
+# `interne.py` (un test interdit tout autre module de les nommer).
 SCHEMA_CRENEAUX = """
 CREATE TABLE IF NOT EXISTS creneaux (
     id_creneau            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -353,8 +355,8 @@ CREATE TABLE IF NOT EXISTS creneaux (
     boites                INTEGER,                       -- exemplaires nécessaires = tables occupées
     joueurs_max           INTEGER,                       -- NULL = sans limite
     age                   TEXT,                          -- âge conseillé (texte libre, ex. « 10+ »)
-    consigne_interne      TEXT,                          -- PORTE (§9) : jamais public ni journalisé
-    responsables          TEXT,                          -- PORTE (§9) : jamais public ni journalisé
+    consigne_interne      TEXT,                          -- PORTE (§9, interne.py) : bénévoles seulement, jamais public ni journalisé
+    responsables          TEXT,                          -- PORTE (§9, interne.py) : bénévoles seulement, jamais public ni journalisé
     etat                  TEXT NOT NULL DEFAULT 'brouillon', -- brouillon | publie | annule
     jamais_public         INTEGER NOT NULL DEFAULT 0,    -- 0/1, lu seulement si `etat` = annule (creneaux.MASQUE_SQL)
     est_tournoi           INTEGER NOT NULL DEFAULT 0,    -- 0/1 : la case « Tournoi »

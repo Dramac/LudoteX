@@ -33,6 +33,7 @@ un seul chemin d'enregistrement (`fiche.enregistrer`).
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import sqlite3
 from datetime import date, datetime
@@ -47,7 +48,7 @@ from app.db import get_connection as get_pret_connection
 from app.modules import ModuleDesactive, lire_etat_module, modules_actifs
 from app.services import FUSEAU_LOCAL, lire_parametre, local_vers_utc_iso
 from app.templating import templates
-from app.tournoi import capacite, fiche, importation, programme, publication, trame
+from app.tournoi import capacite, fiche, importation, interne, programme, publication, trame
 from app.tournoi.creneaux import ETATS_TOURNOI_VERS_CRENEAU
 from app.tournoi.db import get_connection
 from app.tournoi.models import FORMATS, LIBELLES_FORMATS
@@ -61,11 +62,21 @@ FAITS = {"cree", "modifie"}
 # ---------------------------------------------------------------------------
 # Lecture du formulaire de la fiche
 # ---------------------------------------------------------------------------
+# Les champs de la fiche, sans ceux des anciens formulaires (`duree_min`, `par_equipes`).
+_CHAMPS_FICHE = frozenset(f.name for f in dataclasses.fields(fiche.Saisie)) - {
+    "fournis", "duree_min", "par_equipes"}
+
+
 def saisie_depuis_formulaire(form) -> fiche.Saisie:
-    """La fiche postée, en chaînes (tous les champs : `fournis` = None)."""
+    """
+    La fiche postée, en chaînes (tous les champs : `fournis` = None).
+
+    Les deux portes ne comptent que si la page les montrait (`interne`, champ caché) :
+    une fiche ouverte avant la mise à jour, sans ces champs, ne les efface pas.
+    """
     def texte(nom: str) -> str:
         return str(form.get(nom) or "")
-    return fiche.Saisie(
+    saisie = fiche.Saisie(
         jeu=texte("jeu"), titre=texte("titre"), id_type=texte("id_type"),
         format=texte("format"), description=texte("description"),
         date_heure=texte("date_heure"), fin=texte("fin"), lieu=texte("lieu"),
@@ -74,7 +85,11 @@ def saisie_depuis_formulaire(form) -> fiche.Saisie:
         est_tournoi=bool(form.get("est_tournoi")),
         inscription_en_ligne=bool(form.get("inscription_en_ligne")),
         taille_equipe=texte("taille_equipe"),
+        **{c: texte(c) for c in interne.COLONNES},
     )
+    if not form.get("interne"):
+        saisie.fournis = _CHAMPS_FICHE - set(interne.COLONNES)
+    return saisie
 
 
 def _filtres(retour: str) -> dict:
@@ -166,9 +181,15 @@ def rendre_fiche(request: Request, *, id_creneau: int | None, saisie: fiche.Sais
         "annonce": bool(actuel) and bool(actuel["est_tournoi"])
                    and (actuel["etat"], actuel["etat_tournoi"])
                    == ETATS_TOURNOI_VERS_CRENEAU["annonce"],
+        "interne": {"colonnes": interne.COLONNES, "libelles": interne.LIBELLES,
+                    "consignes": interne.CONSIGNES, "max": interne.MAX},
     }
+    # Des prénoms de bénévoles : la page ne se garde pas en cache. Pas sur une page
+    # rendue EN RÉPONSE À UN POST (le retour arrière y finirait en erreur brute, CR 6c).
+    entetes = ({"Cache-Control": "no-store"} if request.method == "GET"
+               and any(getattr(saisie, c) for c in interne.COLONNES) else None)
     return templates.TemplateResponse(request, "creneau_fiche.html", contexte,
-                                      status_code=status_code)
+                                      status_code=status_code, headers=entetes)
 
 
 def _trop_plein(conn, actuel: dict) -> list[str]:

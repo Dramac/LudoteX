@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{#- Responsables et consignes internes, côté bureau (lot creneaux-7) : des nombres, aucun
+    texte, et la purge. Page sœur de admin_palmares.html. -#}
+{% block titre %}Responsables et consignes — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Responsables et consignes</h1>
+  <p><a class="lien lieux-cible" href="/admin">← Tableau de bord</a></p>
+  {% if message %}
+    <div class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}"
+         role="{{ 'status' if message[0] == 'succes' else 'alert' }}"><p>{{ message[1] }}</p></div>
+  {% endif %}
+  <p>Chaque séance du programme et chaque tournoi peut porter un
+    <strong>{{ libelles.responsables }}</strong> et une <strong>{{ libelles.consigne_interne }}</strong>,
+    lus par les bénévoles, <strong>jamais par le public</strong>. Ce sont souvent des prénoms : effacez-les
+    quand l'édition est finie.</p>
+  <ul>
+    <li><strong>Édition en cours</strong> : {{ nombres.en_cours }} {{ pluriel(nombres.en_cours, "séance", "séances") }}
+      en {{ pluriel(nombres.en_cours, "porte", "portent") }}. Une séance sans date en fait partie.</li>
+    <li><strong>Éditions passées</strong> : {{ nombres.passees }} {{ pluriel(nombres.passees, "séance", "séances") }}
+      en {{ pluriel(nombres.passees, "porte", "portent") }} encore.</li>
+  </ul>
+  <p class="stats-note">
+    {%- if date_reglee %}L'édition en cours commence trente jours avant la date de l'événement.
+    {%- else %}Aucune date d'événement n'est réglée : l'édition en cours, ce sont les séances des trente
+      derniers jours, celles à venir et celles sans date.
+    {%- endif %}
+    La purge n'efface ni les trames déjà téléchargées, ni les sauvegardes déjà faites.</p>
+  {% for grain, libelle in (("passees", "Purger les éditions passées"), ("en_cours", "Purger l'édition en cours"), ("toutes", "Tout purger")) if nombres[grain] %}
+    <a class="bouton bouton-secondaire" href="/admin/organisation-interne/purger?grain={{ grain }}">{{ libelle }} ({{ nombres[grain] }})</a>
+  {% endfor %}
+  {% if not nombres.toutes %}<p><em>Aucun responsable ni aucune consigne enregistrés.</em></p>{% endif %}
+</section>
+{% endblock %}

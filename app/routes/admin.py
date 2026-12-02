@@ -40,7 +40,7 @@ from app.db import get_connection
 from app.etiquettes import (charger_logo, image_etiquette, planche_pdf,
                             texte_imprime, url_fiche)
 from app.templating import templates
-from app.tournoi import gagnant
+from app.tournoi import gagnant, interne
 from app.tournoi import programme as programme_services
 from app.tournoi.db import get_connection as get_tournoi_connection
 
@@ -4059,17 +4059,23 @@ def cloturer_prets(request: Request):
                   f"{services.pluriel(n, 'numéro non réclamé', 'numéros non réclamés')}.")
     # Les gagnants restent publics après l'événement : c'est le moment d'y penser. Un
     # rappel, rien d'effacé ; une base des tournois illisible ne gêne pas la clôture.
+    # Même rappel pour les responsables et consignes des séances (lot creneaux-7).
     try:
         conn_tournoi = get_tournoi_connection()
         try:
             n = gagnant.compter(conn_tournoi, date.today())["toutes"]
+            n_internes = interne.compter(conn_tournoi, date.today())["toutes"]
         finally:
             conn_tournoi.close()
     except sqlite3.Error:
-        n = 0
+        n = n_internes = 0
     if n:
         texte += (f" {n} {services.pluriel(n, 'gagnant de tournoi reste', 'gagnants de tournoi restent')} "
                   "en base : la page « Palmarès » les efface quand vous le décidez.")
+    if n_internes:
+        texte += (f" {n_internes} {services.pluriel(n_internes, 'séance garde', 'séances gardent')} "
+                  "des responsables ou une consigne interne : la page « Responsables et "
+                  "consignes » les efface quand vous le décidez.")
     message = ("succes", texte)
     return _rendre_dashboard(request, message, ephemeres_nommes=ephemeres_nommes)
 

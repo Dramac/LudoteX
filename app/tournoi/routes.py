@@ -49,7 +49,7 @@ from app.services import (
     pluriel,
 )
 from app.templating import templates
-from app.tournoi import creneaux, fiche, gagnant, programme, routes_creneaux, services
+from app.tournoi import creneaux, fiche, gagnant, interne, programme, routes_creneaux, services
 from app.tournoi.db import get_connection
 
 router = APIRouter(tags=["tournoi"])
@@ -517,6 +517,8 @@ def rendre_gerer(request: Request, id_tournoi: int, *, refus: str = "", fait_gag
         restantes = services.places_restantes(conn, t) if t else None
         retabli = services.etat_retabli(conn, id_tournoi) if t else None
         g = gagnant.contexte(conn, t) if t else None
+        # Portes (lot creneaux-7) : cette page est derrière le jeton.
+        textes_internes = interne.lire(conn, id_tournoi) if t else {}
     finally:
         conn.close()
     if saisie_gagnant is None and g:
@@ -542,8 +544,13 @@ def rendre_gerer(request: Request, id_tournoi: int, *, refus: str = "", fait_gag
          "consigne_gagnant": gagnant.CONSIGNE, "nom_max": gagnant.NOM_MAX,
          # Un refus « annulé » ne se redit pas une fois le tournoi rétabli.
          "message_refus": services.MESSAGES_REFUS_LANCEMENT.get(refus)
-         if refus != "annule" or retabli else None},
+         if refus != "annule" or retabli else None,
+         "interne": textes_internes, "libelles_internes": interne.LIBELLES},
         status_code=status_code if t else 404,
+        # Des prénoms de bénévoles : pas de cache. Jamais sur une page rendue en réponse
+        # à un POST (le retour arrière y finirait en erreur brute, CR 6c).
+        headers={"Cache-Control": "no-store"} if request.method == "GET"
+        and any((textes_internes or {}).values()) else None,
     )
 
 

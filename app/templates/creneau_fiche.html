@@ -242,6 +242,36 @@
     </fieldset>
     {% endif %}
 
+    {# --- 5. Organisation interne (lot creneaux-7) : deux PORTES ------------- #}
+    {# Repliée : on la montre à la demande, pas par-dessus l'épaule au comptoir. La
+       consigne est SOUS le champ, reliée par aria-describedby. Ni liste de noms, ni
+       autocomplétion. Pas de `maxlength` : un collage serait coupé sans un mot, la borne
+       se dit au refus (`interne.MAX`). `interne` dit au serveur que la page montrait ces champs. #}
+    <input type="hidden" name="interne" value="1">
+    {% set ouverte = interne.colonnes | select("in", erreurs) | list %}
+    {% set remplie = v.responsables or v.consigne_interne %}
+    <fieldset class="fiche-groupe">
+      <legend>Organisation interne</legend>
+      <details class="recherche fiche-options"{{ ' open' if ouverte }}>
+        <summary>Responsables et consigne{{ " (renseignés)" if remplie }}</summary>
+        <div class="champ">
+          <label for="responsables">{{ interne.libelles.responsables }}</label>
+          <input type="text" id="responsables" name="responsables" value="{{ v.responsables }}"
+                 autocomplete="off"
+                 {{- attributs("responsables", ["responsables-aide"]) }}>
+          <p class="aide-champ" id="responsables-aide">{{ interne.consignes.responsables }}</p>
+          {{ erreur("responsables") }}
+        </div>
+        <div class="champ">
+          <label for="consigne_interne">{{ interne.libelles.consigne_interne }}</label>
+          <textarea id="consigne_interne" name="consigne_interne" rows="2"
+                    {{- attributs("consigne_interne", ["consigne_interne-aide"]) }}>{{ v.consigne_interne }}</textarea>
+          <p class="aide-champ" id="consigne_interne-aide">{{ interne.consignes.consigne_interne }}</p>
+          {{ erreur("consigne_interne") }}
+        </div>
+      </details>
+    </fieldset>
+
     {% if actuel and not actuel.est_tournoi and programme_actif %}
     <p class="champ">
       <span>Jeux liés : {{ nb_jeux or "aucun" }}</span><br>

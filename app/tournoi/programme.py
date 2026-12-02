@@ -47,7 +47,8 @@ from app.tournoi.grille import (
     label_jour,
 )
 from app.tournoi.creneaux import (ELEMENT_PUBLIC_SQL, ELEMENTS_SQL, cle_nom_lieu,
-                                  filtre_type_public, id_uid, lieu_saisi)
+                                  filtre_type_public, id_uid, lieu_saisi,
+                                  vider_le_journal_d_ecriture)
 from app.tournoi.models import ETATS_PROGRAMME, LIBELLES_FORMATS
 from app.tournoi.services import (_dans_periode, _ics_echappe, _ics_horodatage,
                                   tournois_imminents)
@@ -621,6 +622,9 @@ def supprimer_element(conn: sqlite3.Connection, id_element: int) -> None:
         "DELETE FROM creneaux WHERE id_creneau = ? AND est_tournoi = 0", (id_element,)
     )
     conn.commit()
+    # Ses responsables et sa consigne (portes, lot creneaux-7) ne restent pas non plus
+    # dans le journal d'écriture.
+    vider_le_journal_d_ecriture(conn)
 
 
 def changer_etat(conn: sqlite3.Connection, id_element: int, nouvel_etat: str) -> bool:

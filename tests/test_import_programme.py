@@ -294,8 +294,10 @@ def test_contenu_de_la_trame(client, conn):
     assert [j.date() for j in listes["Jour"]] == [SAMEDI, DIMANCHE]
     assert listes["Format"] == ["1 contre 1", "Équipes", "Chacun pour soi", "Initiation"]
     assert "virgules" in ws[f"{lettres['publics']}1"].comment.text
-    # Aucune colonne porte.
-    assert not {"Responsable(s)", "Consigne interne", "Gagnant"} & set(ENTETES)
+    # Lot creneaux-7 : les deux portes internes en DERNIER (loin de ce qu'on remplit pour
+    # le public), jamais le gagnant. Avant ce lot, aucune porte n'y était.
+    assert ENTETES[-2:] == ["Responsable(s)", "Consigne interne"]
+    assert "Gagnant" not in ENTETES
 
 
 def test_la_trame_n_ecrit_rien(client, conn):
@@ -811,6 +813,12 @@ def test_lieu_apparu_a_la_correction_est_d_abord_propose(client, conn):
 
 
 def test_jeux_lies_et_portes_intacts(client, conn):
+    """
+    Lot creneaux-7 : « Responsables » est désormais une colonne de la trame (avant, un
+    en-tête inconnu, ignoré). Ce test garde ce qu'il prouvait encore : jeux liés et
+    gagnant intacts, une colonne absente (la consigne) garde sa valeur, et l'aperçu ne
+    MONTRE jamais le texte d'une porte (il ne voyage qu'en champ caché).
+    """
     i = _creer(conn, titre="Café")
     programme.lier_jeu(conn, i, "REF-1")
     conn.execute("UPDATE creneaux SET responsables = 'X', consigne_interne = 'Y', gagnant = 'Z'")
@@ -819,14 +827,14 @@ def test_jeux_lies_et_portes_intacts(client, conn):
     r = _deposer(client, _xlsx([f"C{i}", "Autre jeu", "Thé", SAMEDI, time(14), "Camille", "Les As"],
                                ["", "Jeu", "Neuf", SAMEDI, time(14), "Camille", "Les As"],
                                entetes=entetes))
-    assert "Camille" not in r.text
-    page = r.text + '<input type="hidden" name="l0-responsables" value="Camille">'
-    _confirmer(client, page)
+    assert "Camille" not in re.sub(r'value="[^"]*"', "", r.text)
+    assert "Les As" not in r.text
+    _confirmer(client, r.text)
     assert programme.jeux_element(conn, i) == ["REF-1"]
     a, b = _tous(conn)
     assert a["intitule"] == "Thé"
-    assert (a["responsables"], a["consigne_interne"], a["gagnant"]) == ("X", "Y", "Z")
-    assert (b["responsables"], b["consigne_interne"], b["gagnant"]) == (None, None, None)
+    assert (a["responsables"], a["consigne_interne"], a["gagnant"]) == ("Camille", "Y", "Z")
+    assert (b["responsables"], b["consigne_interne"], b["gagnant"]) == ("Camille", None, None)
 
 
 def test_un_modifie_garde_sa_publication(client, conn):

@@ -24,9 +24,13 @@ format, boîtes…) n'est jamais effacé par lui.
 
 Ce module écrit dans `creneaux` directement (les lots 3 à 8 le font, voir
 docs/conception-creneaux.md § 4.5) ; les fonctions de `services.py` et
-`programme.py` gardent leur sens. Il ne lit QUE la base tournois. Les colonnes
-PORTES (`responsables`, `consigne_interne`, `gagnant`) ne sont ni écrites ni
-recopiées : `gagnant` a son module (`gagnant.py`), les autres ouvriront au lot 7.
+`programme.py` gardent leur sens. Il ne lit QUE la base tournois.
+
+PORTES (conception § 9). `gagnant` n'est ni écrite ni recopiée ici : elle a son module
+(`gagnant.py`). `responsables` et `consigne_interne` (lot creneaux-7) s'écrivent par la
+fiche et par l'import, avec ce que rend `interne.lire_saisie` (seul domicile de leurs
+bornes et de leur nettoyage) ; vides, elles sont effacées. Elles ne sont JAMAIS recopiées
+par la duplication, et un texte effacé ou remplacé quitte aussi le journal d'écriture.
 """
 
 from __future__ import annotations
@@ -36,12 +40,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from app.services import FUSEAU_LOCAL, FUSEAU_UTC, maintenant, transaction
-from app.tournoi import models
+from app.tournoi import interne, models
 from app.tournoi.creneaux import (
     ETATS_TOURNOI_VERS_CRENEAU,
     champs_jeu_et_titre,
     intitule_et_jeu,
     lieu_saisi,
+    vider_le_journal_d_ecriture,
 )
 from app.tournoi.grille import label_jour
 from app.tournoi.programme import definir_publics, publics_element
@@ -53,6 +58,7 @@ ORDRE_CHAMPS = (
     "date_heure", "fin", "lieu",
     "joueurs_max", "boites", "age", "publics",
     "est_tournoi", "inscription_en_ligne", "taille_equipe",
+    *interne.COLONNES,
 )
 
 # Messages de refus (POINT 5). Chacun dit quoi faire ; la saisie est gardée.
@@ -122,6 +128,9 @@ class Saisie:
     est_tournoi: bool = False
     inscription_en_ligne: bool = True
     taille_equipe: str = ""
+    # Portes (lot creneaux-7) : bornes et nettoyage dans `interne`.
+    responsables: str = ""
+    consigne_interne: str = ""
     duree_min: str | None = None
     par_equipes: bool | None = None
     fournis: frozenset[str] | None = None
@@ -328,6 +337,7 @@ def saisie_depuis_creneau(conn: sqlite3.Connection, c: dict) -> Saisie:
         # devient un. Elle n'est écrite que pour un tournoi.
         inscription_en_ligne=bool(c["inscription_en_ligne"]) if c["est_tournoi"] else True,
         taille_equipe=str(c["taille_equipe"] or ""),
+        **{col: c[col] or "" for col in interne.COLONNES},
     )
 
 
@@ -389,7 +399,20 @@ def enregistrer(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie
             return Resultat(id_creneau=id_creneau, introuvable=True)
         if v.erreurs:
             return Resultat(id_creneau=id_creneau, erreurs=v.erreurs, est_tournoi=v.est_tournoi)
-        return ecrire(conn, v)
+        res = ecrire(conn, v)
+    if retire_une_porte(v):
+        vider_le_journal_d_ecriture(conn)
+    return res
+
+
+def retire_une_porte(v: Verification) -> bool:
+    """
+    Cette écriture efface-t-elle ou remplace-t-elle un texte de porte ? L'ancien texte doit
+    alors quitter aussi le journal d'écriture, une fois la transaction close.
+    """
+    return v.actuel is not None and any(
+        c in v.maj and v.actuel[c] is not None and v.maj[c] != v.actuel[c]
+        for c in interne.COLONNES)
 
 
 def verifier(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie, *,
@@ -488,6 +511,10 @@ def verifier(conn: sqlite3.Connection, id_creneau: int | None, saisie: Saisie, *
         # Un élément du programme n'a ni inscription ni équipes.
         maj.update(inscription_en_ligne=0, par_equipes=0, taille_equipe=None)
 
+    # --- Organisation interne (portes, lot creneaux-7) ----------------------
+    maj.update(interne.lire_saisie(
+        {c: getattr(saisie, c) for c in interne.COLONNES if saisie.donne(c)}, erreurs))
+
     publics = [int(p) for p in saisie.publics if str(p).strip().isdigit()]
     return Verification(
         id_creneau=id_creneau, actuel=actuel, maj=maj, erreurs=erreurs,
@@ -546,6 +573,7 @@ _COLONNES_CREATION = (
     "intitule", "jeu", "description", "id_type", "format", "date_heure",
     "duree_min", "id_lieu", "lieu_libre", "boites", "joueurs_max", "age",
     "inscription_en_ligne", "par_equipes", "taille_equipe",
+    *interne.COLONNES,
 )
 
 
@@ -575,7 +603,9 @@ def _inserer(conn: sqlite3.Connection, valeurs: dict, est_tournoi: bool) -> int:
 # sont PAS recopiés : l'état (la copie naît en brouillon), le déroulé et le
 # scoring d'un tournoi (ils se choisissent au lancement de chaque séance),
 # la « Réf » de la trame, l'origine (anciens identifiants), les inscriptions
-# et rencontres, et JAMAIS les colonnes portes. Le lieu est recopié tel quel
+# et rencontres, et JAMAIS les colonnes portes (`gagnant`, ni les deux de `interne` :
+# l'organisation d'une séance ne vaut pas pour la suivante, et une copie qu'on n'a pas
+# vue naître serait un nom de plus à purger). Le lieu est recopié tel quel
 # (`id_lieu`, `lieu_libre`), comme au lot creneaux-2 (arbitrage 10).
 _COLONNES_RECOPIEES = (
     "intitule", "jeu", "description", "id_type", "format", "duree_min",

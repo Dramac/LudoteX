@@ -654,6 +654,12 @@ def test_journal_selon_le_genre_apres_enregistrement(client, _journal_isole):
 
 
 def test_la_fiche_n_ecrit_aucune_porte(client):
+    """
+    Lot creneaux-7 (raison du changement) : la fiche écrit désormais `responsables` et
+    `consigne_interne`, mais SEULEMENT si la page les montrait (champ caché `interne`).
+    Un envoi qui ne le porte pas (fiche ouverte avant la mise à jour) n'y touche pas ;
+    `gagnant` ne s'écrit jamais par la fiche.
+    """
     eid = _creer(client, titre="Loto", responsables="Camille", consigne_interne="clé",
                  gagnant="Pseudo1")
     c = _creneau(eid)

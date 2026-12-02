@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{#- Confirmation sans JS de la purge des responsables et consignes (lot creneaux-7) : un
+    nombre, jamais un texte. -#}
+{% block titre %}Purger les responsables et consignes — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Purger les responsables et consignes</h1>
+  <div class="resultat resultat-attention">
+    <p>Les responsables et les consignes internes de <strong>{{ nombre }} {{ pluriel(nombre, "séance", "séances") }}</strong>
+      {{ {"passees": "des éditions passées", "en_cours": "de l'édition en cours", "toutes": "de toutes les éditions"}[grain] }}
+      seront effacés.</p>
+    <p><strong>C'est définitif.</strong> Seuls ces deux textes sont effacés : <strong>les séances, leurs
+      inscrits et leurs gagnants restent</strong>. Les sauvegardes déjà faites les gardent jusqu'à leur
+      effacement automatique, {{ duree_archives }} jours au plus ; une sauvegarde ou une trame téléchargées
+      les gardent tant que vous les gardez.</p>
+  </div>
+  <form method="post" action="/admin/organisation-interne/purger" class="edition-supprimer">
+    <input type="hidden" name="grain" value="{{ grain }}">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      Je confirme vouloir effacer ces responsables et consignes.
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-principal">Purger</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lieux-cible" href="/admin/organisation-interne">Annuler</a></p>
+</section>
+{% endblock %}

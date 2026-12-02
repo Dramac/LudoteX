@@ -40,6 +40,7 @@ from app.routes.admin import _envoi_admin, _garde
 from app.services import FUSEAU_LOCAL
 from app.templating import templates
 from app.tournoi import importation, models, programme, trame
+from app.tournoi.creneaux import vider_le_journal_d_ecriture
 from app.tournoi.db import get_connection
 from app.tournoi.routes_creneaux import premier_jour
 
@@ -140,7 +141,9 @@ def telecharger_trame(request: Request):
         conn.close()
     nom = trame.nom_fichier(contexte.premier_jour)
     return Response(contenu, media_type=XLSX,
-                    headers={"Content-Disposition": f'attachment; filename="{nom}"'})
+                    # Le fichier porte des prénoms de bénévoles (portes, lot creneaux-7).
+                    headers={"Content-Disposition": f'attachment; filename="{nom}"',
+                             "Cache-Control": "no-store"})
 
 
 @router.get("/importer")
@@ -292,6 +295,9 @@ def _traiter_confirmation(request: Request, champs: list[tuple[str, str]]):
         if bilan is None:
             return _apercu(request, plan, choix, reste["inconnues"], message=refus,
                            status_code=200 if refus == importation.REFUS_RIEN else 409)
+        # Un responsable ou une consigne effacés ou remplacés (portes, lot creneaux-7) ne
+        # restent pas dans le journal d'écriture.
+        vider_le_journal_d_ecriture(conn)
     finally:
         conn.close()
     # Des nombres seulement : jamais un titre, un lieu ni un nom de fichier.

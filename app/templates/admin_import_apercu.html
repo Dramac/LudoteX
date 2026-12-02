@@ -25,12 +25,19 @@
     <p class="import-avertissement"><strong>À vérifier :</strong> {{ a }}</p>
   {%- endfor %}
 {%- endmacro -%}
+{#- Portes (lot creneaux-7) : on dit qu'elles changent, jamais ce qu'elles disent. -#}
+{%- macro portes(e) -%}
+  {%- for libelle, quoi in e.portes %}
+    <li>{{ libelle }} : {{ quoi }} <small>(interne, le texte n'est pas montré ici)</small></li>
+  {%- endfor %}
+{%- endmacro -%}
 {%- macro nouvelle(e) -%}
   <li>
     <strong>{{ e.intitule }}</strong>{% if e.est_tournoi %} (tournoi){% endif %}
     {%- if e.moment %}, {{ e.moment }}{% else %}, sans horaire{% endif %}
     {%- if e.textes.lieu %}, {{ e.textes.lieu }}{% endif %}
     <small>(ligne {{ e.numero }})</small>
+    {%- if e.portes %}<ul>{{ portes(e) }}</ul>{% endif %}
     {{ avertissements(e) }}
     {{ caches(e) }}
   </li>
@@ -148,6 +155,7 @@
         <li>{{ libelle }} : <del><span class="sr-only">avant, </span>{{ avant or "vide" }}</del>
           <span aria-hidden="true">→</span> <ins><span class="sr-only">après, </span>{{ apres or "vide" }}</ins></li>
         {% endfor %}
+        {{ portes(e) }}
       </ul>
       {{ avertissements(e) }}
       {{ caches(e) }}

@@ -23,6 +23,10 @@
       {% if t.emplacement %}<dt>Lieu</dt><dd>{{ t.emplacement }}</dd>{% endif %}
       <dt>Places</dt><dd>{% if t.nb_places %}{{ t.nb_places }}{% else %}illimité{% endif %}</dd>
       <dt>Inscription en ligne</dt><dd>{{ "oui" if t.inscription_en_ligne else "non" }}</dd>
+      {#- Portes (lot creneaux-7) : bénévoles seulement, cette page est derrière le jeton. #}
+      {% for colonne, texte in interne.items() if texte %}
+      <dt>{{ libelles_internes[colonne] }} <small>(interne)</small></dt><dd>{{ texte }}</dd>
+      {% endfor %}
     </dl>
 
     <p class="lien-fiche">

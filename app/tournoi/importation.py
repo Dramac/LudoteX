@@ -18,8 +18,11 @@ qui DIFFÈRENT (`fiche.Saisie.fournis`) : ce que la trame ne sait pas dire (un
 lieu archivé, une durée de plus d'un jour, des membres par équipe) reste tel
 quel tant qu'on n'y touche pas.
 
-Jamais de suppression. Les colonnes PORTES ne sont ni lues ni écrites ; les
-jeux liés ne sont jamais touchés. Ce module ne lit QUE la base tournois : le
+Jamais de suppression. Les jeux liés ne sont jamais touchés. Des PORTES, seules
+`responsables` et `consigne_interne` (lot creneaux-7) sont lues et écrites, par la
+fiche, comme les autres colonnes : une cellule vide efface, une colonne absente garde.
+L'aperçu dit qu'une porte change (ajoutée, modifiée, effacée), JAMAIS son texte ; un
+refus dit la borne, jamais le texte. `gagnant` n'est ni lue ni écrite. Ce module ne lit QUE la base tournois : le
 premier jour de l'événement et l'état des modules lui sont transmis.
 
 L'ÉDITION EN COURS (`trame.en_cours`) borne tout : une séance d'une édition
@@ -38,7 +41,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.services import maintenant, transaction
-from app.tournoi import capacite, fiche, models, programme, services, trame
+from app.tournoi import capacite, fiche, interne, models, programme, services, trame
 from app.tournoi.creneaux import cle_nom_lieu, lieux_actifs
 
 # Champ de la fiche -> colonne de la trame qui porte son message.
@@ -54,6 +57,7 @@ _COMPARES = (
     ("joueurs_max", "Joueurs max"), ("boites", "Boîtes"),
     ("inscription_en_ligne", "Inscription en ligne"), ("age", "Âge"),
     ("publics", "Publics"), ("description", "Description"),
+    *((c, interne.LIBELLES[c]) for c in interne.COLONNES),
 )
 # Colonnes de la trame -> champ comparé dont elles relèvent.
 _CHAMP_DE_COLONNE = {"jour": "moment", "debut": "moment"}
@@ -155,6 +159,8 @@ class Examen:
     erreurs: dict[str, str] = field(default_factory=dict)        # colonne -> message
     a_editer: list[str] = field(default_factory=list)            # colonnes montrées
     differences: list[tuple[str, str, str]] = field(default_factory=list)
+    # Portes qui changent : (libellé, « ajouté » | « modifié » | « effacé »), sans texte.
+    portes: list[tuple[str, str]] = field(default_factory=list)
     avertissements: list[str] = field(default_factory=list)
     saisie: fiche.Saisie | None = None
     verif: fiche.Verification | None = None
@@ -214,6 +220,8 @@ _COLONNES_EMPREINTE = (
     "id_creneau", "intitule", "jeu", "description", "id_type", "format", "date_heure",
     "duree_min", "id_lieu", "lieu_libre", "boites", "joueurs_max", "age", "etat",
     "est_tournoi", "inscription_en_ligne", "par_equipes", "taille_equipe",
+    # Une porte retouchée sur la fiche entre l'aperçu et l'import serait écrasée.
+    *interne.COLONNES,
 )
 
 
@@ -373,7 +381,8 @@ def _lire(textes: dict[str, str], listes: _Listes, taille_actuelle: int | None) 
 
     lu.publics, lu.publics_inconnus = lire_publics(t("publics"), listes.publics)
     lu.canon["publics"] = sorted(set(lu.publics))
-    for colonne in ("jeu", "titre", "age", "description", "joueurs_max", "boites"):
+    for colonne in ("jeu", "titre", "age", "description", "joueurs_max", "boites",
+                    *interne.COLONNES):
         lu.canon[colonne] = t(colonne).split()     # les blancs ne font pas une différence
     lu.canon["type"] = _cle(t("type"))
     lu.canon["lieu"] = _cle(t("lieu"))
@@ -525,9 +534,13 @@ def planifier(conn: sqlite3.Connection, lignes: list[tuple[int, dict[str, str]]]
                 e.erreurs.setdefault("jour", ERREUR_SANS_DATE)
             e.differences = [(libelle, _affiche(champ, actuel[1], avant, listes.reference),
                               _affiche(champ, complets, lu, listes.reference))
-                             for champ, libelle in _COMPARES if champ in changes]
+                             for champ, libelle in _COMPARES
+                             if champ in changes and champ not in interne.COLONNES]
             if actuel[0]["etat"] == "annule":
                 e.avertissements.append(AVERTISSEMENT_ANNULE)
+        e.portes = [(interne.LIBELLES[c], interne.CHANGEMENTS[quoi]) for c in interne.COLONNES
+                    if c in changes and (quoi := interne.changement(
+                        actuel[1].get(c) if actuel else None, complets.get(c)))]
         if e.erreurs:
             e.statut = "corriger"
             e.a_editer = _colonnes_a_editer(e.erreurs)
@@ -563,6 +576,7 @@ def _saisie(textes: dict, lu: _Lu, changes: set[str], actuel: dict | None, id_ty
         jeu=t("jeu"), titre=t("titre"), id_type=id_type, format=lu.format,
         description=t("description"), date_heure=lu.date_heure, fin=lu.fin, lieu=t("lieu"),
         joueurs_max=t("joueurs_max"), boites=t("boites"), age=t("age"),
+        **{c: t(c) for c in interne.COLONNES},
         publics=[str(p) for p in lu.publics], est_tournoi=lu.est_tournoi,
         inscription_en_ligne=lu.inscription,
         taille_equipe=str(lu.taille) if lu.taille and lu.format == "equipes" else "",
@@ -574,7 +588,8 @@ def _saisie(textes: dict, lu: _Lu, changes: set[str], actuel: dict | None, id_ty
         fournis |= {"jeu", "titre"}
     if {"moment", "fin"} & changes:
         fournis |= {"date_heure", "fin"}
-    fournis |= changes & {"lieu", "joueurs_max", "boites", "age", "publics", "description"}
+    fournis |= changes & {"lieu", "joueurs_max", "boites", "age", "publics", "description",
+                          *interne.COLONNES}
     # Un type inconnu qu'on refuse de créer ne retire pas celui d'avant.
     if "type" in changes and not type_refuse:
         fournis.add("id_type")

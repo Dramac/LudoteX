@@ -75,7 +75,7 @@ from app.services import (
 )
 from app.templating import templates
 from app.services import FUSEAU_LOCAL
-from app.tournoi import creneaux, fiche, programme, routes_creneaux, trame, vues
+from app.tournoi import creneaux, fiche, interne, programme, routes_creneaux, trame, vues
 from app.tournoi.grille import jour_de_programme
 from app.tournoi.db import get_connection
 from app.tournoi.models import ETATS_PROGRAMME
@@ -408,6 +408,8 @@ def gestion(request: Request, _=Depends(exiger_jeton),
         total = len(programme.lister_elements(conn, inclure_brouillons=True))
         types = programme.lister_types(conn, actifs_seulement=False)
         lieux = programme.lieux_distincts(conn)
+        # Portes (lot creneaux-7) : cette liste est derrière le jeton.
+        internes = interne.lire_plusieurs(conn, [e["id_element"] for e in elements])
     finally:
         conn.close()
     types_par_id = {t["id_type"]: t for t in types}
@@ -456,7 +458,9 @@ def gestion(request: Request, _=Depends(exiger_jeton),
          "nb_brouillons": len(publiables),
          "nb_anciens": len(brouillons) - len(publiables),
          "nb_publies": sum(1 for e in elements if e["etat"] == "publie"),
-         "compte_rendu": compte_rendu},
+         "compte_rendu": compte_rendu,
+         "internes": internes, "libelles_internes": interne.LIBELLES},
+        headers={"Cache-Control": "no-store"} if internes else None,
     )
 
 

@@ -110,7 +110,7 @@ from app.planning import demo as planning_demo
 from app.planning import services as planning_services
 from app.services import FUSEAU_LOCAL, local_vers_utc_iso, slug_titre
 from app.tournoi import db as tournoi_db
-from app.tournoi import gagnant, programme
+from app.tournoi import gagnant, interne, programme
 from app.tournoi import services as tournoi_services
 from app.tournoi.creneaux import vider_le_journal_d_ecriture
 
@@ -627,6 +627,10 @@ def _tournoi_lance(conn: sqlite3.Connection, jeu: str, n: int,
     return id_t
 
 
+# Prénoms FICTIFS des responsables d'exemple (lot creneaux-7), jamais un vrai bénévole.
+FORMATION_RESPONSABLES = "Alex et Sam"
+
+
 def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None) -> dict:
     """
     Vide puis repeuple la base des TOURNOIS avec plusieurs tournois d'exemple
@@ -675,6 +679,10 @@ def peupler_tournoi(conn: sqlite3.Connection, noms: list[str] | None = None) -> 
     )
     tournoi_services.changer_etat(conn, id_t, "inscriptions")
     total_inscrits += _inscrire_plusieurs(conn, id_t, 5)
+    # Organisation interne (lot creneaux-7) : des prénoms FICTIFS, pour montrer où ils se
+    # lisent (gestion du tournoi, fiche) et ce que la purge efface.
+    interne.ecrire(conn, id_t, responsables=FORMATION_RESPONSABLES,
+                   consigne_interne="Feuilles de score dans la caisse bleue, sous le comptoir.")
     nb_tournois += 1
 
     # 2 bis. Annoncé : visible du public, inscriptions pas ouvertes, deux inscrits
@@ -807,6 +815,8 @@ def peupler_programme(conn: sqlite3.Connection, noms: list[str] | None = None) -
         publics=_ids_publics(conn, "Enfants 8 ans et plus", "Familles", "Ados", "Adultes"),
     )
     programme.changer_etat(conn, id_e, "publie")
+    interne.ecrire(conn, id_e, responsables=FORMATION_RESPONSABLES,
+                   consigne_interne="Rallonge et tapis dans la réserve.")
 
     # 2. Publié plus tard dans la journée : alimente la frise du week-end.
     id_e = programme.creer_element(

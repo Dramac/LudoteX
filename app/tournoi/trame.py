@@ -12,8 +12,11 @@ textes en valeurs (jour, heure, format, oui/non). Tout le reste de l'import
 n'écrit donc rien, et un identifiant supprimé n'est jamais réattribué
 (AUTOINCREMENT). La colonne `creneaux.ref` reste inutilisée.
 
-Pas de colonnes Responsable(s), Consigne interne ni Gagnant : ce sont des
-PORTES (conception § 9), elles ouvriront avec leurs lots.
+Deux PORTES en fin de trame (lot creneaux-7, conception § 9) : Responsable(s) et
+Consigne interne. Libellés, bornes et nettoyage : `interne`. ⚠️ Le fichier téléchargé
+emporte ces textes : la purge du bureau ne l'atteint pas (dit sur l'écran, dans la
+feuille « Mode d'emploi » et dans wiki/Rgpd.md). Une cellule vide efface, comme la
+Description ; une colonne absente garde ce qui est enregistré. Jamais de colonne Gagnant.
 """
 
 from __future__ import annotations
@@ -29,7 +32,7 @@ from io import BytesIO
 
 from app.exports import ecrire_cellule
 from app.services import FUSEAU_LOCAL
-from app.tournoi import fiche, models
+from app.tournoi import fiche, interne, models
 from app.tournoi.creneaux import champs_jeu_et_titre
 from app.tournoi.grille import _JOURS_FR, _MOIS_FR, FIN_DE_NUIT, jour_de_programme
 
@@ -53,11 +56,14 @@ COLONNES = (
     ("age", "Âge"),
     ("publics", "Publics"),
     ("description", "Description"),
+    # Portes, en dernier : loin des colonnes qu'on remplit pour le public.
+    *((c, interne.LIBELLES[c]) for c in interne.COLONNES),
 )
 LIBELLES = dict(COLONNES)
 _LARGEURS = {"ref": 8, "tournoi": 9, "jeu": 26, "titre": 26, "type": 18, "format": 18,
              "jour": 21, "debut": 8, "fin": 8, "lieu": 18, "joueurs_max": 12, "boites": 8,
-             "inscription_en_ligne": 18, "age": 10, "publics": 28, "description": 50}
+             "inscription_en_ligne": 18, "age": 10, "publics": 28, "description": 50,
+             **dict(zip(interne.COLONNES, (24, 40)))}
 
 # ---------------------------------------------------------------------------
 # L'édition en cours : le SEUL endroit qui dit si une séance en fait partie
@@ -260,6 +266,7 @@ def valeurs_creneau(c: dict, types: dict[int, str], lieux: dict[int, str],
         "age": c["age"],
         "publics": ", ".join(p["nom"] for p in publics),
         "description": c["description"],
+        **{col: c[col] for col in interne.COLONNES},
     }.items()}
 
 
@@ -321,6 +328,11 @@ MODE_D_EMPLOI = (
     "des équipes de 2 ou de 4.",
     "Inscription en ligne : pour un tournoi, une case vide veut dire oui.",
     "Publics : séparez-les par des virgules, avec les noms de la liste de LudoteX.",
+    "Responsable(s) et Consigne interne : pour les bénévoles, jamais montrés au public. "
+    "Prénoms seulement, pas de nom complet ni de numéro de téléphone. Une case vidée "
+    "efface ce qui était enregistré. Ce fichier les contient : ne le faites pas circuler "
+    "et supprimez-le une fois l'import fait. Effacer ces textes dans LudoteX n'efface "
+    "pas ce fichier.",
     "Enlever une ligne ne supprime rien dans LudoteX : à l'import, il vous propose "
     "d'annuler les séances de l'édition en cours absentes du fichier, sauf celles qui ont "
     "des inscrits ou des rencontres.",
@@ -396,7 +408,7 @@ def classeur(conn: sqlite3.Connection, premier_jour: date | None) -> bytes:
                 cellule.number_format = _FORMAT_JOUR
             elif cle in ("debut", "fin"):
                 cellule.number_format = _FORMAT_HEURE
-            elif cle == "description":
+            elif cle == "description" or cle in interne.COLONNES:
                 cellule.alignment = Alignment(wrap_text=True, vertical="top")
             elif cle == "ref":
                 cellule.fill = grise
