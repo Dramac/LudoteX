@@ -295,6 +295,13 @@ donnent pas exactement les mêmes octets pour ces images-là.
   existante, elle, demande son `ALTER TABLE` (`_MIGRATIONS_COLONNES`).
 - **Ajouter une page** : créer `app/routes/xxx.py` exposant un `router`, l'inclure
   dans `app/main.py`, ajouter un gabarit. Mettre la logique dans `services.py`.
+- **Mettre une page au menu** : une entrée dans `ENTREES` d'`app/menu.py`
+  (libellé, icône, adresse, condition de visibilité — un module, un tuple de
+  modules, ou `None`), puis sa clé dans le groupe de chaque public qui la
+  voit (`GROUPES`). Aucun gabarit à toucher : la barre du bas, le panneau
+  « Plus », le menu large et la carte du tableau de bord la rendent
+  (`docs/ui-composants.md` § 27). `tests/test_menu.py` vérifie qu'elle a un
+  groupe connu.
 - **Lire les boîtes (`exemplaires`) dans un nouveau lecteur** : décider ce
   qu'il fait d'une boîte retirée, et passer par l'une des deux fonctions de
   `services`, jamais par une condition recopiée. Un écran du parc

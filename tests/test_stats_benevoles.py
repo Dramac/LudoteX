@@ -31,7 +31,10 @@ def _etat_stats(etat):
 
 
 def _menu(html):
-    return html.split('class="menu-benevole"')[1].split("</nav>")[0]
+    """Les liens du menu, tous rendus confondus (barre, « Plus », large)."""
+    from tests.outils_menu import menu
+    m = menu(html)
+    return " ".join(f'href="{h}"' for h in m.mobile() + m.hrefs("large"))
 
 
 def _pied(html):

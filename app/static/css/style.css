@@ -59,48 +59,222 @@ body {
   z-index: 100;            /* reste au-dessus du contenu lors du défilement */
 }
 
+/* Bandeau du haut : le titre seul (série menu, lot 1). Le menu en est sorti :
+   barre du bas sous 640 px, menu à plat groupé au-delà (plus bas). 52 px de
+   haut ; le titre, lien vers l'accueil, garde une cible de 44 px. */
 .bandeau {
   background: var(--primaire);
-  padding: 12px 16px;
+  padding: 0 16px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
 }
 .bandeau-titre {
   color: var(--primaire-texte);
   font-weight: 700;
   font-size: 1.1rem;
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
-/* Menu bénévole (fragment partagé bandeau / dashboard admin) */
-.menu-benevole { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.menu-benevole a { color: var(--bleu); text-decoration: none; font-weight: 600; }
-.menu-benevole a:hover { text-decoration: underline; }
-/* Sur le bandeau coloré, les liens passent en --primaire-texte. */
-.bandeau .menu-benevole { margin-top: 8px; }
-.bandeau .menu-benevole a { color: var(--primaire-texte); opacity: 0.95; }
+/* ---------------------------------------------------------------------------
+   Menu de navigation (série menu, lot 1 ; docs/ui-composants.md, « Barre de
+   navigation » et « Tuiles par thème »). Entrées : app/menu.py ; rendus :
+   _menu.html. DEUX rendus distincts basculés par `display` à 640 px, plutôt
+   qu'un <details> qu'on « forcerait ouvert » en CSS sur grand écran : cette
+   approche-là s'est révélée peu fiable (menu resté invisible sur ordinateur —
+   certains moteurs appliquent aux <details> fermés un `content-visibility`
+   interne que l'auteur ne surcharge pas par `display`).
+   --------------------------------------------------------------------------- */
+:root { --barre: 60px; }   /* hauteur de la barre du bas, encoche non comprise */
 
-/* Menu du bandeau : replié par défaut (mobile-first — le menu à plat prenait
-   jusqu'à 3 lignes au-dessus du contenu sur petit écran, ex. iPhone 13 mini).
-   Repose sur <details>/<summary> natifs (aucun JS). DEUX rendus séparés du
-   même contenu (base.html inclut le fragment de liens deux fois) plutôt
-   qu'un unique <details> qu'on tenterait de "forcer ouvert" en CSS sur grand
-   écran : cette dernière approche s'est révélée peu fiable (menu resté
-   invisible sur ordinateur — certains moteurs de rendu appliquent un
-   `content-visibility` interne aux <details> fermés que l'auteur ne peut pas
-   surcharger simplement via `display`). Ici, bascule pure entre deux blocs
-   distincts via `display:none/block` — comportement standard, sans piège. */
-.menu-bandeau { border: none; }
-.menu-bandeau > summary {
-  cursor: pointer;
-  color: var(--primaire-texte);
+.menu-ico { font-size: 1.2rem; flex: none; width: 1.5rem; text-align: center; }
+.menu-groupe { margin: 0 0 12px; }
+.menu-groupe-titre {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   font-weight: 700;
-  margin-top: 8px;
-  list-style: revert;
+  color: var(--gris);          /* 6,05:1 sur blanc */
+  margin: 0 0 6px 4px;
 }
-.menu-bandeau > summary::marker { color: var(--primaire-texte); }
-.menu-bandeau-large { display: none; }
+
+/* Tuiles par thème : panneau « Plus » et carte du tableau de bord admin.
+   Fond blanc : --bord-champ n'atteint pas 3:1 sur --primaire-fond (2,7:1). */
+.tuiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* minmax(0, …) : un mot long (« Statistiques » à 320 px) ne pousse pas la
+     colonne hors de l'écran ; il se coupe, avec un tiret si le navigateur
+     sait le faire en français. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tuile {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid var(--bord-champ);    /* 3,05:1 sur blanc */
+  border-radius: 10px;
+  color: var(--texte);
+  text-decoration: none;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tuile:hover { border-color: var(--primaire-lisible); }
+/* Page courante : contour épaissi ET fond teinté — pas la seule couleur. */
+.tuile[aria-current="page"] {
+  background: var(--primaire-fond);
+  border: 2px solid var(--primaire-lisible);
+  padding: 7px 9px;
+}
+
+/* Très petit écran (320 px) : marges réduites pour que « Statistiques » et
+   « rendez-vous » tiennent sans coupure ; seul « Administration » se coupe. */
+@media (max-width: 359px) {
+  .tuile { padding: 8px 6px; gap: 6px; }
+  .tuile[aria-current="page"] { padding: 7px 5px; }
+}
+
+/* Barre fixe en bas (< 640 px). Dans le DOM, elle suit le titre et précède
+   <main> (ordre de lecture) ; seul ce CSS la pose en bas. */
+.menu-large { display: none; }
+.barre {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 200;
+  background: #fff;
+  border-top: 1px solid var(--bord-champ);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.barre-cases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* Une case masquée (module non visible) disparaît : les autres
+     s'élargissent, sans remplaçant. */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.barre-case {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* Hauteur FIXE : à 320 px, « Grille par lieu » passe sur deux lignes, et
+     une case plus haute décalerait le panneau « Plus » et la marge du corps.
+     Icône + deux lignes de libellé = 56 px, mesuré. */
+  height: var(--barre);
+  padding: 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--texte);
+  text-decoration: none;
+  cursor: pointer;
+}
+.barre-case .menu-ico { font-size: 1.35rem; width: auto; }
+/* Contour de focus rentré : posé dehors, il sortirait de l'écran en bas. */
+.barre .barre-case:focus-visible { outline-offset: -3px; }
+/* Page courante : trait de 3 px en haut de la case ET fond teinté. */
+.barre-case[aria-current="page"],
+.barre-case.plus-courant {
+  color: var(--primaire-lisible);
+  box-shadow: inset 0 3px 0 var(--primaire-lisible);
+  background: var(--primaire-fond);
+}
+.plus > summary { list-style: none; }
+.plus > summary::-webkit-details-marker { display: none; }
+.plus[open] > summary { background: var(--primaire-fond); }
+.plus .plus-ferme { display: none; }
+.plus[open] .plus-ouvre { display: none; }
+.plus[open] .plus-ferme { display: inline; }
+/* Le panneau s'ouvre au-dessus de la barre et défile s'il dépasse. */
+.plus-panneau {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--barre) + env(safe-area-inset-bottom));
+  max-height: calc(100vh - var(--barre) - 52px);
+  max-height: calc(100dvh - var(--barre) - env(safe-area-inset-bottom) - 52px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  padding: 12px 12px 4px;
+  border-top: 1px solid var(--bord-champ);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -8px 16px rgba(0, 0, 0, .25);
+}
+/* Rien ne doit rester caché sous la barre, encoche comprise. */
+body.avec-barre { padding-bottom: calc(var(--barre) + 1px + env(safe-area-inset-bottom)); }
+/* Clavier ouvert (saisie de secours du scanner, recherche…) : sur Android,
+   la fenêtre rétrécit et une barre fixe remonterait au-dessus du clavier, en
+   mangeant 60 px de la place qui reste. Elle s'efface le temps de la saisie.
+   Un navigateur sans `:has` garde la barre : rien ne casse. */
+body:has(main :is(input, textarea, select):focus) .barre { display: none; }
+/* Le bouton flottant « ↑ Recherche » / « ↑ Filtres » remonte au-dessus. */
+body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-inset-bottom)); }
+
+/* Carte « Aller aux modules » du tableau de bord : les mêmes tuiles, mais en
+   colonnes d'au moins 11 rem — la carte, avec sa marge intérieure, est trop
+   étroite sur téléphone pour deux colonnes sans couper « Programme » ; une
+   colonne là, trois ou quatre sur ordinateur. */
+.menu-carte .tuiles { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.menu-carte .menu-groupe:last-child { margin-bottom: 0; }
+
 @media (min-width: 640px) {
-  .menu-bandeau { display: none; }
-  .menu-bandeau-large { display: block; }
+  .barre { display: none; }
+  body.avec-barre { padding-bottom: 0; }
+  body.avec-barre .bouton-haut { bottom: 16px; }
+  /* Menu à plat dans le bandeau, groupé par thème. */
+  .menu-large {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 24px;
+    padding: 0 16px 8px;
+    background: var(--primaire);
+  }
+  .menu-large-groupe { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+  /* Intitulé de groupe en --primaire-texte, distingué des liens par la
+     typographie (petites capitales, graisse normale) et non par la couleur :
+     --primaire-clair, prévu par la maquette, fait 5,73:1 sur le thème par
+     défaut mais tombe à 1,05:1 sur un thème clair (#f0e68c) et 1,7:1 sur un
+     bleu moyen (#1967d2) — mesuré. --primaire-texte est garantie à 4,5:1. */
+  .menu-large .menu-groupe-titre {
+    color: var(--primaire-texte);
+    font-weight: 400;
+    font-size: 0.75rem;
+    margin: 0;
+  }
+  .menu-large ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 12px; }
+  .menu-large a {
+    color: var(--primaire-texte);
+    text-decoration: none;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  .menu-large a:hover { text-decoration: underline; }
+  .menu-large a[aria-current="page"] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+  }
+  .menu-large :focus-visible { outline-color: var(--primaire-texte); }
 }
 
 .contenu {
@@ -264,7 +438,9 @@ h1 { font-size: 1.5rem; margin: 0 0 12px; }
    bandeaux formation/rangement) à chaque page. */
 .saut-contenu {
   position: absolute;
-  top: -40px;
+  /* -100 et non -40 px : le lien mesure 48 px, il dépassait de 8 px sur le
+     bandeau (mesuré au lot menu-1). */
+  top: -100px;
   left: 8px;
   z-index: 1000;
   background: #fff;
@@ -1808,6 +1984,9 @@ body.mode-formation::after {
   body.mode-formation::after { display: none; }
   .bouton-haut { display: none; }
   .saut-contenu { display: none; }
+  /* Le menu ne s'imprime pas (série menu, lot 1). */
+  .barre, .menu-large { display: none; }
+  body.avec-barre { padding-bottom: 0; }
 }
 
 /* ---------------------------------------------------------------------------

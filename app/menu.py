@@ -1,0 +1,204 @@
+"""
+Le menu de navigation : UN SEUL DOMICILE pour ses entrées (série menu, lot 1).
+
+POURQUOI UNE STRUCTURE PYTHON ET NON UNE MACRO JINJA
+----------------------------------------------------
+Le menu a quatre rendus : la barre fixe du bas et le panneau « Plus » sous
+640 px, le menu à plat groupé au-delà (tous trois dans `base.html`), et la
+carte « Aller aux modules » du tableau de bord admin. Chaque entrée est
+décrite ICI une seule fois (libellé, icône, adresse, condition), et
+`menu_navigation(request)` calcule UNE FOIS par requête la liste visible pour
+cet appareil, que les quatre rendus se contentent de parcourir
+(`_menu.html`). Une macro Jinja aurait gardé les conditions dans le gabarit,
+évaluées à chaque rendu : quatre rendus, quatre fois les mêmes lectures en
+base. Ici, la structure se teste sans rendre de page
+(`tests/test_menu.py`).
+
+`module_visible` (app/modules.py) reste l'AUTORITÉ sur la visibilité : on
+l'appelle, une fois par module distinct, sans recopier sa logique.
+
+Ce que l'on décrit :
+- `ENTREES` : chaque entrée, avec sa condition ;
+- `GROUPES` : pour chaque public (visiteur / bénévole), les groupes par thème
+  et leurs entrées, dans l'ordre d'affichage ;
+- `BARRE` : les entrées de la barre du bas (trois, la quatrième case est
+  « Plus »).
+
+Aucune donnée saisie n'entre dans le menu : libellés fixes.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from starlette.requests import Request
+
+from app import admin_auth, auth, modules, services
+
+
+@dataclass(frozen=True)
+class Entree:
+    """Une entrée de menu, décrite une fois pour les quatre rendus."""
+
+    libelle: str
+    icone: str          # émoji décoratif, rendu `aria-hidden`
+    url: str
+    # Condition de visibilité : un nom de module (`module_visible`), un tuple de
+    # modules (visible si L'UN d'eux l'est), ou une condition spéciale nommée
+    # (voir `_condition`). None : toujours visible.
+    condition: str | tuple[str, ...] | None = None
+    # Autres débuts d'adresse qui font de cette entrée la page courante
+    # (`/tournoi/12` appartient à « Tournois », dont l'adresse est `/tournois`).
+    aussi: tuple[str, ...] = field(default_factory=tuple)
+
+
+ENTREES: dict[str, Entree] = {
+    "scanner": Entree("Scanner", "📷", "/scanner"),
+    "catalogue": Entree("Catalogue", "🎲", "/catalogue"),
+    # Jeux sortis (lot bilan-1) : outil de comptoir du cœur du prêt, comme le
+    # scanner — il ne suit PAS la visibilité du module « stats ».
+    "sortis": Entree("Jeux sortis", "📤", "/sortis"),
+    # Carnet (lot agora-5). Pas de badge « 3 ouverts » : ce serait une requête
+    # de comptage au rendu de CHAQUE page bénévole.
+    "carnet": Entree("Carnet", "🛠️", "/maintenance", "maintenance"),
+    "programme": Entree("Programme", "🗓️", "/programme", "programme"),
+    # `/grille` est gardée par `garde_un_des_modules("programme", "tournois")` :
+    # le lien suit la même règle, vue du menu (l'un des deux visible).
+    "grille": Entree("Grille par lieu", "🧭", "/grille", ("programme", "tournois")),
+    "tournois": Entree("Tournois", "🏆", "/tournois", "tournois", aussi=("/tournoi/",)),
+    "palmares": Entree("Palmarès", "🥇", "/palmares", "tournois"),
+    "live": Entree("Écran de salle", "📺", "/live", "live"),
+    # Série annonce : seulement si `live` est visible ET si le bureau a ouvert
+    # l'annonce aux bénévoles (interrupteur de /admin/ecran-salle).
+    "annonce": Entree("Annonce en salle", "📣", "/live/annonce", "annonce"),
+    "tombola_gestion": Entree("Tombola", "🎟️", "/tombola/gestion", "tombola"),
+    "tombola": Entree("Tombola", "🎟️", "/tombola", "tombola"),
+    "planning": Entree("Planning", "👥", "/planning", "planning"),
+    "planning_public": Entree("Planning bénévoles", "👥", "/planning", "planning"),
+    "stats": Entree("Statistiques", "📊", "/stats", "stats"),
+    "admin": Entree("Administration", "🔑", "/admin", "admin"),
+    "rendez_vous": Entree("Nos rendez-vous", "📍", "/rendez-vous", "rendez_vous"),
+    "aide": Entree("Aide", "❓", "/aide"),
+}
+
+# Groupes par thème (arbitrages de la série menu, interne/chantiers.md).
+# « À propos » n'y est pas : il vit au pied de page (arbitrage 5).
+GROUPES: dict[str, list[tuple[str, list[str]]]] = {
+    "benevole": [
+        ("Au comptoir", ["scanner", "catalogue", "sortis", "carnet"]),
+        ("L'événement", ["programme", "grille", "tournois", "palmares",
+                         "live", "annonce", "tombola_gestion"]),
+        ("L'équipe", ["planning", "stats", "admin"]),
+        ("Infos", ["rendez_vous", "aide"]),
+    ],
+    "visiteur": [
+        ("Les jeux", ["catalogue"]),
+        ("L'événement", ["programme", "grille", "tournois", "palmares",
+                         "live", "tombola"]),
+        # Statistiques : le module vaut « bénévoles » par défaut, mais le
+        # bureau peut le rouvrir au public (« tous ») ; l'entrée suit alors.
+        # Absente de la maquette, ajoutée pour ne pas perdre ce lien.
+        ("Infos", ["rendez_vous", "planning_public", "stats", "aide"]),
+    ],
+}
+
+# Les gestes fréquents (arbitrage 1), dans la barre du bas. Une entrée non
+# visible laisse sa case vide de sens : elle disparaît, les autres
+# s'élargissent, sans remplaçant (arbitrage du lot menu-1, voir le compte
+# rendu) — une case qui changerait de contenu selon les réglages déroute
+# la mémoire du geste.
+BARRE: dict[str, list[str]] = {
+    "benevole": ["scanner", "catalogue", "programme"],
+    "visiteur": ["catalogue", "programme", "grille"],
+}
+
+
+def _page_courante(chemin: str, entrees: list[tuple[str, Entree]]) -> str | None:
+    """
+    Clé de l'entrée qui correspond à `chemin`, ou None.
+
+    Règle : l'adresse de l'entrée égale le chemin, ou en est un début suivi de
+    « / » ; idem pour ses débuts `aussi`. Le plus long début l'emporte
+    (`/live/annonce` → Annonce en salle, pas Écran de salle ; `/tombola/gestion`
+    → la tombola du bénévole). Une seule entrée au plus.
+    """
+    meilleure, longueur = None, -1
+    for cle, e in entrees:
+        for debut in (e.url, *e.aussi):
+            base = debut.rstrip("/")
+            if chemin == base or chemin.startswith(base + "/"):
+                if len(base) > longueur:
+                    meilleure, longueur = cle, len(base)
+    return meilleure
+
+
+@dataclass
+class Menu:
+    """Ce que les rendus parcourent : déjà filtré pour cet appareil."""
+
+    public: str
+    groupes: list[tuple[str, list[tuple[str, Entree]]]]
+    barre: list[tuple[str, Entree]]
+    courante: str | None
+
+    def groupes_hors_barre(self):
+        """Les groupes du panneau « Plus » : sans les entrées de la barre ;
+        un groupe vidé disparaît, intitulé compris."""
+        dans_barre = {cle for cle, _ in self.barre}
+        out = []
+        for titre, entrees in self.groupes:
+            reste = [(c, e) for c, e in entrees if c not in dans_barre]
+            if reste:
+                out.append((titre, reste))
+        return out
+
+    @property
+    def courante_dans_plus(self) -> bool:
+        return self.courante is not None and all(c != self.courante for c, _ in self.barre)
+
+
+def menu_navigation(request: Request) -> Menu:
+    """
+    Le menu de cet appareil pour cette requête, calculé une seule fois
+    (mémorisé sur `request.state`) : base.html et le tableau de bord le
+    rendent jusqu'à quatre fois.
+
+    Lectures en base : un `module_visible` par module distinct cité par une
+    entrée de ce public (huit au plus), plus l'interrupteur de l'annonce pour
+    un bénévole dont l'écran de salle est visible.
+    """
+    deja = getattr(request.state, "_menu_navigation", None)
+    if deja is not None:
+        return deja
+
+    public = "benevole" if auth.peut_ecrire(request) else "visiteur"
+    vus: dict[str, bool] = {}
+
+    def visible(nom: str) -> bool:
+        if nom not in vus:
+            vus[nom] = modules.module_visible(request, nom)
+        return vus[nom]
+
+    def condition(c) -> bool:
+        if c is None:
+            return True
+        if isinstance(c, tuple):
+            return any(visible(n) for n in c)
+        if c == "admin":
+            return admin_auth.admin_connecte(request)
+        if c == "annonce":
+            return visible("live") and services.annonce_benevoles_ouverte()
+        return visible(c)
+
+    groupes = []
+    for titre, cles in GROUPES[public]:
+        entrees = [(cle, ENTREES[cle]) for cle in cles if condition(ENTREES[cle].condition)]
+        if entrees:
+            groupes.append((titre, entrees))
+    montrees = [ce for _, entrees in groupes for ce in entrees]
+    cles_montrees = {cle for cle, _ in montrees}
+    barre = [(cle, ENTREES[cle]) for cle in BARRE[public] if cle in cles_montrees]
+
+    menu = Menu(public, groupes, barre, _page_courante(request.url.path, montrees))
+    request.state._menu_navigation = menu
+    return menu

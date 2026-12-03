@@ -107,8 +107,12 @@
 
   <section class="carte">
     <h2>Aller aux modules</h2>
-    {# Menu PARTAGÉ avec le bandeau bénévole : toute évolution s'y répercute. #}
-    {% include "_menu_benevole.html" %}
+    {# Mêmes entrées que le menu du bandeau (app/menu.py, seul domicile),
+       en tuiles groupées : ni barre ni <details> ici, la barre du bas de
+       base.html est déjà sur la page. #}
+    {% from "_menu.html" import tuiles with context %}
+    {% set menu_nav = menu_navigation(request) %}
+    <div class="menu-carte">{{ tuiles(menu_nav, menu_nav.groupes, "menu-carte") }}</div>
   </section>
 
   {# `id` : la section « Organisation » de /stats y renvoie un administrateur

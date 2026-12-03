@@ -403,11 +403,10 @@ pages d'aide coexistent.
 `tests/test_routes.py::test_convention_des_libelles_de_liens_daide` les
 exclut explicitement, avec leur raison) :
 
-- **Fragments de menu du bandeau** (`_menu_benevole.html`,
-  `_menu_visiteur.html`) : leurs entrées sont des mots simples sans icône
-  (« Catalogue », « Scanner »…). Poser une icône sur la seule entrée « Aide »
-  jurerait dans la ligne, et le bandeau est l'élément le plus contraint sur
-  petit écran. La cohérence interne du menu prime.
+- **Le menu de navigation** (`_menu.html`, entrées dans `app/menu.py`) :
+  chaque entrée y est une icône muette et un mot (« 📷 Scanner »,
+  « ❓ Aide »), rendus séparément ; le libellé vient de la structure Python,
+  pas du gabarit. La cohérence interne du menu prime (§ 27).
 - **`aide.html`**, le hub : ses liens sont volontairement descriptifs
   (« Organiser un tournoi », « Ranger les boîtes ») — le rôle d'un index est
   de dire ce qu'on trouve derrière chaque lien, pas de répéter « Aide ».
@@ -893,3 +892,30 @@ le focus et la saisie : la touche Entrée ne confirme jamais à la place du bén
 | `.preparer-resultat` | Résultat d'un scan. | `role="status"` pour un succès, `role="alert"` pour un refus ; un refus offre toujours un geste en un tap (**La sortir quand même** en orange, **Ne rien faire** en secondaire). |
 | `.preparer-manque` | Ce qui manque (jeu disparu, aucune boîte, pas assez de libres). | Orange sémantique, et le texte le dit : jamais la couleur seule. |
 | `.preparer-quitter` | **Arrêter** du bandeau global. | Habit de `.rangement-quitter`, 44 px de haut. |
+
+## 27. Menu de navigation — barre du bas, « Plus » en tuiles, menu large (lot menu-1)
+
+Un seul domicile pour les entrées : `app/menu.py` (`ENTREES`, `GROUPES` par
+public, `BARRE`). `menu_navigation(request)` calcule la liste visible **une
+fois par requête** ; `_menu.html` n'a que des macros qui la parcourent. Pour
+ajouter un module au menu : une entrée dans `ENTREES` (libellé, icône, adresse,
+condition), sa clé dans le groupe de chaque public qui le voit ; rien à écrire
+dans un gabarit. `module_visible` reste l'autorité sur la visibilité.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.barre` (`<nav aria-label="Menu principal">`) | Barre fixe en bas, **sous 640 px** seulement. | Quatre cases au plus : trois gestes fréquents (`BARRE`) et « Plus ». Une entrée non visible laisse sa case disparaître **sans remplaçant**. Dans le DOM avant `<main>` ; seul le CSS la pose en bas. Fond blanc, filet `--bord-champ` (3,05:1). Cases de 60 px de haut, hauteur **fixe** (deux lignes de libellé tiennent). Ne s'imprime pas ; s'efface quand un champ de `<main>` a le focus (clavier ouvert). |
+| `.barre-case` | Une case : icône muette (`.menu-ico`, `aria-hidden`) puis un mot. | Page courante : `aria-current="page"`, trait de 3 px `--primaire-lisible` en haut **et** fond `--primaire-fond` — jamais la couleur seule. Focus : contour rentré (`outline-offset: -3px`), sans quoi il sort de l'écran. |
+| `details.plus` | La case « Plus » : `<details>` natif, **aucun JavaScript**. | Le `<summary>` dit « Plus », puis « Fermer » une fois ouvert (CSS). Il porte `.plus-courant` quand la page courante est dans le panneau (repère visuel ; l'attribut est sur la tuile). Aucun `<button>` dans le menu : le script anti double-appui n'y touche pas. |
+| `.plus-panneau` | Le panneau ouvert au-dessus de la barre. | Fond blanc, défile s'il dépasse (`max-height` = écran − barre − 52 px de bandeau). Ne répète pas les entrées de la barre ; un groupe vidé disparaît, intitulé compris. |
+| `.tuiles`, `.tuile` | Les entrées en tuiles par thème (panneau « Plus », carte « Aller aux modules » du tableau de bord). | Deux colonnes `minmax(0, 1fr)`, ≥ 48 px de haut, contour `--bord-champ` sur **fond blanc** (sur `--primaire-fond` il tomberait à 2,7:1). Page courante : contour de 2 px `--primaire-lisible` **et** fond teinté. Sous 360 px, marges réduites ; un mot trop long se coupe (`hyphens: auto`). La carte du tableau de bord passe en colonnes d'au moins 11 rem (une sur téléphone). |
+| `.menu-groupe-titre` | Intitulé d'un groupe (« Au comptoir », « L'événement »…). | **Pas un titre** `<h2>` : il précéderait le `<h1>` de la page dans la navigation par titres d'un lecteur d'écran. La liste qui suit le prend pour nom (`aria-labelledby`). `--gris` sur blanc (6,05:1). |
+| `.menu-large` (`<nav aria-label="Menu principal">`) | Le menu à plat, groupé par thème, **à partir de 640 px**. | Hors du bloc collant : il défile avec la page (deux à trois lignes sur ordinateur) ; seul le titre reste en haut. Liens de 36 px de haut. Intitulé de groupe en `--primaire-texte`, distingué par la typographie (petites capitales, graisse normale) — **pas** `--primaire-clair`, qui tombe à 1,05:1 sur un thème clair. Page courante : soulignement de 3 px. Focus en `--primaire-texte`. |
+
+Règle de la page courante (`menu._page_courante`) : l'adresse de l'entrée
+égale le chemin, ou en est un début suivi de « / » ; l'entrée peut déclarer
+d'autres débuts (`aussi` : `/tournoi/12` appartient à « Tournois ») ; le plus
+long début l'emporte (`/live/annonce` → « Annonce en salle »). Une fiche de
+jeu (`/jeu/…`) et l'accueil ne marquent rien.
+
+`live.html` (écran projeté) n'étend pas `base.html` et n'a pas de menu.

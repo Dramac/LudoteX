@@ -86,10 +86,9 @@ def test_convention_des_libelles_de_liens_daide():
     (sortie d'un bloc .aide-inline).
 
     Trois familles sont exclues, volontairement et non par oubli :
-    - les fragments de menu du bandeau (`_menu_*.html`), où les entrées sont
-      des mots simples sans icône (« Catalogue », « Scanner »…) : y mettre une
-      icône sur la seule entrée « Aide » jurerait, et le bandeau est déjà
-      l'élément le plus contraint sur petit écran ;
+    - le fragment du menu (`_menu.html`), dont les libellés viennent
+      d'app/menu.py (« Aide », avec son icône rendue à part, muette) : le menu
+      a sa propre convention, une icône et un mot par entrée ;
     - `aide.html`, le hub lui-même, dont les liens sont volontairement
       descriptifs (« Organiser un tournoi », « Ranger les boîtes ») — c'est ce
       que la fiche demande : dire ce qu'on trouve derrière, pas répéter
@@ -101,7 +100,7 @@ def test_convention_des_libelles_de_liens_daide():
     import re
 
     dossier = pathlib.Path(__file__).resolve().parent.parent / "app" / "templates"
-    exclus = {"aide.html", "apropos.html", "_menu_benevole.html", "_menu_visiteur.html"}
+    exclus = {"aide.html", "apropos.html", "_menu.html"}
     # Capture le libellé d'un <a ...href="…/aide[#ancre]"…>LIBELLÉ</a>.
     motif = re.compile(r'<a[^>]*href="[^"]*/aide(?:#[^"]*)?"[^>]*>(.*?)</a>', re.S)
 
@@ -150,11 +149,14 @@ def test_ecrans_larges_declarent_contenu_large():
 
 def test_menu_visiteur_contient_un_lien_aide(client):
     # Fiche B2 point 2 : un visiteur (sans cookie bénévole) doit pouvoir
-    # atteindre l'aide depuis le bandeau. Le fragment est rendu DEUX fois par
-    # base.html (accordéon sous 640px + copie à plat au-delà), d'où le compte.
+    # atteindre l'aide depuis le menu, sur téléphone (panneau « Plus ») comme
+    # sur ordinateur (menu à plat).
+    from tests.outils_menu import menu
     r = client.get("/catalogue")
     assert r.status_code == 200
-    assert r.text.count('href="/aide"') == 2
+    m = menu(r.text)
+    assert "/aide" in m.hrefs("plus")
+    assert "/aide" in m.hrefs("large")
 
 
 def test_aide_hub_montre_ladministration_a_un_admin(client, monkeypatch):
@@ -375,54 +377,52 @@ def test_accueil_planning_non_calcule_si_module_tournois_desactive(client):
 
 
 def test_menu_benevole_conditionnel(client, monkeypatch):
+    from tests.outils_menu import menu
     monkeypatch.setenv("PRET_TOKEN", "jeton-menu-xyz")
-    # Visiteur non activé : le menu PUBLIC est affiché (Catalogue visible, pas de Scanner).
+    # Visiteur non activé : le menu PUBLIC est affiché (Catalogue, pas de Scanner).
     html_visiteur = client.get("/catalogue").text
-    assert 'class="menu-benevole"' in html_visiteur
+    assert "/catalogue" in menu(html_visiteur).hrefs("barre")
     assert '/scanner' not in html_visiteur
-    # Après activation du jeton bénévole : le menu BÉNÉVOLE prend le relais (Scanner présent).
+    # Après activation du jeton bénévole : le menu BÉNÉVOLE prend le relais.
     client.get("/acces", params={"jeton": "jeton-menu-xyz"})
     html_benevole = client.get("/catalogue").text
-    assert 'class="menu-benevole"' in html_benevole
-    assert '/scanner' in html_benevole
+    assert "/scanner" in menu(html_benevole).hrefs("barre")
 
 
-def test_menu_bandeau_replie_sur_mobile(client, monkeypatch):
-    # Retour iPhone 13 mini : le menu du bandeau prenait 3 lignes au-dessus du
-    # contenu. Deux rendus séparés du même menu (fragments partagés) : replié
-    # dans un <details> (accordéon natif, sans JS) sous 640px, ET une copie à
-    # plat pour >= 640px (CSS bascule laquelle des deux s'affiche — un seul
-    # <details> "forcé ouvert" en CSS s'est révélé peu fiable sur ordinateur,
-    # menu resté invisible avec certains moteurs de rendu).
+def test_menu_deux_rendus_barre_et_large(client, monkeypatch):
+    # Retour iPhone 13 mini (le menu prenait 3 lignes au-dessus du contenu),
+    # puis série menu, lot 1 : sous 640 px, une barre fixe en bas dont la case
+    # « Plus » est un <details> natif (sans JS) ; au-delà, le menu à plat. DEUX
+    # rendus distincts, basculés en CSS — un seul <details> « forcé ouvert »
+    # s'est révélé peu fiable sur ordinateur.
     monkeypatch.setenv("PRET_TOKEN", "jeton-menu-details")
     r = client.get("/catalogue")
-    assert '<details class="menu-bandeau">' in r.text
-    assert "<summary>Menu</summary>" in r.text
-    assert 'class="menu-bandeau-large"' in r.text
-    # Le nav reste bien À L'INTÉRIEUR du <details> (juste après <summary>).
-    assert r.text.index("<summary>Menu</summary>") < r.text.index('class="menu-benevole"')
-    # Les DEUX copies du menu sont bien présentes (une par rendu).
-    assert r.text.count('class="menu-benevole"') == 2
-    # Comportement inchangé une fois bénévole activé.
+    assert '<nav class="menu-large" aria-label="Menu principal">' in r.text
+    assert '<nav class="barre" aria-label="Menu principal">' in r.text
+    assert '<details class="plus">' in r.text
+    # Les tuiles sont À L'INTÉRIEUR du <details>, après son <summary>.
+    assert r.text.index('<details class="plus">') < r.text.index('class="plus-panneau"')
+    # Ordre de lecture : titre, menu (large puis barre), contenu.
+    assert (r.text.index('class="bandeau-titre"') < r.text.index('class="menu-large"')
+            < r.text.index('class="barre"') < r.text.index('<main'))
     client.get("/acces", params={"jeton": "jeton-menu-details"})
     r2 = client.get("/catalogue")
-    assert '<details class="menu-bandeau">' in r2.text
-    assert r2.text.count("/scanner") >= 2
+    assert '<details class="plus">' in r2.text
+    assert r2.text.count('href="/scanner"') == 2      # barre + menu large
 
 
 def test_menu_lien_administration_si_connecte(client, monkeypatch):
-    # Nouveau besoin : un administrateur connecté doit pouvoir revenir à
-    # /admin depuis le menu du bandeau, sur n'importe quelle page (pas
-    # seulement via le tableau de bord lui-même).
+    # Un administrateur connecté doit pouvoir revenir à /admin depuis le menu,
+    # sur n'importe quelle page (pas seulement via le tableau de bord).
+    from tests.outils_menu import menu
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     # Pas de session admin : aucun lien.
     r = client.get("/catalogue")
     assert "Administration" not in r.text
-    # Session admin ouverte : le lien apparaît, dans les DEUX rendus du menu
-    # (voir test_menu_bandeau_replie_sur_mobile : replié + à plat).
+    # Session admin ouverte : le lien apparaît, dans les DEUX rendus du bandeau.
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
-    r2 = client.get("/catalogue")
-    assert r2.text.count('<a href="/admin">Administration</a>') == 2
+    m = menu(client.get("/catalogue").text)
+    assert "/admin" in m.hrefs("plus") and "/admin" in m.hrefs("large")
     # Après déconnexion, le lien disparaît de nouveau.
     client.get("/admin/logout")
     r3 = client.get("/catalogue")

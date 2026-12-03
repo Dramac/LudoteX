@@ -812,7 +812,10 @@ def test_palmares_suit_le_module_tournois(visiteur, benevole, conn, etat, code_v
 
 def test_liens_et_entetes(visiteur, benevole, conn):
     assert 'href="/palmares"' in visiteur.get("/tournois").text
-    assert 'href="/palmares"' not in visiteur.get("/").text
+    # Pas de lien dans le contenu de l'accueil ; le menu, lui, porte
+    # « Palmarès » sous la visibilité des tournois (série menu, lot 1).
+    accueil = visiteur.get("/").text.split('id="contenu"')[1].split("<footer")[0]
+    assert 'href="/palmares"' not in accueil
     r = visiteur.get("/palmares")
     assert r.headers["x-robots-tag"] == "noindex" and r.headers["cache-control"] == "no-store"
 

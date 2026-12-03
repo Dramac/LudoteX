@@ -250,10 +250,11 @@ def test_interrupteur_ouvert_lien_present_et_pose_effective(benevole):
 def test_lien_place_juste_apres_ecran_salle(benevole):
     _ouvrir()
     page = benevole.get("/catalogue").text
-    menu = page[page.index('<nav class="menu-benevole">'):]
-    menu = menu[:menu.index("</nav>")]
-    liens = [l.split('"')[1] for l in menu.split('<a href=')[1:]]
-    assert liens[liens.index("/live") + 1] == "/live/annonce"
+    from tests.outils_menu import menu
+    m = menu(page)
+    for rendu in ("plus", "large"):
+        liens = m.hrefs(rendu)
+        assert liens[liens.index("/live") + 1] == "/live/annonce"
 
 
 def test_admin_connecte_voit_le_lien_quand_c_est_ouvert(admin):

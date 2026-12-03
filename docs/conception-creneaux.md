@@ -763,8 +763,9 @@ elle continue sur le jour suivant (« Suite : »).
 
 **Ordre des lignes** : lieux actifs, lieux archivés encore utilisés ce jour-là,
 « Autre lieu », « Lieu à préciser ». Arrivée sur un jour par ancre
-(`#jour-AAAA-MM-JJ`). Pas d'entrée de menu : liens depuis `/programme`, `/tournois`,
-l'accueil et la gestion.
+(`#jour-AAAA-MM-JJ`). Entrée de menu « Grille par lieu » depuis le lot menu-1 (barre du
+bas pour le visiteur ; `app/menu.py`), en plus des liens depuis `/programme`,
+`/tournois`, l'accueil et la gestion.
 
 **Frises** (accueil, `/programme`) : la nuit est rangée sous la veille, une séance n'est
 plus coupée à minuit et l'heure dite est celle de sa vraie fin. Les couloirs se

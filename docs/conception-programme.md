@@ -44,9 +44,10 @@ initiale (« un nouveau sous-menu de l'interface d'administration ») :
   groupe « Événement » du tableau de bord admin, à côté de « Date de
   l'événement » et « Écran de salle » ;
 - l'**exploitation** est aux bénévoles : créer, décaler ou annuler un créneau le
-  jour J ne doit pas exiger le mot de passe du bureau. Comme
-  `admin_dashboard.html` inclut `_menu_benevole.html`, l'entrée « Programme »
-  sera de toute façon présente dans l'interface d'administration.
+  jour J ne doit pas exiger le mot de passe du bureau. Comme la carte
+  « Aller aux modules » d'`admin_dashboard.html` rend le même menu
+  (`app/menu.py`), l'entrée « Programme » sera de toute façon présente dans
+  l'interface d'administration.
 
 ---
 

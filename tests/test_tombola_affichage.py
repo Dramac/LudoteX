@@ -792,8 +792,12 @@ def test_sans_tirage_live_data_identique_hors_reglage(visiteur):
 
 
 def test_sans_tirage_accueil_et_stats_identiques(visiteur_stats):
+    # Le contenu seul : ouvrir le module ajoute à dessein l'entrée « Tombola »
+    # au menu visiteur (série menu, lot 1) ; sans tirage, la page ne change pas.
+    def contenu(url):
+        return visiteur_stats.get(url).text.split('id="contenu"')[1].split("<footer")[0]
     _etat("desactive")
-    accueil_avant, stats_avant = visiteur_stats.get("/").text, visiteur_stats.get("/stats").text
+    accueil_avant, stats_avant = contenu("/"), contenu("/stats")
     _etat("tous")
-    assert visiteur_stats.get("/").text == accueil_avant
-    assert visiteur_stats.get("/stats").text == stats_avant
+    assert contenu("/") == accueil_avant
+    assert contenu("/stats") == stats_avant

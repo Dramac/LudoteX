@@ -1,0 +1,70 @@
+{# Rendus du menu de navigation (série menu, lot 1). Les entrées, leurs
+   groupes et leurs conditions vivent dans app/menu.py, SEUL domicile ; ces
+   macros ne font que parcourir `menu_navigation(request)`, calculé une fois
+   par requête. Quatre rendus :
+   - `large`  : à plat, groupé par thème, dans le bandeau (>= 640 px) ;
+   - `barre`  : barre fixe en bas (< 640 px), dont la case « Plus » ouvre
+                les autres entrées en tuiles ;
+   - `tuiles` : les tuiles par thème (panneau « Plus », carte « Aller aux
+                modules » du tableau de bord admin).
+   Les intitulés de groupe ne sont PAS des titres (<h2>) : ils précéderaient
+   le <h1> de chaque page dans la navigation par titres d'un lecteur d'écran.
+   Chaque liste porte l'intitulé comme nom (`aria-labelledby`), ce qui suffit à
+   annoncer « L'événement, liste, 6 éléments ». Icônes muettes (`aria-hidden`).
+   Aucun <button> ici : le script anti double-appui de base.html n'a rien à
+   y toucher. #}
+
+{% macro courant(m, cle) %}{% if m.courante == cle %} aria-current="page"{% endif %}{% endmacro %}
+
+{% macro tuiles(m, groupes, prefixe) %}
+{% for titre, entrees in groupes %}
+<div class="menu-groupe">
+  <p class="menu-groupe-titre" id="{{ prefixe }}-g{{ loop.index }}">{{ titre }}</p>
+  <ul class="tuiles" aria-labelledby="{{ prefixe }}-g{{ loop.index }}">
+    {% for cle, e in entrees %}
+    <li><a class="tuile" href="{{ e.url }}"{{ courant(m, cle) }}><span class="menu-ico" aria-hidden="true">{{ e.icone }}</span>{{ e.libelle }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+{% endmacro %}
+
+{% macro large(m) %}
+<nav class="menu-large" aria-label="Menu principal">
+  {% for titre, entrees in m.groupes %}
+  <div class="menu-large-groupe">
+    <span class="menu-groupe-titre" id="menu-large-g{{ loop.index }}">{{ titre }}</span>
+    <ul aria-labelledby="menu-large-g{{ loop.index }}">
+      {% for cle, e in entrees %}
+      <li><a href="{{ e.url }}"{{ courant(m, cle) }}>{{ e.libelle }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro barre(m) %}
+{% set reste = m.groupes_hors_barre() %}
+<nav class="barre" aria-label="Menu principal">
+  <ul class="barre-cases">
+    {% for cle, e in m.barre %}
+    <li><a class="barre-case" href="{{ e.url }}"{{ courant(m, cle) }}><span class="menu-ico" aria-hidden="true">{{ e.icone }}</span>{{ e.libelle }}</a></li>
+    {% endfor %}
+    {% if reste %}
+    <li>
+      {# « Plus » : <details> natif, sans JavaScript. Le libellé devient
+         « Fermer » une fois ouvert (CSS seul) ; un repère signale que la page
+         courante est dans le panneau, sans `aria-current` (le <summary> n'est
+         pas un lien : c'est la tuile, dedans, qui porte l'attribut). #}
+      <details class="plus">
+        <summary class="barre-case{% if m.courante_dans_plus %} plus-courant{% endif %}"><span class="menu-ico" aria-hidden="true">☰</span><span class="plus-ouvre">Plus</span><span class="plus-ferme">Fermer</span></summary>
+        <div class="plus-panneau">
+          {{ tuiles(m, reste, "menu-plus") }}
+        </div>
+      </details>
+    </li>
+    {% endif %}
+  </ul>
+</nav>
+{% endmacro %}

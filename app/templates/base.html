@@ -27,7 +27,7 @@
      (app/services.py) : rien de ce qui est saisi ne peut sortir de ce bloc. #}
   {% if theme.style %}<style>{{ theme.style }}</style>{% endif %}
 </head>
-<body{% if mode_formation %} class="mode-formation"{% endif %}{% block body_attrs %}{% endblock %}>
+<body class="avec-barre{% if mode_formation %} mode-formation{% endif %}"{% block body_attrs %}{% endblock %}>
   {# Lien d'évitement (E1, docs/audit-ux-2026-07-18.md) : premier élément
      focusable du document, pour qu'un utilisateur au clavier/lecteur
      d'écran n'ait pas à traverser le bandeau (menu + jusqu'à deux bandeaux
@@ -77,29 +77,23 @@
     {% endif %}
     <header class="bandeau">
       <a class="bandeau-titre" href="/">{{ nom_association }}</a>
-      {# DEUX rendus du même menu (fragments partagés, un seul point de
-         maintenance des liens) plutôt qu'un unique <details> qu'on essaierait
-         de "forcer ouvert" en CSS sur grand écran — cette dernière approche
-         s'est révélée peu fiable (menu resté invisible sur ordinateur avec
-         certains moteurs de rendu). CSS pur bascule laquelle des deux copies
-         s'affiche (voir style.css) : repliée sous 640px, à plat au-delà. #}
-      <details class="menu-bandeau">
-        <summary>Menu</summary>
-        {% if est_benevole(request) %}
-          {% include "_menu_benevole.html" %}
-        {% else %}
-          {% include "_menu_visiteur.html" %}
-        {% endif %}
-      </details>
-      <div class="menu-bandeau-large">
-        {% if est_benevole(request) %}
-          {% include "_menu_benevole.html" %}
-        {% else %}
-          {% include "_menu_visiteur.html" %}
-        {% endif %}
-      </div>
     </header>
   </div>
+  {# Menu (série menu, lot 1) : entrées décrites dans app/menu.py, rendues
+     par _menu.html. DEUX rendus distincts, basculés par `display` (voir
+     style.css), plutôt qu'un unique bloc qu'on tenterait de « forcer
+     ouvert » en CSS — un <details> ainsi forcé s'est révélé peu fiable
+     (menu resté invisible sur ordinateur avec certains moteurs de rendu) :
+     à plat et groupé au-delà de 640 px ; barre fixe en bas en deçà.
+     Les deux sont ICI, avant <main>, pour l'ordre de lecture (titre, menu,
+     contenu) ; seul le CSS pose la barre en bas de l'écran. Hors du bloc
+     collant : sur ordinateur, le menu groupé fait deux à trois lignes, et
+     les garder collées au défilement couvrait 172 px (mesuré à 1024 px) ;
+     seul le titre (et les bandeaux de mode) reste en haut. #}
+  {% from "_menu.html" import large, barre with context %}
+  {% set menu_nav = menu_navigation(request) %}
+  {{ large(menu_nav) }}
+  {{ barre(menu_nav) }}
   <main class="contenu {% block conteneur_extra %}{% endblock %}" id="contenu">
     {% block contenu %}{% endblock %}
   </main>

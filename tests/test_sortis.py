@@ -132,8 +132,11 @@ def test_la_page_ne_suit_pas_le_module_stats(client, etat):
 
 def test_le_menu_benevole_pointe_vers_la_nouvelle_page(client):
     html = _benevole(client).get("/catalogue").text
-    menu = html.split('class="menu-benevole"')[1].split("</nav>")[0]
-    assert '<a href="/sortis">Jeux sortis</a>' in menu
+    from tests.outils_menu import menu
+    m = menu(html)
+    assert {"href": "/sortis", "texte": "Jeux sortis", "courant": False,
+            "rendu": "plus"} in m.liens["plus"]
+    assert "/sortis" in m.hrefs("large")
     assert "/stats#sortis" not in html
 
 

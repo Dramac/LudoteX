@@ -25,7 +25,7 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from app import admin_auth, auth, logo, modules, services
+from app import admin_auth, auth, logo, menu, modules, services
 from app.sauvegarde import DUREE_VIE_ARCHIVES_JOURS
 from app.config import FORMATION_URL, MODE_FORMATION
 from app.version import APP_VERSION
@@ -100,6 +100,12 @@ templates.env.globals["est_admin"] = admin_auth.admin_connecte
 # et de l'accès bénévole). Usage dans les gabarits :
 #   {% if module_visible(request, "tournois") %} ... {% endif %}
 templates.env.globals["module_visible"] = modules.module_visible
+
+# Le menu de navigation de cet appareil (série menu, lot 1) : entrées décrites
+# une seule fois dans app/menu.py, liste visible calculée UNE fois par requête
+# et rendue par _menu.html (barre du bas, « Plus », menu large, carte du
+# tableau de bord). Usage : {% set menu_nav = menu_navigation(request) %}
+templates.env.globals["menu_navigation"] = menu.menu_navigation
 
 # Le bureau a-t-il ouvert l'annonce de l'écran de salle aux bénévoles
 # (interrupteur de /admin/ecran-salle, fermé par défaut) ? Lu par le menu
