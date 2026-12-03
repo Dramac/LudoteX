@@ -97,27 +97,16 @@
   <main class="contenu {% block conteneur_extra %}{% endblock %}" id="contenu">
     {% block contenu %}{% endblock %}
   </main>
+  {# Pied de page (série menu, lot 2) : il ne répète pas le menu. « À propos »
+     n'a pas d'autre entrée de navigation ; module masqué ou désactivé par le
+     bureau, aucun lien n'y mène, à dessein. La licence reste un texte : le
+     lien vers le code source et le texte de la GPL sont sur « À propos ». #}
   <footer class="pied">
-    {{ nom_association }} — prêt de jeux
-    &nbsp;·&nbsp; <a class="lien" href="/">Accueil</a>
-    &nbsp;·&nbsp; <a class="lien" href="/catalogue">Catalogue</a>
-    {% if module_visible(request, "stats") %}
-    &nbsp;·&nbsp; <a class="lien" href="/stats">Statistiques</a>
-    {% endif %}
-    {% if module_visible(request, "tournois") %}
-    &nbsp;·&nbsp; <a class="lien" href="/tournois">Tournois</a>
-    {% endif %}
-    {% if module_visible(request, "planning") %}
-    &nbsp;·&nbsp; <a class="lien" href="/planning">Planning</a>
-    {% endif %}
-    {% if module_visible(request, "live") %}
-    &nbsp;·&nbsp; <a class="lien" href="/live">Écran salle</a>
-    {% endif %}
+    <span>{{ nom_association }}</span>
     {% if module_visible(request, "apropos") %}
-    &nbsp;·&nbsp; <a class="lien" href="/apropos">À propos</a>
+    <a class="lien lien-cible" href="/apropos">À propos</a>
     {% endif %}
-    &nbsp;·&nbsp; Licence GPLv3
-    &nbsp;·&nbsp; <span class="pied-version">v{{ app_version }}</span>
+    <span>Licence GPLv3 · <span class="pied-version">v{{ app_version }}</span></span>
   </footer>
   <script>
     // Anti double-appui (M3) : désactive les boutons de soumission le temps

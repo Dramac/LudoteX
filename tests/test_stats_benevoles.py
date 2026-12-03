@@ -127,7 +127,7 @@ def test_defaut_benevole_servi(benevole):
 
 
 # ---------------------------------------------------------------------------
-# Liens : menu visiteur, menu bénévole, pied de page
+# Liens : menu visiteur, menu bénévole (jamais au pied de page)
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("etat,visible_visiteur,visible_benevole", [
     ("benevoles", False, True),
@@ -140,9 +140,9 @@ def test_liens_selon_etat(visiteur, benevole, etat, visible_visiteur, visible_be
     html_v = visiteur.get("/catalogue").text
     html_b = benevole.get("/catalogue").text
     assert ('href="/stats"' in _menu(html_v)) is visible_visiteur
-    assert ('href="/stats"' in _pied(html_v)) is visible_visiteur
     assert ('href="/stats"' in _menu(html_b)) is visible_benevole
-    assert ('href="/stats"' in _pied(html_b)) is visible_benevole
+    assert 'href="/stats"' not in _pied(html_v)
+    assert 'href="/stats"' not in _pied(html_b)
 
 
 def test_menu_visiteur_par_defaut_sans_statistiques(visiteur):
@@ -219,13 +219,14 @@ def test_live_data_identique_quel_que_soit_l_etat(visiteur):
     assert visiteur.get("/live").status_code == 200
 
 
-def test_accueil_ne_change_que_par_le_lien_du_pied(visiteur):
+def test_accueil_ne_depend_pas_du_module_stats(visiteur):
     _etat_stats("tous")
     avec = visiteur.get("/").text
     _etat_stats("benevoles")
     sans = visiteur.get("/").text
     principal = lambda h: h.split('<main')[1].split("</main>")[0]  # noqa: E731
     assert principal(avec) == principal(sans)
+    assert _pied(avec) == _pied(sans)
 
 
 def test_aucun_exiger_jeton_sur_les_routes_stats():

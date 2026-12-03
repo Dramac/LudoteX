@@ -1698,7 +1698,14 @@ summary:focus-visible,
    l'écart vient du `gap` de la grille, sinon la ligne se décolle deux fois. */
 .saisie-clavier { margin: 0; }
 
+/* Quelques mentions qui passent à la ligne entières, sans séparateur qui
+   resterait pendu en bout de ligne. « À propos » porte `.lien-cible` (44 px). */
 .pied {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 16px;
   max-width: 540px;
   margin: 8px auto 24px;
   padding: 0 16px;
@@ -1706,6 +1713,11 @@ summary:focus-visible,
   color: var(--gris);
   font-size: 0.85rem;
 }
+
+/* Sur les pages à bouton flottant « ↑ Recherche » / « ↑ Filtres » (16 px de
+   marge + 44 px de haut), le pied se termine au-dessus de lui : en bas de page,
+   il couvrait la licence et la version. */
+body:has(.bouton-haut) .pied { margin-bottom: 68px; }
 
 /* Numéro de version rappelé à côté de la licence : utile pour un dépannage
    (« quelle version tourne ? ») sans jamais attirer l'oeil du visiteur. */

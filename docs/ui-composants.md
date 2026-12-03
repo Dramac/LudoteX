@@ -919,3 +919,8 @@ long début l'emporte (`/live/annonce` → « Annonce en salle »). Une fiche de
 jeu (`/jeu/…`) et l'accueil ne marquent rien.
 
 `live.html` (écran projeté) n'étend pas `base.html` et n'a pas de menu.
+
+Le pied de page (`.pied`, lot menu-2) **ne répète pas le menu** : nom, « À
+propos » (sa seule entrée de navigation, en `.lien-cible`, absent si le module
+n'est pas visible), licence et version. Sur une page à `.bouton-haut`, il
+garde 68 px de marge basse pour ne pas finir sous le bouton.

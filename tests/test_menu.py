@@ -14,11 +14,13 @@ Ce que ce fichier verrouille :
 4. la PAGE COURANTE : `aria-current="page"` sur la bonne entrée, une seule
    par rendu ;
 5. un GROUPE VIDE n'apparaît pas, intitulé compris ;
-6. « À propos » au pied de page seulement ; « Tombola » publique au menu
-   visiteur ;
+6. « À propos » au pied de page seulement, et seul lien de ce pied de page,
+   qui ne répète pas le menu ; « Tombola » publique au menu visiteur ;
 7. les LECTURES de visibilité bornées : une par module distinct et par
    requête, quel que soit le nombre de rendus.
 """
+
+import re
 
 import pytest
 
@@ -46,6 +48,10 @@ def _tous():
 
 def _pied(html):
     return html.split('<footer class="pied">')[1].split("</footer>")[0]
+
+
+def _liens_pied(html):
+    return re.findall(r'<a\s[^>]*href="([^"]*)"', _pied(html))
 
 
 # ---------------------------------------------------------------------------
@@ -310,6 +316,26 @@ def test_a_propos_au_pied_de_page_seulement(visiteur, benevole, admin):
         assert 'href="/apropos"' in _pied(html)
     _etat("apropos", "desactive")
     assert 'href="/apropos"' not in _pied(visiteur.get("/catalogue").text)
+
+
+@pytest.mark.parametrize("etat,visiteur_,benevole_,admin_", [
+    ("tous", True, True, True),
+    ("benevoles", False, True, True),
+    ("discret", False, True, True),
+    ("desactive", False, False, False),
+])
+def test_liens_du_pied_liste_fermee(visiteur, benevole, admin, etat,
+                                    visiteur_, benevole_, admin_):
+    """Tous les modules ouverts : le pied ne porte pourtant qu'« À propos »."""
+    _tous()
+    _etat("apropos", etat)
+    for client, page, visible in ((visiteur, "/catalogue", visiteur_),
+                                  (benevole, "/catalogue", benevole_),
+                                  (admin, "/admin", admin_)):
+        html = client.get(page).text
+        assert _liens_pied(html) == (["/apropos"] if visible else [])
+        assert "Licence GPLv3" in _pied(html)
+        assert 'class="pied-version"' in _pied(html)
 
 
 @pytest.mark.parametrize("etat,attendu", [
