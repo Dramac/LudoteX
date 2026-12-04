@@ -758,7 +758,16 @@ summary:focus-visible,
 
 /* Boutons de durée rapide sous le champ "annonce_duree" (point I). */
 .duree-rapide { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.duree-rapide .bouton-filtrer { padding: 6px 14px; font-size: 0.9rem; }
+/* Cibles de 44 px (série admin, lot 4). `.duree-rapide` n'est employée que
+   par admin_live.html (durées rapides, « Utiliser ce texte »). Le filet
+   `--primaire-lisible` détache le bouton de la carte blanche quel que soit
+   le thème : sur un thème pâle, `--primaire` seule n'y atteint pas 3:1. */
+.duree-rapide .bouton-filtrer {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--primaire-lisible);
+  font-size: 0.95rem;
+}
 /* Un texte de 200 caractères sans espace ne doit jamais élargir la page à
    375 px : la puce garde sa place, le texte se coupe où il peut. */
 .apercu-annonce-salle > span:last-child { min-width: 0; overflow-wrap: anywhere; }
@@ -1745,6 +1754,35 @@ summary:focus-visible,
 .adm-plus li.adm-plus-danger { border-top: 1px solid var(--bord); padding-top: 8px; margin-top: 8px; }
 .adm-plus li.adm-plus-danger .bouton-lien { color: var(--rouge); border-color: var(--rouge); }
 .adm-plus li.adm-plus-danger .bouton-lien:hover { background: var(--rouge-clair); }
+/* Repli de réglage (série admin, lot 4, écran de salle) : un réglage
+   rarement modifié le jour même, replié sous le geste du jour. Ligne pleine
+   largeur, nom à gauche, état EN TEXTE à droite, puis la marque ▾ / ▴ (même
+   marque que `.adm-plus`, décorative : l'état ouvert/fermé est annoncé par le
+   navigateur). Un filet sépare les replis. `<details>` natif, sans JS. */
+.adm-reglage { border-top: 1px solid var(--bord); }
+.adm-reglage:first-of-type { border-top: 0; }
+.adm-reglage > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--texte);
+}
+.adm-reglage > summary::-webkit-details-marker { display: none; }
+.adm-reglage > summary::after { content: "▾"; margin-left: 4px; }
+.adm-reglage[open] > summary::after { content: "▴"; }
+.adm-reglage-etat { margin-left: auto; font-weight: 400; text-align: right; }
+.adm-reglage[open] { padding-bottom: 12px; }
+.adm-reglage .recherche-form { margin-top: 4px; }
+/* Champs numériques de l'écran de salle (durée, bornes de l'alerte) : cibles
+   de 44 px, comme `.adm-plus .champ input` ; `.champ input` reste à sa
+   hauteur ailleurs (composant commun). */
+.annonce-ajout .champ input,
+.adm-reglage .champ input { min-height: 44px; }
 /* Ordre ▲ ▼ : vraies cibles de 44 px, nommées par `aria-label`. Une case
    vide de même taille remplace le bouton sans effet (premier, dernier). */
 .adm-ordre { display: inline-flex; gap: 6px; vertical-align: middle; }

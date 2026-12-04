@@ -1089,3 +1089,36 @@ jeton », sans téléphones coupés, **bouton vert** (rien de définitif). Le
 page, la date gardée, le message `role="alert"` relié au champ fautif
 (`aria-invalid`, focus) : rien n'est écrit, rien n'est journalisé. Le jeton
 n'y figure jamais.
+
+### Écran de salle — repli de réglage (lot admin-4)
+
+Une page à actions : le geste du jour en tête, les réglages rarement touchés
+le jour même repliés en dessous (décision 5 de la maquette). Sur
+`/admin/ecran-salle` : une carte d'en-tête (titre, titre en vigueur, message,
+aperçu de l'alerte), puis « Ajouter une annonce » et « Affichées en salle »
+(`_liste_annonces.html`, partagé avec la page bénévole, inchangé), puis
+« Réglages de l'écran » et ses trois replis. « Effacer » une annonce reste
+**immédiat**, sans page de confirmation : c'est un geste urgent, et le
+message qui suit nomme l'annonce retirée.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.adm-reglage` (`<details>`) | Un réglage replié, son formulaire **tel quel** dedans (mêmes champs, même route). | Ligne pleine largeur séparée par un filet `--bord`. `<summary>` de 52 px : nom en gras à gauche, état à droite, marque ▾ / ▴ (celle de `.adm-plus`, décorative). **Pas de titre** dans le résumé : le nom n'est pas un `<h3>`, la hiérarchie reste `<h1>` puis `<h2>`. Un troisième habit de repli, distinct de `.adm-plus` (un bouton bordé dans une ligne de liste) et de `.aide-inline` (une aide) : ici, une rubrique de page. |
+| `.adm-reglage-etat` | L'état du réglage, **en texte** : « 6 sur 6 », « oui » / « non », « éteinte » ou « 15 à 90 min ». | Lu dans les valeurs déjà fournies au gabarit, aucune requête. Précédé d'un « : » en `.sr-only` pour que le résumé se lise seul (« Alerte avant un tournoi : éteinte »). `--texte` sur blanc, 16,1:1. Dit ce qui est **enregistré**, même quand le formulaire réaffiche une saisie refusée. |
+
+**Un repli ne cache jamais un problème.** Il est rendu ouvert (`open`)
+quand son formulaire vient d'être envoyé, succès ou refus : la route le
+nomme par le paramètre `ouvrir` de `_page_ecran_salle` (passé
+explicitement, pas déduit du texte du message) ; une saisie d'alerte refusée
+l'ouvre quoi qu'il arrive. Le repli des panneaux s'ouvre aussi de lui-même
+quand un avertissement est en vigueur (case cochée d'un module désactivé,
+gagnants masqués, six cases décochées). Rien ne dépend du JavaScript ;
+ouvrir ou fermer un repli n'écrit rien.
+
+**Durées rapides** (`.duree-rapide .bouton-filtrer`, employée par cette seule
+page, « Utiliser ce texte » compris) : 44 px de haut, filet
+`--primaire-lisible` qui détache le bouton de la carte quel que soit le
+thème (5,11:1 au pire des thèmes extrêmes ; `--primaire` seule tombait à
+1,28:1 sur `#f0e68c`). Un raccourci du champ, qui reste éditable et
+envoyé sans JS. Les champs numériques de la page (`.annonce-ajout`,
+`.adm-reglage`) font aussi 44 px.

@@ -6,8 +6,9 @@
   <h1>Écran de salle</h1>
   <p class="stats-note">
     Réglages du <strong>tableau de bord projeté en salle</strong>
-    (<a class="lien" href="/live">/live</a>) : les annonces du moment, les
-    panneaux affichés, et le rappel automatique avant un tournoi (plus bas).
+    (<a class="lien" href="/live">/live</a>) : les annonces du moment, puis,
+    repliés plus bas, les panneaux affichés, l'annonce par les bénévoles et le
+    rappel automatique avant un tournoi.
   </p>
 
   {# Le titre n'est plus un réglage de cette page : il vaut le nom de
@@ -48,9 +49,14 @@
       </p>
     {% endif %}
   {% endif %}
+</section>
 
+{# Le geste du jour en tête (série admin, lot 4, décision 5 de la maquette) :
+   ajouter une annonce, voir celles qui passent, en effacer une. « Effacer »
+   reste IMMÉDIAT, sans page de confirmation : c'est un geste urgent. #}
+<section class="carte">
   <h2>Ajouter une annonce</h2>
-  <form method="post" action="/admin/ecran-salle/annonce" class="recherche-form">
+  <form method="post" action="/admin/ecran-salle/annonce" class="recherche-form annonce-ajout">
     <div class="champ">
       <label for="annonce">Texte de l'annonce</label>
       <textarea id="annonce" name="annonce" maxlength="{{ longueur_annonce }}" rows="2"
@@ -89,169 +95,189 @@
   {% include "_liste_annonces.html" %}
 </section>
 
-{# Panneaux : formulaire À PART depuis la série annonce, lot 2. Il
-   enregistrait autrefois l'annonce avec les cases, ce qui obligeait le bouton
-   d'effacement à rejouer les cases en champs cachés pour ne pas éteindre
-   l'écran (une case décochée n'est pas transmise). #}
+{# Réglages de l'écran (série admin, lot 4) : rarement modifiés le jour même,
+   donc repliés sous le geste du jour. Un <details> natif par réglage, sans
+   JS ; chaque formulaire y passe tel quel (mêmes champs, mêmes routes).
+
+   Le résumé dit l'état en texte, lu dans les valeurs déjà fournies. Un
+   repli ne cache JAMAIS un problème : il est ouvert quand son formulaire
+   vient d'être envoyé (`ouvrir`, posé par la route, refus de l'alerte
+   compris : la saisie à corriger se voit sans geste) ou quand un
+   avertissement des panneaux est en vigueur. #}
+{% set avert = namespace(panneaux=not (panneaux.values() | select | list)) %}
+{% for nom in ["tournois", "programme", "tombola", "gagnants"] %}
+  {% if panneaux[nom] and not panneaux_reels[nom] %}{% set avert.panneaux = true %}{% endif %}
+{% endfor %}
+{% set nb_panneaux = panneaux.values() | select | list | length %}
 <section class="carte">
-  <h2>Panneaux affichés</h2>
-  <form method="post" action="/admin/ecran-salle" class="recherche-form">
-    {# Marqueur de version du formulaire (série tombola, lot 2) : sans lui,
-       la route sait que l'envoi vient d'une page ouverte avant une case née
-       depuis (« Tombola », « Gagnants »), et n'éteint pas son panneau. #}
-    <input type="hidden" name="{{ champ_version_panneaux }}" value="{{ version_panneaux }}">
-    {# <fieldset>/<legend> (patron d'admin_evenement.html) : l'ancien
-       <label> ne visait aucun champ, et un lecteur d'écran l'annonçait seul,
-       sans le rattacher aux cases. La légende est lue avant chacune. #}
-    <fieldset class="champ champ-groupe">
-      <legend>Panneaux affichés en salle</legend>
-      <label class="case">
-        <input type="checkbox" name="panneau_chiffres" value="1"
-               {% if panneaux.chiffres %}checked{% endif %}>
-        Barre de chiffres (jeux sortis, disponibles)
-      </label>
-      <label class="case">
-        <input type="checkbox" name="panneau_tournois" value="1"
-               {% if panneaux.tournois %}checked{% endif %}>
-        Tournois du jour (dans le panneau Aujourd'hui)
-      </label>
-      <label class="case">
-        <input type="checkbox" name="panneau_programme" value="1"
-               {% if panneaux.programme %}checked{% endif %}>
-        Animations du jour (dans le panneau Aujourd'hui)
-      </label>
-      <label class="case">
-        <input type="checkbox" name="panneau_mouvements" value="1"
-               {% if panneaux.mouvements %}checked{% endif %}>
-        Panneau Prêts &amp; retours
-      </label>
-      <label class="case">
-        <input type="checkbox" name="panneau_tombola" value="1"
-               {% if panneaux.tombola %}checked{% endif %}>
-        Panneau Tombola (numéros à retirer, seulement s'il y en a)
-      </label>
-      <label class="case">
-        <input type="checkbox" name="panneau_gagnants" value="1"
-               {% if panneaux.gagnants %}checked{% endif %}>
-        Gagnants des tournois du jour (panneau, et annonce de {{ minutes_bande_gagnant }} minutes)
-      </label>
-      {% for nom, libelle in [("tournois", "Tournois du jour"), ("programme", "Animations du jour"), ("tombola", "Tombola")] %}
-        {% if panneaux[nom] and not panneaux_reels[nom] %}
-          <p class="stats-note">La case {{ libelle }} est cochée, mais son
-            module est désactivé dans
-            <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a> :
-            il ne s'affichera pas en salle tant que le module reste désactivé.</p>
+  <h2>Réglages de l'écran</h2>
+  <p class="stats-note">Rarement modifiés le jour même : repliés. Touchez un
+    réglage pour l'ouvrir.</p>
+
+  {# Panneaux : formulaire À PART depuis la série annonce, lot 2. Il
+     enregistrait autrefois l'annonce avec les cases, ce qui obligeait le bouton
+     d'effacement à rejouer les cases en champs cachés pour ne pas éteindre
+     l'écran (une case décochée n'est pas transmise). #}
+  <details class="adm-reglage" id="reglage-panneaux"{% if ouvrir == "panneaux" or avert.panneaux %} open{% endif %}>
+    <summary><span class="adm-reglage-nom">Panneaux affichés</span><span class="sr-only"> : </span><span class="adm-reglage-etat">{{ nb_panneaux }} sur {{ panneaux | length }}</span></summary>
+    <form method="post" action="/admin/ecran-salle" class="recherche-form">
+      {# Marqueur de version du formulaire (série tombola, lot 2) : sans lui,
+         la route sait que l'envoi vient d'une page ouverte avant une case née
+         depuis (« Tombola », « Gagnants »), et n'éteint pas son panneau. #}
+      <input type="hidden" name="{{ champ_version_panneaux }}" value="{{ version_panneaux }}">
+      {# <fieldset>/<legend> (patron d'admin_evenement.html) : l'ancien
+         <label> ne visait aucun champ, et un lecteur d'écran l'annonçait seul,
+         sans le rattacher aux cases. La légende est lue avant chacune. #}
+      <fieldset class="champ champ-groupe">
+        <legend>Panneaux affichés en salle</legend>
+        <label class="case">
+          <input type="checkbox" name="panneau_chiffres" value="1"
+                 {% if panneaux.chiffres %}checked{% endif %}>
+          Barre de chiffres (jeux sortis, disponibles)
+        </label>
+        <label class="case">
+          <input type="checkbox" name="panneau_tournois" value="1"
+                 {% if panneaux.tournois %}checked{% endif %}>
+          Tournois du jour (dans le panneau Aujourd'hui)
+        </label>
+        <label class="case">
+          <input type="checkbox" name="panneau_programme" value="1"
+                 {% if panneaux.programme %}checked{% endif %}>
+          Animations du jour (dans le panneau Aujourd'hui)
+        </label>
+        <label class="case">
+          <input type="checkbox" name="panneau_mouvements" value="1"
+                 {% if panneaux.mouvements %}checked{% endif %}>
+          Panneau Prêts &amp; retours
+        </label>
+        <label class="case">
+          <input type="checkbox" name="panneau_tombola" value="1"
+                 {% if panneaux.tombola %}checked{% endif %}>
+          Panneau Tombola (numéros à retirer, seulement s'il y en a)
+        </label>
+        <label class="case">
+          <input type="checkbox" name="panneau_gagnants" value="1"
+                 {% if panneaux.gagnants %}checked{% endif %}>
+          Gagnants des tournois du jour (panneau, et annonce de {{ minutes_bande_gagnant }} minutes)
+        </label>
+        {% for nom, libelle in [("tournois", "Tournois du jour"), ("programme", "Animations du jour"), ("tombola", "Tombola")] %}
+          {% if panneaux[nom] and not panneaux_reels[nom] %}
+            <p class="stats-note">La case {{ libelle }} est cochée, mais son
+              module est désactivé dans
+              <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a> :
+              il ne s'affichera pas en salle tant que le module reste désactivé.</p>
+          {% endif %}
+        {% endfor %}
+        {# Les gagnants sont des NOMS : pas plus ouverts en salle que le palmarès. #}
+        {% if panneaux.gagnants and not panneaux_reels.gagnants %}
+          <p class="stats-note">La case Gagnants est cochée, mais le module Tournois
+            est {{ "désactivé" if etat_tournois == "desactive" else "réservé aux bénévoles" }} dans
+            <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a> : aucun
+            nom de gagnant ne s'affiche en salle tant que le palmarès n'est pas
+            ouvert au public.</p>
         {% endif %}
-      {% endfor %}
-      {# Les gagnants sont des NOMS : pas plus ouverts en salle que le palmarès. #}
-      {% if panneaux.gagnants and not panneaux_reels.gagnants %}
-        <p class="stats-note">La case Gagnants est cochée, mais le module Tournois
-          est {{ "désactivé" if etat_tournois == "desactive" else "réservé aux bénévoles" }} dans
-          <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a> : aucun
-          nom de gagnant ne s'affiche en salle tant que le palmarès n'est pas
-          ouvert au public.</p>
-      {% endif %}
-      {% if not panneaux.values() | select | list %}
-        <p class="stats-note">Aucun panneau coché : l'écran de salle n'affichera
-          que le titre, l'horloge et les annonces. C'est possible (écran
-          d'annonces seules), mais vérifiez que c'est bien ce que vous voulez.</p>
-      {% endif %}
-      <p class="stats-note">Un panneau décoché disparaît de l'écran projeté ;
-        les autres s'élargissent pour occuper la place. Ce réglage ne change
-        rien au reste de l'application — pour désactiver une fonctionnalité
-        partout, passez par
-        <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a>.</p>
-    </fieldset>
+        {% if not panneaux.values() | select | list %}
+          <p class="stats-note">Aucun panneau coché : l'écran de salle n'affichera
+            que le titre, l'horloge et les annonces. C'est possible (écran
+            d'annonces seules), mais vérifiez que c'est bien ce que vous voulez.</p>
+        {% endif %}
+        <p class="stats-note">Un panneau décoché disparaît de l'écran projeté ;
+          les autres s'élargissent pour occuper la place. Ce réglage ne change
+          rien au reste de l'application — pour désactiver une fonctionnalité
+          partout, passez par
+          <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a>.</p>
+      </fieldset>
 
-    <button type="submit" class="bouton bouton-principal">Enregistrer les panneaux</button>
-  </form>
-</section>
+      <button type="submit" class="bouton bouton-principal">Enregistrer les panneaux</button>
+    </form>
+  </details>
 
-{# Interrupteur de l'annonce par les bénévoles (série annonce) : formulaire À
-   PART (une case décochée n'est pas transmise). Fermé par défaut. #}
-<section class="carte">
-  <h2>Annonce par les bénévoles</h2>
-  <form method="post" action="/admin/ecran-salle/benevoles" class="recherche-form">
-    <div class="champ">
-      <label class="case">
-        <input type="checkbox" name="annonce_benevoles" value="1"
-               aria-describedby="annonce-benevoles-note"
-               {% if annonce_benevoles %}checked{% endif %}>
-        Les bénévoles peuvent afficher une annonce
-      </label>
-      <p class="stats-note" id="annonce-benevoles-note">Les annonces des
-        bénévoles s'ajoutent aux vôtres et défilent avec elles. Chacun peut
-        effacer celles des autres : les bénévoles les vôtres, vous les leurs.
-        Le journal indique l'appareil, jamais le texte. Décocher cette case ne
-        retire aucune annonce déjà affichée : effacez-les une à une, avec leur
-        bouton « Effacer », plus haut.</p>
-      <p class="stats-note">Case cochée, les bénévoles trouvent
-        « Annonce en salle » dans leur menu.</p>
-    </div>
-    <button type="submit" class="bouton bouton-principal">Enregistrer ce réglage</button>
-  </form>
-</section>
+  {# Interrupteur de l'annonce par les bénévoles (série annonce) : formulaire À
+     PART (une case décochée n'est pas transmise). Case décochée par
+     défaut. #}
+  <details class="adm-reglage" id="reglage-benevoles"{% if ouvrir == "benevoles" %} open{% endif %}>
+    <summary><span class="adm-reglage-nom">Annonce par les bénévoles</span><span class="sr-only"> : </span><span class="adm-reglage-etat">{{ "oui" if annonce_benevoles else "non" }}</span></summary>
+    <form method="post" action="/admin/ecran-salle/benevoles" class="recherche-form">
+      <div class="champ">
+        <label class="case">
+          <input type="checkbox" name="annonce_benevoles" value="1"
+                 aria-describedby="annonce-benevoles-note"
+                 {% if annonce_benevoles %}checked{% endif %}>
+          Les bénévoles peuvent afficher une annonce
+        </label>
+        <p class="stats-note" id="annonce-benevoles-note">Les annonces des
+          bénévoles s'ajoutent aux vôtres et défilent avec elles. Chacun peut
+          effacer celles des autres : les bénévoles les vôtres, vous les leurs.
+          Le journal indique l'appareil, jamais le texte. Décocher cette case ne
+          retire aucune annonce déjà affichée : effacez-les une à une, avec leur
+          bouton « Effacer », plus haut.</p>
+        <p class="stats-note">Case cochée, les bénévoles trouvent
+          « Annonce en salle » dans leur menu.</p>
+      </div>
+      <button type="submit" class="bouton bouton-principal">Enregistrer ce réglage</button>
+    </form>
+  </details>
 
-<section class="carte">
-  <h2>Alerte avant un tournoi</h2>
-  <p class="stats-note">
-    Peu avant le début d'un tournoi, l'écran de salle peut afficher un rappel
-    demandant de <strong>rapporter les exemplaires du jeu au stand de prêt</strong>.
-    Le message apparaît et disparaît tout seul : il s'efface à l'heure de début
-    du tournoi, il n'y a rien à couper après coup. Seuls les tournois
-    <strong>annoncés</strong> ou <strong>ouverts aux inscriptions</strong> déclenchent une alerte, et un seul
-    à la fois — le plus proche.
-  </p>
-  <p class="stats-note">
-    Pendant qu'une alerte est affichée, elle <strong>prend la place des
-    annonces</strong> ci-dessus : l'écran de salle ne montre qu'une bande à la
-    fois, pour rester lisible de loin. Les annonces reprennent leur défilement
-    d'elles-mêmes dès que l'alerte s'efface.
-  </p>
+  {# Le résumé dit ce qui est ENREGISTRÉ (`alerte_reglee`), même quand le
+     formulaire réaffiche une saisie refusée. #}
+  <details class="adm-reglage" id="reglage-alerte"{% if ouvrir == "alerte" %} open{% endif %}>
+    <summary><span class="adm-reglage-nom">Alerte avant un tournoi</span><span class="sr-only"> : </span><span class="adm-reglage-etat">{% if alerte_reglee.message %}{{ alerte_reglee.delai_min }} à {{ alerte_reglee.delai_max }} min<span class="sr-only"> avant le début</span>{% else %}éteinte{% endif %}</span></summary>
+    <p class="stats-note">
+      Peu avant le début d'un tournoi, l'écran de salle peut afficher un rappel
+      demandant de <strong>rapporter les exemplaires du jeu au stand de prêt</strong>.
+      Le message apparaît et disparaît tout seul : il s'efface à l'heure de début
+      du tournoi, il n'y a rien à couper après coup. Seuls les tournois
+      <strong>annoncés</strong> ou <strong>ouverts aux inscriptions</strong> déclenchent une alerte, et un seul
+      à la fois — le plus proche.
+    </p>
+    <p class="stats-note">
+      Pendant qu'une alerte est affichée, elle <strong>prend la place des
+      annonces</strong> ci-dessus : l'écran de salle ne montre qu'une bande à la
+      fois, pour rester lisible de loin. Les annonces reprennent leur défilement
+      d'elles-mêmes dès que l'alerte s'efface.
+    </p>
+    <form method="post" action="/admin/ecran-salle/alerte" class="recherche-form">
+      <div class="champ">
+        <label for="alerte_message">Message de l'alerte</label>
+        <textarea id="alerte_message" name="alerte_message" maxlength="200" rows="3"
+                  placeholder="Laissez vide pour n'afficher aucune alerte.">{{ alerte.message }}</textarea>
+        <p class="stats-note">200 caractères maximum.
+          <strong>Laissez ce champ vide pour éteindre l'alerte</strong> : il n'y a
+          pas d'autre interrupteur.</p>
+        <p class="stats-note">
+          Ces mots sont remplacés automatiquement au moment de l'affichage :
+          {% for jeton in jetons_alerte %}<code>{{ jeton }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+          — respectivement le nom du jeu, le nombre de minutes restantes (recalculé
+          en permanence), l'heure de début et le lieu du tournoi. Tout autre mot
+          entre accolades est refusé à l'enregistrement.
+        </p>
+        <p class="stats-note">Texte proposé : « {{ message_propose }} »</p>
+        <p class="duree-rapide">
+          <button type="button" class="bouton-filtrer" id="alerte-texte-propose"
+                  data-modele="{{ message_propose }}">Utiliser ce texte</button>
+        </p>
+        <p class="sr-only" role="status" id="alerte-texte-statut"></p>
+      </div>
 
-  <form method="post" action="/admin/ecran-salle/alerte" class="recherche-form">
-    <div class="champ">
-      <label for="alerte_message">Message de l'alerte</label>
-      <textarea id="alerte_message" name="alerte_message" maxlength="200" rows="3"
-                placeholder="Laissez vide pour n'afficher aucune alerte.">{{ alerte.message }}</textarea>
-      <p class="stats-note">200 caractères maximum.
-        <strong>Laissez ce champ vide pour éteindre l'alerte</strong> : il n'y a
-        pas d'autre interrupteur.</p>
-      <p class="stats-note">
-        Ces mots sont remplacés automatiquement au moment de l'affichage :
-        {% for jeton in jetons_alerte %}<code>{{ jeton }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
-        — respectivement le nom du jeu, le nombre de minutes restantes (recalculé
-        en permanence), l'heure de début et le lieu du tournoi. Tout autre mot
-        entre accolades est refusé à l'enregistrement.
-      </p>
-      <p class="stats-note">Texte proposé : « {{ message_propose }} »</p>
-      <p class="duree-rapide">
-        <button type="button" class="bouton-filtrer" id="alerte-texte-propose"
-                data-modele="{{ message_propose }}">Utiliser ce texte</button>
-      </p>
-      <p class="sr-only" role="status" id="alerte-texte-statut"></p>
-    </div>
+      <div class="champ">
+        <label for="alerte_delai_min">Afficher au plus tôt (minutes avant le tournoi)</label>
+        <input type="number" id="alerte_delai_min" name="alerte_delai_min"
+               min="0" max="1440" value="{{ alerte.delai_min }}">
+        <label for="alerte_delai_max">Afficher au plus tard (minutes avant le tournoi)</label>
+        <input type="number" id="alerte_delai_max" name="alerte_delai_max"
+               min="0" max="1440" value="{{ alerte.delai_max }}">
+        <p class="stats-note">
+          L'alerte s'affiche <strong>deux fois la durée du tournoi</strong> avant
+          son début — une heure avant un tournoi de 30 minutes. Ces deux bornes
+          encadrent ce calcul : jamais moins que la première, jamais plus que la
+          seconde. Un tournoi dont la durée n'est pas renseignée utilise la borne
+          la plus courte.
+        </p>
+      </div>
 
-    <div class="champ">
-      <label for="alerte_delai_min">Afficher au plus tôt (minutes avant le tournoi)</label>
-      <input type="number" id="alerte_delai_min" name="alerte_delai_min"
-             min="0" max="1440" value="{{ alerte.delai_min }}">
-      <label for="alerte_delai_max">Afficher au plus tard (minutes avant le tournoi)</label>
-      <input type="number" id="alerte_delai_max" name="alerte_delai_max"
-             min="0" max="1440" value="{{ alerte.delai_max }}">
-      <p class="stats-note">
-        L'alerte s'affiche <strong>deux fois la durée du tournoi</strong> avant
-        son début — une heure avant un tournoi de 30 minutes. Ces deux bornes
-        encadrent ce calcul : jamais moins que la première, jamais plus que la
-        seconde. Un tournoi dont la durée n'est pas renseignée utilise la borne
-        la plus courte.
-      </p>
-    </div>
-
-    <button type="submit" class="bouton bouton-principal">Enregistrer l'alerte</button>
-  </form>
-
-  <p class="lien-fiche"><a class="lien" href="/admin">← Retour à l'administration</a></p>
+      <button type="submit" class="bouton bouton-principal">Enregistrer l'alerte</button>
+    </form>
+  </details>
 </section>
 
 <script>

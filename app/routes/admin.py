@@ -3639,8 +3639,11 @@ def _reglages_alerte(conn) -> dict:
     }
 
 
+REGLAGES_ECRAN_SALLE = ("panneaux", "benevoles", "alerte")
+
+
 def _page_ecran_salle(request: Request, message=None, saisie_alerte: dict | None = None,
-                      saisie_annonce: dict | None = None):
+                      saisie_annonce: dict | None = None, ouvrir: str | None = None):
     """
     Rendu commun de /admin/ecran-salle : la page a plusieurs points d'entrée
     (l'affichage, l'ajout et le retrait d'une annonce, les panneaux, l'alerte
@@ -3655,6 +3658,15 @@ def _page_ecran_salle(request: Request, message=None, saisie_alerte: dict | None
     annonces atteint) : le formulaire réaffiche alors la saisie du bureau —
     sans quoi le texte à corriger serait perdu, ce qui est exactement ce qu'un
     refus ne doit jamais faire.
+
+    `ouvrir` (série admin, lot 4) nomme le réglage replié dont le formulaire
+    vient d'être envoyé (`REGLAGES_ECRAN_SALLE`) : son <details> est rendu
+    ouvert, succès ou refus, pour que le résultat et la saisie se voient sans
+    geste. Passé EXPLICITEMENT par chaque route plutôt que déduit du message :
+    le texte d'un message change, la route sait toujours d'où elle vient. Une
+    saisie d'alerte refusée ouvre l'alerte quoi qu'il arrive. Le repli des
+    panneaux s'ouvre aussi de lui-même quand un avertissement est en vigueur
+    (gabarit).
     """
     from app.routes.live import (
         CHAMP_VERSION_PANNEAUX, DUREE_DEFILEMENT_S, JETONS_ALERTE,
@@ -3691,8 +3703,14 @@ def _page_ecran_salle(request: Request, message=None, saisie_alerte: dict | None
     finally:
         conn.close()
 
+    # Le résumé du repli dit ce qui est ENREGISTRÉ ; le formulaire, lui,
+    # réaffiche la saisie refusée.
+    alerte_reglee = alerte
     if saisie_alerte is not None:
         alerte = saisie_alerte
+        ouvrir = "alerte"
+    if ouvrir not in REGLAGES_ECRAN_SALLE:
+        ouvrir = None
 
     return templates.TemplateResponse(
         request, "admin_live.html",
@@ -3713,6 +3731,8 @@ def _page_ecran_salle(request: Request, message=None, saisie_alerte: dict | None
          "champ_version_panneaux": CHAMP_VERSION_PANNEAUX,
          "version_panneaux": VERSION_PANNEAUX,
          "alerte": alerte,
+         "alerte_reglee": alerte_reglee,
+         "ouvrir": ouvrir,
          "alerte_affichee": detail_alerte[0] if detail_alerte else None,
          # Heure à laquelle le bandeau se libère : les annonces reprennent
          # alors d'elles-mêmes. C'est la seule information qui empêche de
@@ -3849,7 +3869,7 @@ def ecran_salle_enregistrer(
         texte = (f"{texte} Attention : aucun panneau n'est affiché — l'écran "
                  "de salle ne montrera plus que le titre, l'horloge et les "
                  "annonces.")
-    return _page_ecran_salle(request, message=(niveau, texte))
+    return _page_ecran_salle(request, message=(niveau, texte), ouvrir="panneaux")
 
 
 @router.post("/ecran-salle/alerte")
@@ -3900,7 +3920,7 @@ def ecran_salle_alerte(
         texte tel qu'il a été tapé, il n'y a qu'à corriger et renvoyer.
         """
         return _page_ecran_salle(request, message=("attention", texte),
-                                 saisie_alerte=saisie_brute)
+                                 saisie_alerte=saisie_brute, ouvrir="alerte")
 
     liste_jetons = ", ".join("{" + jeton + "}" for jeton in JETONS_ALERTE)
 
@@ -3974,7 +3994,7 @@ def ecran_salle_alerte(
     else:
         texte = ("Alerte éteinte : plus aucun rappel de tournoi ne s'affichera "
                  "sur l'écran de la salle.")
-    return _page_ecran_salle(request, message=("succes", texte))
+    return _page_ecran_salle(request, message=("succes", texte), ouvrir="alerte")
 
 
 @router.post("/ecran-salle/benevoles")
@@ -4014,7 +4034,7 @@ def ecran_salle_benevoles(request: Request, annonce_benevoles: str = Form("")):
         texte = ("Les bénévoles ne peuvent plus afficher d'annonce. Les annonces "
                  "déjà affichées restent en place jusqu'à leur heure de fin, ou "
                  "jusqu'à ce que vous les effaciez.")
-    return _page_ecran_salle(request, message=("succes", texte))
+    return _page_ecran_salle(request, message=("succes", texte), ouvrir="benevoles")
 
 
 def _confirmer_cloture(request: Request, erreur: str | None = None):
