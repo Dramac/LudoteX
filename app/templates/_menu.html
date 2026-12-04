@@ -1,12 +1,13 @@
 {# Rendus du menu de navigation (série menu, lot 1). Les entrées, leurs
    groupes et leurs conditions vivent dans app/menu.py, SEUL domicile ; ces
    macros ne font que parcourir `menu_navigation(request)`, calculé une fois
-   par requête. Quatre rendus :
-   - `large`  : à plat, groupé par thème, dans le bandeau (>= 640 px) ;
-   - `barre`  : barre fixe en bas (< 640 px), dont la case « Plus » ouvre
+   par requête. Trois rendus :
+   - `large`  : à plat, groupé par thème, dans le bandeau (>= 1024 px) ;
+   - `barre`  : barre fixe en bas (< 1024 px), dont la case « Plus » ouvre
                 les autres entrées en tuiles ;
-   - `tuiles` : les tuiles par thème (panneau « Plus », carte « Aller aux
-                modules » du tableau de bord admin).
+   - `tuiles` : les tuiles par thème du panneau « Plus ».
+   (La carte « Aller aux modules » du tableau de bord admin a disparu au lot
+   admin-1 : le tableau de bord porte ses propres tuiles, _admin_menu.html.)
    Les intitulés de groupe ne sont PAS des titres (<h2>) : ils précéderaient
    le <h1> de chaque page dans la navigation par titres d'un lecteur d'écran.
    Chaque liste porte l'intitulé comme nom (`aria-labelledby`), ce qui suffit à

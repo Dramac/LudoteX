@@ -1,0 +1,456 @@
+"""
+Cadre de l'administration (série admin, lot 1 ; app/admin_menu.py,
+app/templates/_admin_menu.html, base.html).
+
+Ce que ce fichier verrouille :
+
+1. la STRUCTURE d'admin_menu : chaque entrée mène à une route GET
+   enregistrée, chaque clé et chaque adresse est unique, chaque entrée est
+   dans un groupe et un seul, les pages d'ordinateur sont celles de la
+   maquette ;
+2. le CADRE sur chaque page d'administration sans paramètre : bandeau
+   latéral, une seule page courante (« Tableau de bord » sur le tableau de
+   bord), fil avec le bon groupe, et le rattachement des pages paramétrées ;
+3. ni cadre ni fil pour un visiteur ou un bénévole, ni sur la connexion ;
+4. le bandeau « page d'ordinateur » sur les quatre pages marquées seulement,
+   masqué en CSS à partir de 640 px ;
+5. le SEUIL du menu égal à celui du bandeau latéral dans style.css ;
+6. la CLÔTURE et la RÉINITIALISATION de la formation derrière une page de
+   confirmation : sans la case, rien n'est fait ni journalisé ;
+7. « À traiter » : absent quand il n'y a rien, une ligne par sujet sinon ;
+8. plus aucun confirm() sur le tableau de bord.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from app import admin_menu, journal, services, supervision
+from tests.test_tombola import (  # noqa: F401 — fixtures partagées
+    _conn, admin, bases, benevole, visiteur,
+)
+
+RACINE = Path(__file__).resolve().parents[1]
+CSS = (RACINE / "app" / "static" / "css" / "style.css").read_text(encoding="utf-8")
+
+# Routes GET d'administration qui ne rendent pas une page : fichiers et sortie.
+NON_HTML = re.compile(r"(\.png|\.pdf|\.csv|\.xlsx|/telecharger|/logout|/sauvegarde/export)$")
+
+
+def _routes_get():
+    from starlette.routing import Route
+
+    from app.main import app
+    return [r.path for r in app.routes
+            if isinstance(r, Route) and "GET" in (r.methods or set())]
+
+
+def _pages_admin():
+    """Les routes GET d'administration sans paramètre qui rendent une page."""
+    return sorted(p for p in _routes_get()
+                  if (p.startswith("/admin") or p in ("/programme/gestion", "/planning/admin"))
+                  and "{" not in p and not NON_HTML.search(p))
+
+
+def _lateral(html):
+    m = re.search(r'<nav class="adm-lateral"[^>]*>(.*?)</nav>', html, re.S)
+    return m.group(1) if m else None
+
+
+def _courantes(nav):
+    return re.findall(r'<a\b[^>]*href="([^"]*)"[^>]*aria-current="page"', nav)
+
+
+def _fil(html):
+    m = re.search(r'<p class="adm-fil">(.*?)</p>', html, re.S)
+    return re.sub(r"<[^>]+>", "", m.group(1)).replace("&#39;", "'") if m else None
+
+
+def _main(html):
+    return html.split("<main")[1].split("</main>")[0]
+
+
+# ---------------------------------------------------------------------------
+# 1. Structure
+# ---------------------------------------------------------------------------
+def test_chaque_entree_mene_a_une_route_get():
+    routes = set(_routes_get())
+    for cle, e in admin_menu.ENTREES.items():
+        if e.externe:
+            continue
+        assert e.url in routes, cle
+    assert admin_menu.ACCUEIL.url in routes
+
+
+def test_cles_adresses_et_libelles_uniques():
+    internes = [e for e in admin_menu.ENTREES.values() if not e.externe]
+    assert len({e.url for e in internes}) == len(internes)
+    libelles = [e.libelle for e in admin_menu.ENTREES.values()]
+    assert len(set(libelles)) == len(libelles)
+    dans_groupes = [c for _, cles in admin_menu.GROUPES for c in cles]
+    assert sorted(dans_groupes) == sorted(admin_menu.ENTREES)   # une fois chacune
+    titres = [t for t, _ in admin_menu.GROUPES]
+    assert titres == ["Jeux et boîtes", "L'événement", "Hors événement",
+                      "Accès et sécurité", "Données", "Réglages"]
+
+
+def test_pages_d_ordinateur_de_la_maquette():
+    marquees = {c for c, e in admin_menu.ENTREES.items() if e.ordinateur}
+    assert marquees == {"etiquettes", "importer", "bilan", "donnees"}
+
+
+def test_aucun_compteur_dans_les_libelles():
+    """Pas de « (3) » : un compteur coûterait une requête sur chaque page."""
+    for e in admin_menu.ENTREES.values():
+        assert not re.search(r"\d", e.libelle)
+
+
+@pytest.mark.parametrize("chemin,attendu", [
+    ("/admin", "accueil"),
+    ("/admin/jeu/KINGDOMINO", "jeux"),                        # fiche d'un jeu
+    ("/admin/jeu/KINGDOMINO/rattacher", "jeux"),
+    ("/admin/jeu/K/exemplaire/001/retirer", "jeux"),
+    ("/admin/jeu-nouveau", "jeu_nouveau"),                    # pas « /admin/jeu/ »
+    ("/admin/etiquettes/ephemeres/liberer", "etiquettes"),
+    ("/admin/sauvegarde/archives/x.zip", "donnees"),
+    ("/admin/evenement/editions/3/supprimer", "evenement"),
+    ("/admin/rendez-vous/12", "rdv"),
+    ("/admin/rendez-vous/valises/4/retour", "valises"),       # le plus long début
+    ("/admin/rendez-vous/bilan", "bilan"),
+    ("/admin/creneaux/importer/coller", "importer"),
+    ("/admin/jeux-demandes/purger", "demandes"),
+    ("/admin/palmares/purger", "palmares"),
+    ("/admin/organisation-interne/purger", "interne"),
+    ("/admin/rangement/ranger", "rangement"),
+    ("/programme/gestion/en-lot", "programme"),
+    ("/planning/admin/3/case/1/2", "planning"),
+    ("/admin/cloturer-prets", "accueil"),                     # confirmation : tableau de bord
+    ("/admin/formation/reinitialiser", "accueil"),
+    ("/programme", None),                                     # hors administration
+    ("/planning", None),
+    ("/adminx", None),
+])
+def test_rattachement_des_pages(chemin, attendu):
+    assert admin_menu.entree_de(chemin) == attendu
+
+
+# ---------------------------------------------------------------------------
+# 2. Le cadre sur chaque page d'administration
+# ---------------------------------------------------------------------------
+def test_chaque_page_d_administration_rend_le_cadre(admin):
+    pages = _pages_admin()
+    assert "/admin/jeux" in pages and "/programme/gestion" in pages
+    vues = 0
+    for chemin in pages:
+        r = admin.get(chemin)
+        if r.status_code == 404 and chemin == "/admin/formation/reinitialiser":
+            continue                                          # hors mode formation
+        assert r.status_code == 200, chemin
+        # Une redirection mène ailleurs (confirmation sans paramètre) : on juge
+        # la page servie.
+        servi = r.url.path
+        cle = admin_menu.entree_de(servi)
+        assert cle is not None, servi
+        nav = _lateral(r.text)
+        assert nav is not None, servi
+        assert r.text.count('class="adm-lateral"') == 1, servi
+        courantes = _courantes(nav)
+        attendue = admin_menu.ACCUEIL if cle == "accueil" else admin_menu.ENTREES[cle]
+        assert courantes == [attendue.url], (servi, courantes)
+        fil = _fil(r.text)
+        if cle == "accueil" and servi == "/admin":
+            assert fil is None                                # pas de fil sur le tableau de bord
+        else:
+            assert fil is not None and "Administration" in fil, servi
+            groupe = next((t for t, cles in admin_menu.GROUPES if cle in cles), None)
+            if groupe:
+                assert groupe in fil, (servi, fil)
+        # Deux <nav> de noms distincts ; « Se déconnecter » en dernier.
+        assert 'aria-label="Administration"' in r.text and 'aria-label="Menu principal"' in r.text
+        assert nav.rstrip().endswith('<a href="/admin/logout">Se déconnecter</a></p>')
+        vues += 1
+    assert vues >= 30
+
+
+def test_une_fiche_de_jeu_se_rattache_a_rechercher_un_jeu(admin):
+    conn = _conn()
+    try:
+        jeu = services.creer_jeu(conn, "Kingdomino")
+    finally:
+        conn.close()
+    ref = jeu["reference_titre"]
+    html = admin.get(f"/admin/jeu/{ref}").text
+    assert _courantes(_lateral(html)) == ["/admin/jeux"]
+    assert "Jeux et boîtes" in _fil(html)
+
+
+def test_le_bandeau_lateral_ne_lit_pas_les_modules(admin, monkeypatch):
+    """L'administration montre toutes les entrées, module désactivé compris."""
+    html = admin.get("/admin/jeux").text
+    nav = _lateral(html)
+    for e in admin_menu.ENTREES.values():
+        if not e.externe:
+            assert f'href="{e.url}"' in nav, e.url
+
+
+def test_lien_du_site_de_formation_sous_sa_condition(admin, monkeypatch):
+    from app.templating import templates
+    assert "Site de formation" not in _lateral(admin.get("/admin/jeux").text)
+    monkeypatch.setitem(templates.env.globals, "formation_url", "https://formation.example.fr")
+    nav = _lateral(admin.get("/admin/jeux").text)
+    assert 'href="https://formation.example.fr" target="_blank" rel="noopener"' in nav
+    monkeypatch.setitem(templates.env.globals, "mode_formation", True)
+    assert "Site de formation" not in _lateral(admin.get("/admin/jeux").text)
+
+
+# ---------------------------------------------------------------------------
+# 3. Ni cadre ni fil hors session d'administration
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("chemin", ["/programme/gestion", "/planning/admin"])
+def test_page_partagee_sans_cadre_pour_le_benevole(benevole, visiteur, chemin):
+    for client in (benevole, visiteur):
+        html = client.get(chemin).text
+        assert 'class="adm-lateral"' not in html
+        assert 'class="adm-fil"' not in html
+        assert 'class="adm-cadre"' not in html
+
+
+def test_connexion_sans_cadre(visiteur):
+    html = visiteur.get("/admin").text
+    assert 'name="mot_de_passe"' in html
+    assert 'class="adm-lateral"' not in html and 'class="adm-fil"' not in html
+
+
+def test_page_hors_administration_sans_cadre(admin):
+    for chemin in ("/catalogue", "/programme", "/stats"):
+        html = admin.get(chemin).text
+        assert 'class="adm-lateral"' not in html and 'class="adm-fil"' not in html
+
+
+# ---------------------------------------------------------------------------
+# 4. Bandeau « page d'ordinateur »
+# ---------------------------------------------------------------------------
+def test_bandeau_ordinateur_sur_les_pages_marquees_seulement(admin):
+    for chemin in _pages_admin():
+        r = admin.get(chemin)
+        if r.status_code != 200:
+            continue
+        cle = admin_menu.entree_de(r.url.path)
+        attendu = cle != "accueil" and admin_menu.ENTREES[cle].ordinateur
+        assert ('adm-ordinateur' in _main(r.text)) is attendu, r.url.path
+        if attendu:
+            assert "Écran fortement conseillé sur ordinateur" in r.text
+
+
+def _blocs_media(css):
+    """Les blocs @media de premier niveau : [(condition, corps)]."""
+    blocs, i = [], 0
+    while (i := css.find("@media", i)) != -1:
+        ouverture = css.index("{", i)
+        profondeur, j = 1, ouverture + 1
+        while profondeur:
+            profondeur += {"{": 1, "}": -1}.get(css[j], 0)
+            j += 1
+        blocs.append((css[i + 6:ouverture].strip(), css[ouverture + 1:j - 1]))
+        i = j
+    return blocs
+
+
+def test_bandeau_ordinateur_masque_a_partir_de_640():
+    blocs = [c for c, corps in _blocs_media(CSS)
+             if re.search(r"\.adm-ordinateur\s*\{\s*display:\s*none;", corps)
+             and c != "print"]
+    assert blocs == ["(min-width: 640px)"]
+
+
+# ---------------------------------------------------------------------------
+# 5. Un seul seuil pour le menu et le bandeau latéral
+# ---------------------------------------------------------------------------
+def test_seuil_du_menu_egal_au_seuil_du_bandeau_lateral():
+    menu = [c for c, corps in _blocs_media(CSS)
+            if re.search(r"\.barre\s*\{\s*display:\s*none;", corps)]
+    cadre = [c for c, corps in _blocs_media(CSS)
+             if re.search(r"\.adm-lateral\s*\{\s*display:\s*block;", corps)]
+    assert len(menu) == 1 and len(cadre) == 1
+    assert menu == cadre == ["(min-width: 1024px)"]
+    # La bascule du menu large est dans le même bloc que la barre.
+    corps_menu = next(corps for c, corps in _blocs_media(CSS)
+                      if re.search(r"\.barre\s*\{\s*display:\s*none;", corps))
+    assert re.search(r"\.menu-large\s*\{\s*display:\s*flex;", corps_menu)
+
+
+# ---------------------------------------------------------------------------
+# 6. Clôture et réinitialisation : une page de confirmation
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def pret_ouvert(bases):
+    conn = _conn()
+    try:
+        jeu = services.creer_jeu(conn, "Azul")
+        id_ex = conn.execute("SELECT id_exemplaire FROM exemplaires WHERE reference_titre = ?",
+                             (jeu["reference_titre"],)).fetchone()[0]
+        services.preter(conn, id_ex)
+    finally:
+        conn.close()
+    return id_ex
+
+
+def _ouvert(id_ex):
+    conn = _conn()
+    try:
+        return services.pret_en_cours(conn, id_ex) is not None
+    finally:
+        conn.close()
+
+
+@pytest.fixture
+def lignes_journal(monkeypatch):
+    lignes = []
+    vraie = journal.journaliser
+    monkeypatch.setattr(journal, "journaliser",
+                        lambda *a, **k: lignes.append(a[1:3]) or vraie(*a, **k))
+    return lignes
+
+
+def test_cloture_get_rend_la_confirmation(admin, pret_ouvert, lignes_journal):
+    html = admin.get("/admin/cloturer-prets").text
+    assert "<h1>Clôturer tous les prêts</h1>" in html
+    assert 'name="confirmation" value="oui"' in html
+    assert '<a class="lien lien-cible" href="/admin">Annuler</a>' in html
+    assert _ouvert(pret_ouvert) and lignes_journal == []
+
+
+def test_cloture_sans_confirmation_ne_cloture_rien(admin, pret_ouvert, lignes_journal):
+    r = admin.post("/admin/cloturer-prets")
+    assert r.status_code == 200
+    assert 'role="alert"' in r.text and "rien n'a été clôturé" in r.text.replace("&#39;", "'")
+    assert 'aria-invalid="true"' in r.text
+    assert _ouvert(pret_ouvert)
+    assert lignes_journal == []
+
+
+def test_cloture_avec_confirmation_cloture(admin, pret_ouvert, lignes_journal):
+    r = admin.post("/admin/cloturer-prets", data={"confirmation": "oui"})
+    assert r.status_code == 200 and "1 prêt(s)/sortie(s) clôturé(s)" in r.text
+    assert not _ouvert(pret_ouvert)
+    assert ("pret", "cloture_prets") in lignes_journal
+
+
+def test_cloture_reservee_a_l_administrateur(benevole, pret_ouvert):
+    assert benevole.get("/admin/cloturer-prets", follow_redirects=False).status_code == 303
+    benevole.post("/admin/cloturer-prets", data={"confirmation": "oui"}, follow_redirects=False)
+    assert _ouvert(pret_ouvert)
+
+
+@pytest.mark.parametrize("etat,nommee", [
+    ("tous", True), ("benevoles", True), ("discret", True), ("desactive", False),
+])
+def test_confirmation_nomme_la_tombola_selon_son_module(admin, etat, nommee):
+    conn = _conn()
+    try:
+        services.ecrire_parametre(conn, "module_tombola", etat)
+    finally:
+        conn.close()
+    html = admin.get("/admin/cloturer-prets").text
+    assert ("La tombola sera terminée" in html) is nommee
+    assert "Les annonces de l'écran de salle seront effacées." in html
+
+
+@pytest.fixture
+def formation_active(monkeypatch):
+    from app import formation
+    from app.routes import admin as admin_routes
+    from app.templating import templates
+    monkeypatch.setattr(admin_routes, "MODE_FORMATION", True)
+    monkeypatch.setitem(templates.env.globals, "mode_formation", True)
+    appels = []
+    monkeypatch.setattr(formation, "peupler", lambda: appels.append(1) or {
+        "jeux": 1, "catalogue": "fictif", "tournois": 1, "benevoles": 1})
+    return appels
+
+
+def test_formation_confirmation_puis_reinitialisation(admin, formation_active, lignes_journal):
+    html = admin.get("/admin/formation/reinitialiser").text
+    assert "<h1>Réinitialiser les données de formation</h1>" in html
+    assert "Tout ce qui a été modifié pendant cette session sera perdu." in html
+    assert formation_active == []
+    r = admin.post("/admin/formation/reinitialiser")
+    assert 'role="alert"' in r.text and formation_active == [] and lignes_journal == []
+    r = admin.post("/admin/formation/reinitialiser", data={"confirmation": "oui"})
+    assert "réinitialisées" in r.text and formation_active == [1]
+    assert ("admin", "formation_reinitialisee") in lignes_journal
+
+
+def test_formation_404_hors_mode_formation(admin):
+    assert admin.get("/admin/formation/reinitialiser").status_code == 404
+    assert admin.post("/admin/formation/reinitialiser",
+                      data={"confirmation": "oui"}).status_code == 404
+    assert 'href="/admin/formation/reinitialiser"' not in admin.get("/admin").text
+
+
+# ---------------------------------------------------------------------------
+# 7. « À traiter »
+# ---------------------------------------------------------------------------
+def _a_traiter(html):
+    m = re.search(r'<ul class="adm-a-traiter">(.*?)</ul>', html, re.S)
+    return m.group(1) if m else None
+
+
+def test_a_traiter_absent_quand_rien_a_traiter(admin):
+    html = admin.get("/admin").text
+    assert "À traiter" not in html and _a_traiter(html) is None
+
+
+def test_a_traiter_jeton_bientot_expire(admin, monkeypatch):
+    monkeypatch.setattr(supervision, "etat_jeton", lambda conn: {
+        "defini": True, "expire": False, "bientot": True,
+        "expire_iso": "2026-12-07T22:59:00+00:00"})
+    bloc = _a_traiter(admin.get("/admin").text)
+    assert bloc.count("<li>") == 1
+    assert "Accès bénévole" in bloc and "expire le" in bloc and 'href="/admin/jeton"' in bloc
+
+
+def test_a_traiter_jeton_expire(admin, monkeypatch):
+    monkeypatch.setattr(supervision, "etat_jeton", lambda conn: {
+        "defini": True, "expire": True, "bientot": False,
+        "expire_iso": "2026-12-01T22:59:00+00:00"})
+    bloc = _a_traiter(admin.get("/admin").text)
+    assert "expiré le" in bloc and 'href="/admin/jeton"' in bloc
+
+
+def test_a_traiter_signalements(admin, monkeypatch):
+    monkeypatch.setattr(services, "compter_signalements_ouverts", lambda conn: 3)
+    bloc = _a_traiter(admin.get("/admin").text)
+    assert bloc.count("<li>") == 1
+    assert "3" in bloc and "signalements ouverts" in bloc and 'href="/admin/signalements"' in bloc
+
+
+def test_a_traiter_qr_ephemeres_apres_la_cloture(admin, monkeypatch):
+    monkeypatch.setattr(services, "codes_ephemeres_nommes", lambda conn: ["X01", "X02"])
+    # Pendant l'événement : rien (un QR nommé y est normal).
+    assert _a_traiter(admin.get("/admin").text) is None
+    bloc = _a_traiter(admin.post("/admin/cloturer-prets", data={"confirmation": "oui"}).text)
+    assert "QR éphémères" in bloc and "sont encore nommés" in bloc
+    assert 'href="/admin/etiquettes/ephemeres/liberer"' in bloc
+
+
+# ---------------------------------------------------------------------------
+# 8. Plus de confirm() sur le tableau de bord
+# ---------------------------------------------------------------------------
+def test_aucun_confirm_dans_le_tableau_de_bord():
+    gabarit = (RACINE / "app" / "templates" / "admin_dashboard.html").read_text(encoding="utf-8")
+    assert 'onsubmit="return confirm(' not in gabarit and "onsubmit" not in gabarit
+    assert 'type="submit"' not in gabarit           # deux liens vers une confirmation
+
+
+def test_tuiles_du_tableau_de_bord(admin):
+    html = admin.get("/admin").text
+    tuiles = html.split('class="carte adm-tuiles-accueil"')[1].split("</section>")[0]
+    for _, cles in admin_menu.GROUPES:
+        for c in cles:
+            e = admin_menu.ENTREES[c]
+            if not e.externe:
+                assert f'href="{e.url}"' in tuiles, e.url
+    assert tuiles.count("(conseillé sur ordinateur)") == 4
+    assert 'aria-current' not in tuiles

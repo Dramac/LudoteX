@@ -3,14 +3,15 @@ Le menu de navigation : UN SEUL DOMICILE pour ses entrées (série menu, lot 1).
 
 POURQUOI UNE STRUCTURE PYTHON ET NON UNE MACRO JINJA
 ----------------------------------------------------
-Le menu a quatre rendus : la barre fixe du bas et le panneau « Plus » sous
-640 px, le menu à plat groupé au-delà (tous trois dans `base.html`), et la
-carte « Aller aux modules » du tableau de bord admin. Chaque entrée est
+Le menu a trois rendus, tous dans `base.html` : la barre fixe du bas et le
+panneau « Plus » sous 1024 px, le menu à plat groupé au-delà (seuil relevé
+de 640 à 1024 px au lot admin-1, qui a aussi retiré la carte « Aller aux
+modules » du tableau de bord admin). Chaque entrée est
 décrite ICI une seule fois (libellé, icône, adresse, condition), et
 `menu_navigation(request)` calcule UNE FOIS par requête la liste visible pour
-cet appareil, que les quatre rendus se contentent de parcourir
+cet appareil, que les rendus se contentent de parcourir
 (`_menu.html`). Une macro Jinja aurait gardé les conditions dans le gabarit,
-évaluées à chaque rendu : quatre rendus, quatre fois les mêmes lectures en
+évaluées à chaque rendu : trois rendus, trois fois les mêmes lectures en
 base. Ici, la structure se teste sans rendre de page
 (`tests/test_menu.py`).
 
@@ -38,7 +39,7 @@ from app import admin_auth, auth, modules, services
 
 @dataclass(frozen=True)
 class Entree:
-    """Une entrée de menu, décrite une fois pour les quatre rendus."""
+    """Une entrée de menu, décrite une fois pour tous les rendus."""
 
     libelle: str
     icone: str          # émoji décoratif, rendu `aria-hidden`
@@ -121,6 +122,10 @@ def _page_courante(chemin: str, entrees: list[tuple[str, Entree]]) -> str | None
     « / » ; idem pour ses débuts `aussi`. Le plus long début l'emporte
     (`/live/annonce` → Annonce en salle, pas Écran de salle ; `/tombola/gestion`
     → la tombola du bénévole). Une seule entrée au plus.
+
+    Partagée avec `app/admin_menu.py` (lot admin-1), qui l'appelle telle
+    quelle : elle ne lit que `url` et `aussi` de chaque entrée, que
+    `EntreeAdmin` porte aussi.
     """
     meilleure, longueur = None, -1
     for cle, e in entrees:
@@ -160,8 +165,8 @@ class Menu:
 def menu_navigation(request: Request) -> Menu:
     """
     Le menu de cet appareil pour cette requête, calculé une seule fois
-    (mémorisé sur `request.state`) : base.html et le tableau de bord le
-    rendent jusqu'à quatre fois.
+    (mémorisé sur `request.state`) : base.html le rend deux fois (barre et
+    menu large).
 
     Lectures en base : un `module_visible` par module distinct cité par une
     entrée de ce public (huit au plus), plus l'interrupteur de l'annonce pour

@@ -4016,11 +4016,40 @@ def ecran_salle_benevoles(request: Request, annonce_benevoles: str = Form("")):
     return _page_ecran_salle(request, message=("succes", texte))
 
 
-@router.post("/cloturer-prets")
-def cloturer_prets(request: Request):
-    """Clôture tous les prêts/sorties en cours (fin d'événement) ; garde l'historique."""
+def _confirmer_cloture(request: Request, erreur: str | None = None):
+    """
+    Page de confirmation de la clôture (série admin, lot 1 ; arbitrage 6 : une
+    page plutôt qu'un `confirm()`). L'afficher n'écrit rien et ne se
+    journalise pas. La tombola n'y est nommée que si son module n'est pas
+    désactivé, comme dans l'ancien `confirm()` : une association sans tombola
+    garde la phrase d'avant.
+    """
+    return templates.TemplateResponse(
+        request, "admin_cloturer.html",
+        {"erreur": erreur, "geste": "cloture"},
+    )
+
+
+@router.get("/cloturer-prets")
+def cloturer_prets_confirmer(request: Request):
+    """Confirmation sans JavaScript avant la clôture de fin d'événement."""
     if (garde := _garde(request)):
         return garde
+    return _confirmer_cloture(request)
+
+
+@router.post("/cloturer-prets")
+def cloturer_prets(request: Request, confirmation: str = Form("")):
+    """
+    Clôture tous les prêts/sorties en cours (fin d'événement) ; garde
+    l'historique. Sans la case cochée, la page de confirmation revient avec un
+    message (ne jamais bloquer) : rien n'est clôturé, rien n'est journalisé.
+    """
+    if (garde := _garde(request)):
+        return garde
+    if confirmation != "oui":
+        return _confirmer_cloture(
+            request, "Cochez la case pour confirmer la clôture : rien n'a été clôturé.")
     conn = get_connection()
     try:
         cloture = services.cloturer_evenement(conn)
@@ -4083,12 +4112,29 @@ def cloturer_prets(request: Request):
 # ---------------------------------------------------------------------------
 # Mode formation : réinitialisation des données de démonstration
 # ---------------------------------------------------------------------------
+def _confirmer_formation(request: Request, erreur: str | None = None):
+    """Page de confirmation de la réinitialisation (même motif que la clôture)."""
+    return templates.TemplateResponse(
+        request, "admin_cloturer.html", {"erreur": erreur, "geste": "formation"})
+
+
+@router.get("/formation/reinitialiser")
+def formation_reinitialiser_confirmer(request: Request):
+    """Confirmation sans JavaScript ; 404 hors mode formation, comme le POST."""
+    if (garde := _garde(request)):
+        return garde
+    if not MODE_FORMATION:
+        return Response(status_code=404)
+    return _confirmer_formation(request)
+
+
 @router.post("/formation/reinitialiser")
-def formation_reinitialiser(request: Request):
+def formation_reinitialiser(request: Request, confirmation: str = Form("")):
     """
     Vide puis repeuple les bases de l'instance (jeux fictifs, prêts, tournoi
-    d'exemple — voir `app.formation`). Bouton visible UNIQUEMENT si
-    MODE_FORMATION=1 (voir `admin_dashboard.html`) ; on revérifie ici côté
+    d'exemple — voir `app.formation`). Lien visible UNIQUEMENT si
+    MODE_FORMATION=1 (voir `admin_dashboard.html`), confirmation exigée
+    (`confirmation=oui`, lot admin-1) ; on revérifie ici côté
     serveur pour ne jamais exécuter cette action sur une instance de
     production même en cas d'appel direct de la route.
 
@@ -4099,6 +4145,11 @@ def formation_reinitialiser(request: Request):
         return garde
     if not MODE_FORMATION:
         return Response(status_code=404)
+    # « Tout ce qui a été modifié sera perdu » : même page de confirmation
+    # que la clôture (lot admin-1). Sans la case, rien n'est effacé.
+    if confirmation != "oui":
+        return _confirmer_formation(
+            request, "Cochez la case pour confirmer : rien n'a été réinitialisé.")
     resume = formation.peupler()
     # Depuis la route, pas depuis `app.formation` : le même `peupler()` lancé
     # en ligne de commande (`python -m app.formation`, au déploiement) n'a pas

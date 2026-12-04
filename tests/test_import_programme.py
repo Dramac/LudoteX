@@ -1111,7 +1111,10 @@ def test_modules_reserves_aux_benevoles(client):
 
 def test_lien_du_tableau_de_bord(client):
     assert f'href="{ACCUEIL}"' in client.get("/admin").text
-    assert "/admin/creneaux" not in client.get("/programme/gestion").text
+    # La page de gestion elle-même ne pointe pas vers l'import ; le bandeau
+    # latéral de l'administration (hors <main>, lot admin-1) le porte.
+    gestion = client.get("/programme/gestion").text
+    assert "/admin/creneaux" not in gestion.split("<main", 1)[1].split("</main>", 1)[0]
 
 
 def test_le_module_ne_lit_que_la_base_tournois():

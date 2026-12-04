@@ -315,10 +315,12 @@ CAPTURES: list[Capture] = [
         nom="guide-admin-tableau-de-bord",
         page="Guide-Admin", format="ordinateur", profil="admin",
         url="/admin", priorite="rouge",
-        # La colonne de droite (supervision) montre les chemins des bases et
-        # l'espace disque de la machine qui lance le script : hors cadre.
-        selecteur=".admin-dashboard-col-principale",
-        alt="Tableau de bord de l'administration : les liens vers chaque réglage, rangés par thème",
+        # Le cadre entier : bandeau latéral (format ordinateur, 1 200 px) et
+        # tableau de bord. L'« État du serveur » décrit la machine qui lance le
+        # script (disque, sauvegardes absentes de l'instance jetable) : masqué.
+        selecteur=".adm-cadre", masques=(".adm-etat",),
+        alt="Tableau de bord de l'administration sur ordinateur : le bandeau latéral rangé par thème, "
+            "l'état du serveur et les actions définitives",
     ),
     Capture(
         nom="guide-admin-identite",

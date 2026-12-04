@@ -673,7 +673,8 @@ def test_compteur_du_tableau_de_bord(client):
     _creer_signalement("002", "boîte")
 
     r = client.get("/admin")
-    assert "Carnet de maintenance (2)" in r.text
+    # Le nombre est dans « À traiter » depuis le lot admin-1, plus dans le lien.
+    assert "<strong>Carnet de maintenance</strong> : 2 signalements ouverts" in " ".join(r.text.split())
 
 
 def test_pas_de_compteur_a_zero_au_tableau_de_bord(client):
@@ -682,15 +683,17 @@ def test_pas_de_compteur_a_zero_au_tableau_de_bord(client):
     r = client.get("/admin")
     assert "Carnet de maintenance" in r.text
     assert "Carnet de maintenance (0)" not in r.text
+    assert "signalement ouvert" not in r.text
 
 
 def test_compteur_retombe_apres_traitement(client):
     _connecter(client)
     id_s = _creer_signalement("001", "pièce")
-    assert "Carnet de maintenance (1)" in client.get("/admin").text
+    texte = lambda: " ".join(client.get("/admin").text.split())
+    assert "<strong>Carnet de maintenance</strong> : 1 signalement ouvert." in texte()
 
     client.post(f"/admin/signalements/{id_s}/traiter", data={"etat": "ouverts"})
-    assert "Carnet de maintenance (1)" not in client.get("/admin").text
+    assert "signalement ouvert" not in texte()
 
 
 def test_aide_admin_a_sa_section_et_la_page_y_renvoie(client):

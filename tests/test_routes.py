@@ -5,6 +5,8 @@ import re
 
 import pytest
 
+from app import admin_menu
+
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
@@ -1027,7 +1029,7 @@ def test_admin_cloture_prets(client, monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     client.post("/pret/001/preter")
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
-    r = client.post("/admin/cloturer-prets")
+    r = client.post("/admin/cloturer-prets", data={"confirmation": "oui"})
     assert r.status_code == 200 and "clôturé" in r.text
     # L'exemplaire est de nouveau disponible.
     assert "Disponible" in client.get("/pret/001").text
@@ -1078,12 +1080,16 @@ def test_confirmations_reformulees_m9(client, monkeypatch):
     # détails techniques énumérés (états internes, listes de tables...).
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
+    # Lot admin-1 : le confirm() de la clôture devient une page de
+    # confirmation, qui reprend chaque phrase de l'ancien texte.
     dashboard = client.get("/admin").text
-    assert ("Clôturer tous les prêts et sorties en cours ? Tout redeviendra "
-            "disponible, sans rien perdre de l\\'historique, et les annonces de "
-            "l\\'écran de salle seront effacées.") in dashboard
+    assert "return confirm(" not in dashboard.split("<main")[1].split("</main>")[0]
+    page = " ".join(client.get("/admin/cloturer-prets").text.split())
+    assert ("Tous les prêts et sorties en cours seront clôturés : tout redeviendra "
+            "disponible, <strong>sans rien perdre de l'historique</strong>.") in page
+    assert "Les annonces de l'écran de salle seront effacées." in page
     # L'ancienne formulation technique (parenthèse) a bien disparu.
-    assert "(L\\'historique et les statistiques sont conservés.)" not in dashboard
+    assert "L'historique et les statistiques sont conservés." not in page
 
 
 def test_admin_etiquettes_lot(client, monkeypatch):
@@ -1207,24 +1213,26 @@ def test_bouton_disabled_css(client):
 
 
 def test_admin_dashboard_supervision_embarquee(client, monkeypatch):
-    # Le tableau de bord embarque désormais l'état de supervision (colonne
-    # dédiée sur grand écran, masquée en CSS sous le breakpoint bureau — le
-    # contenu reste dans le HTML dans les deux cas, donc testable directement).
+    # Le tableau de bord résume l'état du serveur (lot admin-1 : un résumé
+    # lisible sur téléphone, à la place de la colonne masquée sous 900 px) et
+    # renvoie à la page de supervision pour le détail.
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
     r = client.get("/admin")
     assert r.status_code == 200
-    assert "Supervision" in r.text
-    assert "Bases de données" in r.text
-    assert "Version déployée" in r.text
-    assert "Prêt de jeux" in r.text
-    # Menu "Gérer" toujours présent, avec ses sous-groupes.
-    assert "Jeux &amp; étiquettes" in r.text or "Jeux & étiquettes" in r.text
+    assert "État du serveur" in r.text
+    assert 'href="/admin/supervision"' in r.text
+    for ligne in ("Sauvegarde", "Disque", "Bases", "Accès bénévole", "Version"):
+        assert f"<span>{ligne}</span>" in r.text
+    # Les tuiles par thème (app/admin_menu.py) : « Jeux et boîtes » en tête.
+    assert admin_menu.GROUPES[0][0] in r.text.replace("&#39;", "'")
     assert 'href="/admin/etiquettes"' in r.text
-    # La supervision reste aussi disponible après clôture des prêts (rendu via
-    # le même helper que la connexion).
-    r2 = client.post("/admin/cloturer-prets")
-    assert r2.status_code == 200 and "Bases de données" in r2.text
+    # Le résumé reste après la clôture des prêts (rendu via le même helper
+    # que la connexion).
+    r2 = client.post("/admin/cloturer-prets", data={"confirmation": "oui"})
+    assert r2.status_code == 200 and "État du serveur" in r2.text
+    # La page de supervision garde le détail.
+    assert "Bases de données" in client.get("/admin/supervision").text
 
 
 def test_admin_aide_exige_la_session_admin(client):
@@ -1317,7 +1325,7 @@ def test_formation_mode_inactif_par_defaut(client, monkeypatch):
     # déjà contenu « Site de formation » (v1.8.0).
     assert 'title="Ouvrir le site de formation"' not in r_admin.text
 
-    assert client.post("/admin/formation/reinitialiser").status_code == 404
+    assert client.post("/admin/formation/reinitialiser", data={"confirmation": "oui"}).status_code == 404
 
 
 def test_formation_mode_actif(client, monkeypatch):
@@ -1343,18 +1351,19 @@ def test_formation_mode_actif(client, monkeypatch):
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
     r_admin = client.get("/admin")
     assert "SITE DE FORMATION" in r_admin.text
-    assert "Réinitialiser les données de formation" in r_admin.text
-    # M9 (docs/idees-ux.md) : confirmation reformulée, sans énumération
-    # technique des tables concernées entre parenthèses.
-    assert ("Réinitialiser les données de formation ? Tout ce qui a été "
-            "modifié pendant cette session sera perdu.") in r_admin.text
-    assert "(jeux, prêts, tournoi)" not in r_admin.text
+    assert 'href="/admin/formation/reinitialiser"' in r_admin.text
+    assert "return confirm(" not in r_admin.text.split("<main")[1].split("</main>")[0]
+    # M9 (docs/idees-ux.md), puis lot admin-1 : la confirmation est une page,
+    # qui garde la phrase sur ce qui sera perdu.
+    confirmation = client.get("/admin/formation/reinitialiser").text
+    assert "Tout ce qui a été modifié pendant cette session sera perdu." in confirmation
+    assert "(jeux, prêts, tournoi)" not in confirmation
 
     # Bouton fonctionnel : vide + repeuple les bases de l'instance courante.
     # On force le repli sur la liste de noms intégrée (source catalogue absente)
     # pour un test déterministe, sans lire le vrai catalogue du dépôt.
     monkeypatch.setenv("FORMATION_SOURCE_DB", "/formation-source-inexistante.db")
-    r_reset = client.post("/admin/formation/reinitialiser")
+    r_reset = client.post("/admin/formation/reinitialiser", data={"confirmation": "oui"})
     assert r_reset.status_code == 200
     assert "réinitialisées" in r_reset.text
     # Compteurs annoncés dans le message (jeux + tournois multiples + planning).
@@ -1931,7 +1940,9 @@ def test_admin_supervision_rappel_annonce(client, monkeypatch):
     page = client.get("/admin/supervision").text
     assert "Annonce affichée en salle jusqu" in page
     assert "« Portefeuille trouvé »" in page
-    assert "Portefeuille trouvé" in client.get("/admin").text
+    # Le tableau de bord en donne le nombre (résumé, lot admin-1) ; le texte
+    # est sur la page de supervision.
+    assert "1 annonce affichée" in client.get("/admin").text
 
     client.post("/admin/ecran-salle/annonce",
                 data={"annonce": "Vestiaire fermé à 18 h", "annonce_duree": "120"})

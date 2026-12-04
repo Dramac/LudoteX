@@ -622,7 +622,7 @@ def test_l_ecran_est_garde_par_le_mot_de_passe(request, qui):
 
 
 def test_la_cloture_propose_la_liberation(admin):
-    page = admin.post("/admin/cloturer-prets").text
+    page = admin.post("/admin/cloturer-prets", data={"confirmation": "oui"}).text
     assert LIBERER not in page                                   # rien de nommé
     _nommer_en_base("X01", "Azul")
     conn = _conn()
@@ -630,9 +630,10 @@ def test_la_cloture_propose_la_liberation(admin):
         services.preter(conn, "X01")
     finally:
         conn.close()
-    page = admin.post("/admin/cloturer-prets").text
-    assert "1 QR éphémère est encore nommé." in _texte(page)
-    assert f'<a class="lien" href="{LIBERER}">Libérer les QR éphémères</a>' in page
+    page = admin.post("/admin/cloturer-prets", data={"confirmation": "oui"}).text
+    # Une ligne de « À traiter » (lot admin-1), avec son geste.
+    assert "QR éphémères : 1 est encore nommé." in _texte(page)
+    assert f'href="{LIBERER}">Libérer' in page
     assert _boite("X01") is not None                           # la clôture ne libère pas
 
 

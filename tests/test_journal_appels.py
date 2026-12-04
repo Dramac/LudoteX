@@ -278,7 +278,7 @@ def test_cloture_prets_journalise_le_nombre(client, conn, _journal_isole):
 
     services.preter(conn, "001")
     _connexion(client)
-    client.post("/admin/cloturer-prets")
+    client.post("/admin/cloturer-prets", data={"confirmation": "oui"})
 
     ligne = _derniere(_journal_isole, "cloture_prets")
     assert ligne["module"] == "pret"
@@ -565,7 +565,7 @@ def test_formation_reinitialisee_journalisee(client, monkeypatch, _journal_isole
 
     monkeypatch.setattr(routes_admin, "MODE_FORMATION", True)
     _connexion(client)
-    client.post("/admin/formation/reinitialiser")
+    client.post("/admin/formation/reinitialiser", data={"confirmation": "oui"})
 
     ligne = _derniere(_journal_isole, "formation_reinitialisee")
     assert ligne["module"] == "admin" and ligne["qui"] == "admin"

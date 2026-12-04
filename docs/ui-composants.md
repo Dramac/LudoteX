@@ -904,13 +904,13 @@ dans un gabarit. `module_visible` reste l'autorité sur la visibilité.
 
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
-| `.barre` (`<nav aria-label="Menu principal">`) | Barre fixe en bas, **sous 640 px** seulement. | Quatre cases au plus : trois gestes fréquents (`BARRE`) et « Plus ». Une entrée non visible laisse sa case disparaître **sans remplaçant**. Dans le DOM avant `<main>` ; seul le CSS la pose en bas. Fond blanc, filet `--bord-champ` (3,05:1). Cases de 60 px de haut, hauteur **fixe** (deux lignes de libellé tiennent). Ne s'imprime pas ; s'efface quand un champ de `<main>` a le focus (clavier ouvert). |
+| `.barre` (`<nav aria-label="Menu principal">`) | Barre fixe en bas, **sous 1024 px** (tablette et téléphone tenu en largeur compris). | Quatre cases au plus : trois gestes fréquents (`BARRE`) et « Plus ». Une entrée non visible laisse sa case disparaître **sans remplaçant**. Dans le DOM avant `<main>` ; seul le CSS la pose en bas. Fond blanc, filet `--bord-champ` (3,05:1). Cases de 60 px de haut, hauteur **fixe** (deux lignes de libellé tiennent). Ne s'imprime pas ; s'efface quand un champ de `<main>` a le focus (clavier ouvert). |
 | `.barre-case` | Une case : icône muette (`.menu-ico`, `aria-hidden`) puis un mot. | Page courante : `aria-current="page"`, trait de 3 px `--primaire-lisible` en haut **et** fond `--primaire-fond` — jamais la couleur seule. Focus : contour rentré (`outline-offset: -3px`), sans quoi il sort de l'écran. |
 | `details.plus` | La case « Plus » : `<details>` natif, **aucun JavaScript**. | Le `<summary>` dit « Plus », puis « Fermer » une fois ouvert (CSS). Il porte `.plus-courant` quand la page courante est dans le panneau (repère visuel ; l'attribut est sur la tuile). Aucun `<button>` dans le menu : le script anti double-appui n'y touche pas. |
-| `.plus-panneau` | Le panneau ouvert au-dessus de la barre. | Fond blanc, défile s'il dépasse (`max-height` = écran − barre − 52 px de bandeau). Ne répète pas les entrées de la barre ; un groupe vidé disparaît, intitulé compris. |
-| `.tuiles`, `.tuile` | Les entrées en tuiles par thème (panneau « Plus », carte « Aller aux modules » du tableau de bord). | Deux colonnes `minmax(0, 1fr)`, ≥ 48 px de haut, contour `--bord-champ` sur **fond blanc** (sur `--primaire-fond` il tomberait à 2,7:1). Page courante : contour de 2 px `--primaire-lisible` **et** fond teinté. Sous 360 px, marges réduites ; un mot trop long se coupe (`hyphens: auto`). La carte du tableau de bord passe en colonnes d'au moins 11 rem (une sur téléphone). |
+| `.plus-panneau` | Le panneau ouvert au-dessus de la barre. | Fond blanc, défile s'il dépasse (`max-height` = écran − barre − 52 px de bandeau). Ne répète pas les entrées de la barre ; un groupe vidé disparaît, intitulé compris. À partir de 640 px, ses tuiles passent en colonnes d'au moins 12 rem (trois à 800 px) : en paysage, deux fois moins de rangées à faire défiler. |
+| `.tuiles`, `.tuile` | Les entrées en tuiles par thème (panneau « Plus » ; tuiles du tableau de bord de l'administration, § 28). | Deux colonnes `minmax(0, 1fr)`, ≥ 48 px de haut, contour `--bord-champ` sur **fond blanc** (sur `--primaire-fond` il tomberait à 2,7:1). Page courante : contour de 2 px `--primaire-lisible` **et** fond teinté. Sous 360 px, marges réduites ; un mot trop long se coupe (`hyphens: auto`). |
 | `.menu-groupe-titre` | Intitulé d'un groupe (« Au comptoir », « L'événement »…). | **Pas un titre** `<h2>` : il précéderait le `<h1>` de la page dans la navigation par titres d'un lecteur d'écran. La liste qui suit le prend pour nom (`aria-labelledby`). `--gris` sur blanc (6,05:1). |
-| `.menu-large` (`<nav aria-label="Menu principal">`) | Le menu à plat, groupé par thème, **à partir de 640 px**. | Hors du bloc collant : il défile avec la page (deux à trois lignes sur ordinateur) ; seul le titre reste en haut. Liens de 36 px de haut. Intitulé de groupe en `--primaire-texte`, distingué par la typographie (petites capitales, graisse normale) — **pas** `--primaire-clair`, qui tombe à 1,05:1 sur un thème clair. Page courante : soulignement de 3 px. Focus en `--primaire-texte`. |
+| `.menu-large` (`<nav aria-label="Menu principal">`) | Le menu à plat, groupé par thème, **à partir de 1024 px**. | Hors du bloc collant : il défile avec la page (deux à trois lignes sur ordinateur) ; seul le titre reste en haut. Liens de 36 px de haut. Intitulé de groupe en `--primaire-texte`, distingué par la typographie (petites capitales, graisse normale) — **pas** `--primaire-clair`, qui tombe à 1,05:1 sur un thème clair. Page courante : soulignement de 3 px. Focus en `--primaire-texte`. |
 
 Règle de la page courante (`menu._page_courante`) : l'adresse de l'entrée
 égale le chemin, ou en est un début suivi de « / » ; l'entrée peut déclarer
@@ -920,7 +920,62 @@ jeu (`/jeu/…`) et l'accueil ne marquent rien.
 
 `live.html` (écran projeté) n'étend pas `base.html` et n'a pas de menu.
 
+**Seuil de 1024 px** (lot admin-1 ; 640 px auparavant) : de 640 à 1023 px, le
+menu à plat s'étalait sur trois à cinq lignes, 172 px sur 375 en paysage
+(46 % de l'écran). Le bloc `@media (min-width: 1024px)` qui bascule la barre
+et le menu large **fait foi** ; le bandeau latéral de l'administration (§ 28)
+reprend la même valeur, et `tests/test_admin_menu.py` vérifie l'égalité.
+
 Le pied de page (`.pied`, lot menu-2) **ne répète pas le menu** : nom, « À
 propos » (sa seule entrée de navigation, en `.lien-cible`, absent si le module
 n'est pas visible), licence et version. Sur une page à `.bouton-haut`, il
 garde 68 px de marge basse pour ne pas finir sous le bouton.
+
+---
+
+## 28. Cadre de l'administration — `admin_menu`, bandeau latéral, fil, tableau de bord (lot admin-1)
+
+Un seul domicile pour les entrées de l'administration : `app/admin_menu.py`
+(`ENTREES`, `GROUPES` en six thèmes, `ACCUEIL` pour le tableau de bord). Chaque
+entrée : libellé, icône, adresse, débuts `aussi` (fiches et sous-pages), marque
+`ordinateur`. `cadre_admin(request)` calcule le cadre **une fois par requête**,
+**sans lecture en base** ; `_admin_menu.html` n'a que des macros qui le
+parcourent. Pour ajouter une page d'administration : une entrée dans
+`ENTREES`, sa clé dans un groupe ; rien à écrire dans son gabarit.
+
+**Où vit le cadre.** `base.html` le pose de lui-même quand un administrateur
+est connecté **et** que la page appartient à une entrée (règle de la page
+courante du § 27, `menu._page_courante`, réutilisée telle quelle ; `/admin`
+étant le début le plus court, une page `/admin/…` sans entrée propre se
+rattache au tableau de bord). Aucun gabarit `admin_*.html` ne le demande. Une
+page partagée (`/programme/gestion`, `/planning/admin`) ne le prend que pour
+l'administrateur ; un bénévole la voit comme avant. La connexion n'en a pas.
+
+**Règles.** L'administration n'est **pas** filtrée par `module_visible` : le
+bureau prépare un module avant de l'ouvrir. Aucun compteur dans les libellés
+(une requête sur chaque page) : le nombre de signalements ouverts ne figure que
+dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, aucun
+`<button>` (le script anti double-appui n'y touche pas), aucune animation.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.adm-cadre` | Enveloppe du bandeau latéral et de `<main>`. | Sous 1024 px, un simple bloc : la page est celle d'avant. À partir de 1024 px, flex centré : bandeau de 15 rem puis le contenu, qui garde sa largeur (`.contenu` 540 px ou `.contenu-large`, § 17) ; mesuré sans débordement à 1024 et 1280 px. Ne s'imprime pas comme cadre (bloc simple à l'impression). |
+| `.adm-lateral` (`<nav aria-label="Administration">`) | Bandeau latéral, **à partir de 1024 px** — même seuil que le menu (§ 27). | Avant `<main>` (« Aller au contenu » le saute). « Tableau de bord » en tête, les six groupes, « Se déconnecter » en dernier. Collant sous le titre, défile en interne s'il dépasse l'écran. Fond blanc. Liens de 36 px ; page courante : `aria-current="page"`, fond `--primaire-fond` **et** filet vertical de 4 px `--primaire-lisible` (13,1:1 sur le thème par défaut, 4,53:1 au pire des trois thèmes extrêmes) ; survol `--primaire-fond-leger` souligné. Focus **rentré** (`outline-offset: -3px`) : dehors, il mordrait sur le titre de groupe voisin. Ne s'imprime pas. |
+| `.adm-lateral-titre` | Intitulé d'un groupe du bandeau. | **Pas un titre** `<h2>` (même raison qu'au § 27) ; la liste le prend pour nom. Bandeau `--primaire` / `--primaire-texte` (4,5:1 garanti par le thème), 14 px entre groupes, souligné d'un filet horizontal `--primaire-lisible` qui le détache du blanc sur un thème très clair. Jamais confondu avec la page courante (filet vertical, fond clair). |
+| `.adm-fil` | « ← Administration · *groupe* », en tête de `<main>` sur chaque page d'administration. | Absent du tableau de bord (bloc `fil_admin` vidé). Lien de 44 px de haut, `--bleu` sur le gris de la page (4,82:1). Remplace à terme les « ← Tableau de bord » propres à chaque page, retirés famille par famille. Ne s'imprime pas. |
+| `.adm-ordinateur` | Bandeau « Écran fortement conseillé sur ordinateur », sur les pages marquées `ordinateur`. | **Sous 640 px seulement** ; on prévient, on ne bloque rien (arbitrage 5 de la série admin). Habit `.resultat-info`, une phrase sur ce qui reste faisable au téléphone. |
+| `.adm-a-traiter` | « À traiter », en tête du tableau de bord : une ligne par sujet, chacune avec son geste (`.bouton-filtrer`, 44 px). | **Absent quand il n'y a rien à traiter.** Sujets : accès bénévole expiré ou bientôt expiré, signalements ouverts, QR éphémères encore nommés (après la clôture seulement : pendant l'événement, un QR nommé est normal). Habit de `.resultat-attention` : `--orange` sur `--orange-clair`, 5,44:1. |
+| `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27). | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
+| `.tuile-pc` | Marque 💻 en coin d'une tuile d'ordinateur. | L'émoji est muet ; le texte « (conseillé sur ordinateur) » est en `.sr-only`. Légende sous les tuiles. `--gris` sur blanc, 6,05:1. |
+| `.adm-etat` | « État du serveur » du tableau de bord, en résumé. | Une ligne par bloc (sauvegarde, disque, bases, accès bénévole, annonces affichées s'il y en a, version), l'état **dit en texte** dans une `.badge`. Le détail reste sur `/admin/supervision` (`_supervision_contenu.html`). |
+| `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord. | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
+| `.adm-bouton-danger` | Lien-bouton d'un geste définitif. | 44 px de haut, texte et contour `--rouge` sur blanc ; survol `--rouge-clair` (5,55:1). Jamais un `<button>` qui agirait sans confirmation. |
+
+**Page de confirmation** (`admin_cloturer.html`, clôture de fin d'événement et
+réinitialisation du site de formation) : même motif que les purges
+(`admin_palmares_purger.html`) — ce qui va se passer, la case
+`confirmation=oui` obligatoire, le bouton, « Annuler » vers le tableau de
+bord. Le `POST` sans la case réaffiche la page avec un message
+`role="alert"` : rien n'est fait, rien n'est journalisé. Afficher la page
+n'écrit rien. Elle remplace les `confirm()` du tableau de bord.
+

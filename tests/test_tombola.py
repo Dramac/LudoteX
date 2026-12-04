@@ -810,12 +810,12 @@ def test_cloture_passe_les_numeros_affiches_en_non_reclame(bases):
 
 def test_cloture_par_l_admin_dit_le_nombre_de_non_reclames(admin):
     _saisir("5", "6")
-    r = admin.post("/admin/cloturer-prets")
+    r = admin.post("/admin/cloturer-prets", data={"confirmation": "oui"})
     assert "La tombola est terminée : 2 numéros non réclamés." in r.text
 
 
 def test_cloture_sans_tombola_message_inchange(admin):
-    r = admin.post("/admin/cloturer-prets")
+    r = admin.post("/admin/cloturer-prets", data={"confirmation": "oui"})
     assert "0 prêt(s)/sortie(s) clôturé(s). Tout est de nouveau disponible, et les " \
            "annonces de l&#39;écran de salle sont effacées." in r.text
     assert "tombola" not in r.text.lower().split("clôturé(s)")[1].split("</")[0]
@@ -825,15 +825,16 @@ def test_cloture_sans_tombola_message_inchange(admin):
 def test_cloture_termine_la_tombola_meme_module_desactive(admin):
     _saisir("5")
     _etat("desactive")
-    admin.post("/admin/cloturer-prets")
+    admin.post("/admin/cloturer-prets", data={"confirmation": "oui"})
     assert _numeros()[0]["motif"] == "non_reclame"
     assert _editions()[0]["close_le"] is not None
 
 
 def test_confirmation_de_cloture_nomme_la_tombola_seulement_si_active(admin):
-    assert "La tombola sera terminée" not in admin.get("/admin").text
+    # Page de confirmation (lot admin-1), qui remplace le confirm().
+    assert "La tombola sera terminée" not in admin.get("/admin/cloturer-prets").text
     _etat("benevoles")
-    assert "La tombola sera terminée" in admin.get("/admin").text
+    assert "La tombola sera terminée" in admin.get("/admin/cloturer-prets").text
 
 
 def test_nouvelle_edition_apres_cloture_un_ancien_numero_peut_ressortir(bases):

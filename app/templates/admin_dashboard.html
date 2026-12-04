@@ -1,163 +1,126 @@
 {% extends "base.html" %}
 {% block titre %}Administration — {{ nom_association }}{% endblock %}
 {% block conteneur_extra %}contenu-large{% endblock %}
+{# Pas de fil « ← Administration » sur le tableau de bord lui-même. #}
+{% block fil_admin %}{% endblock %}
 
+{# Tableau de bord (série admin, lot 1 ; maquette validée le 2026-12-04) :
+   « À traiter » en tête (seulement s'il y a quelque chose), tuiles par thème
+   (masquées à partir de 1024 px : le bandeau latéral porte les mêmes
+   entrées), état du serveur en résumé, puis les actions définitives. Aucun
+   JavaScript ; les deux gestes définitifs mènent chacun à une page de
+   confirmation (arbitrage 6), plus aucun confirm(). #}
 {% block contenu %}
-<div class="admin-dashboard-grille">
-<div class="admin-dashboard-col-principale">
-
-  <section class="carte">
-    <h1>Administration</h1>
-    {% if message %}
-      <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}">
-        {{ message[1] }}
-      </p>
-    {% endif %}
-    {# Après la clôture (lot comptoir-8b) : des QR éphémères sont encore
-       nommés. La clôture ne les libère pas, elle le propose. #}
-    {% if ephemeres_nommes %}
-      <p class="resultat resultat-info">
-        {{ ephemeres_nommes }} {{ pluriel(ephemeres_nommes, 'QR éphémère est encore nommé', 'QR éphémères sont encore nommés') }}.
-        Quand les jeux de passage sont repartis :
-        <a class="lien" href="/admin/etiquettes/ephemeres/liberer">Libérer les QR éphémères</a>.
-      </p>
-    {% endif %}
-    {# Échéance du jeton : rappelée ICI, en tête, parce que la colonne de
-       supervision est masquée sur téléphone — et que c'est sur téléphone que
-       le bureau ouvre l'administration un jour d'événement. Même lecture que
-       le bloc « Jeton » (etat.jeton), aucune requête de plus. #}
-    {% if etat.jeton.defini and (etat.jeton.expire or etat.jeton.bientot) %}
-      <p class="resultat resultat-attention">
-        <strong>Attention :</strong>
-        {% if etat.jeton.expire %}l'accès bénévole a expiré le {{ etat.jeton.expire_iso | dt_local }} :
-          aucun téléphone ne peut plus enregistrer de prêt.
-        {% else %}l'accès bénévole expire le {{ etat.jeton.expire_iso | dt_local }} :
-          tous les téléphones seront alors coupés.{% endif %}
-        <a class="lien" href="/admin/jeton">Le prolonger sans changer le lien</a>
-      </p>
-    {% endif %}
-    <h2>Gérer</h2>
-
-    <div class="admin-groupes">
-      <div class="admin-groupe">
-        <h3 class="admin-groupe-titre">Jeux &amp; étiquettes</h3>
-        <ul class="admin-menu">
-          <li><a class="lien" href="/admin/jeu-nouveau" title="Créer une nouvelle fiche de jeu"><span class="admin-icone">➕</span>Créer un jeu</a></li>
-          <li><a class="lien" href="/admin/jeux" title="Rechercher un jeu existant ou réimprimer une étiquette"><span class="admin-icone">🔎</span>Rechercher un jeu</a></li>
-          <li><a class="lien" href="/admin/etiquettes" title="Imprimer des étiquettes en lot"><span class="admin-icone">🖨️</span>Étiquettes (lot)</a></li>
-          {# Le compteur n'apparaît que s'il y a quelque chose à traiter : un
-             « (0) » permanent serait du bruit, et le projet n'affiche jamais
-             un rappel vide. #}
-          <li><a class="lien" href="/admin/signalements" title="Ce que les bénévoles ont signalé sur les boîtes"><span class="admin-icone">⚠️</span>Carnet de maintenance{% if nb_signalements %} ({{ nb_signalements }}){% endif %}</a></li>
-          <li><a class="lien" href="/admin/categories-signalement" title="Liste des catégories proposées au comptoir (pièce manquante, boîte abîmée…)"><span class="admin-icone">🏷️</span>Catégories de signalement</a></li>
-          <li><a class="lien" href="/admin/jeux-demandes" title="Les jeux que des visiteurs ont demandés au comptoir"><span class="admin-icone">🙋</span>Jeux demandés</a></li>
-        </ul>
-      </div>
-
-      <div class="admin-groupe">
-        <h3 class="admin-groupe-titre">Données &amp; accès</h3>
-        <ul class="admin-menu">
-          <li><a class="lien" href="/admin/donnees" title="Catalogue CSV/Excel + sauvegarde complète"><span class="admin-icone">🗄️</span>Données &amp; sauvegarde</a></li>
-          <li class="admin-menu-lien-supervision"><a class="lien" href="/admin/supervision" title="Bases, disque, sauvegarde, jeton, version"><span class="admin-icone">🩺</span>Supervision</a></li>
-          <li><a class="lien" href="/admin/jeton" title="Lien d'activation / réinitialisation du jeton"><span class="admin-icone">🔗</span>Accès bénévole</a></li>
-          <li><a class="lien" href="/admin/journal" title="Qui a fait quoi, et quand"><span class="admin-icone">📜</span>Journal d'activité</a></li>
-        </ul>
-      </div>
-
-      <div class="admin-groupe">
-        <h3 class="admin-groupe-titre">Événement</h3>
-        <ul class="admin-menu">
-          <li><a class="lien" href="/admin/evenement" title="Nom et date de l'événement"><span class="admin-icone">📅</span>Gestion de l'événement</a></li>
-          <li><a class="lien" href="/admin/programme-types" title="Liste des types d'éléments de programme (animation, atelier…)"><span class="admin-icone">🎪</span>Types de programme</a></li>
-          <li><a class="lien" href="/admin/programme-publics" title="Publics visés cochés sur chaque élément de programme (enfants, familles…)"><span class="admin-icone">👪</span>Publics du programme</a></li>
-          <li><a class="lien" href="/admin/programme-lieux" title="Zones de la salle et leur nombre de tables"><span class="admin-icone">📍</span>Lieux du programme</a></li>
-          <li><a class="lien" href="/admin/creneaux/importer" title="Préparer le programme dans un tableur, puis l'importer"><span class="admin-icone">📥</span>Importer le programme</a></li>
-          <li><a class="lien" href="/admin/palmares" title="Combien de gagnants de tournoi, et les effacer"><span class="admin-icone">🏆</span>Palmarès</a></li>
-          <li><a class="lien" href="/admin/organisation-interne" title="Combien de séances portent des responsables ou une consigne interne, et les effacer"><span class="admin-icone">📝</span>Responsables et consignes</a></li>
-          <li><a class="lien" href="/admin/ecran-salle" title="Titre du tableau de bord public"><span class="admin-icone">📺</span>Écran de salle</a></li>
-          <li><a class="lien" href="/planning/admin" title="Souhaits, préremplissage, publication"><span class="admin-icone">🗓️</span>Planning bénévole</a></li>
-        </ul>
-      </div>
-
-      {# Série soirees : les rendez-vous hors événement. Toujours proposé au
-         bureau, même module désactivé : il prépare avant d'ouvrir la page. #}
-      <div class="admin-groupe">
-        <h3 class="admin-groupe-titre">Hors événement</h3>
-        <ul class="admin-menu">
-          <li><a class="lien" href="/admin/rendez-vous" title="Lieux, rendez-vous réguliers et prochains rendez-vous"><span class="admin-icone">📍</span>Nos rendez-vous</a></li>
-          <li><a class="lien" href="/admin/rendez-vous/bilan" title="Présents et premières venues, par mois, par lieu, par rendez-vous régulier et par type"><span class="admin-icone">📈</span>Bilan des rendez-vous</a></li>
-        </ul>
-      </div>
-
-      <div class="admin-groupe">
-        <h3 class="admin-groupe-titre">Configuration</h3>
-        <ul class="admin-menu">
-          <li><a class="lien" href="/admin/identite" title="Nom, présentation, contact et adresse du code source de l'association"><span class="admin-icone">🏷️</span>Identité</a></li>
-          <li><a class="lien" href="/admin/rangement" title="Contexte, visibilité et liste des emplacements de rangement"><span class="admin-icone">🗄️</span>Rangement</a></li>
-          <li><a class="lien" href="/admin/fonctionnalites" title="Activer / désactiver les modules"><span class="admin-icone">🔧</span>Fonctionnalités</a></li>
-          <li><a class="lien" href="/admin/motdepasse" title="Changer le mot de passe administrateur"><span class="admin-icone">🔑</span>Mot de passe</a></li>
-          <li><a class="lien" href="/admin/aide" title="Mode d'emploi : avant, pendant et après l'événement"><span class="admin-icone">❓</span>Aide</a></li>
-          {% if not mode_formation and formation_url %}
-          <li><a class="lien" href="{{ formation_url }}" target="_blank" rel="noopener" title="Ouvrir le site de formation"><span class="admin-icone">🎓</span>Site de formation</a></li>
-          {% endif %}
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section class="carte">
-    <h2>Aller aux modules</h2>
-    {# Mêmes entrées que le menu du bandeau (app/menu.py, seul domicile),
-       en tuiles groupées : ni barre ni <details> ici, la barre du bas de
-       base.html est déjà sur la page. #}
-    {% from "_menu.html" import tuiles with context %}
-    {% set menu_nav = menu_navigation(request) %}
-    <div class="menu-carte">{{ tuiles(menu_nav, menu_nav.groupes, "menu-carte") }}</div>
-  </section>
-
-  {# `id` : la section « Organisation » de /stats y renvoie un administrateur
-     quand des prêts sont restés ouverts (lot bilan-7a). #}
-  <section class="carte" id="fin-evenement">
-    <h2>Fin d'événement</h2>
-    <p class="stats-note">Pensez à <a class="lien" href="/stats">exporter les statistiques</a> avant de clôturer.</p>
-    {# La tombola n'est nommée que si son module n'est pas désactivé (série
-       tombola) : une association sans tombola garde la phrase d'avant. La
-       clôture termine pourtant la tombola dans tous les cas
-       (`services.cloturer_evenement`). #}
-    <form method="post" action="/admin/cloturer-prets"
-          onsubmit="return confirm('Clôturer tous les prêts et sorties en cours ? Tout redeviendra disponible, sans rien perdre de l\'historique, et les annonces de l\'écran de salle seront effacées.{% if module_visible(request, "tombola") %} La tombola sera terminée : les numéros encore affichés passeront en non réclamés.{% endif %}');">
-      <button type="submit" class="bouton bouton-secondaire">Clôturer tous les prêts en cours</button>
-    </form>
-  </section>
-
-  {% if mode_formation %}
-  <section class="carte">
-    <h2>🎓 Mode formation</h2>
-    <p class="stats-note">
-      Cette instance est un SITE DE FORMATION : ses données (jeux, prêts,
-      tournoi) sont entièrement fictives et sans effet sur LudoteX.
+{% from "_admin_menu.html" import tuiles with context %}
+<section class="carte">
+  <h1>Administration</h1>
+  {% if message %}
+    <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}">
+      {{ message[1] }}
     </p>
-    <form method="post" action="/admin/formation/reinitialiser"
-          onsubmit="return confirm('Réinitialiser les données de formation ? Tout ce qui a été modifié pendant cette session sera perdu.');">
-      <button type="submit" class="bouton bouton-secondaire">Réinitialiser les données de formation</button>
-    </form>
-  </section>
   {% endif %}
+  {# « À traiter » : une ligne par sujet, chacune avec son geste. Rien ne
+     s'affiche quand il n'y a rien à faire — le projet n'affiche jamais un
+     rappel vide. Le jeton est lu dans `etat.jeton` (supervision, déjà lue
+     pour le résumé ci-dessous), le carnet par un COUNT (`nb_signalements`).
+     Les QR éphémères encore nommés ne sont comptés qu'après la clôture
+     (`ephemeres_nommes`, 0 ailleurs) : pendant l'événement, un QR nommé est
+     normal, et le libérer serait une erreur (lot comptoir-8b). #}
+  {% set jeton_a_traiter = etat.jeton.defini and (etat.jeton.expire or etat.jeton.bientot) %}
+  {% if jeton_a_traiter or nb_signalements or ephemeres_nommes %}
+  <h2 class="adm-a-traiter-titre">À traiter</h2>
+  <ul class="adm-a-traiter">
+    {% if jeton_a_traiter %}
+    <li><span><strong>Accès bénévole</strong> :
+      {% if etat.jeton.expire %}expiré le {{ etat.jeton.expire_iso | dt_local }}, aucun
+        téléphone ne peut plus enregistrer de prêt.
+      {% else %}expire le {{ etat.jeton.expire_iso | dt_local }} ; tous les
+        téléphones seront alors coupés.{% endif %}</span>
+      <a class="bouton-filtrer" href="/admin/jeton">Prolonger<span class="sr-only"> l'accès bénévole sans changer le lien</span></a></li>
+    {% endif %}
+    {% if nb_signalements %}
+    <li><span><strong>Carnet de maintenance</strong> : {{ nb_signalements }}
+      {{ pluriel(nb_signalements, 'signalement ouvert', 'signalements ouverts') }}.</span>
+      <a class="bouton-filtrer" href="/admin/signalements">Voir<span class="sr-only"> le carnet de maintenance</span></a></li>
+    {% endif %}
+    {% if ephemeres_nommes %}
+    <li><span><strong>QR éphémères</strong> : {{ ephemeres_nommes }}
+      {{ pluriel(ephemeres_nommes, 'est encore nommé', 'sont encore nommés') }}.
+      Quand les jeux de passage sont repartis, libérez-les.</span>
+      <a class="bouton-filtrer" href="/admin/etiquettes/ephemeres/liberer">Libérer<span class="sr-only"> les QR éphémères</span></a></li>
+    {% endif %}
+  </ul>
+  {% endif %}
+</section>
 
-  <section class="carte">
-    <p><a class="lien" href="/admin/logout">Se déconnecter</a></p>
-  </section>
+{% set cadre_tb = cadre_admin(request) %}
+<section class="carte adm-tuiles-accueil" aria-labelledby="adm-gerer">
+  <h2 id="adm-gerer" class="sr-only">Gérer</h2>
+  {{ tuiles(cadre_tb) }}
+  <p class="stats-note adm-legende-pc"><span aria-hidden="true">💻</span> : écran fortement conseillé sur ordinateur.</p>
+</section>
 
-</div>
+{# État du serveur, en résumé : une ligne par bloc de la supervision, l'état
+   DIT en texte (« Ok », « Attention »), pas seulement par la couleur. Le
+   détail reste sur /admin/supervision (_supervision_contenu.html). #}
+<section class="carte" aria-labelledby="adm-etat">
+  <h2 id="adm-etat">État du serveur</h2>
+  <ul class="adm-etat">
+    {% set sv = etat.sauvegarde %}
+    <li><span>Sauvegarde</span>
+      {% if sv.erreur %}<span class="badge badge-attention">Attention : illisible</span>
+      {% elif sv.formation %}<span>sans objet (formation)</span>
+      {% elif sv.ok %}<span class="badge badge-ok">Ok : il y a {{ sv.routine.age }}</span>
+      {% elif sv.routine %}<span class="badge badge-attention">Attention : il y a {{ sv.routine.age }}</span>
+      {% else %}<span class="badge badge-attention">Attention : aucune</span>{% endif %}</li>
+    <li><span>Disque</span>
+      {% if etat.disque.erreur %}<span class="badge badge-attention">Attention : non mesuré</span>
+      {% elif etat.disque.sous_seuil %}<span class="badge badge-attention">Attention : {{ etat.disque.pourcentage_libre }} % libre</span>
+      {% else %}<span class="badge badge-ok">Ok : {{ etat.disque.pourcentage_libre }} % libre</span>{% endif %}</li>
+    <li><span>Bases</span>
+      {% if etat.bases.erreur %}<span class="badge badge-attention">Attention : illisibles</span>
+      {% else %}{% set saines = etat.bases | selectattr("sain") | list | length %}{% set total = etat.bases | length %}
+        <span class="badge {{ 'badge-ok' if saines == total else 'badge-attention' }}">{{ 'Ok' if saines == total else 'Attention' }} : {{ saines }} sur {{ total }} saines</span>{% endif %}</li>
+    <li><span>Accès bénévole</span>
+      {% if not etat.jeton.defini %}<span class="badge badge-attention">Attention : aucun jeton</span>
+      {% elif etat.jeton.expire %}<span class="badge badge-attention">Attention : expiré</span>
+      {% elif etat.jeton.bientot %}<span class="badge badge-attention">Attention : expire bientôt</span>
+      {% else %}<span class="badge badge-ok">Ok : valide</span>{% endif %}</li>
+    {% if etat.annonces %}
+    <li><span>Écran de salle</span>
+      <span class="badge badge-attention">{{ etat.annonces | length }} {{ pluriel(etat.annonces | length, 'annonce affichée', 'annonces affichées') }}</span></li>
+    {% endif %}
+    <li><span>Version</span><span>{{ app_version }}</span></li>
+  </ul>
+  <p><a class="lien lien-cible" href="/admin/supervision">Toute la supervision</a></p>
+</section>
 
-<div class="admin-dashboard-col-supervision">
-  <section class="carte">
-    <h2>🩺 Supervision</h2>
-    <p class="stats-note">Lecture seule — voir aussi la
-       <a class="lien" href="/admin/supervision">page dédiée</a>.</p>
-    {% include "_supervision_contenu.html" %}
-  </section>
-</div>
+{% if mode_formation %}
+<section class="carte">
+  <h2><span aria-hidden="true">🎓 </span>Mode formation</h2>
+  <p class="stats-note">
+    Cette instance est un SITE DE FORMATION : ses données (jeux, prêts,
+    tournoi) sont entièrement fictives et sans effet sur LudoteX.
+  </p>
+</section>
+{% endif %}
 
-</div>
+{# `id` : la section « Organisation » de /stats et la page de libération des
+   QR éphémères y renvoient un administrateur quand des prêts sont restés
+   ouverts (lots bilan-7a, comptoir-8b). Cadre rouge : couleur sémantique. #}
+<section class="carte adm-sensible" id="fin-evenement" aria-labelledby="adm-definitif">
+  <h2 id="adm-definitif">Actions définitives</h2>
+  <h3>Fin d'événement</h3>
+  <p class="stats-note">Pensez à <a class="lien" href="/stats">exporter les statistiques</a>
+    avant de clôturer. Une page de confirmation récapitule ce qui sera fait.</p>
+  <p><a class="adm-bouton-danger" href="/admin/cloturer-prets">Clôturer tous les prêts…</a></p>
+  {% if mode_formation %}
+  <h3>Données de formation</h3>
+  <p class="stats-note">Remet les données fictives de départ. Une page de
+    confirmation vous le redemande.</p>
+  <p><a class="adm-bouton-danger" href="/admin/formation/reinitialiser">Réinitialiser les données de formation…</a></p>
+  {% endif %}
+</section>
+
+<p class="adm-deconnexion"><a class="lien lien-cible" href="/admin/logout">Se déconnecter</a></p>
 {% endblock %}

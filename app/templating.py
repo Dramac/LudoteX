@@ -25,7 +25,7 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from app import admin_auth, auth, logo, menu, modules, services
+from app import admin_auth, admin_menu, auth, logo, menu, modules, services
 from app.sauvegarde import DUREE_VIE_ARCHIVES_JOURS
 from app.config import FORMATION_URL, MODE_FORMATION
 from app.version import APP_VERSION
@@ -106,6 +106,20 @@ templates.env.globals["module_visible"] = modules.module_visible
 # et rendue par _menu.html (barre du bas, « Plus », menu large, carte du
 # tableau de bord). Usage : {% set menu_nav = menu_navigation(request) %}
 templates.env.globals["menu_navigation"] = menu.menu_navigation
+
+# Le cadre des pages d'administration (série admin, lot 1) : bandeau latéral,
+# fil « ← Administration · groupe », bandeau « page d'ordinateur ». Entrées
+# décrites dans app/admin_menu.py ; base.html le pose de lui-même quand un
+# administrateur est connecté et que la page appartient à une entrée. L'adresse
+# du site de formation est lue ICI, dans les mêmes globales que le reste des
+# gabarits, au moment du rendu (un test peut les remplacer), puis transmise.
+def cadre_admin(request: Request):
+    g = templates.env.globals
+    url = None if g.get("mode_formation") else g.get("formation_url")
+    return admin_menu.cadre_admin(request, formation_url=url)
+
+
+templates.env.globals["cadre_admin"] = cadre_admin
 
 # Le bureau a-t-il ouvert l'annonce de l'écran de salle aux bénévoles
 # (interrupteur de /admin/ecran-salle, fermé par défaut) ? Lu par le menu

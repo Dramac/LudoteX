@@ -509,7 +509,7 @@ def test_journal_un_nombre_jamais_un_texte(client, benevole, conn, _journal_isol
 
 def test_la_cloture_le_rappelle(client, conn):
     _seance(conn)
-    r = client.post("/admin/cloturer-prets")
+    r = client.post("/admin/cloturer-prets", data={"confirmation": "oui"})
     assert "1 séance garde des responsables ou une consigne interne" in r.text
     assert RESP not in r.text
 

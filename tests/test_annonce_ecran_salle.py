@@ -728,7 +728,7 @@ def test_chemin_cloture_efface_tout_sur_les_octets_et_laisse_les_panneaux(client
     _inserer_expiree("TemoinClotureExpireeY9TG")
     avant = client.get("/live/data").json()["panneaux"]
 
-    r = client.post("/admin/cloturer-prets")
+    r = client.post("/admin/cloturer-prets", data={"confirmation": "oui"})
     assert "les annonces de l&#39;écran de salle sont effacées" in r.text
     assert _lignes() == []
     d = client.get("/live/data").json()
@@ -771,7 +771,7 @@ def test_chemin_formation_efface_tout_sur_les_octets(client, chemins, monkeypatc
     for marque in marques:
         _poser(client, marque, "60")
 
-    r = client.post("/admin/formation/reinitialiser")
+    r = client.post("/admin/formation/reinitialiser", data={"confirmation": "oui"})
     assert "réinitialisées" in r.text
     assert _lignes() == []
     assert _parametre("admin_hash") == empreinte

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{#- Confirmation sans JavaScript des deux gestes définitifs du tableau de bord
+    (série admin, lot 1 ; arbitrage 6 : une page plutôt qu'un confirm()).
+    `geste` : "cloture" (fin d'événement) ou "formation" (réinitialisation
+    du site de formation). Arriver ici n'écrit rien ; le POST exige la case
+    `confirmation=oui`, sans quoi cette page revient avec un message. -#}
+{% if geste == "formation" %}
+  {% set titre_page = "Réinitialiser les données de formation" %}
+{% else %}
+  {% set titre_page = "Clôturer tous les prêts" %}
+{% endif %}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>{{ titre_page }}</h1>
+  <div class="resultat resultat-attention">
+    {% if geste == "formation" %}
+    <p>Les données de formation seront vidées puis remplacées par les données
+      fictives de départ (jeux, prêts, tournois d'exemple, planning bénévole).</p>
+    <p><strong>Tout ce qui a été modifié pendant cette session sera perdu.</strong></p>
+    {% else %}
+    <p>Tous les prêts et sorties en cours seront clôturés : tout redeviendra
+      disponible, <strong>sans rien perdre de l'historique</strong>.</p>
+    <p>Les annonces de l'écran de salle seront effacées.</p>
+    {# La tombola n'est nommée que si son module n'est pas désactivé (série
+       tombola) ; la clôture la termine pourtant dans tous les cas
+       (`services.cloturer_evenement`). #}
+    {% if module_visible(request, "tombola") %}
+    <p>La tombola sera terminée : les numéros encore affichés passeront en non réclamés.</p>
+    {% endif %}
+    {% endif %}
+  </div>
+  {% if geste != "formation" %}
+  <p class="stats-note">Pensez à <a class="lien" href="/stats">exporter les statistiques</a> avant de clôturer.</p>
+  {% endif %}
+  <form method="post" action="{{ '/admin/formation/reinitialiser' if geste == 'formation' else '/admin/cloturer-prets' }}" class="edition-supprimer">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      {% if geste == "formation" %}Je confirme vouloir réinitialiser les données de formation.
+      {% else %}Je confirme vouloir clôturer tous les prêts et sorties en cours.{% endif %}
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-principal">{% if geste == "formation" %}Réinitialiser les données de formation{% else %}Clôturer tous les prêts en cours{% endif %}</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/admin">Annuler</a></p>
+</section>
+{% endblock %}

@@ -1,9 +1,10 @@
 """
 Lecture des rendus du menu de navigation dans une page (série menu, lot 1).
 
-Le menu a quatre rendus (app/templates/_menu.html) : `large` (à plat, groupé,
->= 640 px), `barre` (cases de la barre du bas), `plus` (tuiles du panneau
-« Plus ») et `carte` (carte « Aller aux modules » du tableau de bord admin).
+Le menu a trois rendus (app/templates/_menu.html) : `large` (à plat, groupé,
+>= 1024 px), `barre` (cases de la barre du bas) et `plus` (tuiles du panneau
+« Plus »). La carte « Aller aux modules » du tableau de bord admin a disparu
+au lot admin-1.
 `menu(html)` les lit avec l'analyseur HTML de la bibliothèque standard, plutôt
 qu'en découpant des chaînes : un attribut ajouté ne casse pas les tests.
 """
@@ -23,8 +24,6 @@ def _rendu(pile):
         return "barre"
     if "menu-large" in classes:
         return "large"
-    if "menu-carte" in classes:
-        return "carte"
     return None
 
 
@@ -32,8 +31,8 @@ class _Lecteur(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.pile = []          # (balise, classes, aria-hidden)
-        self.liens = {r: [] for r in ("large", "barre", "plus", "carte")}
-        self.groupes = {r: [] for r in ("large", "plus", "carte")}
+        self.liens = {r: [] for r in ("large", "barre", "plus")}
+        self.groupes = {r: [] for r in ("large", "plus")}
         self.summary = None     # texte et classes du <summary> « Plus »
         self._lien = None
         self._titre = None

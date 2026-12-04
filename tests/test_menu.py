@@ -7,8 +7,9 @@ Ce que ce fichier verrouille :
 1. la STRUCTURE d'app/menu.py : chaque entrée a un groupe connu, les entrées
    de la barre existent dans les groupes de leur public, « À propos » n'y est
    plus ;
-2. la VISIBILITÉ, par public et par état de module, dans les QUATRE rendus
-   (barre, « Plus », menu large, carte du tableau de bord admin) ;
+2. la VISIBILITÉ, par public et par état de module, dans les TROIS rendus
+   (barre, « Plus », menu large ; la carte « Aller aux modules » du tableau
+   de bord admin a disparu au lot admin-1) ;
 3. la BARRE : quatre cases au plus, entrées attendues, aucun doublon dans
    « Plus », case retirée sans remplaçant ;
 4. la PAGE COURANTE : `aria-current="page"` sur la bonne entrée, une seule
@@ -90,7 +91,7 @@ def test_a_propos_n_est_plus_une_entree():
 
 
 # ---------------------------------------------------------------------------
-# 2. Visibilité, par public et par état, dans les quatre rendus
+# 2. Visibilité, par public et par état, dans les trois rendus
 # ---------------------------------------------------------------------------
 # (module, adresse vue par le visiteur, adresse vue par le bénévole)
 CAS = [
@@ -116,7 +117,7 @@ def _visible_attendue(etat, public):
 
 @pytest.mark.parametrize("etat", modules.ETATS_VALIDES)
 @pytest.mark.parametrize("module,url_v,url_b", CAS, ids=[f"{c[0]}{c[1] or ''}" for c in CAS])
-def test_entree_selon_etat_dans_les_quatre_rendus(visiteur, benevole, admin,
+def test_entree_selon_etat_dans_les_trois_rendus(visiteur, benevole, admin,
                                                     module, url_v, url_b, etat):
     if etat not in modules.etats_valides_module(module):
         pytest.skip("état refusé pour ce module")
@@ -133,7 +134,6 @@ def test_entree_selon_etat_dans_les_quatre_rendus(visiteur, benevole, admin,
     for m in (mb, ma):
         assert (url_b in m.mobile()) is attendu_b
         assert (url_b in m.hrefs("large")) is attendu_b
-    assert (url_b in ma.hrefs("carte")) is attendu_b
     # Le visiteur ne voit jamais d'entrée réservée au bénévole.
     assert "/tombola/gestion" not in mv.mobile() + mv.hrefs("large")
     assert "/maintenance" not in mv.mobile() + mv.hrefs("large")
@@ -250,7 +250,7 @@ def test_page_courante_marquee_une_fois_par_rendu(benevole, visiteur):
 
 def test_page_courante_du_tableau_de_bord(admin):
     m = menu(admin.get("/admin").text)
-    for rendu in ("plus", "large", "carte"):
+    for rendu in ("plus", "large"):
         assert m.courants(rendu) == ["/admin"]
 
 
@@ -311,7 +311,7 @@ def test_a_propos_au_pied_de_page_seulement(visiteur, benevole, admin):
     for client, page in ((visiteur, "/catalogue"), (benevole, "/catalogue"), (admin, "/admin")):
         html = client.get(page).text
         m = menu(html)
-        for rendu in ("barre", "plus", "large", "carte"):
+        for rendu in ("barre", "plus", "large"):
             assert "/apropos" not in m.hrefs(rendu)
         assert 'href="/apropos"' in _pied(html)
     _etat("apropos", "desactive")
@@ -361,7 +361,7 @@ def test_tombola_publique_rangee_dans_l_evenement(visiteur):
 # ---------------------------------------------------------------------------
 def test_une_lecture_par_module_et_par_requete(admin, monkeypatch):
     """
-    Le tableau de bord rend le menu TROIS fois (barre, large, carte) : les
+    Le tableau de bord rend le menu deux fois (barre, large) : les
     visibilités ne sont lues qu'une fois par module distinct.
     """
     _tous()

@@ -60,7 +60,7 @@ body {
 }
 
 /* Bandeau du haut : le titre seul (série menu, lot 1). Le menu en est sorti :
-   barre du bas sous 640 px, menu à plat groupé au-delà (plus bas). 52 px de
+   barre du bas sous 1024 px, menu à plat groupé au-delà (plus bas). 52 px de
    haut ; le titre, lien vers l'accueil, garde une cible de 44 px. */
 .bandeau {
   background: var(--primaire);
@@ -82,7 +82,7 @@ body {
 /* ---------------------------------------------------------------------------
    Menu de navigation (série menu, lot 1 ; docs/ui-composants.md, « Barre de
    navigation » et « Tuiles par thème »). Entrées : app/menu.py ; rendus :
-   _menu.html. DEUX rendus distincts basculés par `display` à 640 px, plutôt
+   _menu.html. DEUX rendus distincts basculés par `display` à 1024 px, plutôt
    qu'un <details> qu'on « forcerait ouvert » en CSS sur grand écran : cette
    approche-là s'est révélée peu fiable (menu resté invisible sur ordinateur —
    certains moteurs appliquent aux <details> fermés un `content-visibility`
@@ -101,7 +101,7 @@ body {
   margin: 0 0 6px 4px;
 }
 
-/* Tuiles par thème : panneau « Plus » et carte du tableau de bord admin.
+/* Tuiles par thème : panneau « Plus » et tableau de bord admin (_admin_menu.html).
    Fond blanc : --bord-champ n'atteint pas 3:1 sur --primaire-fond (2,7:1). */
 .tuiles {
   list-style: none;
@@ -145,7 +145,7 @@ body {
   .tuile[aria-current="page"] { padding: 7px 5px; }
 }
 
-/* Barre fixe en bas (< 640 px). Dans le DOM, elle suit le titre et précède
+/* Barre fixe en bas (< 1024 px). Dans le DOM, elle suit le titre et précède
    <main> (ordre de lecture) ; seul ce CSS la pose en bas. */
 .menu-large { display: none; }
 .barre {
@@ -228,14 +228,20 @@ body:has(main :is(input, textarea, select):focus) .barre { display: none; }
 /* Le bouton flottant « ↑ Recherche » / « ↑ Filtres » remonte au-dessus. */
 body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-inset-bottom)); }
 
-/* Carte « Aller aux modules » du tableau de bord : les mêmes tuiles, mais en
-   colonnes d'au moins 11 rem — la carte, avec sa marge intérieure, est trop
-   étroite sur téléphone pour deux colonnes sans couper « Programme » ; une
-   colonne là, trois ou quatre sur ordinateur. */
-.menu-carte .tuiles { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
-.menu-carte .menu-groupe:last-child { margin-bottom: 0; }
-
+/* Tablette et téléphone tenu en largeur (640 à 1023 px) : la barre y reste
+   (lot admin-1), et le panneau « Plus », large comme l'écran, range ses
+   tuiles en colonnes d'au moins 12 rem plutôt qu'en deux colonnes de 450 px
+   — en paysage (375 px de haut), deux fois moins de rangées à faire défiler. */
 @media (min-width: 640px) {
+  .plus-panneau .tuiles { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+}
+
+/* SEUIL DU MENU : 1024 px. CE bloc fait foi ; le cadre de l'administration
+   (`.adm-cadre`, plus bas) reprend la même valeur, et
+   tests/test_admin_menu.py vérifie que les deux sont égales. Relevé de
+   640 à 1024 px au lot admin-1 : de 640 à 1023 px, le menu à plat prenait
+   trois à cinq lignes, 172 px sur 375 en paysage (46 % de l'écran). */
+@media (min-width: 1024px) {
   .barre { display: none; }
   body.avec-barre { padding-bottom: 0; }
   body.avec-barre .bouton-haut { bottom: 16px; }
@@ -286,6 +292,207 @@ body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-
 /* Pages riches en tableau (grille du planning) : conteneur élargi sur grand
    écran pour éviter le défilement horizontal, tout en restant fluide sur mobile. */
 .contenu-large { max-width: min(1180px, 96vw); }
+
+/* ---------------------------------------------------------------------------
+   Cadre de l'administration (série admin, lot 1 ; docs/ui-composants.md
+   § 28). Entrées : app/admin_menu.py ; rendus : _admin_menu.html, posés par
+   base.html quand un administrateur est connecté et que la page appartient à
+   une entrée. Sous 1024 px, `.adm-cadre` est un simple bloc et le bandeau
+   latéral est masqué : la page est celle d'avant, plus le fil.
+   Aucun JavaScript, aucune animation.
+   --------------------------------------------------------------------------- */
+.adm-lateral { display: none; }
+
+/* Fil « ← Administration · groupe », en tête de chaque page d'administration
+   (sauf le tableau de bord). Sur le gris de la page : --bleu 4,82:1, --gris
+   5,6:1. Le lien fait 44 px de haut. */
+.adm-fil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  color: var(--gris);
+}
+.adm-fil a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--bleu);
+  font-weight: 600;
+}
+
+/* « Écran fortement conseillé sur ordinateur » : sur téléphone seulement
+   (sous 640 px), sur les pages marquées. On prévient, on ne bloque rien. */
+.adm-ordinateur { padding: 10px 14px; text-align: left; font-size: 0.95rem; }
+@media (min-width: 640px) {
+  .adm-ordinateur { display: none; }
+}
+
+/* Tableau de bord : « À traiter » (même habit que .resultat-attention :
+   --orange sur --orange-clair), une ligne par sujet et son geste. */
+.adm-a-traiter-titre { font-size: 1.1rem; margin: 16px 0 8px; }
+.adm-a-traiter { list-style: none; margin: 0; padding: 0; }
+.adm-a-traiter li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--orange-clair);
+  color: var(--orange);
+  border: 2px solid var(--orange);
+}
+.adm-a-traiter li > span { flex: 1 1 14rem; }
+.adm-a-traiter .bouton-filtrer {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* Tuiles du tableau de bord : deux colonnes sur téléphone (règle de
+   `.tuiles`), plus à partir de 640 px. Marque 💻 en coin : elle ne prend pas
+   de largeur au libellé. --gris sur blanc : 6,05:1. */
+.adm-tuiles-accueil .menu-groupe:last-of-type { margin-bottom: 8px; }
+.adm-tuiles-accueil .tuile { position: relative; padding-right: 22px; }
+.tuile-pc {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 0.75rem;
+  color: var(--gris);
+}
+.adm-legende-pc { margin: 0; }
+/* Sur téléphone, la carte et les tuiles se resserrent (mesuré à 375 px :
+   avec les marges du panneau « Plus », « Rechercher », « Étiquettes » ou
+   « Rangement » se coupaient en deux) ; les mots ne se coupent plus. */
+@media (max-width: 639px) {
+  .adm-tuiles-accueil.carte { padding: 14px 10px; }
+  .adm-tuiles-accueil .tuile {
+    padding: 8px 14px 8px 8px;
+    gap: 6px;
+    font-size: 0.92rem;
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+}
+@media (min-width: 640px) {
+  .adm-tuiles-accueil .tuiles { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+}
+/* État du serveur, en résumé. */
+.adm-etat { list-style: none; margin: 0 0 8px; padding: 0; }
+.adm-etat li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.adm-etat .badge { white-space: normal; }
+/* Zone des actions définitives : cadre rouge (couleur sémantique, 6,5:1 sur
+   blanc), en bas du tableau de bord ; chaque geste mène à une page de
+   confirmation et son libellé finit par « … ». */
+.adm-sensible { border: 2px solid var(--rouge); }
+.adm-sensible h2 { color: var(--rouge); margin-top: 0; }
+.adm-sensible h3 { font-size: 1rem; margin: 16px 0 4px; }
+.adm-bouton-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--rouge);
+  border: 2px solid var(--rouge);
+  font-weight: 700;
+  text-decoration: none;
+}
+.adm-bouton-danger:hover { background: var(--rouge-clair); }
+.adm-deconnexion { margin: 0 0 16px; }
+
+/* Bandeau latéral, à partir de 1024 px : MÊME SEUIL que la bascule du menu
+   (bloc « SEUIL DU MENU », plus haut, qui fait foi ; égalité vérifiée par
+   tests/test_admin_menu.py). Le bandeau et le contenu sont centrés ensemble ;
+   le contenu garde sa largeur (540 px, ou celle de .contenu-large). */
+@media (min-width: 1024px) {
+  .adm-cadre {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-left: 16px;
+  }
+  .adm-cadre > .contenu { flex: 1 1 auto; min-width: 0; margin: 0; }
+  .adm-lateral {
+    display: block;
+    flex: 0 0 15rem;
+    margin-top: 16px;
+    position: sticky;
+    top: 68px;                       /* sous le titre collant (52 px) */
+    max-height: calc(100vh - 84px);
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    padding: 8px;
+    font-size: 0.92rem;
+  }
+  .adm-lateral ul { list-style: none; margin: 0; padding: 0; }
+  .adm-lateral a {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 4px 10px;
+    color: var(--texte);
+    text-decoration: none;
+    border-radius: 8px;
+  }
+  .adm-lateral .menu-ico { font-size: 1.05rem; width: 1.3rem; }
+  .adm-lateral a:hover { background: var(--primaire-fond-leger); text-decoration: underline; }
+  /* Page courante : fond --primaire-fond ET filet de 4 px — pas la couleur
+     seule. Le titre de groupe, lui, est sur --primaire : aucune confusion. */
+  .adm-lateral a[aria-current="page"] {
+    background: var(--primaire-fond);
+    font-weight: 700;
+    box-shadow: inset 4px 0 0 var(--primaire-lisible);
+  }
+  /* Contour de focus RENTRÉ : posé dehors, il mordrait sur le bandeau de
+     titre voisin (--primaire), où --primaire-lisible ne se voit pas. Dedans,
+     il est sur blanc ou --primaire-fond, où il atteint 4,5:1. */
+  .adm-lateral a:focus-visible { outline-offset: -3px; }
+  .adm-lateral-accueil { font-weight: 700; }
+  /* Titre de groupe sur un bandeau --primaire / --primaire-texte (retouche
+     de Simon, 2026-12-04) : contraste du texte garanti par le thème (4,5:1
+     au moins). Sur un thème très clair (#f0e68c), le bandeau lui-même ne se
+     détache du blanc qu'à 1,28:1 : un filet --primaire-lisible le souligne
+     (4,93:1 sur ce thème), invisible et sans effet sur un thème sombre. Il
+     est horizontal, sous le titre : rien à voir avec le filet vertical de la
+     page courante. */
+  .adm-lateral-groupe { margin-top: 14px; }
+  .adm-lateral-titre {
+    margin: 0 0 4px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--primaire);
+    color: var(--primaire-texte);
+    border-bottom: 2px solid var(--primaire-lisible);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .adm-lateral-sortie { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--bord); }
+  /* Sur ordinateur, le tableau de bord ne répète pas le bandeau latéral. */
+  .adm-tuiles-accueil { display: none; }
+}
 
 .carte {
   background: #fff;
@@ -1476,9 +1683,8 @@ summary:focus-visible,
 .admin-menu li { margin: 10px 0; font-size: 1.1rem; }
 .admin-menu li a { display: flex; align-items: center; }
 
-/* Icône des liens du menu "Gérer" : agrandie pour rester repérable au premier
-   coup d'œil même quand le libellé texte est raccourci (voir .admin-menu li a
-   title="..." pour le détail complet, affiché au survol sur bureau). */
+/* Icône des listes de liens `.admin-menu` (aide de l'administration, page de
+   l'événement, liste du programme). */
 .admin-icone { font-size: 1.25em; margin-right: 8px; line-height: 1; }
 
 /* Rangement (admin, /admin/rangement) : plusieurs petits formulaires par
@@ -1525,71 +1731,9 @@ summary:focus-visible,
   padding: 4px 8px; border: 1px solid var(--bord-champ); border-radius: 6px; font-size: 0.85rem;
 }
 
-/* Sous-groupes du menu "Gérer" (Jeux & étiquettes / Données & accès / Événement /
-   Configuration). Le titre de groupe est masqué par défaut (mobile = référence
-   inchangée : les items s'enchaînent comme une seule liste, .admin-menu n'ayant
-   pas de marge de ul propre) et n'apparaît qu'à partir du breakpoint bureau,
-   où les groupes passent en grille 2 colonnes (voir media query) — la marge
-   verticale entre groupes est donc gérée par la bordure de la 2e rangée, pas
-   par la marge du titre (mise à 0 pour éviter tout cumul). */
-.admin-groupe-titre {
-  display: none;
-  margin: 0 0 4px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-  color: var(--gris);
-}
-
-/* Tableau de bord admin : une seule colonne (comportement de référence, cartes
-   empilées via leur marge habituelle .carte) sous le breakpoint bureau ; deux
-   colonnes (menu + supervision en direct) au-delà — voir la media query. */
-.admin-dashboard-col-supervision { display: none; }
-
-@media (min-width: 900px) {
-  .admin-dashboard-grille {
-    display: grid;
-    grid-template-columns: 1.3fr 1fr;
-    align-items: start;
-    gap: 16px;
-  }
-  .admin-dashboard-col-supervision { display: block; }
-
-  /* Sur le tableau de bord, la supervision est déjà visible dans la colonne de
-     droite : le lien vers la page dédiée dans le menu "Gérer" devient redondant. */
-  .admin-menu-lien-supervision { display: none; }
-
-  /* Cartes du tableau de bord un peu plus compactes qu'ailleurs (padding et
-     espacement resserrés) pour limiter la hauteur totale de la page. Scopé à
-     .admin-dashboard-grille pour ne pas toucher .carte sur les autres écrans
-     larges (stats, planning, tournois...). */
-  .admin-dashboard-grille .carte { padding: 16px 20px; margin-bottom: 12px; }
-  .admin-dashboard-grille h1 { font-size: 1.3rem; margin: 0 0 8px; }
-  .admin-dashboard-grille h2 { font-size: 1.1rem; margin: 0 0 6px; }
-  /* Sous-titres de la colonne supervision (Bases de données, Espace disque...) :
-     même resserrage. Scopé à la colonne supervision (pas .admin-dashboard-grille
-     h3) pour ne jamais entrer en conflit de spécificité avec .admin-groupe-titre. */
-  .admin-dashboard-col-supervision h3 { font-size: 0.95rem; margin: 12px 0 4px; }
-  .admin-dashboard-col-supervision p { margin: 4px 0; }
-
-  /* Sous-groupes du menu "Gérer" sur 2 colonnes (au lieu d'empiler 4 groupes) :
-     divise la hauteur du menu par ~2. La 2e rangée (3e/4e groupe) reçoit une
-     bordure haute pour marquer la séparation entre rangées. */
-  .admin-groupes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
-  .admin-groupe-titre { display: block; }
-  .admin-groupe:nth-of-type(n+3) { border-top: 1px solid var(--bord); padding-top: 8px; margin-top: 6px; }
-
-  .admin-menu li { margin: 4px 0; font-size: 1rem; }
-  .admin-menu li a { padding: 5px 8px; margin: 0 -8px; border-radius: 8px; }
-  .admin-menu li a:hover { background: var(--vert-clair); text-decoration: none; }
-  .admin-icone { font-size: 1.4em; }
-}
-
 /* Écrans d'administration denses : deux colonnes sur grand écran (le conteneur
    passe en .contenu-large via conteneur_extra). Sous 900px : rien ne change,
-   les cartes s'empilent comme avant (mobile-first préservé). Même point de
-   rupture que .admin-dashboard-grille pour la cohérence. */
+   les cartes s'empilent comme avant (mobile-first préservé). */
 /* 3a. Répartition « maçonnerie » de cartes indépendantes en 2 colonnes.
    CSS multi-colonnes : aucune restructuration HTML lourde, l'ordre source est
    conservé (colonne 1 remplie, puis colonne 2). break-inside évite qu'une
@@ -1996,8 +2140,11 @@ body.mode-formation::after {
   body.mode-formation::after { display: none; }
   .bouton-haut { display: none; }
   .saut-contenu { display: none; }
-  /* Le menu ne s'imprime pas (série menu, lot 1). */
+  /* Le menu ne s'imprime pas (série menu, lot 1), ni le cadre de
+     l'administration (lot admin-1) : la page imprimée est celle d'avant. */
   .barre, .menu-large { display: none; }
+  .adm-lateral, .adm-fil, .adm-ordinateur { display: none; }
+  .adm-cadre { display: block; padding: 0; }
   body.avec-barre { padding-bottom: 0; }
 }
 

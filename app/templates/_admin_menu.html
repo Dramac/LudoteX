@@ -1,0 +1,65 @@
+{# Rendus du cadre de l'administration (série admin, lot 1). Les entrées,
+   leurs groupes et la page courante vivent dans app/admin_menu.py, SEUL
+   domicile ; ces macros ne font que parcourir `cadre_admin(request)`,
+   calculé une fois par requête. Quatre rendus :
+   - `lateral`    : le bandeau latéral (>= 1024 px), posé par base.html ;
+   - `fil`        : « ← Administration · groupe », en tête de chaque page
+                    d'administration sauf le tableau de bord ;
+   - `ordinateur` : le bandeau « page d'ordinateur », sous 640 px, sur les
+                    pages marquées ;
+   - `tuiles`     : les tuiles par thème du tableau de bord (< 1024 px).
+   Comme dans _menu.html, les intitulés de groupe ne sont PAS des titres
+   (<h2>) : ils précéderaient le <h1> de chaque page dans la navigation par
+   titres d'un lecteur d'écran ; chaque liste les prend pour nom
+   (`aria-labelledby`). Icônes muettes (`aria-hidden`). Aucun <button> : le
+   script anti double-appui de base.html n'a rien à y toucher. Aucun
+   JavaScript. #}
+
+{% macro _courant(c, cle) %}{% if c.courante == cle %} aria-current="page"{% endif %}{% endmacro %}
+
+{% macro _lien(c, cle, e, classe="") %}
+<a{% if classe %} class="{{ classe }}"{% endif %} href="{{ e.url }}"{{ _courant(c, cle) }}{% if e.externe %} target="_blank" rel="noopener"{% endif %}><span class="menu-ico" aria-hidden="true">{{ e.icone }}</span>{{ e.libelle }}{% if e.externe %}<span class="sr-only"> (nouvel onglet)</span>{% endif %}{% if classe == "tuile" and e.ordinateur %}<span class="tuile-pc"><span aria-hidden="true">💻</span><span class="sr-only"> (conseillé sur ordinateur)</span></span>{% endif %}</a>
+{% endmacro %}
+
+{% macro lateral(c) %}
+<nav class="adm-lateral" aria-label="Administration">
+  {{ _lien(c, "accueil", c.accueil, "adm-lateral-accueil") }}
+  {% for titre, entrees in c.groupes %}
+  <div class="adm-lateral-groupe">
+    <p class="adm-lateral-titre" id="adm-lat-g{{ loop.index }}">{{ titre }}</p>
+    <ul aria-labelledby="adm-lat-g{{ loop.index }}">
+      {% for cle, e in entrees %}
+      <li>{{ _lien(c, cle, e) }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+  <p class="adm-lateral-sortie"><a href="/admin/logout">Se déconnecter</a></p>
+</nav>
+{% endmacro %}
+
+{% macro fil(c) %}
+<p class="adm-fil"><a href="/admin"><span aria-hidden="true">←&nbsp;</span>Administration</a>{% if c.groupe %}<span aria-hidden="true">·</span><span>{{ c.groupe }}</span>{% endif %}</p>
+{% endmacro %}
+
+{% macro ordinateur(c) %}
+{% if c.ordinateur %}
+<p class="resultat resultat-info adm-ordinateur"><span aria-hidden="true">💻 </span><strong>Écran fortement conseillé sur ordinateur.</strong>
+  Cette page est faite pour un grand écran (tableaux larges, fichiers à
+  choisir ou à imprimer). Tout y reste faisable au téléphone : vous pouvez
+  continuer ici.</p>
+{% endif %}
+{% endmacro %}
+
+{% macro tuiles(c) %}
+{% for titre, entrees in c.groupes %}
+<div class="menu-groupe">
+  <p class="menu-groupe-titre" id="adm-tb-g{{ loop.index }}">{{ titre }}</p>
+  <ul class="tuiles" aria-labelledby="adm-tb-g{{ loop.index }}">
+    {% for cle, e in entrees %}
+    <li>{{ _lien(c, cle, e, "tuile") }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+{% endmacro %}

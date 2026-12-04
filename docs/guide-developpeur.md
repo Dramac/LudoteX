@@ -299,9 +299,17 @@ donnent pas exactement les mêmes octets pour ces images-là.
   (libellé, icône, adresse, condition de visibilité — un module, un tuple de
   modules, ou `None`), puis sa clé dans le groupe de chaque public qui la
   voit (`GROUPES`). Aucun gabarit à toucher : la barre du bas, le panneau
-  « Plus », le menu large et la carte du tableau de bord la rendent
-  (`docs/ui-composants.md` § 27). `tests/test_menu.py` vérifie qu'elle a un
-  groupe connu.
+  « Plus » et le menu large la rendent (`docs/ui-composants.md` § 27).
+  `tests/test_menu.py` vérifie qu'elle a un groupe connu.
+- **Mettre une page dans l'administration** : une entrée dans `ENTREES`
+  d'`app/admin_menu.py` (libellé, icône, adresse, débuts `aussi` pour ses
+  fiches et sous-pages, `ordinateur=True` si elle est faite pour un grand
+  écran), puis sa clé dans un groupe de `GROUPES`. `base.html` lui pose alors
+  le cadre (bandeau latéral, fil « ← Administration · groupe », bandeau
+  d'ordinateur) dès qu'un administrateur est connecté, et le tableau de bord
+  ajoute sa tuile (`docs/ui-composants.md` § 28). `tests/test_admin_menu.py`
+  vérifie qu'elle mène à une route `GET` et que chaque page
+  d'administration rend le cadre.
 - **Lire les boîtes (`exemplaires`) dans un nouveau lecteur** : décider ce
   qu'il fait d'une boîte retirée, et passer par l'une des deux fonctions de
   `services`, jamais par une condition recopiée. Un écran du parc

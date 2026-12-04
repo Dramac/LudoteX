@@ -947,11 +947,14 @@ def test_page_du_bureau_et_module_desactive(bureau, conn, trois):
 
 
 def test_la_cloture_rappelle_sans_effacer(bureau, conn, trois):
-    r = bureau.post("/admin/cloturer-prets")
+    r = bureau.post("/admin/cloturer-prets", data={"confirmation": "oui"})
     assert "3 gagnants de tournoi restent en base" in r.text and "Gagnant-Ici" not in r.text
     assert gagnant.compter(conn, REF)["toutes"] == 3
     gagnant.purger(conn, "toutes", REF)
-    assert "gagnant" not in bureau.post("/admin/cloturer-prets").text.split("Gérer")[0]
+    page = bureau.post("/admin/cloturer-prets", data={"confirmation": "oui"}).text
+    # Le message de clôture seul (première carte), sans les tuiles du tableau
+    # de bord, où « Gagnants des tournois » est une entrée (lot admin-1).
+    assert "gagnant" not in page.split("<main")[1].split('id="adm-gerer"')[0].lower()
 
 
 def test_la_cloture_ne_depend_pas_de_la_base_des_tournois(bureau, monkeypatch):
@@ -959,7 +962,7 @@ def test_la_cloture_ne_depend_pas_de_la_base_des_tournois(bureau, monkeypatch):
     def panne(*a):
         raise sqlite3.OperationalError("base illisible")
     monkeypatch.setattr(admin.gagnant, "compter", panne)
-    assert bureau.post("/admin/cloturer-prets").status_code == 200
+    assert bureau.post("/admin/cloturer-prets", data={"confirmation": "oui"}).status_code == 200
 
 
 # ===========================================================================

@@ -84,7 +84,10 @@
      style.css), plutôt qu'un unique bloc qu'on tenterait de « forcer
      ouvert » en CSS — un <details> ainsi forcé s'est révélé peu fiable
      (menu resté invisible sur ordinateur avec certains moteurs de rendu) :
-     à plat et groupé au-delà de 640 px ; barre fixe en bas en deçà.
+     à plat et groupé à partir de 1024 px ; barre fixe en bas en deçà
+     (seuil relevé de 640 à 1024 px au lot admin-1 : de 640 à 1023 px, le
+     menu à plat prenait de trois à cinq lignes, 46 % d'un téléphone tenu en
+     largeur).
      Les deux sont ICI, avant <main>, pour l'ordre de lecture (titre, menu,
      contenu) ; seul le CSS pose la barre en bas de l'écran. Hors du bloc
      collant : sur ordinateur, le menu groupé fait deux à trois lignes, et
@@ -94,9 +97,23 @@
   {% set menu_nav = menu_navigation(request) %}
   {{ large(menu_nav) }}
   {{ barre(menu_nav) }}
+  {# Cadre de l'administration (série admin, lot 1) : posé ICI, de lui-même,
+     quand un administrateur est connecté ET que la page appartient à une
+     entrée d'app/admin_menu.py — aucun gabarit admin_*.html n'a à le
+     demander. Une page partagée (/programme/gestion, /planning/admin) ne le
+     prend que pour l'administrateur ; la page de connexion n'en a pas.
+     Le bandeau latéral précède <main> (ordre de lecture : le lien
+     d'évitement « Aller au contenu » le saute) ; le fil et le bandeau
+     d'ordinateur ouvrent <main>. Le tableau de bord vide le bloc `fil_admin`.
+     Sous 1024 px, `.adm-cadre` n'est qu'un bloc : la page est celle d'avant. #}
+  {% set cadre = cadre_admin(request) %}
+  {% from "_admin_menu.html" import lateral, fil, ordinateur with context %}
+  {% if cadre %}<div class="adm-cadre">{{ lateral(cadre) }}{% endif %}
   <main class="contenu {% block conteneur_extra %}{% endblock %}" id="contenu">
+    {% if cadre %}{% block fil_admin %}{{ fil(cadre) }}{% endblock %}{{ ordinateur(cadre) }}{% endif %}
     {% block contenu %}{% endblock %}
   </main>
+  {% if cadre %}</div>{% endif %}
   {# Pied de page (série menu, lot 2) : il ne répète pas le menu. « À propos »
      n'a pas d'autre entrée de navigation ; module masqué ou désactivé par le
      bureau, aucun lien n'y mène, à dessein. La licence reste un texte : le
