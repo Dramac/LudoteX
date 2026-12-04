@@ -377,7 +377,8 @@ def test_le_nom_regle_apparait_dans_le_partage_du_jeton(client):
     pose aucun (mode ouvert), on le crée donc explicitement.
     """
     _poser_nom(client)
-    client.post("/admin/jeton/reinitialiser", follow_redirects=False)
+    client.post("/admin/jeton/reinitialiser", data={"confirmation": "oui"},
+                follow_redirects=False)
     page = client.get("/admin/jeton")
     assert page.status_code == 200
     assert f"Accès bénévole — {NOM}" in page.text

@@ -4,7 +4,6 @@
 {% block contenu %}
 <section class="carte">
   <h1>Changer le mot de passe</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
 
   {% if message %}
     <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}">
@@ -32,7 +31,7 @@
       <input type="password" id="confirmation" name="confirmation"
              autocomplete="new-password" required minlength="{{ longueur_min }}">
     </div>
-    <div><button type="submit" class="bouton-filtrer">Modifier</button></div>
+    <div><button type="submit" class="bouton bouton-principal">Changer le mot de passe</button></div>
   </form>
 </section>
 {% endblock %}

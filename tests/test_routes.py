@@ -1308,6 +1308,9 @@ def test_ecrans_a_risque_portent_un_bloc_aide_inline(client, monkeypatch):
 
     aide = client.get("/admin/aide")
     assert aide.status_code == 200
+    # Lot admin-3 : l'aide de /admin/jeton vit dans la zone « Actions
+    # définitives », qui n'existe que s'il y a un jeton à réinitialiser.
+    client.post("/admin/jeton/reinitialiser", data={"confirmation": "oui"})
 
     ecrans = {
         "/admin/donnees": "probleme-restauration",
@@ -1426,8 +1429,8 @@ def test_admin_jeton_reinitialisation(client, monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
     # Réinitialisation (sans date) -> jeton posé + lien + validité par défaut affichée.
-    r = client.post("/admin/jeton/reinitialiser", data={"expire": ""},
-                    follow_redirects=False)
+    r = client.post("/admin/jeton/reinitialiser",
+                    data={"expire": "", "confirmation": "oui"}, follow_redirects=False)
     assert r.status_code == 303
     page = client.get("/admin/jeton")
     assert page.status_code == 200 and "/acces?jeton=" in page.text
@@ -1443,7 +1446,7 @@ def test_jeton_expire_ferme_acces(client, monkeypatch):
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
     # Réinitialisation sans date (7 jours), puis l'horloge passe l'échéance —
     # une date déjà passée est refusée depuis le lot 14, on ne la saisit plus.
-    client.post("/admin/jeton/reinitialiser", data={"expire": ""})
+    client.post("/admin/jeton/reinitialiser", data={"expire": "", "confirmation": "oui"})
     monkeypatch.setattr(auth, "_maintenant", lambda: datetime.now(timezone.utc)
                         + timedelta(days=auth.DUREE_DEFAUT_JOURS + 1))
     # On déconnecte l'admin (sinon la session admin ouvrirait l'accès) : côté

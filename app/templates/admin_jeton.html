@@ -5,32 +5,12 @@
 {% block contenu %}
 <section class="carte">
   <h1>Accès bénévole</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
 
   {% if message %}
     <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}">
       {{ message[1] }}
     </p>
   {% endif %}
-
-  {# Fiche C1 point 3 : écran à risque — réinitialiser déconnecte TOUS les
-     appareils déjà activés, ce que le confirm() dit au moment du clic mais
-     que rien n'expliquait avant. #}
-  <details class="aide-inline">
-    <summary>❓ Quand faut-il réinitialiser ?</summary>
-    <p>Pour dépanner <strong>une seule personne</strong>, ne réinitialisez
-       pas : renvoyez-lui simplement le lien d'activation ci-dessus, il suffit
-       qu'elle l'ouvre sur son téléphone.</p>
-    <p>Pour repousser la <strong>date de fin de validité</strong>, ne
-       réinitialisez pas non plus : utilisez « Prolonger sans changer le
-       lien ». Le lien reste le même et les téléphones déjà activés continuent,
-       y compris quand la date est déjà dépassée.</p>
-    <p>Réinitialiser fabrique un lien entièrement nouveau et
-       <strong>déconnecte tous les autres téléphones</strong>, qui devront
-       tous rouvrir le nouveau lien. À réserver à une fuite du lien, ou à la
-       rotation annuelle.</p>
-    <p><a class="lien" href="/admin/aide#probleme-jeton">Voir l'aide complète — accès bénévole</a></p>
-  </details>
 
   {% if jeton %}
     <p>Voici le <strong>lien d'activation</strong> à diffuser aux bénévoles. En
@@ -58,7 +38,7 @@
       <label for="lien">Lien d'activation</label>
       <input type="text" id="lien" value="{{ lien }}" readonly onclick="this.select()">
     </div>
-    <p>
+    <p class="acces-copier">
       <button type="button" class="bouton-filtrer" onclick="copierLien()">Copier le lien</button>
       <span id="copie-ok" class="copie-ok" hidden>copié ✓</span>
     </p>
@@ -73,13 +53,17 @@
       <span id="discord-ok" class="copie-ok" hidden>copié — collez dans Discord ✓</span>
     </div>
     <p class="stats-note">Traitez ce lien comme un mot de passe : ne le publiez pas
-       en public. En cas de fuite, réinitialisez-le ci-dessous.</p>
+       en public. En cas de fuite, réinitialisez-le, en bas de cette page.</p>
   {% else %}
+    {# Premier jeton (lot admin-3) : créer ne coupe personne, ce n'est donc
+       pas un geste définitif — il est ici, en tête, et non dans la zone
+       rouge ; il passe par la même page de confirmation que la
+       réinitialisation (une seule route, un seul geste). #}
     <p class="resultat resultat-attention">
       Aucun jeton n'est actif : les écrans bénévole sont actuellement ouverts à
-      tous. Cliquez sur « Réinitialiser » pour générer un jeton et obtenir un
-      lien d'activation.
+      tous. Créez le jeton pour obtenir un lien d'activation.
     </p>
+    <p><a class="bouton bouton-principal" href="/admin/jeton/reinitialiser">Créer le jeton…</a></p>
   {% endif %}
 
   {% if jeton %}
@@ -95,21 +79,7 @@
          rediffuser. Les téléphones déjà activés continuent sans rien refaire.</p>
       <button type="submit" class="bouton bouton-principal">Prolonger sans changer le lien</button>
     </form>
-
-    <h2>Réinitialiser le jeton</h2>
-    <p class="stats-note">Fabrique un nouveau lien et <strong>coupe tous les
-       téléphones</strong>. C'est le seul moyen de retirer l'accès, par exemple
-       après une fuite du lien.</p>
   {% endif %}
-  <form method="post" action="/admin/jeton/reinitialiser"
-        onsubmit="return confirm('Générer un nouveau jeton ? Les anciens liens et appareils déjà activés cesseront de fonctionner.');">
-    <div class="champ">
-      <label for="expire">Valable jusqu'au (optionnel)</label>
-      <input type="datetime-local" id="expire" name="expire">
-    </div>
-    <p class="stats-note">Si vide, le jeton est valable {{ defaut_jours }} jours par défaut.</p>
-    <button type="submit" class="bouton bouton-secondaire">Réinitialiser le jeton</button>
-  </form>
 </section>
 
 {# ---------------------------------------------------------------------------
@@ -143,25 +113,31 @@
   {% endif %}
 
   {% if registre.actifs %}
-    <table class="admin-table">
-      <tr>
-        <th>Appareil</th><th>Rôle</th><th>Activé le</th>
-        <th>Valable jusqu'au</th><th>Dernière activité</th><th>Libellé</th>
-      </tr>
+    {# Lot admin-3 : une carte par appareil sous 640 px (.admin-table--cartes,
+       docs/ui-composants.md § 9). Le formulaire du libellé reste VISIBLE sur
+       la carte : c'est le seul geste par appareil. #}
+    <table class="admin-table admin-table--cartes appareils-table">
+      <thead>
+        <tr>
+          <th>Appareil</th><th>Rôle</th><th>Activé le</th>
+          <th>Valable jusqu'au</th><th>Dernière activité</th><th>Libellé</th>
+        </tr>
+      </thead>
+      <tbody>
       {% for a in registre.actifs %}
       <tr>
-        <td><strong>{{ a.appareil }}</strong></td>
+        <td class="cartes-titre">{{ a.appareil }}</td>
         {# Lot E : un appareil peut porter les DEUX facettes à la fois (le
            téléphone du bureau, bénévole ET admin) — un badge par facette
            ACTIVE, plutôt qu'un seul mot qui n'en dirait qu'une. Composant
            réutilisé tel quel (.badge/.badge-ok, déjà utilisé en supervision),
            aucune nouvelle classe. #}
-        <td>
+        <td><span class="cartes-libelle">Rôle</span>
           {% if a.benevole_actif %}<span class="badge badge-ok">Bénévole</span>{% endif %}
           {% if a.admin_actif %}<span class="badge badge-ok">Administration</span>{% endif %}
         </td>
-        <td>{{ a.active_le | dt_local }}</td>
-        <td>
+        <td><span class="cartes-libelle">Activé le</span> {{ a.active_le | dt_local }}</td>
+        <td><span class="cartes-libelle">Valable jusqu'au</span>
           {% if a.expire_le %}{{ a.expire_le | dt_local }}
           {% elif a.benevole_actif %}sans échéance
           {% else %}session en cours{% endif %}
@@ -169,27 +145,31 @@
         {# Déduite du journal, jamais d'une colonne de base. Un appareil sorti
            de la fenêtre lue affiche « — » : c'est « on ne sait pas », pas
            « il n'a rien fait ». #}
-        <td>
+        <td><span class="cartes-libelle">Dernière activité</span>
           {% if a.derniere_activite %}{{ a.derniere_activite | dt_local }}
           {% else %}—{% endif %}
         </td>
-        <td>
-          <form method="post" action="/admin/jeton/appareil/{{ a.appareil }}/libelle">
+        <td class="cartes-action">
+          <form method="post" action="/admin/jeton/appareil/{{ a.appareil }}/libelle"
+                class="appareil-libelle">
             {# Un libellé par ligne : le nom accessible dit DE QUEL appareil,
                le texte indicatif ne tient pas lieu d'étiquette. #}
             <input type="text" name="libelle" value="{{ a.libelle or '' }}"
                    maxlength="40" placeholder="ex. comptoir 2"
-                   aria-label="Libellé de l'appareil {{ a.appareil }}">
-            <button type="submit" class="bouton-filtrer">Enregistrer</button>
+                   aria-label="Libellé de l'appareil {{ a.appareil }}"
+                   aria-describedby="libelle-consigne">
+            <button type="submit" class="bouton-filtrer">Enregistrer<span class="sr-only"> le libellé de {{ a.appareil }}</span></button>
           </form>
         </td>
       </tr>
       {% endfor %}
+      </tbody>
     </table>
     {# La consigne est ICI, sous les champs eux-mêmes : le libellé est une
        porte d'entrée à donnée personnelle (liste dans CLAUDE.md, « Règles
-       métier »), et le wiki n'est pas sous les yeux de qui tape. #}
-    <p class="stats-note">Le libellé désigne un <strong>poste</strong>
+       métier »), et le wiki n'est pas sous les yeux de qui tape. Reliée à
+       chaque champ par `aria-describedby`. #}
+    <p class="stats-note" id="libelle-consigne">Le libellé désigne un <strong>poste</strong>
        (« comptoir 2 », « accueil »), jamais une personne : ces appareils sont
        partagés, et l'application n'a pas besoin de savoir qui les tient.</p>
     <p class="stats-note">« Dernière activité » se lit dans le
@@ -199,26 +179,30 @@
   {% endif %}
 
   {% if registre.perimes %}
-    <details class="recherche">
+    <details class="recherche appareils-perimes">
       <summary>{{ registre.perimes | length }}
         {{ pluriel(registre.perimes | length, 'appareil périmé', 'appareils périmés') }}</summary>
-      <table class="admin-table">
-        <tr><th>Appareil</th><th>Rôle</th><th>Activé le</th><th>Pourquoi</th><th>Libellé</th></tr>
+      <table class="admin-table admin-table--cartes">
+        <thead>
+          <tr><th>Appareil</th><th>Rôle</th><th>Activé le</th><th>Pourquoi</th><th>Libellé</th></tr>
+        </thead>
+        <tbody>
         {% for a in registre.perimes %}
         <tr>
-          <td>{{ a.appareil }}</td>
-          <td>{{ 'Administration' if a.role == 'admin' else 'Bénévole' }}</td>
-          <td>{{ a.active_le | dt_local }}</td>
-          <td>
+          <td class="cartes-titre">{{ a.appareil }}</td>
+          <td><span class="cartes-libelle">Rôle</span> {{ 'Administration' if a.role == 'admin' else 'Bénévole' }}</td>
+          <td><span class="cartes-libelle">Activé le</span> {{ a.active_le | dt_local }}</td>
+          <td><span class="cartes-libelle">Pourquoi</span>
             <span class="badge badge-attention">
               {% if a.motif == 'echeance' %}Validité dépassée
               {% elif a.motif == 'jeton_renouvele' %}Jeton renouvelé depuis
               {% else %}Session fermée{% endif %}
             </span>
           </td>
-          <td>{% if a.libelle %}{{ a.libelle }}{% endif %}</td>
+          <td>{% if a.libelle %}<span class="cartes-libelle">Libellé</span> {{ a.libelle }}{% endif %}</td>
         </tr>
         {% endfor %}
+        </tbody>
       </table>
       <p class="stats-note">Un appareil périmé ne peut plus rien enregistrer.
          « Validité dépassée » : prolongez le jeton ci-dessus, l'appareil
@@ -228,7 +212,7 @@
   {% endif %}
 
   <p class="stats-note">Pour retirer l'accès à un appareil, il n'existe qu'un
-     seul geste : <strong>réinitialiser le jeton</strong> ci-dessus. Il
+     seul geste : <strong>réinitialiser le jeton</strong>, ci-dessous. Il
      déconnecte <strong>tous</strong> les téléphones à la fois, qui devront
      tous rouvrir le nouveau lien.</p>
 
@@ -236,6 +220,36 @@
      de qui il s'agit. Un bénévole peut lire le sien en bas de son écran
      « Scanner un jeu ».</p>
 </section>
+
+{% if jeton %}
+{# Zone des actions définitives (série admin, arbitrage 6 ; lot admin-3) : en
+   bas de page, après le geste du jour. Un LIEN vers la page de confirmation,
+   jamais un bouton qui agirait seul. L'aide « Quand faut-il réinitialiser ? »
+   est ici, contre le geste qu'elle retient : en tête, elle repoussait le lien
+   à diffuser sous un écran d'explications sur un geste rare. Sans jeton, la
+   zone n'existe pas : créer le premier jeton ne coupe personne (en tête). #}
+<section class="carte adm-sensible" aria-labelledby="adm-definitif">
+  <h2 id="adm-definitif">Actions définitives</h2>
+  <details class="aide-inline">
+    <summary>❓ Quand faut-il réinitialiser ?</summary>
+    <p>Pour dépanner <strong>une seule personne</strong>, ne réinitialisez
+       pas : renvoyez-lui simplement le lien d'activation, en haut de cette
+       page ; il suffit qu'elle l'ouvre sur son téléphone.</p>
+    <p>Pour repousser la <strong>date de fin de validité</strong>, ne
+       réinitialisez pas non plus : utilisez « Prolonger sans changer le
+       lien ». Le lien reste le même et les téléphones déjà activés continuent,
+       y compris quand la date est déjà dépassée.</p>
+    <p>Réinitialiser fabrique un lien entièrement nouveau et
+       <strong>déconnecte tous les autres téléphones</strong>, qui devront
+       tous rouvrir le nouveau lien. À réserver à une fuite du lien, ou à la
+       rotation annuelle.</p>
+    <p><a class="lien" href="/admin/aide#probleme-jeton">Voir l'aide complète — accès bénévole</a></p>
+  </details>
+  <p class="stats-note">Fabrique un nouveau lien et <strong>coupe tous les
+     téléphones</strong>. Une page de confirmation vous le redemande.</p>
+  <p><a class="adm-bouton-danger" href="/admin/jeton/reinitialiser">Réinitialiser le jeton…</a></p>
+</section>
+{% endif %}
 
 <script>
   function copierLien() {

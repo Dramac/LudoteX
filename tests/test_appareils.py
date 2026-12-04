@@ -647,6 +647,12 @@ def test_aucun_controle_de_revocation_dans_le_rendu(client, conn):
     au jeton COURANT : il n'existe aucun moyen de couper un appareil seul.
     Un bouton par ligne promettrait un recours que le code n'offre pas — le
     projet a déjà eu à corriger ce type d'erreur en écrivant /admin/aide.
+
+    Depuis le lot admin-3, la réinitialisation passe par une page de
+    confirmation : la page principale n'en porte plus que le LIEN. Le sens
+    du garde-fou ne change pas — le seul geste par appareil est de le nommer,
+    le seul moyen de retirer un accès est la réinitialisation, qui coupe
+    TOUS les téléphones, et les deux pages le disent.
     """
     from app import services
 
@@ -655,22 +661,32 @@ def test_aucun_controle_de_revocation_dans_le_rendu(client, conn):
                                   services.empreinte_jeton(jeton))
     _connecter_admin(client)
     page = client.get("/admin/jeton").text.lower()
+    confirmation = client.get("/admin/jeton/reinitialiser").text.lower()
 
-    for interdit in ("révoqu", "revoqu", "bloquer cet appareil",
-                     "déconnecter cet appareil", "supprimer cet appareil"):
-        assert interdit not in page, interdit
+    for texte in (page, confirmation):
+        for interdit in ("révoqu", "revoqu", "bloquer cet appareil",
+                         "déconnecter cet appareil", "supprimer cet appareil"):
+            assert interdit not in texte, interdit
     # La seule action possible SUR UN APPAREIL est de le nommer.
     par_appareil = re.findall(r'action="(/admin/jeton/appareil/[^"]*)"', page)
     assert par_appareil and all(a.endswith("/libelle") for a in par_appareil), par_appareil
-    # Les deux seules autres actions portent sur le JETON, donc sur tous les
-    # appareils à la fois : la réinitialisation, qui déconnecte tout le monde,
-    # et la prolongation (lot-5-pré-production), qui ne coupe personne.
+    # Sur la page principale, les seules autres actions portent sur le JETON,
+    # donc sur tous les appareils à la fois : la prolongation, qui ne coupe
+    # personne, et le LIEN vers la page de confirmation de la réinitialisation.
     autres = [a for a in re.findall(r'action="(/admin/jeton[^"]*)"', page)
               if a not in par_appareil]
-    assert sorted(autres) == ["/admin/jeton/prolonger",
-                              "/admin/jeton/reinitialiser"], autres
-    # ... et la page dit explicitement quel est le seul geste possible.
-    assert "déconnecte" in page and "tous" in page
+    assert autres == ["/admin/jeton/prolonger"], autres
+    # Dans <main> seulement : le menu et le bandeau latéral nomment la page.
+    corps = page.split("<main")[1].split("</main>")[0]
+    liens = re.findall(r'href="(/admin/jeton[^"]*)"', corps)
+    assert liens == ["/admin/jeton/reinitialiser"], liens
+    # Sur la page de confirmation, la seule action est la réinitialisation.
+    assert re.findall(r'action="([^"]*)"', confirmation.split("<main")[1]) == [
+        "/admin/jeton/reinitialiser"]
+    assert "/admin/jeton/appareil/" not in confirmation
+    # ... et les deux pages disent que le geste déconnecte TOUS les téléphones.
+    for texte in (page, confirmation):
+        assert "déconnecte" in texte and "tous" in texte
 
 
 def test_aucun_benevole_actif_dit_quoi_faire(client, conn):

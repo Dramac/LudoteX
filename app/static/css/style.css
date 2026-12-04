@@ -1789,6 +1789,120 @@ summary:focus-visible,
   .admin-table--cartes .adm-ordre { margin-left: 4px; }
 }
 
+/* Accès et état de l'administration (série admin, lot 3 ;
+   docs/ui-composants.md § 28) : accès bénévole, supervision, journal,
+   fonctionnalités. Aucune couleur neuve : variables du thème, `#fff` pour les
+   fonds blancs comme ailleurs dans ce fichier. */
+
+/* Accès bénévole : « Copier le lien » et les puces de partage à 44 px. */
+.acces-copier .bouton-filtrer,
+.partage .chip { min-height: 44px; }
+/* Libellé d'un appareil : champ et bouton de 44 px, côte à côte sur
+   ordinateur, empilés pleine largeur dans une carte (sous 640 px). */
+.appareil-libelle { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+.appareil-libelle input {
+  flex: 1 1 9rem; min-width: 0; min-height: 44px;
+  padding: 8px 10px; font-size: 1rem;
+  border: 1px solid var(--bord-champ); border-radius: 8px;
+}
+/* Largeur posée : sans elle, la largeur par défaut d'un champ texte compte
+   dans le calcul du tableau et le faisait déborder de 3 px à 1024 px. */
+.appareil-libelle input { width: 8rem; }
+.appareil-libelle .bouton-filtrer { min-height: 44px; }
+@media (max-width: 640px) {
+  .appareil-libelle input { flex-basis: 100%; }
+}
+
+/* Un texte d'un seul tenant (chemin de fichier du serveur) qui doit pouvoir
+   se couper n'importe où plutôt que faire déborder la page. */
+.texte-coupe { overflow-wrap: anywhere; word-break: normal; }
+
+/* Conteneur à défilement horizontal : une vraie grille (arbitrage 4 de la
+   série admin) défile DANS ce cadre, la page ne déborde jamais. Toujours
+   posé avec `tabindex="0"`, `role="region"` et un `aria-label` : atteint au
+   clavier, il défile aux flèches, et son contour de focus est celui de
+   `[tabindex]:focus-visible`. Composant unique ; `.graph-defile`,
+   `.pl-scroll`, `.rr-scroll`, `.rdv-tableau-defile` et `.lieux-defile`
+   pourront le rejoindre. */
+.defile-cadre {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 8px 0;
+  border: 1px solid var(--bord-champ);
+  border-radius: 8px;
+}
+/* Journal : sept colonnes, une largeur qui garde chacune lisible (à 375 px,
+   elles tombaient à 30 px). La colonne « Heure » reste collée à gauche, sur
+   un fond blanc opaque qui masque ce qui passe dessous. */
+.journal-table { min-width: 46rem; }
+.journal-table th:first-child,
+.journal-table td:first-child {
+  position: sticky; left: 0; z-index: 1;
+  background: #fff;
+  white-space: nowrap;
+  box-shadow: inset -1px 0 0 var(--bord);
+}
+/* Filtres du journal : puces, liens et boutons à 44 px. */
+.journal .chip-filtre { min-height: 44px; }
+.journal a.bouton-filtrer { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.journal .recherche-actions .bouton-filtrer { min-height: 44px; }
+/* Résumés repliables de ces pages (« Filtrer », appareils périmés) : 44 px. */
+.journal .recherche > summary,
+.appareils-perimes > summary { display: flex; align-items: center; min-height: 44px; }
+/* L'adresse d'un module, lien seul sur sa ligne : cible de 44 px. */
+.fonct-infos .lien-cible { min-height: 44px; }
+
+/* Fonctionnalités : un <fieldset> par module, un état = une étiquette entière
+   cliquable de 44 px au moins, à libellé visible. Sous 640 px, une carte par
+   module, les états empilés ; au-delà, une ligne par module, les quatre
+   états alignés en colonnes d'un module à l'autre (même gabarit de grille
+   pour toutes les lignes). La <legend> est flottante : une légende
+   flottante n'est plus la « légende rendue » du cadre et devient un élément
+   ordinaire, donc une case de la grille ; un navigateur qui l'ignorerait la
+   poserait au-dessus de la ligne, sans rien casser. */
+.fonct-module {
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+}
+.fonct-nom { float: left; width: 100%; padding: 0; font-weight: 700; font-size: 1.05rem; }
+.fonct-infos { clear: both; }
+.fonct-infos .stats-note { margin: 2px 0 6px; }
+.fonct-etat {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; margin: 6px 0 0; padding: 6px 12px;
+  background: #fff;
+  border: 1px solid var(--bord-champ); border-radius: 10px;
+  cursor: pointer;
+}
+.fonct-etat input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--primaire-lisible); }
+.fonct-etat:has(input:checked) {
+  background: var(--primaire-fond);
+  border: 2px solid var(--primaire-lisible);
+  padding: 5px 11px;
+  font-weight: 600;
+}
+.fonct-etat--refuse { color: var(--gris); border-style: dashed; cursor: default; font-size: .9rem; }
+.fonct-enregistrer { margin: 1.2rem 0 0; }
+@media (min-width: 641px) {
+  .fonct-module {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(4, 7rem);
+    grid-template-rows: auto 1fr;
+    gap: 2px 8px;
+  }
+  .fonct-nom { grid-column: 1; grid-row: 1; }
+  .fonct-infos { grid-column: 1; grid-row: 2; }
+  .fonct-etat {
+    grid-row: 1 / span 2;
+    flex-direction: column; justify-content: center; gap: 4px;
+    margin: 0; padding: 6px; text-align: center; font-size: .88rem;
+  }
+  .fonct-etat:has(input:checked) { padding: 5px; }
+}
+
 .admin-menu { list-style: none; margin: 0; padding: 0; }
 .admin-menu li { margin: 10px 0; font-size: 1.1rem; }
 .admin-menu li a { display: flex; align-items: center; }

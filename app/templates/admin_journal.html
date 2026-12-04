@@ -11,9 +11,8 @@
 #}
 
 {% block contenu %}
-<section class="carte">
+<section class="carte journal">
   <h1>Journal d'activité</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
   <p class="stats-note">Qui a fait quoi, et quand — pour comprendre ce qui
      s'est passé quand quelque chose paraît anormal. Ce journal ne compte pas
      les consultations (catalogue, fiches…) : seulement les actions.</p>
@@ -92,7 +91,10 @@
 
         <div class="recherche-actions">
           <button type="submit" class="bouton-filtrer">Filtrer</button>
-          {% if filtres_actifs %}<a class="lien" href="/admin/journal">Réinitialiser</a>{% endif %}
+          {# « Retirer les filtres » (lot admin-3), et non plus « Réinitialiser » :
+             le lien ne fait qu'effacer la recherche, rien de définitif, et ne
+             doit pas se confondre avec la réinitialisation du jeton. #}
+          {% if filtres_actifs %}<a class="lien lien-cible" href="/admin/journal">Retirer les filtres</a>{% endif %}
         </div>
       </form>
     </details>
@@ -103,7 +105,7 @@
       {% for c in chips %}
         <a class="chip-filtre" href="{{ c.url }}" title="Retirer ce filtre">{{ c.label }} <span class="croix" aria-hidden="true">✕</span></a>
       {% endfor %}
-      <a class="lien" href="/admin/journal">Tout effacer</a>
+      <a class="lien lien-cible" href="/admin/journal">Tout effacer</a>
     </div>
     {% endif %}
 
@@ -115,11 +117,22 @@
     <p><a class="bouton-filtrer" href="/admin/journal/telecharger">Télécharger le fichier brut</a></p>
 
     {% if lignes %}
-    <table class="admin-table">
+    {# Lot admin-3 : le journal se lit par colonne (une heure, un appareil,
+       une action), comme une grille : il défile DANS son cadre
+       (`.defile-cadre`, docs/ui-composants.md § 28), la page ne déborde
+       plus. En cartes, 200 lignes de sept champs feraient une trentaine
+       d'écrans. Le cadre est atteignable au clavier (flèches) et nommé ;
+       la colonne « Heure » reste collée à gauche. #}
+    <div class="defile-cadre" tabindex="0" role="region"
+         aria-label="Lignes du journal, le tableau défile horizontalement">
+    <table class="admin-table journal-table">
+      <thead>
       <tr>
         <th>Heure</th><th>Qui</th><th>Appareil</th><th>Module</th>
         <th>Action</th><th>Objet</th><th>Résultat</th>
       </tr>
+      </thead>
+      <tbody>
       {% for l in lignes %}
       <tr>
         <td>{{ l.t[:16].replace('T', ' ') if l.t else '' }}</td>
@@ -137,7 +150,9 @@
         </td>
       </tr>
       {% endfor %}
+      </tbody>
     </table>
+    </div>
     {% else %}
       <p>Aucune ligne ne correspond à ces filtres, dans la fenêtre lue.</p>
     {% endif %}

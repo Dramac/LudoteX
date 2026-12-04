@@ -189,17 +189,23 @@ def _saisie_locale(dt: datetime) -> str:
 def test_reinitialisation_refuse_date_passee_ou_illisible(bureau, saisie, phrase):
     _poser_jeton(datetime.now(timezone.utc) + timedelta(days=2))
     avant = _parametres()
-    r = bureau.post("/admin/jeton/reinitialiser", data={"expire": saisie},
+    r = bureau.post("/admin/jeton/reinitialiser", data={"expire": saisie, "confirmation": "oui"},
                     follow_redirects=False)
     assert r.status_code == 200
     assert phrase in r.text
     assert "Le jeton n&#39;a pas changé" in r.text or "Le jeton n'a pas changé" in r.text
     assert _parametres() == avant          # ni jeton ni échéance touchés
+    # Lot admin-3 : c'est la PAGE DE CONFIRMATION qui revient, la date gardée
+    # et le champ désigné comme fautif.
+    assert "<h1>Réinitialiser le jeton</h1>" in r.text
+    assert f'value="{saisie}"' in r.text
+    assert 'id="expire-erreur" role="alert"' in r.text
 
 
 def test_reinitialisation_champ_vide_garde_la_duree_par_defaut(bureau):
     _poser_jeton(datetime.now(timezone.utc) + timedelta(days=2))
-    r = bureau.post("/admin/jeton/reinitialiser", data={"expire": ""}, follow_redirects=False)
+    r = bureau.post("/admin/jeton/reinitialiser", data={"expire": "", "confirmation": "oui"},
+                    follow_redirects=False)
     assert r.status_code == 303
     apres = _parametres()
     assert apres["pret_token"] != JETON
@@ -211,7 +217,7 @@ def test_reinitialisation_champ_vide_garde_la_duree_par_defaut(bureau):
 def test_reinitialisation_date_a_venir_acceptee(bureau):
     _poser_jeton(datetime.now(timezone.utc) + timedelta(days=2))
     futur = datetime.now(timezone.utc) + timedelta(days=30)
-    r = bureau.post("/admin/jeton/reinitialiser", data={"expire": _saisie_locale(futur)},
+    r = bureau.post("/admin/jeton/reinitialiser", data={"expire": _saisie_locale(futur), "confirmation": "oui"},
                     follow_redirects=False)
     assert r.status_code == 303
     assert _parametres()["pret_token"] != JETON

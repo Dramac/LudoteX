@@ -483,7 +483,8 @@ def test_reinitialiser_apres_prolongation_revoque_toujours(telephone, bureau, co
                 data={"expire": _saisie_locale(horloge.maintenant() + timedelta(days=30))})
 
     bureau.post("/admin/jeton/reinitialiser",
-                data={"expire": _saisie_locale(horloge.maintenant() + timedelta(days=30))})
+                data={"expire": _saisie_locale(horloge.maintenant() + timedelta(days=30)),
+                      "confirmation": "oui"})
 
     assert _jeton_en_base(conn) != JETON
     r = telephone.get("/scanner")

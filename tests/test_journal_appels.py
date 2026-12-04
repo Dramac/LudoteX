@@ -158,7 +158,7 @@ def test_connexion_bloquee_par_la_limite_de_debit_journalisee(client, _journal_i
 # ===========================================================================
 def test_jeton_reinitialise_journalise_sans_le_jeton(client, _journal_isole):
     _connexion(client)
-    client.post("/admin/jeton/reinitialiser", data={"expire": ""})
+    client.post("/admin/jeton/reinitialiser", data={"expire": "", "confirmation": "oui"})
 
     ligne = _derniere(_journal_isole, "jeton_reinitialise")
     assert ligne["module"] == "admin"

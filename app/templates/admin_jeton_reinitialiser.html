@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{#- Confirmation sans JavaScript de la réinitialisation du jeton bénévole
+    (série admin, lot 3 ; arbitrage 6 : une page plutôt qu'un confirm()).
+    Arriver ici n'écrit rien. Le POST exige la case `confirmation=oui`, sans
+    quoi cette page revient, la date saisie gardée. Le jeton n'y figure pas.
+
+    `premier` : aucun jeton n'existe encore. Réinitialiser ne coupe alors
+    personne : la page dit « Créer le jeton », ne parle pas de téléphones
+    déconnectés, et son bouton reste vert (rien de définitif,
+    docs/ui-composants.md § 2 quinquies). -#}
+{% if premier %}
+  {% set titre_page = "Créer le jeton" %}
+{% else %}
+  {% set titre_page = "Réinitialiser le jeton" %}
+{% endif %}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>{{ titre_page }}</h1>
+  {% if premier %}
+  <p>Aucun jeton n'est actif : les écrans bénévole sont ouverts à tous. Créer
+    le jeton les ferme à qui n'a pas le <strong>lien d'activation</strong>,
+    que vous diffuserez ensuite depuis l'écran « Accès bénévole ».</p>
+  {% else %}
+  <div class="resultat resultat-attention">
+    <p>Un <strong>nouveau lien d'activation</strong> remplacera l'actuel.</p>
+    <p><strong>Tous les téléphones déjà activés seront déconnectés</strong> :
+      il faudra rediffuser le nouveau lien, et chacun devra l'ouvrir.</p>
+  </div>
+  <p>Pour dépanner <strong>une seule personne</strong>, ne réinitialisez pas :
+    renvoyez-lui le lien actuel. Pour repousser la date de fin de validité,
+    ne réinitialisez pas non plus : utilisez « Prolonger sans changer le
+    lien ». Réinitialiser sert après une fuite du lien, ou pour la rotation
+    annuelle.</p>
+  {% endif %}
+
+  <form method="post" action="/admin/jeton/reinitialiser" class="edition-supprimer">
+    <div class="champ">
+      <label for="expire">Valable jusqu'au (facultatif)</label>
+      <input type="datetime-local" id="expire" name="expire" value="{{ saisie }}"
+             aria-describedby="{% if champ == 'expire' %}expire-erreur {% endif %}expire-aide"
+             {%- if champ == 'expire' %} aria-invalid="true" autofocus{% endif %}>
+      {% if champ == 'expire' %}<p class="resultat resultat-attention" id="expire-erreur" role="alert">{{ erreur }}</p>{% endif %}
+      <small id="expire-aide" class="stats-note">Si vide, le jeton est valable {{ defaut_jours }} jours.</small>
+    </div>
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if champ == 'confirmation' %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      {% if premier %}Je confirme vouloir créer le jeton.
+      {% else %}Je confirme vouloir réinitialiser le jeton et déconnecter tous les téléphones.{% endif %}
+    </label>
+    {% if champ == 'confirmation' %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    {% if premier %}
+    <button type="submit" class="bouton bouton-principal">Créer le jeton</button>
+    {% else %}
+    <button type="submit" class="bouton bouton-danger">Réinitialiser le jeton</button>
+    {% endif %}
+  </form>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/admin/jeton">Annuler</a></p>
+</section>
+{% endblock %}

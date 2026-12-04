@@ -23,70 +23,56 @@
     </p>
   {% endif %}
 
-  <form method="post" action="/admin/fonctionnalites">
-    <table class="admin-table">
-      <thead>
-        <tr>
-          <th>Module</th>
-          <th>Description</th>
-          {% for etat in etats_valides %}
-            <th>{{ labels_etats[etat] }}</th>
-          {% endfor %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for nom, infos in modules.items() %}
-        <tr>
-          <td><strong>{{ infos.label }}</strong><br>
-              <small><a class="lien" href="{{ infos.url }}">{{ infos.url }}</a></small>
-          </td>
-          <td class="stats-note">{{ infos.description }}
-            {% if infos.jamais_public %}
-              <br><strong>Jamais visible par tous</strong> : cette liste nomme des
-              boîtes abîmées et peut porter du texte libre saisi au comptoir.
-            {% endif %}
-          </td>
-          {# Les quatre colonnes restent les mêmes pour toutes les lignes ;
-             un module qui n'accepte pas un état montre un tiret à la place
-             du bouton plutôt qu'une case qui mentirait (voir le drapeau
-             `jamais_public` dans app/modules.py). #}
-          {% for etat in etats_valides %}
-          <td style="text-align:center">
-            {% if etat in etats_du_module[nom] %}
-            <input type="radio"
-                   name="module_{{ nom }}"
-                   value="{{ etat }}"
-                   id="mod_{{ nom }}_{{ etat }}"
-                   {{ 'checked' if etats[nom] == etat else '' }}>
-            <label for="mod_{{ nom }}_{{ etat }}" class="sr-only">{{ labels_etats[etat] }}</label>
-            {% else %}
-            <span aria-hidden="true">—</span>
-            <span class="sr-only">{{ labels_etats[etat] }} : impossible pour ce module</span>
-            {% endif %}
-          </td>
-          {% endfor %}
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {# Lot admin-3 : un <fieldset> par module, nommé par sa <legend>, chaque
+     état en radio à libellé VISIBLE dont l'étiquette entière est la cible
+     (44 px au moins). Un seul HTML : sous 640 px, une carte par module ; au-
+     delà, une ligne par module dont les quatre états s'alignent en colonnes
+     d'un module à l'autre (`.fonct-*`, docs/ui-composants.md § 28). Les
+     `id` et `name` des radios (`mod_<module>_<état>`, `module_<module>`) sont
+     lus par des tests et par scripts/captures_wiki.py : ne pas les changer. #}
+  <form method="post" action="/admin/fonctionnalites" class="fonct-form">
+    {% for nom, infos in modules.items() %}
+    <fieldset class="fonct-module">
+      <legend class="fonct-nom">{{ infos.label }}</legend>
+      <div class="fonct-infos">
+        <a class="lien lien-cible" href="{{ infos.url }}">{{ infos.url }}</a>
+        <p class="stats-note">{{ infos.description }}
+          {% if infos.jamais_public %}
+            <br><strong>Jamais visible par tous</strong> : cette liste nomme des
+            boîtes abîmées et peut porter du texte libre saisi au comptoir.
+          {% endif %}
+        </p>
+      </div>
+      {# Les quatre états restent dans le même ordre pour tous les modules ;
+         un état que le module n'accepte pas est DIT en texte à sa place, et
+         non offert par une case qui mentirait (drapeau `jamais_public`,
+         app/modules.py). #}
+      {% for etat in etats_valides %}
+        {% if etat in etats_du_module[nom] %}
+        <label class="fonct-etat" for="mod_{{ nom }}_{{ etat }}">
+          <input type="radio"
+                 id="mod_{{ nom }}_{{ etat }}"
+                 {{ 'checked' if etats[nom] == etat else '' }}
+                 name="module_{{ nom }}"
+                 value="{{ etat }}">
+          <span>{{ labels_etats[etat] }}</span>
+        </label>
+        {% else %}
+        <p class="fonct-etat fonct-etat--refuse">{{ labels_etats[etat] }} :
+          impossible<span class="sr-only"> pour ce module</span></p>
+        {% endif %}
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
 
-    <p style="margin-top:1.2rem">
-      <button type="submit" id="btn-enregistrer" class="bouton bouton-principal"
-              disabled>Enregistrer</button>
-      &nbsp;
-      <a class="lien" href="/admin">Retour au tableau de bord</a>
+    {# Toujours actif (lot admin-3) : désactivé dans le HTML puis activé par
+       un script, il restait inutilisable sans JavaScript (« ne jamais
+       bloquer »). Enregistrer sans rien changer n'écrit rien (voir la
+       route). L'`id` est cliqué par scripts/captures_wiki.py et par
+       interne/maquettes/admin/mesurer.py. #}
+    <p class="fonct-enregistrer">
+      <button type="submit" id="btn-enregistrer" class="bouton bouton-principal">Enregistrer</button>
     </p>
   </form>
 </section>
-
-<script>
-  (function () {
-    var btn = document.getElementById('btn-enregistrer');
-    document.querySelectorAll('input[type="radio"]').forEach(function (r) {
-      r.addEventListener('change', function () {
-        btn.disabled = false;
-      });
-    });
-  })();
-</script>
 {% endblock %}

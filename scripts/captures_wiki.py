@@ -354,6 +354,15 @@ CAPTURES: list[Capture] = [
         alt="Écran du jeton bénévole, le jeton et le lien masqués",
     ),
     Capture(
+        # Lot admin-3 : la réinitialisation passe par une page à elle. Elle ne
+        # montre ni le jeton ni le lien : aucun masque.
+        nom="acces-et-token-reinitialiser",
+        page="Acces-et-Token", format="ordinateur", profil="admin",
+        url="/admin/jeton/reinitialiser", priorite="orange",
+        alt="Page de confirmation de la réinitialisation du jeton : "
+            "ce qui va se passer, date facultative, case à cocher, bouton rouge, Annuler",
+    ),
+    Capture(
         nom="guide-admin-donnees-sauvegarde",
         page="Guide-Admin", format="ordinateur", profil="admin",
         url="/admin/donnees", priorite="rouge",
@@ -471,7 +480,8 @@ CAPTURES: list[Capture] = [
         nom="fonctionnalites-quatre-etats",
         page="Fonctionnalites", format="ordinateur", profil="admin",
         url="/admin/fonctionnalites", priorite="jaune",
-        alt="Écran Fonctionnalités : un module par ligne, quatre états au choix",
+        alt="Écran Fonctionnalités : un module par ligne, ses quatre états en cases "
+            "à libellé, l'état choisi encadré",
     ),
 ]
 

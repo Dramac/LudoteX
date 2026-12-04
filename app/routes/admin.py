@@ -130,9 +130,9 @@ def _base_url(request: Request) -> str:
 def _rendre_dashboard(request: Request, message, *, ephemeres_nommes: int = 0):
     """
     Rend le tableau de bord admin, avec l'état de supervision (bases, disque,
-    sauvegarde, jeton, version) embarqué dans la colonne dédiée sur grand
-    écran (voir `admin_dashboard.html` + `_supervision_contenu.html`, réutilisé
-    par `/admin/supervision`). Centralisé ici pour ne pas dupliquer l'appel
+    sauvegarde, jeton, version) résumé dans « État du serveur » (voir
+    `admin_dashboard.html` ; le détail est sur `/admin/supervision`,
+    `admin_supervision.html`). Centralisé ici pour ne pas dupliquer l'appel
     à `supervision.etat_supervision` dans chaque route qui réaffiche le tableau
     de bord (connexion, clôture des prêts, réinitialisation formation).
     """
@@ -2598,8 +2598,9 @@ def _page_jeton(request: Request, message: tuple | None = None):
     DES APPAREILS qui ont utilisé ce lien (docs/conception-journal.md §6.2).
 
     La liste vit ici plutôt que sur une page à elle : cette page porte déjà le
-    lien, son échéance et le bouton de réinitialisation — la liste de ceux qui
-    s'en sont servis y est à sa place.
+    lien, son échéance et l'accès à la réinitialisation (un lien vers sa page
+    de confirmation, lot admin-3) — la liste de ceux qui s'en sont servis y
+    est à sa place.
 
     « Actif » se calcule à la lecture, à partir de deux sources qui n'ont rien
     à voir l'une avec l'autre : l'empreinte du jeton EN VIGUEUR (une rotation
@@ -4186,32 +4187,90 @@ _REFUS_REINITIALISATION = {motif: texte.format(jours=auth.DUREE_DEFAUT_JOURS)
                            for motif, texte in _REFUS_REINITIALISATION.items()}
 
 
-@router.post("/jeton/reinitialiser")
-def jeton_reinitialiser(request: Request, expire: str = Form("")):
-    """
-    Génère un nouveau jeton bénévole (invalide les anciens) puis réaffiche la page.
+# Case non cochée sur la page de confirmation : rien n'est écrit. Deux
+# phrases, selon qu'un jeton existe (il n'a pas changé) ou non (rien n'a été
+# créé) : c'est la question que se pose le bureau, l'ancien lien marche-t-il ?
+_CONFIRMATION_JETON = {
+    "reinitialiser": ("Cochez la case pour confirmer la réinitialisation : "
+                      "le jeton n'a pas changé."),
+    "creer": "Cochez la case pour confirmer : aucun jeton n'a été créé.",
+}
 
-    `expire` (datetime-local, heure locale) fixe la fin de validité ; vide → la
-    durée par défaut (1 semaine) est appliquée par `auth.reinitialiser_jeton`.
-    Illisible ou passée → écran réaffiché avec un message, RIEN n'est écrit :
-    même règle que la prolongation.
+
+def _confirmer_reinitialisation(request: Request, erreur: str | None = None,
+                                champ: str | None = None, saisie: str = ""):
+    """
+    Page de confirmation de la réinitialisation du jeton (série admin, lot 3 ;
+    arbitrage 6 : une page plutôt qu'un `confirm()`). L'afficher n'écrit rien
+    et ne se journalise pas. Le jeton n'y transite pas : seule son EXISTENCE
+    est lue, pour dire « Créer le jeton » quand il n'y en a pas encore
+    (premier jeton : rien n'est coupé, le bouton reste vert).
+
+    `champ` désigne le champ fautif (« confirmation » ou « expire ») ; la date
+    saisie est rendue telle quelle, jamais perdue.
+    """
+    conn = get_connection()
+    try:
+        premier = not auth.jeton_actuel(conn)
+    finally:
+        conn.close()
+    return templates.TemplateResponse(
+        request, "admin_jeton_reinitialiser.html",
+        {"premier": premier, "erreur": erreur, "champ": champ, "saisie": saisie,
+         "defaut_jours": auth.DUREE_DEFAUT_JOURS},
+    )
+
+
+@router.get("/jeton/reinitialiser")
+def jeton_reinitialiser_confirmer(request: Request):
+    """Confirmation sans JavaScript avant de réinitialiser (ou créer) le jeton."""
+    if (garde := _garde(request)):
+        return garde
+    return _confirmer_reinitialisation(request)
+
+
+@router.post("/jeton/reinitialiser")
+def jeton_reinitialiser(request: Request, expire: str = Form(""),
+                        confirmation: str = Form("")):
+    """
+    Génère un nouveau jeton bénévole (invalide les anciens) puis ramène à
+    l'écran « Accès bénévole ».
+
+    Exige `confirmation=oui` (lot admin-3) : sans elle, la page de
+    confirmation revient, la date saisie gardée — rien n'est écrit, rien
+    n'est journalisé. `expire` (datetime-local, heure locale) fixe la fin de
+    validité ; vide → la durée par défaut (1 semaine) est appliquée par
+    `auth.reinitialiser_jeton`. Illisible ou passée → la page de confirmation
+    revient avec un message, RIEN n'est écrit : même règle que la
+    prolongation.
     """
     if (garde := _garde(request)):
         return garde
     saisie = expire.strip()
+    if confirmation != "oui":
+        conn = get_connection()
+        try:
+            cle = "reinitialiser" if auth.jeton_actuel(conn) else "creer"
+        finally:
+            conn.close()
+        return _confirmer_reinitialisation(
+            request, _CONFIRMATION_JETON[cle], "confirmation", saisie)
     expire_utc = services.local_vers_utc_iso(saisie or None)
     if saisie and expire_utc is None:
         # Saisie présente mais illisible : `local_vers_utc_iso` répond None
         # comme pour un champ vide, et c'est ainsi qu'elle retombait sur la
         # durée par défaut. Seul le champ VIDE vaut « défaut ».
-        return _page_jeton(request, ("erreur", _REFUS_REINITIALISATION["date_absente"]))
+        return _confirmer_reinitialisation(
+            request, _REFUS_REINITIALISATION["date_absente"], "expire", saisie)
     conn = get_connection()
     try:
         try:
             auth.reinitialiser_jeton(conn, expire_utc)
         except ValueError as refus:
-            return _page_jeton(request, ("erreur", _REFUS_REINITIALISATION.get(
-                str(refus), _REFUS_REINITIALISATION["date_absente"])))
+            return _confirmer_reinitialisation(
+                request, _REFUS_REINITIALISATION.get(
+                    str(refus), _REFUS_REINITIALISATION["date_absente"]),
+                "expire", saisie)
         # L'ÉCHÉANCE seulement — jamais le jeton lui-même, ni son empreinte
         # (§8). C'est pourtant l'information utile : après coup, « tous les
         # téléphones se sont déconnectés » s'explique par cette ligne et par
@@ -4231,7 +4290,7 @@ def jeton_reinitialiser(request: Request, expire: str = Form("")):
 # n'est écrit, et la phrase dit quoi faire.
 _REFUS_PROLONGATION = {
     "sans_jeton": ("Aucun jeton n'est actif : il n'y a rien à prolonger. "
-                   "Utilisez « Réinitialiser le jeton » pour en créer un."),
+                   "Utilisez « Créer le jeton » pour en créer un."),
     "date_absente": ("Choisissez la nouvelle date de fin de validité avant "
                      "d'appuyer sur « Prolonger sans changer le lien »."),
     "date_passee": ("Cette date est déjà passée : choisissez une date à venir. "
@@ -4327,6 +4386,8 @@ def fonctionnalites_formulaire(request: Request):
     message = None
     if request.query_params.get("ok") == "1":
         message = ("succes", "Réglages enregistrés.")
+    elif request.query_params.get("ok") == "0":
+        message = ("succes", "Aucun réglage n'a changé : rien n'a été modifié.")
     return _page_fonctionnalites(request, message)
 
 
@@ -4352,7 +4413,7 @@ async def fonctionnalites_enregistrer(request: Request):
         # à chaque passage sur la page ; on ne garde que les changements réels
         # — une ligne par module, lisible telle quelle dans le journal.
         avant = lire_etats_modules(conn)
-        changements = []
+        soumis, changements = [], []
         for nom in MODULES:
             etat = str(form.get(f"module_{nom}", ""))
             # `etats_valides_module` et non `ETATS_VALIDES` : un « tous »
@@ -4360,8 +4421,17 @@ async def fonctionnalites_enregistrer(request: Request):
             # comme n'importe quelle valeur inconnue — jamais d'erreur brute,
             # l'état précédent est conservé.
             if etat in etats_valides_module(nom):
+                soumis.append((nom, etat))
                 if etat != avant.get(nom):
                     changements.append((nom, etat))
+        # Lot admin-3 : « Enregistrer » est désormais toujours actif (il
+        # restait désactivé sans JavaScript). Un enregistrement SANS
+        # changement n'écrit rien, pour que cliquer sans rien toucher n'inscrive
+        # pas les états par défaut en base (le défaut d'un module ne joue que
+        # tant que le formulaire n'a jamais rien enregistré). Dès qu'un état
+        # change, tous les modules soumis sont inscrits, comme avant.
+        if changements:
+            for nom, etat in soumis:
                 ecrire_etat_module(conn, nom, etat)
     finally:
         conn.close()
@@ -4371,7 +4441,9 @@ async def fonctionnalites_enregistrer(request: Request):
             objet=f"{MODULES[nom]['label']} → {LABELS_ETATS.get(etat, etat)}",
             ref=nom,
         )
-    return RedirectResponse("/admin/fonctionnalites?ok=1", status_code=303)
+    return RedirectResponse(
+        "/admin/fonctionnalites?ok=1" if changements else "/admin/fonctionnalites?ok=0",
+        status_code=303)
 
 
 # ---------------------------------------------------------------------------

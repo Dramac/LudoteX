@@ -424,8 +424,11 @@ redirection vers `/admin`, motif `_garde`, jamais un 403).
   jamais charger 5 Mo d'un coup. Par défaut les 200 dernières lignes.
 - Filtres : module, type d'utilisateur, action, appareil, période, recherche texte dans
   `objet`. Panneau `<details class="recherche">` et puces de retrait, motif du catalogue.
-- Rendu en `.admin-table` sous `.contenu-large` — composants existants
-  (`docs/ui-composants.md`), aucune classe CSS nouvelle.
+- Rendu en `.admin-table` sous `.contenu-large`. Depuis le lot admin-3, le
+  tableau défile dans un cadre `.defile-cadre` focalisable et nommé, la
+  colonne « Heure » collée à gauche (`docs/ui-composants.md` § 28) : la page
+  ne déborde plus sur téléphone. Le lien qui efface les filtres s'appelle
+  « Retirer les filtres ».
 - Une ligne en échec (`ok: false`) se distingue visuellement ; réutiliser `.badge-attention`.
 - Bouton de téléchargement du fichier brut.
 - Fichier absent ou vide → message clair (« Aucune activité enregistrée pour
@@ -440,12 +443,14 @@ Lien depuis le tableau de bord admin, groupe « Données & accès ».
 ### 6.2 La liste des appareils actifs
 
 Demandée par Simon. Elle vit **sur `/admin/jeton`**, pas sur une page nouvelle : cette
-page porte déjà le lien d'activation, l'échéance du jeton et le bouton de
-réinitialisation — la liste de ceux qui ont utilisé ce lien y est à sa place, et le
+page porte déjà le lien d'activation, l'échéance du jeton et l'accès à la
+réinitialisation (depuis le lot admin-3, un lien vers sa page de
+confirmation, en bas de page dans « Actions définitives ») — la liste de ceux qui ont utilisé ce lien y est à sa place, et le
 projet a déjà tranché plusieurs fois dans ce sens (l'annonce d'écran de salle a rejoint
 la page du titre plutôt que d'ouvrir la sienne).
 
-Un tableau `.admin-table`, trié par activation décroissante :
+Un tableau `.admin-table` (en cartes sous 640 px depuis le lot admin-3),
+trié par activation décroissante :
 
 | Appareil | Rôle | Activé le | Valable jusqu'au | Dernière activité |
 |---|---|---|---|---|
@@ -472,7 +477,7 @@ réellement activé l'accès. À placer avant le tableau.
 ⚠️ **Pas de bouton « révoquer ».** L'authentification bénévole compare le cookie au
 jeton courant : il n'existe aucun moyen d'invalider un appareil seul. La seule action
 possible est la réinitialisation du jeton, qui déconnecte **tous** les téléphones —
-c'est déjà écrit dans `/admin/aide`. La page doit renvoyer vers ce bouton en le disant,
+c'est déjà écrit dans `/admin/aide`. La page doit renvoyer vers ce geste en le disant,
 et surtout ne pas offrir un contrôle par ligne qui laisserait croire le contraire. Le
 projet a déjà corrigé ce type d'erreur en écrivant `/admin/aide` (deux recours annoncés
 qui n'existaient pas dans le code).

@@ -288,7 +288,8 @@ carte à l'autre gagne un complément `.sr-only` qui dit sur quoi il agit.
 `app/static/css/style.css`. ⚠️ Elle y a été **ajoutée au lot agora-5** : elle
 était employée depuis longtemps par `admin_fonctionnalites.html` sans avoir
 jamais été écrite, et les quatre libellés d'états s'affichaient donc en toutes
-lettres à côté de chaque bouton radio.
+lettres à côté de chaque bouton radio. Depuis le lot admin-3, cet écran n'en
+a plus besoin : ses libellés d'état sont visibles (§ 28).
 
 ### Tableau de chiffres — `.comptoir-tableau` et `.achats-tableau` (lots bilan-4 et bilan-5)
 
@@ -386,6 +387,9 @@ couleurs V/N/D) — déjà une bonne réutilisation, pas d'écart.
   d'une règle `.bouton:disabled` générique (grisée, curseur `not-allowed`) ;
   le gabarit revient à `.bouton.bouton-principal` posé une fois pour toutes,
   le JS ne fait plus que lever l'attribut `disabled`.
+  Depuis le lot admin-3, le bouton n'est plus désactivé du tout et le script
+  a disparu : sans JavaScript, il restait inutilisable (§ 28, « Accès et
+  état »).
 - **`.detail`/`.admin-table`** : voir § 9 ci-dessus.
 
 ## 11. Écarts identifiés mais non traités (hors périmètre de cette session)
@@ -987,7 +991,7 @@ dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, au
 | `.adm-a-traiter` | « À traiter », en tête du tableau de bord : une ligne par sujet, chacune avec son geste (`.bouton-filtrer`, 44 px). | **Absent quand il n'y a rien à traiter.** Sujets : accès bénévole expiré ou bientôt expiré, signalements ouverts, QR éphémères encore nommés (après la clôture seulement : pendant l'événement, un QR nommé est normal). Habit de `.resultat-attention` : `--orange` sur `--orange-clair`, 5,44:1. |
 | `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27). | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
 | `.tuile-pc` | Marque 💻 en coin d'une tuile d'ordinateur. | L'émoji est muet ; le texte « (conseillé sur ordinateur) » est en `.sr-only`. Légende sous les tuiles. `--gris` sur blanc, 6,05:1. |
-| `.adm-etat` | « État du serveur » du tableau de bord, en résumé. | Une ligne par bloc (sauvegarde, disque, bases, accès bénévole, annonces affichées s'il y en a, version), l'état **dit en texte** dans une `.badge`. Le détail reste sur `/admin/supervision` (`_supervision_contenu.html`). |
+| `.adm-etat` | « État du serveur » du tableau de bord, en résumé. | Une ligne par bloc (sauvegarde, disque, bases, accès bénévole, annonces affichées s'il y en a, version), l'état **dit en texte** dans une `.badge`. Le détail reste sur `/admin/supervision` (`admin_supervision.html`, qui a absorbé l'ancien fragment au lot admin-3). |
 | `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord. | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
 | `.adm-bouton-danger` | Lien-bouton d'un geste définitif. | 44 px de haut, texte et contour `--rouge` sur blanc ; survol `--rouge-clair` (5,55:1). Jamais un `<button>` qui agirait sans confirmation. |
 
@@ -1047,3 +1051,41 @@ message `role="alert"` (rien n'est supprimé, rien n'est journalisé) ; une
 entrée introuvable ramène à la liste avec un message ; une entrée devenue
 utilisée entre-temps est refusée comme avant.
 
+### Accès et état — défilement, modules à états, confirmation du jeton (lot admin-3)
+
+Cinq pages : accès bénévole, supervision, journal d'activité,
+fonctionnalités, mot de passe. Aucune couleur neuve.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.defile-cadre` | Conteneur à défilement horizontal d'une **vraie grille** (arbitrage 4 de la série admin) : le tableau défile dans le cadre, la page ne déborde jamais. | Toujours avec `tabindex="0"`, `role="region"` et un `aria-label` qui dit ce qui défile : atteint au clavier, il défile aux flèches ; contour de focus de `[tabindex]:focus-visible` (`--primaire-lisible`, 3 px). Bord `--bord-champ` (3,05:1). Seul usage : le journal (`.journal-table`, 46 rem au moins, colonne « Heure » collante sur fond blanc opaque). Composant **unique** : `.graph-defile`, `.pl-scroll`, `.rr-scroll`, `.rdv-tableau-defile` et `.lieux-defile` font la même chose sous d'autres noms et pourront le rejoindre. |
+| `.texte-coupe` | Texte d'un seul tenant (chemin de fichier) qui se coupe n'importe où. | `overflow-wrap: anywhere`. Sur la supervision, le chemin d'une base faisait déborder la page de 142 px à 375 px. |
+| `.fonct-module` (`<fieldset>`) | Un module de `/admin/fonctionnalites` et ses états. | La `<legend>` (`.fonct-nom`) porte le nom du module et nomme le groupe de radios. Sous 640 px, une carte, les états empilés ; au-delà, une grille d'une ligne par module, les quatre états alignés en colonnes de 7 rem d'un module à l'autre (même gabarit pour toutes les lignes). La légende est **flottante** : elle n'est plus la « légende rendue » du cadre et devient une case de la grille ; un navigateur qui ne suivrait pas cette règle la poserait au-dessus de la ligne. Un seul HTML : la bascule est en CSS. |
+| `.fonct-etat` | Un état : l'étiquette **entière** est la cible, 44 px au moins, libellé **visible**. | Contour `--bord-champ`, fond blanc ; coché (`:has(input:checked)`) : fond `--primaire-fond`, contour 2 px `--primaire-lisible`, texte gras. Radio de 1,25 rem, `accent-color: --primaire-lisible`. Les `id` (`mod_<module>_<état>`) et `name` ne changent pas : tests et scripts les lisent. |
+| `.fonct-etat--refuse` | Un état que le module refuse (`jamais_public`). | Pas une radio : « Visible par tous : impossible » en texte `--gris` (6,05:1), « pour ce module » en `.sr-only`, contour pointillé. |
+
+« Enregistrer » (`#btn-enregistrer`) est **toujours actif** : désactivé par
+le HTML puis activé par un script, il restait inutilisable sans JavaScript.
+Un enregistrement sans aucun changement n'écrit rien (les défauts des
+modules continuent de jouer) et le dit.
+
+**Accès bénévole.** Ordre : le lien d'activation et son partage (puces et
+« Copier le lien » à 44 px), « Prolonger sans changer le lien », les
+appareils (`.admin-table--cartes`, § 9 ; le formulaire du libellé reste
+visible sur la carte, nommé par appareil, la consigne « un poste, jamais une
+personne » sous les champs et reliée à chacun), puis la zone `.adm-sensible`
+avec l'aide « Quand faut-il réinitialiser ? » et le lien « Réinitialiser le
+jeton… » (`.adm-bouton-danger`). Sans jeton, la zone n'existe pas : un lien
+vert « Créer le jeton… » en tête mène à la même page de confirmation.
+
+**Page de confirmation du jeton** (`admin_jeton_reinitialiser.html`, `GET
+/admin/jeton/reinitialiser`) : même motif que la clôture — ce qui va se
+passer (nouveau lien, **tous** les téléphones déconnectés, à rediffuser),
+la recommandation (dépanner une personne ou repousser la date : ne pas
+réinitialiser), le champ de date facultatif, la case `confirmation=oui`, le
+bouton rouge, « Annuler » vers `/admin/jeton`. Premier jeton : « Créer le
+jeton », sans téléphones coupés, **bouton vert** (rien de définitif). Le
+`POST` sans la case, ou avec une date illisible ou passée, réaffiche cette
+page, la date gardée, le message `role="alert"` relié au champ fautif
+(`aria-invalid`, focus) : rien n'est écrit, rien n'est journalisé. Le jeton
+n'y figure jamais.

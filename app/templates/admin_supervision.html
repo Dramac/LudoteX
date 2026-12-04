@@ -2,20 +2,206 @@
 {% block titre %}Supervision — Administration — {{ nom_association }}{% endblock %}
 {% block conteneur_extra %}contenu-large{% endblock %}
 
+{#
+  Supervision légère, en lecture seule : bases, disque, sauvegarde, jeton,
+  annonces, journal, version. Entrée : {{ etat }} (voir
+  supervision.etat_supervision). Le tableau de bord en lit un résumé sans
+  passer par ce gabarit (bloc « État du serveur », admin_dashboard.html).
+
+  Lot admin-3 : l'ancien fragment `_supervision_contenu.html` est fondu ici.
+  Il titrait en <h3> pour vivre aussi dans le tableau de bord, qui ne l'inclut
+  plus depuis admin-1 ; ses rubriques sont désormais des <h2>, sous le <h1>.
+
+  Les chemins du serveur (bases, sauvegardes, journal) sont montrés à
+  l'administrateur connecté, comme avant ce lot : rien d'ajouté, rien de
+  retiré.
+#}
 {% block contenu %}
-<section class="carte">
+<section class="carte supervision">
   <h1>Supervision</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
   <p class="stats-note">Page en lecture seule — aucune action possible ici.
      Rechargez la page pour actualiser les informations.</p>
-</section>
+{#
+  Chaque bloc contrôlé dit son état EN TEXTE (« Ok : », « Attention : »), pas
+  seulement par la couleur. `erreur` : le bloc n'a pas pu être lu
+  (supervision._sans_exception) — jamais une page d'erreur à la place.
+#}
+<h2>Bases de données</h2>
+{% if etat.bases.erreur %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> l'état des bases n'a pas pu être lu. Prévenez
+    la personne qui s'occupe du serveur.
+  </p>
+{% else %}
+{# Lot admin-3 : une carte par base sous 640 px. Le chemin du fichier se
+   coupe n'importe où (`.texte-coupe`) : d'un seul tenant, il faisait déborder
+   la page de 142 px sur un téléphone. #}
+<table class="admin-table admin-table--cartes">
+  <thead>
+    <tr>
+      <th>Base</th>
+      <th>État</th>
+      <th>Taille</th>
+      <th>Dernière modification</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for base in etat.bases %}
+    <tr>
+      <td class="cartes-titre"><strong>{{ base.nom }}</strong><br><small class="stats-note texte-coupe">{{ base.chemin }}</small></td>
+      <td><span class="cartes-libelle">État</span> <span class="badge {{ 'badge-ok' if base.sain else 'badge-attention' }}">{{ base.libelle }}</span></td>
+      <td><span class="cartes-libelle">Taille</span> {{ base.taille or "—" }}</td>
+      <td><span class="cartes-libelle">Dernière modification</span> {{ (base.modifie | dt_local) if base.modifie else "—" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if etat.bases | rejectattr("sain") | list %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> une base au moins n'est pas saine (introuvable,
+    vide, corrompue ou illisible). Prévenez la personne qui s'occupe du serveur ;
+    « Illisible pour l'instant » peut disparaître en rechargeant la page.
+  </p>
+{% endif %}
+{% endif %}
 
-{# Le fragment titre ses rubriques en <h3> : il vit aussi dans le tableau de
-   bord, sous le <h2> « Supervision » de sa colonne. Ici, ce <h2> évite le
-   saut h1 → h3 qu'un lecteur d'écran fait en naviguant par titres
-   (lot-12-pré-production, trouvé par tests/test_accessibilite.py). #}
-<section class="carte">
-  <h2>🩺 État de l'application</h2>
-  {% include "_supervision_contenu.html" %}
+<h2>Espace disque</h2>
+{% if etat.disque.erreur %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> l'espace disque n'a pas pu être mesuré.
+  </p>
+{% elif etat.disque.sous_seuil %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> il ne reste que <strong>{{ etat.disque.libre }}</strong>
+    libres sur {{ etat.disque.total }} ({{ etat.disque.pourcentage_libre }} % libre,
+    moins de {{ etat.disque.seuil }} %). Les sauvegardes et le journal risquent
+    de ne plus pouvoir s'écrire : prévenez la personne qui s'occupe du serveur.
+  </p>
+{% else %}
+  <p class="resultat resultat-ok">
+    <strong>Ok :</strong> <strong>{{ etat.disque.libre }}</strong> libres sur
+    {{ etat.disque.total }} ({{ etat.disque.pourcentage_libre }} % libre).
+  </p>
+{% endif %}
+
+<h2>Sauvegarde</h2>
+{% set sv = etat.sauvegarde %}
+{% if sv.erreur %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> le dossier des sauvegardes n'a pas pu être lu.
+    Prévenez la personne qui s'occupe du serveur.
+  </p>
+{% elif sv.formation %}
+  <p>Instance de formation : ses données sont jetables, la sauvegarde automatique
+     ne la concerne pas.</p>
+{% elif sv.ok %}
+  <p class="resultat resultat-ok">
+    <strong>Ok :</strong> dernière sauvegarde de routine le
+    {{ sv.routine.modifie | dt_local }}, il y a {{ sv.routine.age }}.
+  </p>
+{% elif sv.routine %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> la dernière sauvegarde de routine date du
+    {{ sv.routine.modifie | dt_local }}, il y a <strong>{{ sv.routine.age }}</strong>.
+    Elle a lieu deux fois par jour : au-delà de {{ sv.seuil }}, au moins un
+    passage a été manqué. Prévenez la personne qui s'occupe du serveur.
+  </p>
+{% else %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> aucune sauvegarde de routine dans le dossier des
+    sauvegardes du serveur (<code class="texte-coupe">{{ sv.dossier }}</code>). La sauvegarde automatique
+    ne tourne pas, ou pas encore : prévenez la personne qui s'occupe du serveur.
+  </p>
+{% endif %}
+{% if sv.filet %}
+  <p>
+    Dernier filet de sécurité : <strong>{{ sv.filet.libelle }}</strong>, le
+    {{ sv.filet.modifie | dt_local }}. Un filet sert à revenir en arrière ; il
+    ne remplace pas la sauvegarde automatique.
+  </p>
+{% endif %}
+<p class="stats-note">Pour télécharger une archive du serveur ou une sauvegarde
+   complète de l'état actuel, voir
+   <a class="lien" href="/admin/donnees#archives">Données &amp; sauvegarde</a>.</p>
+
+<h2>Jeton bénévole</h2>
+{# Quatre états, dits EN TEXTE comme les autres blocs. L'échéance est lue en
+   base : ce bloc ne suppose rien, il ne peut donc pas rassurer à tort. #}
+{% if not etat.jeton.defini %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> aucun jeton défini — les écrans bénévole sont ouverts à tous.
+  </p>
+{% elif etat.jeton.expire %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> jeton EXPIRÉ depuis le {{ etat.jeton.expire_iso | dt_local }} —
+    l'accès bénévole est fermé sur tous les téléphones. Prolongez-le sans changer le lien.
+  </p>
+{% elif etat.jeton.bientot %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> le jeton expire bientôt, le {{ etat.jeton.expire_iso | dt_local }}.
+    À cette heure-là, tous les téléphones seront coupés. Prolongez-le sans changer le lien.
+  </p>
+{% elif etat.jeton.expire_iso %}
+  <p class="resultat resultat-ok">
+    <strong>Ok :</strong> jeton valide, jusqu'au {{ etat.jeton.expire_iso | dt_local }}.
+  </p>
+{% else %}
+  <p class="resultat resultat-ok"><strong>Ok :</strong> jeton valide (sans date d'expiration).</p>
+{% endif %}
+<p class="stats-note">Pour le lien d'activation, le prolonger ou le réinitialiser,
+   voir <a class="lien" href="/admin/jeton">Accès bénévole</a>.</p>
+
+{# La LISTE, texte compris, et pas seulement le nombre : c'est le texte qui
+   fait réagir le bureau (un nom posé par mégarde, y compris par un
+   bénévole). La plus lointaine des échéances dit jusqu'à quand l'écran
+   portera encore une annonce si personne n'y touche. #}
+{% if etat.annonces %}
+{% set nb_annonces = etat.annonces | length %}
+<h2>Écran de salle</h2>
+<div class="resultat resultat-attention annonces-supervision">
+  <p>{% if nb_annonces == 1 %}Annonce affichée en salle jusqu'à
+    {{ etat.annonces[0].expire_le | heure_local }} :{% else %}{{ nb_annonces }}
+    annonces affichées en salle, la dernière jusqu'à
+    {{ etat.annonces | map(attribute='expire_le') | max | heure_local }} :{% endif %}</p>
+  <ul class="liste-annonces-supervision">
+    {% for a in etat.annonces %}<li>« {{ a.texte }} »</li>{% endfor %}
+  </ul>
+</div>
+<p class="stats-note">Pour en effacer une,
+   voir <a class="lien" href="/admin/ecran-salle">Écran de salle</a>.</p>
+{% endif %}
+
+<h2>Journal d'activité</h2>
+{% set jr = etat.journal %}
+{% if jr.erreur %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> l'état du journal n'a pas pu être lu.
+  </p>
+{% elif jr.etat == "introuvable" %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> le fichier du journal est introuvable
+    (<code class="texte-coupe">{{ jr.chemin }}</code>) : aucune action n'y est enregistrée. Prévenez
+    la personne qui s'occupe du serveur.
+  </p>
+{% elif jr.etat == "en_retard" %}
+  <p class="resultat resultat-attention">
+    <strong>Attention :</strong> un prêt ou un retour a été enregistré le
+    {{ jr.derniere_operation | dt_local }}, après la dernière écriture du journal
+    (le {{ jr.modifie | dt_local }}) : le journal n'est plus écrit. Les prêts,
+    eux, fonctionnent. Prévenez la personne qui s'occupe du serveur.
+  </p>
+{% elif jr.etat == "neutre" %}
+  <p>Aucune activité enregistrée pour l'instant.</p>
+{% else %}
+  <p class="resultat resultat-ok">
+    <strong>Ok :</strong> fichier courant de <strong>{{ jr.taille }}</strong>,
+    dernière écriture le {{ jr.modifie | dt_local }}.
+  </p>
+{% endif %}
+<p class="stats-note">Pour consulter le détail,
+   voir <a class="lien" href="/admin/journal">Journal d'activité</a>.</p>
+
+<h2>Version déployée</h2>
+<p>{{ etat.version }}</p>
 </section>
 {% endblock %}
