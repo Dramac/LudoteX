@@ -12,7 +12,7 @@ from __future__ import annotations
 import itertools
 import re
 import sqlite3
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from html import unescape
 
 import pytest
@@ -20,6 +20,8 @@ import pytest
 from app import modules, organisation, services as pret
 from app.services import FUSEAU_LOCAL
 from app.tournoi import creneaux, fiche, models, programme, publication, services, trame
+from app.tournoi.grille import jour_de_programme
+from tests.outils_horloge import HEURES_PIEGES, IDS_HEURES, figer_horloge
 from tests.test_import_programme import (  # noqa: F401 (fixtures réutilisées)
     _confirmer, _creer, _deposer, _lu, _regler, _tous, _xlsx, anonyme, client, conn)
 
@@ -63,6 +65,18 @@ def visiteur(client, monkeypatch):
     # suppose un jeton, qu'il n'a pas.
     monkeypatch.setenv("PRET_TOKEN", "jeton-que-le-visiteur-n-a-pas")
     return TestClient(app)
+
+
+@pytest.fixture(params=HEURES_PIEGES, ids=IDS_HEURES)
+def horloge(request, monkeypatch):
+    """L'heure qu'il est, figée de part et d'autre de minuit (voir outils_horloge)."""
+    ici = datetime.combine(REFERENCE, time(*request.param), FUSEAU_LOCAL)
+    figer_horloge(monkeypatch, ici, services, programme)
+    return ici
+
+
+def _dans_figee(horloge, minutes: float) -> str:
+    return (horloge + timedelta(minutes=minutes)).astimezone(timezone.utc).isoformat()
 
 
 @pytest.fixture
@@ -255,18 +269,28 @@ def test_ce_que_dit_la_page(visiteur, conn, monkeypatch, en_ligne, reserve, phra
     assert phrase in " ".join(visiteur.get(f"/tournoi/{t}").text.split())
 
 
-def test_accueil(visiteur, conn):
-    t = _tournoi(conn)
+def test_accueil(horloge, visiteur, conn):
+    # L'accueil montre les deux jours de l'événement à partir de sa date :
+    # celle du jour de programme de l'heure figée.
+    pret_conn = __import__("app.db", fromlist=["x"]).get_connection()
+    pret.ecrire_parametre(pret_conn, "evenement_date",
+                          jour_de_programme(horloge).isoformat())
+    pret_conn.commit()
+    pret_conn.close()
+    t = _tournoi(conn, date_heure=_dans_figee(horloge, 30))
     page = visiteur.get("/").text
     assert "Ça commence bientôt" in page and page.count(f'href="/tournoi/{t}"') == 2
     assert "0 inscrit" not in page and "Annoncé" in page
 
 
-def test_planning_et_imminents(conn):
-    t = _tournoi(conn)
+def test_planning_et_imminents(horloge, conn):
+    t = _tournoi(conn, date_heure=_dans_figee(horloge, 30))
     assert [x["id_tournoi"] for x in services.tournois_imminents(conn)] == [t]
-    jour = datetime.fromisoformat(services.get_tournoi(conn, t)["date_heure"]) \
-        .astimezone(FUSEAU_LOCAL).date()
+    # Le planning range une séance dans son jour de PROGRAMME (règle de la
+    # nuit) : 0 h 15 est encore de la veille.
+    jour = jour_de_programme(
+        datetime.fromisoformat(services.get_tournoi(conn, t)["date_heure"])
+        .astimezone(FUSEAU_LOCAL))
     assert [b["etat"] for b in services.planning(conn, [jour])[0]["blocs"]] == ["annonce"]
     assert programme.imminents(conn, 60)[0]["annonce"] is True
     _forcer(conn, t, "inscriptions")

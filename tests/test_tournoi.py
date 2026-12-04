@@ -10,6 +10,7 @@ import pytest
 
 from app import services as app_services
 from app.tournoi import models, services
+from tests.outils_horloge import HEURES_PIEGES, IDS_HEURES, figer_horloge
 
 
 # ===========================================================================
@@ -374,10 +375,16 @@ def test_ouvrir_tournois_autre_jour_ignore(conn):
     assert services.get_tournoi(conn, t)["etat"] == "brouillon"
 
 
-def test_ouvrir_aujourdhui_route(client):
-    from datetime import datetime as _dt
+@pytest.mark.parametrize("heure", HEURES_PIEGES, ids=IDS_HEURES)
+def test_ouvrir_aujourdhui_route(client, monkeypatch, heure):
+    from datetime import datetime as _dt, time as _time
     from app.services import FUSEAU_LOCAL
-    today = _dt.now(FUSEAU_LOCAL).date().isoformat()
+    from app.tournoi.grille import jour_de_programme
+    # « Aujourd'hui » est le jour de PROGRAMME (règle de la nuit) : à 0 h 10,
+    # c'est encore la veille. Horloge figée, sans quoi le test échoue la nuit.
+    ici = _dt.combine(date(2026, 11, 14), _time(*heure), FUSEAU_LOCAL)
+    figer_horloge(monkeypatch, ici)
+    today = jour_de_programme(ici).isoformat()
     r = client.post("/tournoi/nouveau",
                     data={"jeu": "Du jour", "date_heure": f"{today}T11:00"},
                     follow_redirects=False)
