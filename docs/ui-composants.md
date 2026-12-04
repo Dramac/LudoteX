@@ -109,6 +109,23 @@ secondaires : **Remettre le n°X en service** (`.pochette-remettre-bouton`,
   d'où « Remettre le n°1 en service » : la phrase juste au-dessus nomme la
   pochette).
 
+## 2 quinquies. Bouton rouge — `.bouton.bouton-danger`
+
+```html
+<button type="submit" class="bouton bouton-danger">Supprimer définitivement</button>
+```
+
+Même gabarit que le bouton principal, fond `--rouge` (couleur sémantique,
+non thématisée ; texte blanc à 6,54:1). Réservé au bouton qui **exécute** un
+geste définitif, **sur sa page de confirmation** (case `confirmation=oui`) :
+supprimer une entrée, une édition, une séance, un tournoi, des jeux demandés ;
+purger les gagnants ou les consignes ; clôturer les prêts ; réinitialiser la
+formation. Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
+le geste qui **mène** à la confirmation est un lien (`.adm-bouton-danger`,
+« Supprimer… » dans `.adm-plus`). La **fusion** de jeux demandés, qui n'efface
+rien, garde le vert. Une page qui ne fait qu'un geste réversible (retirer une
+boîte, libérer des QR éphémères) garde le vert.
+
 ## 3. Bouton compact — `.bouton-filtrer`
 
 ```html
@@ -373,12 +390,8 @@ couleurs V/N/D) — déjà une bonne réutilisation, pas d'écart.
 
 ## 11. Écarts identifiés mais non traités (hors périmètre de cette session)
 
-- **Pas de variante « danger »** pour un bouton destructeur : la confirmation
-  de suppression d'un tournoi (`tournoi_supprimer.html`) réutilise
-  `bouton-principal` (vert) plutôt qu'une couleur d'alerte. Cohérent avec le
-  reste du site (aucune page n'a de bouton rouge), donc pas une incohérence
-  en soi — mais si une vraie variante « danger » devient nécessaire ailleurs,
-  elle devra être ajoutée ici en premier.
+- ~~Pas de variante « danger »~~ : ajoutée (`.bouton-danger`, § 2 quinquies),
+  tranché par Simon le 2026-12-04 pendant la série admin.
 - **S4 (aide contextuelle repliée)** : périmètre distinct, non traité ici.
 - **S2/S3** : la fiche S1 ne les couvre pas ; à traiter seulement si le
   besoin se confirme (voir `docs/idees-ux.md`).
@@ -981,8 +994,8 @@ dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, au
 **Page de confirmation** (`admin_cloturer.html`, clôture de fin d'événement et
 réinitialisation du site de formation) : même motif que les purges
 (`admin_palmares_purger.html`) — ce qui va se passer, la case
-`confirmation=oui` obligatoire, le bouton, « Annuler » vers le tableau de
-bord. Le `POST` sans la case réaffiche la page avec un message
+`confirmation=oui` obligatoire, le bouton rouge (`.bouton-danger`, § 2 quinquies),
+« Annuler » vers le tableau de bord. Le `POST` sans la case réaffiche la page avec un message
 `role="alert"` : rien n'est fait, rien n'est journalisé. Afficher la page
 n'écrit rien. Elle remplace les `confirm()` du tableau de bord.
 
@@ -1027,8 +1040,8 @@ ouvert comme ailleurs : le formulaire part, puis la page revient en entier
 **une seule pour les cinq listes**, paramétrée par le même réglage) : même
 motif que la clôture et les purges — « Supprimer « *nom* » », ce qui
 disparaît, « C'est définitif », rappel qu'« Archiver » suffit pour retirer
-sans perdre, la case `confirmation=oui`, le bouton « Supprimer
-définitivement », « Annuler » vers la liste. `GET …/{id}/supprimer` l'affiche
+sans perdre, la case `confirmation=oui`, le bouton rouge « Supprimer
+définitivement » (`.bouton-danger`), « Annuler » vers la liste. `GET …/{id}/supprimer` l'affiche
 sans rien écrire ni journaliser ; le `POST` sans la case la réaffiche avec un
 message `role="alert"` (rien n'est supprimé, rien n'est journalisé) ; une
 entrée introuvable ramène à la liste avec un message ; une entrée devenue

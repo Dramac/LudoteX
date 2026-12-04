@@ -49,7 +49,7 @@
           "purger": "Je confirme vouloir tout effacer."}[geste] }}
     </label>
     {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
-    <button type="submit" class="bouton bouton-principal">
+    <button type="submit" class="bouton {{ 'bouton-principal' if geste == 'fusionner' else 'bouton-danger' }}">
       {{ {"fusionner": "Fusionner", "supprimer": "Supprimer", "purger": "Tout purger"}[geste] }}
     </button>
   </form>

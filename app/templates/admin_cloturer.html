@@ -42,7 +42,7 @@
       {% else %}Je confirme vouloir clôturer tous les prêts et sorties en cours.{% endif %}
     </label>
     {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
-    <button type="submit" class="bouton bouton-principal">{% if geste == "formation" %}Réinitialiser les données de formation{% else %}Clôturer tous les prêts en cours{% endif %}</button>
+    <button type="submit" class="bouton bouton-danger">{% if geste == "formation" %}Réinitialiser les données de formation{% else %}Clôturer tous les prêts en cours{% endif %}</button>
   </form>
   <p class="lien-fiche"><a class="lien lien-cible" href="/admin">Annuler</a></p>
 </section>

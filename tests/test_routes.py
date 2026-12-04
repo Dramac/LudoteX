@@ -1203,6 +1203,25 @@ def test_pas_de_bouton_sans_variante(client):
     assert fautifs == []
 
 
+def test_confirmations_definitives_en_rouge(client):
+    # Tranché par Simon le 2026-12-04 (série admin) : le bouton qui exécute un
+    # geste définitif, sur sa page de confirmation, est rouge (§ 2 quinquies de
+    # docs/ui-composants.md). La fusion de jeux demandés, qui n'efface rien,
+    # reste verte : son gabarit choisit selon le geste.
+    import pathlib
+
+    templates = pathlib.Path(__file__).resolve().parent.parent / "app" / "templates"
+    for nom in ("admin_cloturer.html", "admin_edition_supprimer.html",
+                "admin_supprimer_entree.html", "admin_palmares_purger.html",
+                "admin_interne_purger.html", "programme_supprimer.html",
+                "tournoi_supprimer.html", "admin_jeux_demandes_confirmer.html"):
+        texte = (templates / nom).read_text(encoding="utf-8")
+        assert "bouton-danger" in texte, nom
+    assert "else 'bouton-danger'" in (templates / "admin_jeux_demandes_confirmer.html").read_text(encoding="utf-8")
+    css = client.get("/static/css/style.css").text
+    assert ".bouton-danger { background: var(--rouge); }" in css
+
+
 def test_bouton_disabled_css(client):
     # Composant générique ajouté avec le correctif ci-dessus (voir
     # docs/ui-composants.md §10) : un bouton désactivé doit être grisé sans

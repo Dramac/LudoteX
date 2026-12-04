@@ -561,6 +561,12 @@ h1 { font-size: 1.5rem; margin: 0 0 12px; }
    « Rendre et prêter un nouveau jeu ». Couleur sémantique, non thématisée ;
    texte blanc sur --orange : 5,9:1. */
 .bouton-orange { background: var(--orange); }
+/* Variante rouge (docs/ui-composants.md §2 quinquies) : le bouton qui EXÉCUTE un
+   geste définitif, sur sa page de confirmation (supprimer, purger, clôturer,
+   réinitialiser). Couleur sémantique, non thématisée ; texte blanc sur
+   --rouge : 6,54:1. Jamais ailleurs : le geste qui MÈNE à la confirmation
+   est un lien `.adm-bouton-danger` ou « Supprimer… » replié. */
+.bouton-danger { background: var(--rouge); }
 
 /* État de chaque boîte d'un jeu sur la fiche, vue bénévole (fiche.html). */
 .boites-titre { font-size: 1.05rem; margin: 16px 0 6px; }
