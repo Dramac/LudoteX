@@ -6,6 +6,16 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.1.0 — 2026-12-04
+
+- Sur téléphone, le menu passe en bas de l'écran : les trois gestes les plus fréquents et **Plus**, qui ouvre les autres pages rangées par thème en grandes tuiles.
+- Sur ordinateur, le menu est rangé par thème sous le titre.
+- La page où vous êtes est signalée dans le menu.
+- **Grille par lieu** et **Palmarès** entrent au menu ; la **Tombola** publique aussi, quand le bureau l'a ouverte.
+- Le bas de page ne répète plus le menu : il garde le nom, **À propos** (qui quitte le menu), la licence et la version.
+- « Écran salle » devient **Écran de salle**.
+- Le tableau de bord de l'administration range ses liens vers les modules par thème.
+
 ## 2.0.0 — 2026-12-02
 
 - **Tournois et programme sont réunis : chaque tournoi et chaque animation est désormais une séance du même programme, qui se prépare, se publie et s'affiche avec les autres.** Ce pan de LudoteX est refait, d'où la version 2 ; à la mise à jour, vos tournois, votre programme, leurs inscrits et leurs scores sont repris tels quels, rien n'est à ressaisir.
