@@ -434,10 +434,10 @@ body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-
     display: block;
     flex: 0 0 15rem;
     margin-top: 16px;
-    position: sticky;
-    top: 68px;                       /* sous le titre collant (52 px) */
-    max-height: calc(100vh - 84px);
-    overflow-y: auto;
+    /* PAS collant : il défile avec la page. Ses six groupes font plus de
+       1 400 px ; collé sous le titre, il ne montrait que deux groupes à
+       1280 × 800 et cachait les autres derrière un défilement interne que
+       macOS ne signale par aucune barre (constat après le lot admin-1). */
     background: #fff;
     border: 1px solid var(--bord);
     border-radius: 12px;

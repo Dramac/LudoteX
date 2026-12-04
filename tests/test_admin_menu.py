@@ -280,6 +280,15 @@ def test_seuil_du_menu_egal_au_seuil_du_bandeau_lateral():
     assert re.search(r"\.menu-large\s*\{\s*display:\s*flex;", corps_menu)
 
 
+def test_bandeau_lateral_defile_avec_la_page():
+    # Plus haut que l'écran : collant, il cachait quatre groupes sur six
+    # derrière un défilement interne sans barre visible (macOS).
+    regles = re.findall(r"\.adm-lateral\s*\{([^}]*)\}", CSS)
+    assert regles
+    for corps in regles:
+        assert not re.search(r"position:\s*sticky|overflow(-y)?:\s*(auto|scroll)", corps)
+
+
 # ---------------------------------------------------------------------------
 # 6. Clôture et réinitialisation : une page de confirmation
 # ---------------------------------------------------------------------------
