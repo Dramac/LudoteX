@@ -14,6 +14,7 @@ import sqlite3
 
 import pytest
 
+from app.admin_menu import ENTREES
 from app.tournoi import db as tournoi_db
 from app.tournoi import programme
 from app.tournoi import services as tournoi_services
@@ -198,15 +199,18 @@ def test_lien_dans_le_tableau_de_bord(client):
 def test_page_vide_et_libelles(client):
     _admin(client)
     page = client.get("/admin/programme-lieux").text
-    assert "Lieux du programme" in page
+    assert f"<h1>{ENTREES['lieux'].libelle}</h1>" in page
     assert '<label for="tables-nouveau">Nombre de tables</label>' in page
     assert 'inputmode="numeric"' in page
     assert 'aria-describedby="tables-aide"' in page
     assert "Laisser vide si vous ne savez pas." in page
-    # La colonne d'usage compte tournois et éléments (lot creneaux-2).
-    assert "<th>Utilisé par</th>" in page
-    # Aucune suggestion sur une base vide : la section n'apparaît pas.
+    # Aucune suggestion sur une base vide : la section n'apparaît pas. Liste
+    # vide : une phrase plutôt qu'un tableau sans ligne (lot admin-2).
     assert "Ajouter comme lieu" not in page
+    assert "<table" not in page and "La liste est vide" in page
+    # La colonne d'usage compte tournois et éléments (lot creneaux-2).
+    client.post("/admin/programme-lieux", data={"nom": "Scène", "tables": ""})
+    assert "<th>Utilisé par</th>" in client.get("/admin/programme-lieux").text
 
 
 def test_creer_renommer_archiver_supprimer(client, _journal_isole):
@@ -231,7 +235,8 @@ def test_creer_renommer_archiver_supprimer(client, _journal_isole):
     client.post(f"/admin/programme-lieux/{id_scene}/reactiver")
     assert _lieux_en_base()["Grande scène"]["actif"] == 1
 
-    r = client.post(f"/admin/programme-lieux/{id_scene}/supprimer", follow_redirects=False)
+    r = client.post(f"/admin/programme-lieux/{id_scene}/supprimer",
+                    data={"confirmation": "oui"}, follow_redirects=False)
     assert "supprim" in r.headers["location"]
     assert "Grande scène" not in _lieux_en_base()
 

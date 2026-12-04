@@ -696,7 +696,7 @@ def test_programme_type_cree_modifie_supprime(client, _journal_isole):
     modifie = _derniere(_journal_isole, "programme_type_modifie")
     assert modifie["objet"] == "Animation jeune public"
 
-    client.post(f"/admin/programme-types/{id_type}/supprimer")
+    client.post(f"/admin/programme-types/{id_type}/supprimer", data={"confirmation": "oui"})
     supprime = _derniere(_journal_isole, "programme_type_supprime")
     assert supprime["ok"] is True and supprime["objet"] == "Animation jeune public"
 
@@ -712,7 +712,7 @@ def test_programme_public_cree_modifie_supprime(client, _journal_isole):
     modifie = _derniere(_journal_isole, "programme_public_modifie")
     assert modifie["objet"] == "Débutants"
 
-    client.post(f"/admin/programme-publics/{id_public}/supprimer")
+    client.post(f"/admin/programme-publics/{id_public}/supprimer", data={"confirmation": "oui"})
     supprime = _derniere(_journal_isole, "programme_public_supprime")
     assert supprime["ok"] is True and supprime["objet"] == "Débutants"
 
@@ -976,7 +976,7 @@ def test_crud_des_categories_de_signalement_journalise(client, conn, _journal_is
     modifiee = _derniere(_journal_isole, "categorie_signalement_modifiee")
     assert modifiee["objet"] == "Notice manquante" and modifiee["ok"] is True
 
-    client.post(f"/admin/categories-signalement/{id_categorie}/supprimer")
+    client.post(f"/admin/categories-signalement/{id_categorie}/supprimer", data={"confirmation": "oui"})
     supprimee = _derniere(_journal_isole, "categorie_signalement_supprimee")
     # Le libellé est lu AVANT la suppression : après, la ligne ne pourrait
     # plus dire que « la catégorie 6 ».
@@ -988,7 +988,7 @@ def test_suppression_refusee_de_categorie_journalisee_en_echec(client, conn, _jo
     categorie = _premiere_categorie(conn)
     client.post("/pret/001/signaler", data={"id_categorie": str(categorie["id_categorie"])})
 
-    client.post(f"/admin/categories-signalement/{categorie['id_categorie']}/supprimer")
+    client.post(f"/admin/categories-signalement/{categorie['id_categorie']}/supprimer", data={"confirmation": "oui"})
     ligne = _derniere(_journal_isole, "categorie_signalement_supprimee")
     assert ligne["ok"] is False and ligne["detail"] == "rattachee"
 

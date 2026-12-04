@@ -1679,6 +1679,110 @@ summary:focus-visible,
   .admin-table--cartes .cartes-action .bouton-filtrer { display: block; width: 100%; }
 }
 
+/* Listes réglables de l'administration (série admin, lot 2 ;
+   docs/ui-composants.md § 28) : types, publics, lieux, catégories de
+   signalement, emplacements du local, rendus par `_liste_reglable.html`.
+   Une ligne = le nom, l'état, l'usage, l'ordre ▲ ▼, puis « Modifier »
+   replié dans un <details> natif (aucun JS) : modifier, archiver, et
+   « Supprimer… » en dernier, en rouge, qui mène à une page de confirmation.
+   Fonds blancs en `#fff`, comme les autres boutons blancs de ce fichier
+   (`.bouton-secondaire`, `.adm-bouton-danger`) ; contours `--bord-champ`
+   (3,05:1 sur blanc, seuil des composants). */
+.adm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.adm-plus > summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--bord-champ);
+  border-radius: 12px;
+  background: #fff;
+  font-weight: 600;
+  color: var(--texte);
+}
+.adm-plus > summary::-webkit-details-marker { display: none; }
+/* Flèche d'état, décorative : l'état ouvert/fermé est annoncé par le
+   navigateur (<details> natif). */
+.adm-plus > summary::after { content: "▾"; margin-left: 6px; }
+.adm-plus[open] > summary::after { content: "▴"; }
+.adm-plus > summary:hover { border-color: var(--primaire-lisible); }
+.adm-plus ul { list-style: none; margin: 8px 0 0; padding: 0; min-width: 14rem; }
+.adm-plus li { margin: 0 0 6px; }
+.adm-plus form { margin: 0; }
+.adm-plus .champ { margin-bottom: 6px; }
+.adm-plus .champ input { min-height: 44px; }
+.adm-plus .stats-note { margin: 0; }
+/* `.bouton-lien` : un geste replié, bouton ou lien, sous la même forme (une
+   ligne blanche de 44 px, texte à gauche). « Supprimer… » est un LIEN vers
+   la page de confirmation ; les autres sont des boutons de formulaire. */
+.adm-plus .bouton-lien {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  border: 2px solid var(--bord-champ);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--texte);
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.adm-plus .bouton-lien:hover { border-color: var(--primaire-lisible); }
+/* Le geste définitif, séparé par un filet, en dernier, en rouge
+   (couleur sémantique, 6,54:1 sur blanc). */
+.adm-plus li.adm-plus-danger { border-top: 1px solid var(--bord); padding-top: 8px; margin-top: 8px; }
+.adm-plus li.adm-plus-danger .bouton-lien { color: var(--rouge); border-color: var(--rouge); }
+.adm-plus li.adm-plus-danger .bouton-lien:hover { background: var(--rouge-clair); }
+/* Ordre ▲ ▼ : vraies cibles de 44 px, nommées par `aria-label`. Une case
+   vide de même taille remplace le bouton sans effet (premier, dernier). */
+.adm-ordre { display: inline-flex; gap: 6px; vertical-align: middle; }
+.adm-ordre form { margin: 0; }
+.adm-ordre button,
+.adm-ordre-vide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+}
+.adm-ordre button {
+  border: 2px solid var(--bord-champ);
+  background: #fff;
+  color: var(--texte);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.adm-ordre button:hover { border-color: var(--primaire-lisible); }
+/* Suggestions de lieux (« Ajouter comme lieu ») : 38 px dans `.admin-menu`. */
+.adm-suggestions .bouton-filtrer { min-height: 44px; }
+.adm-suggestions .rangement-form-inline { flex-wrap: wrap; }
+/* En tableau (au-delà de 640 px), un repli ouvert élargit la colonne des
+   actions : les en-têtes et les badges ne se coupent pas en milieu de mot. */
+@media (min-width: 641px) {
+  .admin-table--cartes th,
+  .admin-table--cartes .badge-ok,
+  .admin-table--cartes .badge-attention { white-space: nowrap; }
+  /* Ligne d'une liste réglable : le texte aligné sur le milieu des boutons
+     de 44 px (6 px de marge + 10 px), et non collé en haut de la cellule.
+     Pas `vertical-align: middle` : un repli ouvert allonge la ligne, le nom
+     descendrait au milieu. */
+  .admin-table--cartes tr:has(.adm-ordre) > td:not(.cartes-action):not(:has(.adm-ordre)) {
+    padding-top: 16px;
+  }
+}
+@media (max-width: 640px) {
+  .admin-table--cartes .adm-plus { flex: 1 1 100%; }
+  .admin-table--cartes .adm-plus > summary { width: 100%; justify-content: center; }
+  .admin-table--cartes .adm-ordre { margin-left: 4px; }
+}
+
 .admin-menu { list-style: none; margin: 0; padding: 0; }
 .admin-menu li { margin: 10px 0; font-size: 1.1rem; }
 .admin-menu li a { display: flex; align-items: center; }
@@ -1696,7 +1800,7 @@ summary:focus-visible,
   padding: 4px 8px; border: 1px solid var(--bord-champ); border-radius: 6px;
   font-size: 0.85rem; width: 140px;
 }
-.rangement-ordre, .rangement-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.rangement-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* Mode rangement au scanner (bandeau d'état persistant, /scanner) : même
    teinte bleue que .resultat-info / .pochette-num--retour (identité visuelle

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{#- Confirmation sans JavaScript de la suppression d'une entrée d'une liste
+    réglable (série admin, lot 2 ; arbitrage 6 : une page plutôt qu'un
+    confirm()). Une seule page pour les cinq listes : `liste` est le réglage
+    de la liste (voir `_liste_reglable.html`), `nom` le nom de l'entrée,
+    `id_entree` sa clé. Arriver ici n'écrit rien et ne se journalise pas ; le
+    POST exige la case `confirmation=oui`, sans quoi cette page revient avec un
+    message. Même motif qu'admin_cloturer.html et admin_palmares_purger.html. -#}
+{% block titre %}Supprimer « {{ nom }} » — {{ liste.titre }} — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Supprimer « {{ nom }} »</h1>
+  <div class="resultat resultat-attention">
+    <p>« {{ nom }} » disparaîtra de la liste « {{ liste.titre }} ».</p>
+    <p><strong>C'est définitif.</strong> Pour seulement la retirer des
+      formulaires sans rien perdre, « Archiver » suffit.</p>
+  </div>
+  <form method="post" action="{{ liste.base }}/{{ id_entree }}/supprimer" class="edition-supprimer">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      Je confirme vouloir supprimer « {{ nom }} ».
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-principal">Supprimer définitivement</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lien-cible" href="{{ liste.retour }}">Annuler</a></p>
+</section>
+{% endblock %}

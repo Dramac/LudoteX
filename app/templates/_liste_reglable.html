@@ -1,0 +1,189 @@
+{#- Listes réglables de l'administration (série admin, lot 2) : types de
+    séance, publics, lieux et tables (base des tournois), catégories de
+    signalement et emplacements du local (base de prêt). SEUL DOMICILE du
+    rendu d'une telle liste : les trois gabarits qui les montrent
+    (`admin_programme_liste.html`, `admin_categories_signalement.html`,
+    `admin_rangement.html`) appellent ces macros et n'en recopient rien.
+
+    `liste` : le réglage de la liste, un dictionnaire de même forme pour les
+    cinq, fourni par la route (`_LISTES_PROGRAMME`, `_LISTE_CATEGORIES`,
+    `_LISTE_EMPLACEMENTS` dans app/routes/admin.py) :
+      base           préfixe des actions (`{base}/{id}/renommer`…)
+      retour         adresse de la liste (lien « Annuler » de la confirmation)
+      cle            nom de la clé d'une entrée (`id_type`, `id_categorie`…)
+      intitule       titre de la carte de la liste (« Types », « Catégories »…)
+      ajouter        complément de « Ajouter … » (« un type »…)
+      exemple        exemple d'entrée, en `placeholder`
+      etat_actif / etat_archive   libellés du badge (accord en genre)
+      usage_titre / usage_un / usage_des   colonne et accord de l'usage
+      modifier       libellé du bouton du formulaire de modification
+      icone, tables  colonnes en plus (types : icône ; lieux : nombre de tables)
+    Aucune condition sur le NOM de la liste ici : ce qui diffère passe par ce
+    réglage.
+
+    `saisie` + `erreur` : une saisie refusée (nombre de tables d'un lieu),
+    rendue dans le formulaire d'où elle vient (`saisie.id`, none pour
+    l'ajout). La ligne concernée rend son repli OUVERT : fermé, il cacherait
+    l'erreur (« ne jamais bloquer »). -#}
+
+{%- macro formulaire_ajout(liste, saisie=none, erreur=none) -%}
+{# Carte « Ajouter … », au-dessus de la liste. `caller()` (facultatif) pose
+   une consigne sous le champ du nom, à l'endroit exact où l'on ajoute. #}
+{% set ajout_refuse = saisie and saisie.id is none %}
+<section class="carte" aria-labelledby="ajout-titre">
+  <h2 id="ajout-titre">Ajouter {{ liste.ajouter }}</h2>
+  <form method="post" action="{{ liste.base }}" class="recherche-form">
+    {% if liste.icone %}
+    <div class="champ">
+      <label for="icone-nouveau">Icône <small>(emoji, facultatif)</small></label>
+      <input type="text" id="icone-nouveau" name="icone" maxlength="4" placeholder="🎉">
+    </div>
+    {% endif %}
+    <div class="champ">
+      <label for="nom-nouveau">Nom</label>
+      <input type="text" id="nom-nouveau" name="nom" placeholder="{{ liste.exemple }}" required
+             {%- if ajout_refuse %} value="{{ saisie.nom }}"{% endif %}
+             {%- if caller %} aria-describedby="nom-nouveau-aide"{% endif %}>
+      {% if caller %}<div id="nom-nouveau-aide">{{ caller() }}</div>{% endif %}
+    </div>
+    {% if liste.tables %}
+    <div class="champ">
+      <label for="tables-nouveau">Nombre de tables</label>
+      <input type="text" id="tables-nouveau" name="tables" inputmode="numeric" size="4"
+             aria-describedby="{% if ajout_refuse %}saisie-erreur {% endif %}tables-aide"
+             {%- if ajout_refuse %} value="{{ saisie.tables }}" aria-invalid="true" autofocus{% endif %}>
+      <p class="stats-note" id="tables-aide">Combien de jeux peuvent s'y jouer en même
+         temps. Laisser vide si vous ne savez pas.</p>
+      {% if ajout_refuse and erreur %}
+      <p class="resultat resultat-attention" role="status" id="saisie-erreur">{{ erreur }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+    <p><button type="submit" class="bouton bouton-principal">Ajouter</button></p>
+  </form>
+</section>
+{%- endmacro %}
+
+{%- macro tableau(liste, entrees, saisie=none, erreur=none) -%}
+{# Le tableau : une ligne par entrée, en cartes sous 640 px
+   (`.admin-table--cartes`, docs/ui-composants.md). Dans chaque ligne : le
+   nom (titre de la carte), l'état, l'usage, l'ordre, puis « Modifier »
+   replié (modifier, archiver ou réactiver, « Supprimer… » en dernier). #}
+<table class="admin-table admin-table--cartes">
+  <thead>
+    <tr>
+      <th>Nom</th>
+      {% if liste.tables %}<th>Nombre de tables</th>{% endif %}
+      <th>État</th>
+      <th>{{ liste.usage_titre }}</th>
+      <th>Ordre</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for t in entrees %}
+    {% set id_entree = t[liste.cle] %}
+    {% set refusee = saisie and saisie.id is not none and saisie.id == id_entree %}
+    {% set prefixe = liste.cle ~ "-" ~ id_entree %}
+    <tr>
+      <td class="cartes-titre">
+        {%- if liste.icone and t.icone %}<span aria-hidden="true">{{ t.icone }}&nbsp;</span>{% endif -%}
+        {{ t.nom }}
+      </td>
+      {% if liste.tables %}
+      <td><span class="cartes-libelle">Nombre de tables</span>{{ t.tables if t.tables is not none else "—" }}</td>
+      {% endif %}
+      <td><span class="cartes-libelle">État</span>
+        {%- if t.actif %}<span class="badge-ok">{{ liste.etat_actif }}</span>
+        {%- else %}<span class="badge-attention">{{ liste.etat_archive }}</span>{% endif %}</td>
+      <td><span class="cartes-libelle">{{ liste.usage_titre }}</span>{{ t.usage_count }} {{ pluriel(t.usage_count, liste.usage_un, liste.usage_des) }}</td>
+      <td><span class="cartes-libelle">Ordre</span><span class="adm-ordre">
+        {#- Le premier ne monte pas, le dernier ne descend pas : à leur place,
+            une case vide de même taille (rien à annoncer, rien à atteindre au
+            clavier, les autres boutons ne bougent pas). La route resterait
+            sans effet (`reordonner_liste` et ses équivalents). -#}
+        {% if loop.first %}<span class="adm-ordre-vide" aria-hidden="true"></span>
+        {% else %}<form method="post" action="{{ liste.base }}/{{ id_entree }}/monter">
+          <button type="submit" aria-label="Monter « {{ t.nom }} »">▲</button></form>
+        {% endif %}
+        {% if loop.last %}<span class="adm-ordre-vide" aria-hidden="true"></span>
+        {% else %}<form method="post" action="{{ liste.base }}/{{ id_entree }}/descendre">
+          <button type="submit" aria-label="Descendre « {{ t.nom }} »">▼</button></form>
+        {% endif %}
+      </span></td>
+      <td class="cartes-action"><div class="adm-actions">
+        <details class="adm-plus"{% if refusee %} open{% endif %}>
+          <summary>Modifier<span class="sr-only"> « {{ t.nom }} »</span></summary>
+          <ul>
+            <li>
+              <form method="post" action="{{ liste.base }}/{{ id_entree }}/renommer" class="adm-plus-form">
+                {% if liste.icone %}
+                <div class="champ">
+                  <label for="{{ prefixe }}-icone">Icône <small>(emoji, facultatif)</small></label>
+                  <input type="text" id="{{ prefixe }}-icone" name="icone" value="{{ t.icone or '' }}"
+                         maxlength="4" placeholder="🎉">
+                </div>
+                {% endif %}
+                <div class="champ">
+                  <label for="{{ prefixe }}-nom">Nom</label>
+                  <input type="text" id="{{ prefixe }}-nom" name="nom" required
+                         value="{{ saisie.nom if refusee else t.nom }}">
+                </div>
+                {% if liste.tables %}
+                <div class="champ">
+                  <label for="{{ prefixe }}-tables">Nombre de tables</label>
+                  <input type="text" id="{{ prefixe }}-tables" name="tables" inputmode="numeric" size="4"
+                         value="{{ saisie.tables if refusee else (t.tables if t.tables is not none else '') }}"
+                         aria-describedby="{% if refusee %}saisie-erreur {% endif %}tables-aide"
+                         {%- if refusee %} aria-invalid="true" autofocus{% endif %}>
+                  {% if refusee and erreur %}
+                  <p class="resultat resultat-attention" role="status" id="saisie-erreur">{{ erreur }}</p>
+                  {% endif %}
+                </div>
+                {% endif %}
+                <button type="submit" class="bouton-lien">{{ liste.modifier }}</button>
+              </form>
+            </li>
+            <li>
+              {% if t.actif %}
+              <form method="post" action="{{ liste.base }}/{{ id_entree }}/archiver">
+                <button type="submit" class="bouton-lien">Archiver</button>
+              </form>
+              {% else %}
+              <form method="post" action="{{ liste.base }}/{{ id_entree }}/reactiver">
+                <button type="submit" class="bouton-lien">Réactiver</button>
+              </form>
+              {% endif %}
+            </li>
+            <li class="adm-plus-danger">
+              {% if t.usage_count == 0 %}
+              <a class="bouton-lien" href="{{ liste.base }}/{{ id_entree }}/supprimer">Supprimer…</a>
+              {% else %}
+              <p class="stats-note">Pas de suppression possible : {{ t.usage_count }}
+                {{ pluriel(t.usage_count, liste.usage_un, liste.usage_des) }}
+                {{ pluriel(t.usage_count, "en dépend", "en dépendent") }}.
+                « Archiver » retire l'entrée des formulaires sans rien perdre.</p>
+              {% endif %}
+            </li>
+          </ul>
+        </details>
+      </div></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{%- endmacro %}
+
+{%- macro carte_liste(liste, entrees, saisie=none, erreur=none) -%}
+{# La carte de la liste : son titre avec le nombre d'entrées, puis le tableau.
+   `caller()` (facultatif) pose une note sous le titre. #}
+<section class="carte" id="liste-entrees" aria-labelledby="liste-titre">
+  <h2 id="liste-titre">{{ liste.intitule }} ({{ entrees | length }})</h2>
+  {% if caller %}{{ caller() }}{% endif %}
+  {% if entrees %}
+  {{ tableau(liste, entrees, saisie, erreur) }}
+  {% else %}
+  <p class="stats-note">La liste est vide : ajoutez une première entrée ci-dessus.</p>
+  {% endif %}
+</section>
+{%- endmacro %}

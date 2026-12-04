@@ -30,7 +30,7 @@ from fastapi import APIRouter, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.routing import APIRoute
 
-from app import (admin_auth, auth, bgg, bgg_api, bgg_recherche, carnet,
+from app import (admin_auth, admin_menu, auth, bgg, bgg_api, bgg_recherche, carnet,
                  categories_jeu, classement, editions, envois, exports, formation,
                  jeux_rendez_vous, journal, logo, sauvegarde, services, supervision,
                  vignettes)
@@ -4375,6 +4375,55 @@ async def fonctionnalites_enregistrer(request: Request):
 
 
 # ---------------------------------------------------------------------------
+# Listes réglables (série admin, lot 2) : types de séance, publics, lieux et
+# tables (base des tournois), catégories de signalement et emplacements du
+# local (base de prêt). Une seule macro les rend (`_liste_reglable.html`) et
+# une seule page confirme leur suppression (`admin_supprimer_entree.html`).
+#
+# ARBITRAGE : l'uniformisation se fait côté route, par un RÉGLAGE de même
+# forme pour les cinq (dictionnaire décrit en tête de `_liste_reglable.html`),
+# plutôt que par des paramètres nommés de la macro. Trois lecteurs s'en
+# servent : la macro, la page de confirmation et la route elle-même (adresse
+# de retour, libellés des messages) ; les listes du programme en avaient déjà
+# un (`_LISTES_PROGRAMME`). Les routes des catégories et du rangement restent
+# écrites à la main, hors de la fabrique du programme : elles vivent dans une
+# autre base, et un service ne traverse jamais une autre base.
+#
+# Le TITRE d'une liste qui a sa propre page est lu dans `admin_menu.ENTREES`
+# (seul domicile du libellé du menu) : le `<h1>` et l'entrée du menu ne
+# peuvent plus diverger.
+# ---------------------------------------------------------------------------
+MESSAGE_SUPPRESSION_NON_CONFIRMEE = (
+    "Cochez la case pour confirmer la suppression : rien n'a été supprimé."
+)
+MESSAGE_ENTREE_INTROUVABLE = (
+    "Entrée introuvable : elle a sans doute déjà été supprimée. Rien n'a été modifié."
+)
+
+
+def _confirmer_suppression(request: Request, liste: dict, id_entree: int, nom: str,
+                           erreur: str | None = None):
+    """
+    Page de confirmation commune aux cinq listes réglables. L'afficher
+    n'écrit rien et ne se journalise pas (aucune action neuve au journal).
+    """
+    return templates.TemplateResponse(
+        request, "admin_supprimer_entree.html",
+        {"liste": liste, "id_entree": id_entree, "nom": nom, "erreur": erreur},
+    )
+
+
+_LISTE_EMPLACEMENTS = {
+    "base": "/admin/rangement/emplacements", "retour": "/admin/rangement#liste-entrees",
+    "cle": "id_emplacement", "titre": "Emplacements locaux",
+    "intitule": "Emplacements locaux", "ajouter": "un emplacement",
+    "exemple": "ex. Étagère 3", "etat_actif": "Actif", "etat_archive": "Archivé",
+    "usage_titre": "Boîtes", "usage_un": "boîte", "usage_des": "boîtes",
+    "modifier": "Renommer", "icone": False, "tables": False,
+}
+
+
+# ---------------------------------------------------------------------------
 # Rangement des boîtes : contexte actif, visibilité publique, liste des
 # emplacements locaux (voir docs/conception-rangement.md §8). Toutes les
 # actions structurantes (créer/renommer/archiver/réactiver/supprimer/
@@ -4404,6 +4453,7 @@ def _page_rangement(request: Request, message: str | None = None):
             "visibilites": services.RANGEMENT_VISIBILITES,
             "message": message,
             "nb_manques": nb_manques,
+            "liste": _LISTE_EMPLACEMENTS,
         },
     )
 
@@ -4519,12 +4569,43 @@ def rangement_emplacement_reactiver(request: Request, id_emplacement: int):
     )
 
 
-@router.post("/rangement/emplacements/{id_emplacement:int}/supprimer")
-def rangement_emplacement_supprimer(request: Request, id_emplacement: int):
+@router.get("/rangement/emplacements/{id_emplacement:int}/supprimer")
+def rangement_emplacement_supprimer_confirmer(request: Request, id_emplacement: int):
+    """Confirmation sans JavaScript avant de supprimer un emplacement."""
     if (garde := _garde(request)):
         return garde
     conn = get_connection()
     try:
+        emplacement = services.get_emplacement_rangement(conn, id_emplacement)
+    finally:
+        conn.close()
+    if emplacement is None:
+        return RedirectResponse(
+            "/admin/rangement?msg=" + quote(MESSAGE_ENTREE_INTROUVABLE), status_code=303)
+    return _confirmer_suppression(request, _LISTE_EMPLACEMENTS, id_emplacement,
+                                  emplacement["nom"])
+
+
+@router.post("/rangement/emplacements/{id_emplacement:int}/supprimer")
+def rangement_emplacement_supprimer(request: Request, id_emplacement: int,
+                                    confirmation: str = Form("")):
+    """
+    Suppression confirmée (case `confirmation=oui`). Sans la case, la page de
+    confirmation revient avec un message : rien n'est supprimé. Hors journal,
+    comme avant (le vocabulaire de `app/journal.py` n'a pas d'action pour les
+    emplacements, et ce lot n'en ajoute aucune).
+    """
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        emplacement = services.get_emplacement_rangement(conn, id_emplacement)
+        if emplacement is None:
+            return RedirectResponse(
+                "/admin/rangement?msg=" + quote(MESSAGE_ENTREE_INTROUVABLE), status_code=303)
+        if confirmation != "oui":
+            return _confirmer_suppression(request, _LISTE_EMPLACEMENTS, id_emplacement,
+                                          emplacement["nom"], MESSAGE_SUPPRESSION_NON_CONFIRMEE)
         ok = services.supprimer_emplacement_rangement(conn, id_emplacement)
     finally:
         conn.close()
@@ -4583,8 +4664,8 @@ def rangement_emplacement_descendre(request: Request, id_emplacement: int):
 # ---------------------------------------------------------------------------
 _LISTES_PROGRAMME = {
     "types": {
-        "chemin": "/programme-types", "titre": "Types de programme",
-        "un": "Type", "ajouter": "un type", "icone": True, "tables": False,
+        "chemin": "/programme-types", "titre": admin_menu.ENTREES["types"].libelle,
+        "intitule": "Types", "un": "Type", "ajouter": "un type", "icone": True, "tables": False,
         "suggestions": False, "action": "programme_type",
         "usage_titre": "Éléments", "usage_un": "élément", "usage_des": "éléments",
         "exemple": "ex. Blind-test",
@@ -4592,8 +4673,8 @@ _LISTES_PROGRAMME = {
                   "week-end (animations, ateliers, initiations…)."),
     },
     "publics": {
-        "chemin": "/programme-publics", "titre": "Publics du programme",
-        "un": "Public", "ajouter": "un public", "icone": False, "tables": False,
+        "chemin": "/programme-publics", "titre": admin_menu.ENTREES["publics"].libelle,
+        "intitule": "Publics", "un": "Public", "ajouter": "un public", "icone": False, "tables": False,
         "suggestions": False, "action": "programme_public",
         "usage_titre": "Éléments", "usage_un": "élément", "usage_des": "éléments",
         "exemple": "ex. Joueurs débutants",
@@ -4605,8 +4686,8 @@ _LISTES_PROGRAMME = {
     # (un créneau porte la clé du lieu) ; le compte d'usage les compte tous,
     # et la suppression d'un lieu utilisé est refusée comme pour les types.
     "lieux": {
-        "chemin": "/programme-lieux", "titre": "Lieux du programme",
-        "un": "Lieu", "ajouter": "un lieu", "icone": False, "tables": True,
+        "chemin": "/programme-lieux", "titre": admin_menu.ENTREES["lieux"].libelle,
+        "intitule": "Lieux", "un": "Lieu", "ajouter": "un lieu", "icone": False, "tables": True,
         "suggestions": True, "action": "programme_lieu",
         "usage_titre": "Utilisé par", "usage_un": "tournoi ou élément",
         "usage_des": "tournois et éléments",
@@ -4619,9 +4700,16 @@ _LISTES_PROGRAMME = {
 
 
 def _routes_liste_programme(liste: str) -> None:
-    cfg = _LISTES_PROGRAMME[liste]
-    base = "/admin" + cfg["chemin"]
+    base = "/admin" + _LISTES_PROGRAMME[liste]["chemin"]
     cle = programme_services.cle_liste(liste)
+    # Le réglage complet de la liste réglable (forme décrite dans
+    # `_liste_reglable.html`) : ce qui est propre à la liste, plus ce que la
+    # fabrique sait seule (adresse, clé) et ce qui est commun aux trois.
+    cfg = {
+        **_LISTES_PROGRAMME[liste], "base": base, "retour": base, "cle": cle,
+        "etat_actif": "Actif", "etat_archive": "Archivé",
+        "modifier": "Enregistrer" if _LISTES_PROGRAMME[liste]["tables"] else "Renommer",
+    }
 
     def _vers_liste(msg: str | None = None):
         return RedirectResponse(base + ("?msg=" + quote(msg) if msg else ""), status_code=303)
@@ -4721,18 +4809,41 @@ def _routes_liste_programme(liste: str) -> None:
             conn.close()
         return _vers_liste(f"{cfg['un']} réactivé.")
 
-    def supprimer(request: Request, id_entree: int):
+    def confirmer_suppression(request: Request, id_entree: int):
+        """Confirmation sans JavaScript avant la suppression (arbitrage 6)."""
+        if (garde := _garde(request)):
+            return garde
+        conn = get_tournoi_connection()
+        try:
+            entree = programme_services.get_entree(conn, liste, id_entree)
+        finally:
+            conn.close()
+        if entree is None:
+            return _vers_liste(MESSAGE_ENTREE_INTROUVABLE)
+        return _confirmer_suppression(request, cfg, id_entree, entree["nom"])
+
+    def supprimer(request: Request, id_entree: int, confirmation: str = Form("")):
+        """
+        Suppression confirmée (case `confirmation=oui`). Sans la case, la page
+        de confirmation revient : rien n'est supprimé, rien n'est journalisé.
+        Une entrée introuvable ramène à la liste avec un message, hors journal.
+        """
         if (garde := _garde(request)):
             return garde
         conn = get_tournoi_connection()
         try:
             avant = programme_services.get_entree(conn, liste, id_entree)
+            if avant is None:
+                return _vers_liste(MESSAGE_ENTREE_INTROUVABLE)
+            if confirmation != "oui":
+                return _confirmer_suppression(request, cfg, id_entree, avant["nom"],
+                                              MESSAGE_SUPPRESSION_NON_CONFIRMEE)
             ok = programme_services.supprimer_entree(conn, liste, id_entree)
         finally:
             conn.close()
         journal.journaliser(
             request, "programme", cfg["action"] + "_supprime",
-            objet=avant["nom"] if avant else None, ref=str(id_entree),
+            objet=avant["nom"], ref=str(id_entree),
             ok=ok, detail=None if ok else "rattache",
         )
         return _vers_liste(
@@ -4755,6 +4866,10 @@ def _routes_liste_programme(liste: str) -> None:
     chemin = cfg["chemin"]
     router.add_api_route(chemin, page, methods=["GET"], name=f"programme_{liste}_page")
     router.add_api_route(chemin, creer, methods=["POST"], name=f"programme_{liste}_creer")
+    router.add_api_route(
+        f"{chemin}/{{id_entree:int}}/supprimer", confirmer_suppression, methods=["GET"],
+        name=f"programme_{liste}_supprimer_confirmer",
+    )
     for suffixe, fonction in (
         ("renommer", renommer), ("archiver", archiver), ("reactiver", reactiver),
         ("supprimer", supprimer), ("monter", deplacer("haut")), ("descendre", deplacer("bas")),
@@ -4782,6 +4897,29 @@ _routes_liste_programme("lieux")
 # ouverte porte sur l'enflure, qu'on ne peut freiner qu'en la rappelant à
 # l'endroit exact où l'on ajoute une entrée.
 # ---------------------------------------------------------------------------
+_LISTE_CATEGORIES = {
+    "base": "/admin/categories-signalement", "retour": "/admin/categories-signalement",
+    "cle": "id_categorie", "titre": admin_menu.ENTREES["categories"].libelle,
+    "intitule": "Catégories", "ajouter": "une catégorie",
+    "exemple": "ex. Jeton manquant", "etat_actif": "Active", "etat_archive": "Archivée",
+    "usage_titre": "Signalements", "usage_un": "signalement", "usage_des": "signalements",
+    "modifier": "Renommer", "icone": False, "tables": False,
+}
+
+
+def _categorie_signalement(conn: sqlite3.Connection, id_categorie: int) -> dict | None:
+    """
+    Une catégorie (active ou archivée), ou None. Pas de requête dédiée dans
+    les services : la liste complète tient en quelques entrées par
+    construction (§2 de la note, qui met précisément en garde contre son
+    enflure).
+    """
+    return next(
+        (c for c in services.lister_categories_signalement(conn)
+         if c["id_categorie"] == id_categorie), None
+    )
+
+
 def _page_categories_signalement(request: Request, message: str | None = None):
     conn = get_connection()
     try:
@@ -4790,7 +4928,7 @@ def _page_categories_signalement(request: Request, message: str | None = None):
         conn.close()
     return templates.TemplateResponse(
         request, "admin_categories_signalement.html",
-        {"categories": categories, "message": message},
+        {"categories": categories, "message": message, "liste": _LISTE_CATEGORIES},
     )
 
 
@@ -4869,21 +5007,44 @@ def categories_signalement_reactiver(request: Request, id_categorie: int):
     )
 
 
+@router.get("/categories-signalement/{id_categorie:int}/supprimer")
+def categories_signalement_supprimer_confirmer(request: Request, id_categorie: int):
+    """Confirmation sans JavaScript avant de supprimer une catégorie."""
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        categorie = _categorie_signalement(conn, id_categorie)
+    finally:
+        conn.close()
+    if categorie is None:
+        return RedirectResponse(
+            "/admin/categories-signalement?msg=" + quote(MESSAGE_ENTREE_INTROUVABLE),
+            status_code=303)
+    return _confirmer_suppression(request, _LISTE_CATEGORIES, id_categorie, categorie["nom"])
+
+
 @router.post("/categories-signalement/{id_categorie:int}/supprimer")
-def categories_signalement_supprimer(request: Request, id_categorie: int):
+def categories_signalement_supprimer(request: Request, id_categorie: int,
+                                     confirmation: str = Form("")):
+    """
+    Suppression confirmée (case `confirmation=oui`). Sans la case, la page de
+    confirmation revient : rien n'est supprimé, rien n'est journalisé.
+    """
     if (garde := _garde(request)):
         return garde
     conn = get_connection()
     try:
         # Le libellé est lu AVANT la suppression : après, la ligne de journal
         # ne pourrait plus dire que « la catégorie 4 », ce qui n'aide personne.
-        # Pas de `get_categorie_signalement` dédié pour autant — la liste
-        # complète tient en quelques entrées par construction (§2 de la note,
-        # qui met précisément en garde contre son enflure).
-        avant = next(
-            (c for c in services.lister_categories_signalement(conn)
-             if c["id_categorie"] == id_categorie), None
-        )
+        avant = _categorie_signalement(conn, id_categorie)
+        if avant is None:
+            return RedirectResponse(
+                "/admin/categories-signalement?msg=" + quote(MESSAGE_ENTREE_INTROUVABLE),
+                status_code=303)
+        if confirmation != "oui":
+            return _confirmer_suppression(request, _LISTE_CATEGORIES, id_categorie,
+                                          avant["nom"], MESSAGE_SUPPRESSION_NON_CONFIRMEE)
         ok = services.supprimer_categorie_signalement(conn, id_categorie)
     finally:
         conn.close()
@@ -4893,7 +5054,7 @@ def categories_signalement_supprimer(request: Request, id_categorie: int):
     )
     journal.journaliser(
         request, "pret", "categorie_signalement_supprimee",
-        objet=avant["nom"] if avant else None, ref=str(id_categorie),
+        objet=avant["nom"], ref=str(id_categorie),
         ok=ok, detail=None if ok else "rattachee",
     )
     return RedirectResponse("/admin/categories-signalement?msg=" + quote(msg), status_code=303)

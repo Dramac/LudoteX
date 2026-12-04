@@ -421,11 +421,13 @@ def test_rangement_suppression_refusee_puis_acceptee(client):
     finally:
         conn.close()
 
-    r = client.post(f"/admin/rangement/emplacements/{id_valise}/supprimer")
+    r = client.post(f"/admin/rangement/emplacements/{id_valise}/supprimer",
+                    data={"confirmation": "oui"})
     assert "Suppression refusée" in r.text
     assert "valise 1" in r.text  # toujours dans la liste
 
-    r2 = client.post(f"/admin/rangement/emplacements/{id_deuxieme}/supprimer")
+    r2 = client.post(f"/admin/rangement/emplacements/{id_deuxieme}/supprimer",
+                     data={"confirmation": "oui"})
     assert "Emplacement supprimé définitivement." in r2.text
     tableau = r2.text.split("<table")[1].split("</table>")[0]
     assert DEUXIEME not in tableau

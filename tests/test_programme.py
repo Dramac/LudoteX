@@ -660,7 +660,8 @@ def test_programme_types_crud(client):
 
     # Suppression refusée si rattaché.
     client.post("/programme/nouveau", data={"intitule": "Session", "id_type": str(id_type)})
-    r = client.post(f"/admin/programme-types/{id_type}/supprimer", follow_redirects=False)
+    r = client.post(f"/admin/programme-types/{id_type}/supprimer",
+                    data={"confirmation": "oui"}, follow_redirects=False)
     assert "refusée" in r.headers["location"].lower() or "refus" in r.headers["location"].lower()
     assert client.get("/admin/programme-types").text.count("Blind-test") >= 1
 
@@ -672,7 +673,7 @@ def test_programme_types_crud(client):
                     if t["nom"] == "Libre"][0]["id_type"]
     finally:
         conn.close()
-    client.post(f"/admin/programme-types/{id_libre}/supprimer")
+    client.post(f"/admin/programme-types/{id_libre}/supprimer", data={"confirmation": "oui"})
     assert "Libre" not in client.get("/admin/programme-types").text
 
 
@@ -1460,7 +1461,8 @@ def test_admin_publics_exige_le_mot_de_passe_et_gere_la_liste(client):
     assert r.status_code in (302, 303)
     _connecter_admin(client)
     page = client.get("/admin/programme-publics").text
-    assert "Publics du programme" in page and "Enfants 8 ans et plus" in page
+    from app.admin_menu import ENTREES
+    assert ENTREES["publics"].libelle in page and "Enfants 8 ans et plus" in page
     assert 'name="icone"' not in page  # pas d'icône pour un public
     r = client.post("/admin/programme-publics", data={"nom": "Débutants"}, follow_redirects=False)
     assert "Public%20ajout" in r.headers["location"]

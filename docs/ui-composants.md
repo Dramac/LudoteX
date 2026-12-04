@@ -245,6 +245,13 @@ atteindre le bouton » est un mauvais geste sur un écran d'action répétée.
 Précédent suivi dans le projet : `.planning-grille`, dont la règle
 `@media (max-width: 640px)` transforme déjà une grille en agenda empilé.
 
+Depuis la série admin (arbitrage 4 : cartes sous 640 px pour les listes
+d'objets), la variante habille aussi les cinq listes réglables de
+l'administration (§ 28). Ajout du lot admin-2, sans toucher aux règles
+ci-dessous : au-delà de 640 px, les en-têtes et les badges d'état d'un
+tableau en cartes ne se coupent plus en milieu de mot (`white-space:
+nowrap`), un repli ouvert élargissant la colonne des actions.
+
 ⚠️ **Ne PAS retirer `word-break: break-word` des règles partagées** pour régler
 une césure malheureuse : il a été ajouté exprès en correctif anti-débordement
 (retour terrain iPhone 13 mini). C'est le symptôme qui l'a rendu visible sur le
@@ -978,4 +985,52 @@ réinitialisation du site de formation) : même motif que les purges
 bord. Le `POST` sans la case réaffiche la page avec un message
 `role="alert"` : rien n'est fait, rien n'est journalisé. Afficher la page
 n'écrit rien. Elle remplace les `confirm()` du tableau de bord.
+
+### Listes réglables — `_liste_reglable.html` (lot admin-2)
+
+Cinq listes de noms que le bureau ajoute, renomme, archive, réordonne et
+supprime : types de séance, publics, lieux et tables (base des tournois),
+catégories de signalement, emplacements du local (base de prêt). **Un seul
+domicile du rendu**, le fragment `_liste_reglable.html`, trois macros :
+
+- `formulaire_ajout(liste, saisie, erreur)` — carte « Ajouter … » **au-dessus**
+  de la liste. Un `{% call %}` pose une consigne **sous le champ du nom**
+  (reliée par `aria-describedby`) : celle des catégories (« Cette liste est
+  lue au comptoir… ») reste à l'endroit exact où l'on ajoute.
+- `carte_liste(liste, entrees, saisie, erreur)` — carte « *Intitulé* (N) » et
+  son tableau ; une liste vide dit qu'elle l'est, sans tableau sans ligne.
+- `tableau(liste, entrees, saisie, erreur)` — `admin-table admin-table--cartes`
+  (la variante cartes existante, inchangée) : par ligne, le nom
+  (`.cartes-titre`), le nombre de tables (lieux), l'état, l'usage (accord par
+  `pluriel`), l'ordre, puis la cellule `.cartes-action`.
+
+`liste` est un **réglage de même forme** pour les cinq (adresse des actions,
+adresse de retour, clé, intitulé, libellés d'état accordés, libellés
+d'usage, libellé du bouton de modification, colonnes icône et tables), fourni
+par la route ; la macro ne teste jamais le nom de la liste. Le titre d'une
+page de liste est lu dans `admin_menu.ENTREES` : le `<h1>` et le menu ne
+divergent plus.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.adm-actions` | Conteneur flex des actions d'une ligne. | Une seule action visible ; le reste dans `.adm-plus`. |
+| `.adm-plus` (`<details>`) | Repli « Modifier », **natif, sans JS**. | `<summary>` de 44 px, contour `--bord-champ` (3,05:1), fond blanc, texte `--texte` (16,1:1) ; le nom de l'entrée suit en `.sr-only` (« Modifier « Pièce manquante » »). Contenu, dans l'ordre : le formulaire de modification (champs à libellé visible), « Archiver » ou « Réactiver », puis, séparé par un filet, le geste définitif. Sous 640 px, pleine largeur. **Une saisie refusée rend le repli de SA ligne ouvert** (`open`), le champ en `aria-invalid` + `autofocus`, le message `#saisie-erreur` sous le champ : fermé, le repli cacherait l'erreur. |
+| `.bouton-lien` (dans `.adm-plus`) | Un geste replié, bouton de formulaire **ou** lien, sous la même forme. | Ligne blanche de 44 px, texte à gauche, contour `--bord-champ`. Dans `li.adm-plus-danger` : texte et contour `--rouge` (6,54:1), survol `--rouge-clair` ; c'est alors un **lien** « Supprimer… » vers la page de confirmation, présent **seulement si l'usage vaut 0** — sinon une phrase dit pourquoi et propose « Archiver ». |
+| `.adm-ordre` | Boutons ▲ ▼ d'une ligne. | Cibles de 44 × 44 px, contour `--bord-champ`, **nom accessible porté par `aria-label`** avec le nom de l'entrée (« Monter « Pièce manquante » ») — le `title` seul ne nommait rien de lisible. |
+| `.adm-ordre-vide` | Case vide à la place d'un bouton sans effet. | Le premier ne monte pas, le dernier ne descend pas : une case `aria-hidden` de même taille, plutôt qu'un bouton désactivé (annoncé, et réactivé par le script `pageshow` de `base.html`) ou un bouton retiré (les autres se décaleraient). |
+
+Le script anti double-appui de `base.html` s'applique aux boutons d'un repli
+ouvert comme ailleurs : le formulaire part, puis la page revient en entier
+(redirection), le repli fermé.
+
+**Page de confirmation de suppression** (`admin_supprimer_entree.html`,
+**une seule pour les cinq listes**, paramétrée par le même réglage) : même
+motif que la clôture et les purges — « Supprimer « *nom* » », ce qui
+disparaît, « C'est définitif », rappel qu'« Archiver » suffit pour retirer
+sans perdre, la case `confirmation=oui`, le bouton « Supprimer
+définitivement », « Annuler » vers la liste. `GET …/{id}/supprimer` l'affiche
+sans rien écrire ni journaliser ; le `POST` sans la case la réaffiche avec un
+message `role="alert"` (rien n'est supprimé, rien n'est journalisé) ; une
+entrée introuvable ramène à la liste avec un message ; une entrée devenue
+utilisée entre-temps est refusée comme avant.
 

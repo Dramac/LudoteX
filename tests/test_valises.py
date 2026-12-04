@@ -131,7 +131,8 @@ def test_supprimer_une_valise_qui_a_des_sorties_est_refuse(admin, conn, valise):
     valises.faire_partir(conn, str(v3), LUNDI.isoformat())
     services.affecter_emplacement(conn, j, "local", valise["etagere"])
     assert services.supprimer_emplacement_rangement(conn, v3) is False
-    r = admin.post(f"/admin/rangement/emplacements/{v3}/supprimer")
+    r = admin.post(f"/admin/rangement/emplacements/{v3}/supprimer",
+                   data={"confirmation": "oui"})
     assert "sortie de valise" in _lu(r)
 
 

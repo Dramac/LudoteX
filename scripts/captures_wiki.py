@@ -208,6 +208,24 @@ def prep_reference_retrait(session, onglet):
     session.etat["ref_retrait"] = _reference(onglet, session, "boite_retrait")
 
 
+def prep_liste_reglable(session, onglet):
+    """
+    Liste des catégories en cartes, le repli « Modifier » ouvert sur la
+    dernière entrée supprimable (celle qui montre « Supprimer… »).
+    """
+    onglet.goto(session.url("/admin/categories-signalement"))
+    onglet.locator("#liste-entrees details.adm-plus:has(.adm-plus-danger a) summary").last.click()
+
+
+def prep_liste_supprimer(session, onglet):
+    """La page de confirmation, atteinte par le geste : Modifier, puis Supprimer…"""
+    onglet.goto(session.url("/admin/categories-signalement"))
+    repli = onglet.locator("details.adm-plus:has(.adm-plus-danger a)").last
+    repli.locator("summary").click()
+    repli.get_by_role("link", name="Supprimer…").click()
+    onglet.wait_for_load_state()
+
+
 def prep_fiche_visiteur(session, onglet):
     """
     Corrige la fiche du jeu par l'écran du bureau : le peuplement y écrit
@@ -348,11 +366,27 @@ CAPTURES: list[Capture] = [
         preparation=prep_reference_retrait, priorite="rouge", hauteur=1150,
         alt="Écran de retrait d'une boîte du catalogue, avec son motif facultatif",
     ),
+    # ---------------- Listes réglables (série admin, lot 2) ----------------
+    Capture(
+        nom="guide-admin-liste-reglable",
+        page="Guide-Admin", format="telephone", profil="admin",
+        url=None, preparation=prep_liste_reglable,
+        selecteur="#liste-entrees tbody tr:has(details[open])", priorite="orange",
+        alt="Une catégorie de signalement en carte sur téléphone, le repli "
+            "Modifier ouvert : nom, Renommer, Archiver, puis Supprimer… en rouge",
+    ),
+    Capture(
+        nom="guide-admin-liste-supprimer",
+        page="Guide-Admin", format="telephone", profil="admin",
+        url=None, preparation=prep_liste_supprimer, priorite="orange",
+        alt="Page de confirmation de la suppression d'une catégorie : "
+            "case à cocher, Supprimer définitivement, Annuler",
+    ),
     # ---------------- Rangement ----------------
     Capture(
         nom="module-rangement-admin-contextes",
         page="Module-Rangement", format="ordinateur", profil="admin",
-        url="/admin/rangement", priorite="rouge", hauteur=1250,
+        url="/admin/rangement", priorite="rouge", hauteur=1700,
         alt="Écran Rangement : le contexte actif et la liste des emplacements",
     ),
     # ---------------- Tournois ----------------
@@ -674,11 +708,19 @@ def preparer_instance(session: Session) -> None:
 
     # Les emplacements de départ, semés par l'application à la création de la
     # base, sont supprimés par l'écran (aucune boîte n'y est rangée) ; trois
-    # emplacements fictifs les remplacent.
+    # emplacements fictifs les remplacent. Le geste d'un administrateur, en
+    # trois temps (série admin, lot 2) : ouvrir « Modifier », suivre
+    # « Supprimer… », cocher la case de la page de confirmation et valider.
     onglet.on("dialog", lambda dialogue: dialogue.accept())
     onglet.goto(session.url("/admin/rangement"))
-    while onglet.get_by_role("button", name="Supprimer").count():
-        onglet.get_by_role("button", name="Supprimer").first.click()
+    supprimables = onglet.locator("details.adm-plus:has(.adm-plus-danger a)")
+    while supprimables.count():
+        repli = supprimables.first
+        repli.locator("summary").click()
+        repli.get_by_role("link", name="Supprimer…").click()
+        onglet.wait_for_load_state()
+        onglet.check("input[name=confirmation]")
+        onglet.get_by_role("button", name="Supprimer définitivement").click()
         onglet.wait_for_load_state()
     for nom in EMPLACEMENTS_FICTIFS:
         onglet.goto(session.url("/admin/rangement"))

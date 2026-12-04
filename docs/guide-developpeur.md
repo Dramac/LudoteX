@@ -310,6 +310,18 @@ donnent pas exactement les mêmes octets pour ces images-là.
   ajoute sa tuile (`docs/ui-composants.md` § 28). `tests/test_admin_menu.py`
   vérifie qu'elle mène à une route `GET` et que chaque page
   d'administration rend le cadre.
+- **Ajouter une liste réglable** (une liste de noms que le bureau ajoute,
+  renomme, archive, réordonne et supprime, comme les types de séance ou les
+  catégories de signalement) : un réglage de même forme que
+  `_LISTE_CATEGORIES` dans `app/routes/admin.py` (forme décrite en tête de
+  `app/templates/_liste_reglable.html`), les routes de sa base (ajout,
+  renommer, archiver, réactiver, monter, descendre, et la suppression en deux
+  temps : `GET …/{id}/supprimer` rend `admin_supprimer_entree.html`, le
+  `POST` exige `confirmation=oui`), puis les macros `formulaire_ajout` et
+  `carte_liste` dans le gabarit. Une liste de la base des tournois passe par
+  la fabrique `_routes_liste_programme` ; une liste d'une autre base garde
+  ses routes à elle (un service ne traverse jamais une autre base). Ajouter
+  la liste à `LISTES` de `tests/test_listes_reglables.py`.
 - **Lire les boîtes (`exemplaires`) dans un nouveau lecteur** : décider ce
   qu'il fait d'une boîte retirée, et passer par l'une des deux fonctions de
   `services`, jamais par une condition recopiée. Un écran du parc

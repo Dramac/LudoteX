@@ -261,9 +261,12 @@ telle quelle à l'intérieur) : aucune régression sur l'existant.
 
 ### 6.3 Administration (mot de passe)
 
-- `GET|POST /admin/programme-types` — CRUD de la liste des types, dans le groupe
-  **« Événement »** du tableau de bord, entre « Date de l'événement » et
-  « Écran de salle ».
+- `GET|POST /admin/programme-types` — CRUD de la liste des types (« Types de
+  séance », groupe **« L'événement »** de l'administration, `app/admin_menu.py`).
+  Les publics et les lieux suivent le même patron (`_routes_liste_programme`).
+  Rendu par la macro des listes réglables ; la suppression passe par une page
+  de confirmation (`GET …/{id}/supprimer`, puis `POST` avec
+  `confirmation=oui`) — `docs/ui-composants.md` § 28.
 
 ### 6.4 Écran de salle — la troisième colonne
 

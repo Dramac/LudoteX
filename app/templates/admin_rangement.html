@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_liste_reglable.html" as reglable %}
 {% block titre %}Rangement — Administration — {{ nom_association }}{% endblock %}
 {% block conteneur_extra %}contenu-large{% endblock %}
 
@@ -64,85 +65,14 @@
 </section>
 </div>
 
-<section class="carte">
-  <h2>Emplacements locaux</h2>
+{{ reglable.formulaire_ajout(liste) }}
+
+{% call reglable.carte_liste(liste, emplacements) %}
   <p class="stats-note">
-    Renommer se répercute automatiquement sur toutes les boîtes concernées.
-    Retirer archive (réversible, disparaît des menus). La suppression
-    définitive n'est proposée que si plus aucune boîte n'y est rattachée.
+    La liste du local, hors événement. Renommer se répercute automatiquement
+    sur toutes les boîtes concernées. Archiver retire l'emplacement des menus
+    (réversible). La suppression définitive n'est proposée que si plus aucune
+    boîte n'y est rattachée.
   </p>
-
-  <table class="admin-table">
-    <thead>
-      <tr>
-        <th>Nom</th>
-        <th>Statut</th>
-        <th>Boîtes</th>
-        <th>Ordre</th>
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for e in emplacements %}
-      <tr>
-        <td>
-          <form method="post" action="/admin/rangement/emplacements/{{ e.id_emplacement }}/renommer"
-                class="rangement-form-inline">
-            <input type="text" name="nom" value="{{ e.nom }}" required>
-            <button type="submit" class="bouton-filtrer">Renommer</button>
-          </form>
-        </td>
-        <td>
-          {% if e.actif %}
-            <span class="badge-ok">Actif</span>
-          {% else %}
-            <span class="badge-attention">Archivé</span>
-          {% endif %}
-        </td>
-        <td>{{ e.usage_count }} {{ pluriel(e.usage_count, 'boîte', 'boîtes') }}</td>
-        <td class="rangement-ordre">
-          <form method="post" action="/admin/rangement/emplacements/{{ e.id_emplacement }}/monter"
-                class="rangement-form-inline">
-            <button type="submit" class="bouton-filtrer" title="Monter dans la liste">▲</button>
-          </form>
-          <form method="post" action="/admin/rangement/emplacements/{{ e.id_emplacement }}/descendre"
-                class="rangement-form-inline">
-            <button type="submit" class="bouton-filtrer" title="Descendre dans la liste">▼</button>
-          </form>
-        </td>
-        <td class="rangement-actions">
-          {% if e.actif %}
-          <form method="post" action="/admin/rangement/emplacements/{{ e.id_emplacement }}/archiver"
-                class="rangement-form-inline">
-            <button type="submit" class="bouton-filtrer">Archiver</button>
-          </form>
-          {% else %}
-          <form method="post" action="/admin/rangement/emplacements/{{ e.id_emplacement }}/reactiver"
-                class="rangement-form-inline">
-            <button type="submit" class="bouton-filtrer">Réactiver</button>
-          </form>
-          {% endif %}
-          {% if e.usage_count == 0 %}
-          <form method="post" action="/admin/rangement/emplacements/{{ e.id_emplacement }}/supprimer"
-                class="rangement-form-inline"
-                onsubmit='return confirm({{ ("Supprimer définitivement « " ~ e.nom ~ " » ? Cette action est irréversible.") | tojson }});'>
-            <button type="submit" class="bouton-filtrer">Supprimer</button>
-          </form>
-          {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  <form method="post" action="/admin/rangement/emplacements" class="recherche-form">
-    <div class="champ">
-      <label for="nom-nouveau">Ajouter un emplacement</label>
-      <input type="text" id="nom-nouveau" name="nom" placeholder="ex. Étagère 3" required>
-    </div>
-    <p><button type="submit" class="bouton bouton-principal">Ajouter</button></p>
-  </form>
-</section>
-
-<p class="lien-fiche"><a class="lien" href="/admin">← Retour à l'administration</a></p>
+{% endcall %}
 {% endblock %}

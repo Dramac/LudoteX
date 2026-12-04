@@ -513,7 +513,7 @@ def test_page_des_lieux_refuse_la_suppression_d_un_lieu_utilise(client):
         conn.close()
     page = client.get("/admin/programme-lieux").text
     assert "Scène" in page
-    client.post(f"/admin/programme-lieux/{scene}/supprimer")
+    client.post(f"/admin/programme-lieux/{scene}/supprimer", data={"confirmation": "oui"})
     conn = tdb.get_connection()
     try:
         assert programme.get_entree(conn, "lieux", scene) is not None

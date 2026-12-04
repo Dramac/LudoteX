@@ -53,7 +53,9 @@ def test_aucun_texte_dans_un_geste_hors_tojson():
                     fautifs.append((chemin.name, m[1]))
     assert not fautifs
     # 4 depuis le lot creneaux-6c : « Retirer » un inscrit se confirme sur une page, sans script.
-    assert admis == 4            # un motif que l'expression ne lirait plus se verrait ici
+    # 1 depuis le lot admin-2 : les listes réglables confirment la suppression
+    # sur une page (tests/test_listes_reglables.py lit leurs textes hostiles).
+    assert admis == 1            # un motif que l'expression ne lirait plus se verrait ici
 
 
 @pytest.mark.parametrize("texte", HOSTILES)
@@ -106,11 +108,9 @@ def _litteral(geste: str) -> str:
 
 
 @pytest.mark.parametrize("texte", HOSTILES)
-@pytest.mark.parametrize("gabarit", [
-    "programme_gestion.html", "admin_rangement.html",
-    "admin_categories_signalement.html", "admin_programme_liste.html"])
+@pytest.mark.parametrize("gabarit", ["programme_gestion.html"])
 def test_chaque_geste_rendu_seul(gabarit, texte):
-    """Les quatre, chacun extrait de son gabarit et rendu avec un texte hostile."""
+    """Le geste restant, extrait de son gabarit et rendu avec un texte hostile."""
     source = (Path(__file__).parent.parent / "app/templates" / gabarit).read_text(encoding="utf-8")
     attribut = next(a for a in re.findall(r"on(?:click|submit)='.*?\}\}\);'", source, re.S)
                     if "tojson" in a)

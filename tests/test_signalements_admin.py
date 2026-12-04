@@ -248,7 +248,7 @@ def test_supprimer_une_categorie_sans_usage(client):
     _connecter(client)
     id_cat = _id_categorie("Autre")
     r = client.post(f"/admin/categories-signalement/{id_cat}/supprimer",
-                    follow_redirects=True)
+                    data={"confirmation": "oui"}, follow_redirects=True)
     assert "Catégorie supprimée définitivement." in r.text
     conn = _conn()
     try:
@@ -266,7 +266,7 @@ def test_supprimer_est_refuse_sous_usage(client):
     _creer_signalement(categorie="règle")
 
     r = client.post(f"/admin/categories-signalement/{id_cat}/supprimer",
-                    follow_redirects=True)
+                    data={"confirmation": "oui"}, follow_redirects=True)
     assert "Suppression refusée" in r.text
     assert "Règle manquante" in r.text  # toujours dans la liste, rien n'a bougé
 
