@@ -168,7 +168,7 @@ type="checkbox">Texte</label>`), pas `.champ`.
 
 **Groupe de cases repliable** — `_cases_categories.html` (macro
 `cases_categories`), pour les catégories de jeu : catalogue public, écran
-« Jeux » de l'administration, éditeur de fiche, « Créer un jeu ». Un `<details class="recherche bloc-categories">`
+« Rechercher un jeu » de l'administration, éditeur de fiche, « Créer un jeu ». Un `<details class="recherche bloc-categories">`
 dont le résumé dit le nombre coché (« Catégories (2) », « cochées » ajouté
 pour les lecteurs d'écran), un `<fieldset class="champ-groupe">` à légende
 masquée, une grille `.cases-categories` de `.case.case-categorie` : deux
@@ -1145,7 +1145,7 @@ fiche » ; « Prêts et rendez-vous » ; « Lettres de classement » ; la zone
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
 | `.adm-sommaire` (`<nav aria-label="Sur cette page">` et sa `<ul>`) | Sommaire d'une page longue : des liens d'ancre, sous le `<h1>`. | **Ne liste que les sections rendues** sur la page (un jeu relié à BGG n'a pas « BoardGameGeek », un jeu sans lettres pas « Lettres », un jeu sans boîte ni lettre pas « Actions définitives »). Pastilles de 44 px, texte `--texte` sur blanc (16,1:1), contour `--bord-champ` (3,05:1), survol `--primaire-fond-leger` souligné ; focus de la règle globale. Aucun JavaScript. |
-| `.adm-page-jeu` (sur `<main>`, par `conteneur_extra`) | **Règle de 44 px à portée de page** : boutons `.bouton-filtrer`, champs `.champ` (hors cases à cocher), champs et listes du rangement, résumé « Catégories ». | Posée par les quatre gabarits ci-dessus seulement. `.bouton-filtrer` et `.champ input` gardent leur hauteur ailleurs (catalogue, pages bénévoles) ; une page qui en veut autant prend la classe plutôt qu'une règle de plus par bloc. Donne aussi aux sections à ancre la marge de la barre collante (`scroll-margin-top: 9rem`). |
+| `.adm-page-jeu` (sur `<main>`, par `conteneur_extra`) | **Règle de 44 px à portée de page** : boutons `.bouton-filtrer`, champs `.champ` (hors cases à cocher), champs et listes du rangement, résumé « Catégories » ; sur les étiquettes, champs de mise en page (`.grille-params`), liste du filtre et « Tout cocher » / « Tout décocher » (`.select-actions .lien-bouton`). | Posée par les quatre gabarits ci-dessus et, depuis le lot admin-6, par la liste des jeux, la création d'un jeu et les étiquettes (famille « Jeux et boîtes »), seulement. `.bouton-filtrer` et `.champ input` gardent leur hauteur ailleurs (catalogue, pages bénévoles) ; une page qui en veut autant prend la classe plutôt qu'une règle de plus par bloc. Donne aussi aux sections à ancre la marge de la barre collante (`scroll-margin-top: 9rem`). |
 
 **Piège de `.lien-cible`** : un lien dont le texte visible **reprend après**
 un nom masqué (`Ouvrir<span class="sr-only"> nom</span> sur
@@ -1192,3 +1192,19 @@ donne la fiche « Jeu inconnu » (404).
 (`.bouton-danger`) : le jeu vidé est supprimé. Celui du retrait reste vert :
 le geste se défait par « Remettre en service ». Sur les deux pages, le retour
 à la fiche est une cible de 44 px.
+
+### Liste des jeux, création, étiquettes (lot admin-6)
+
+Les trois pages prennent `.adm-page-jeu` et leur titre dans
+`admin_menu.ENTREES` (« Rechercher un jeu », « Créer un jeu »,
+« Étiquettes ») ; le champ de recherche s'intitule « Nom du jeu ». La liste
+des jeux reste **entière** (composant du catalogue, une tuile par jeu) :
+mesurée à 710 jeux, 85 écrans au téléphone, mais une lecture qu'on ne
+parcourt pas, la recherche étant au premier écran. « Créer le jeu » garde
+l'habit d'« Enregistrer la fiche ». Les étiquettes restent une **page
+d'ordinateur** non réorganisée (arbitrage 5) : le filtre par catégorie a son
+bouton « Filtrer » (le `onchange` n'est qu'un raccourci) ; `.grille-params`
+a des colonnes `minmax(0, 1fr)` et des champs à `width: 100%` — une colonne
+`1fr` ne descend pas sous la largeur propre d'un champ numérique et la page
+débordait de 13 px à 375 px. « Tout cocher » / « Tout décocher » sont des
+boutons JavaScript : sans lui, on coche case par case.

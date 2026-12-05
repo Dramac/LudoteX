@@ -1097,7 +1097,9 @@ def test_admin_etiquettes_lot(client, monkeypatch):
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
 
     page = client.get("/admin/etiquettes")
-    assert page.status_code == 200 and "Imprimer des étiquettes" in page.text
+    # Lot admin-6 : le titre est l'entrée du menu, lue à son domicile.
+    from app import admin_menu
+    assert page.status_code == 200 and f"<h1>{admin_menu.ENTREES['etiquettes'].libelle}</h1>" in page.text
     # Lot 3c : sans logo déposé, un rappel explicite (le cadre « LOGO » a
     # disparu des étiquettes elles-mêmes — voir app/etiquettes.py::charger_logo).
     assert "meeple LudoteX" in page.text

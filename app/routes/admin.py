@@ -359,7 +359,9 @@ def liste_jeux(request: Request, q: str | None = None,
                                    if bgg_images_refusees.isdigit() else 0)}
     return templates.TemplateResponse(
         request, "admin_jeux.html",
-        {"jeux": jeux, "q": q, "sans_bgg": filtre_bgg,
+        # Titre lu dans le menu (lot admin-6, comme les listes d'admin-2).
+        {"titre_page": admin_menu.ENTREES["jeux"].libelle,
+         "jeux": jeux, "q": q, "sans_bgg": filtre_bgg,
          "cases_categories": categories_jeu.cases_a_cocher(vocabulaire, cles),
          "nb_categories": len(cles),
          "pas_sur_bgg": filtre_absents, "relier": relier,
@@ -1788,7 +1790,8 @@ def etiquettes_selection(request: Request, categorie: str | None = None,
         conn.close()
     return templates.TemplateResponse(
         request, "admin_etiquettes.html",
-        {"jeux": jeux, "categories": categories, "filtre": filtre,
+        {"titre_page": admin_menu.ENTREES["etiquettes"].libelle,
+         "jeux": jeux, "categories": categories, "filtre": filtre,
          # Feuille de QR éphémères (lot comptoir-8a) : les codes déjà nommés,
          # pour choisir les numéros d'une nouvelle feuille, et la saisie
          # précédente rendue après un refus.
@@ -2505,7 +2508,8 @@ def _contexte_creation(valeurs: dict | None = None, erreurs: dict | None = None)
     finally:
         conn.close()
     valeurs = valeurs or {}
-    return {"valeurs": valeurs, "erreurs": erreurs or {},
+    return {"titre_page": admin_menu.ENTREES["jeu_nouveau"].libelle,
+            "valeurs": valeurs, "erreurs": erreurs or {},
             "cases_categories": categories_jeu.cases_a_cocher(
                 vocabulaire, valeurs.get("categories_cochees") or [])}
 

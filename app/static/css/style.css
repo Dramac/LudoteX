@@ -1786,19 +1786,27 @@ summary:focus-visible,
    hauteur ailleurs (composant commun). */
 .annonce-ajout .champ input,
 .adm-reglage .champ input { min-height: 44px; }
-/* Fiche d'un jeu et ses pages de confirmation (série admin, lot 5).
+/* Pages de la famille « Jeux et boîtes » (série admin, lots 5 et 6).
    `.adm-page-jeu` est posée sur <main> par ces seuls gabarits
    (`admin_fiche`, `admin_retirer`, `admin_rattacher`,
-   `admin_lettres_effacer`) : UNE règle de 44 px à portée de page, plutôt
+   `admin_lettres_effacer`, `admin_jeux`, `admin_jeu_nouveau`,
+   `admin_etiquettes`) : UNE règle de 44 px à portée de page, plutôt
    qu'une règle par bloc ; `.bouton-filtrer` et `.champ input` gardent leur
    hauteur ailleurs (catalogue, pages bénévoles). Les cases à cocher n'en
-   sont pas : leur libellé englobant fait la cible. */
+   sont pas : leur libellé englobant fait la cible. Les trois dernières
+   lignes ne servent qu'aux étiquettes (champs de mise en page, filtre,
+   « Tout cocher » / « Tout décocher », partagés avec le rangement, qui
+   n'a pas la classe). */
 .adm-page-jeu .bouton-filtrer,
 .adm-page-jeu .champ input:not([type="checkbox"]):not([type="radio"]),
 .adm-page-jeu .champ select,
 .adm-page-jeu .rangement-edition input,
 .adm-page-jeu .rangement-edition select,
-.adm-page-jeu .bloc-categories > summary { min-height: 44px; }
+.adm-page-jeu .bloc-categories > summary,
+.adm-page-jeu .grille-params input,
+.adm-page-jeu .filtre-cat select,
+.adm-page-jeu .select-actions .lien-bouton { min-height: 44px; }
+.adm-page-jeu .select-actions .lien-bouton { display: inline-flex; align-items: center; padding: 0 4px; }
 .adm-page-jeu .bloc-categories > summary { display: flex; align-items: center; }
 /* Les ancres de la fiche (sommaire, #boite-<code>, #relier-bgg…) : la barre
    du haut, collante, ne cache pas le titre de la section atteinte. */
@@ -2120,11 +2128,19 @@ summary:focus-visible,
 .chip-discord { background: #5865f2; }  /* Discord (couleur Blurple) */
 
 /* Impression d'étiquettes en lot */
-.grille-params { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 16px; }
+/* `minmax(0, 1fr)` et champs à `width: 100%` : un champ numérique a une
+   largeur propre (≈ 160 px) sous laquelle une colonne `1fr` ne descend pas ;
+   à 375 px, la colonne de droite débordait de 13 px (lot admin-6). */
+.grille-params { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
 .grille-params label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; color: var(--gris); }
-.grille-params input { padding: 6px 8px; border: 1px solid var(--bord-champ); border-radius: 6px; }
+.grille-params input { width: 100%; min-width: 0; box-sizing: border-box;
+  padding: 6px 8px; border: 1px solid var(--bord-champ); border-radius: 6px; }
 .compteur { font-weight: 700; color: var(--primaire-lisible); margin: 10px 0; }
-.filtre-cat { margin-bottom: 12px; }
+/* Filtre par catégorie : l'étiquette, la liste et « Filtrer » sur une ligne
+   qui passe à la ligne au besoin ; le bouton envoie sans JavaScript. */
+.filtre-cat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.filtre-cat label { font-weight: 600; }
+.filtre-cat select { max-width: 100%; min-width: 0; }
 /* Réglage STOCKÉ « code de la boîte sur l'étiquette » : encadré à part, entre
    les avertissements et le formulaire de génération. Il ne décrit pas la
    planche en cours (il vaut aussi pour les réimpressions individuelles), d'où

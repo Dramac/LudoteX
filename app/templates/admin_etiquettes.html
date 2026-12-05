@@ -1,11 +1,13 @@
 {% extends "base.html" %}
-{% block titre %}Impression d'étiquettes — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+{# Page d'ordinateur (arbitrage 5 de la série admin) : seulement lisible
+   sans casse au téléphone, le bandeau vient du cadre. `adm-page-jeu` : la
+   règle de 44 px de la famille « Jeux et boîtes » (lot admin-6). #}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
-  <h1>Imprimer des étiquettes</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
+  <h1>{{ titre_page }}</h1>
 
   {% if message %}<p class="resultat resultat-attention" role="status">{{ message }}</p>{% endif %}
 
@@ -66,16 +68,17 @@
 
   {# Filtre par catégorie : formulaire GET indépendant (recharge la page).
      Une seule catégorie à la fois ; la liste garde les jeux qui la portent,
-     parmi d'autres. #}
+     parmi d'autres. « Filtrer » l'envoie sans JavaScript (lot admin-6) ; le
+     `onchange` reste un raccourci. #}
   <form method="get" action="/admin/etiquettes" class="filtre-cat">
-    <label>Catégorie
-      <select name="categorie" onchange="this.form.submit()">
-        <option value="">Toutes</option>
-        {% for c in categories %}
-          <option value="{{ c.cle }}" {% if c.cle == filtre %}selected{% endif %}>{{ c.nom }}</option>
-        {% endfor %}
-      </select>
-    </label>
+    <label for="filtre-categorie">Catégorie</label>
+    <select id="filtre-categorie" name="categorie" onchange="this.form.submit()">
+      <option value="">Toutes</option>
+      {% for c in categories %}
+        <option value="{{ c.cle }}" {% if c.cle == filtre %}selected{% endif %}>{{ c.nom }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="bouton-filtrer">Filtrer</button>
   </form>
 
   <form method="post" action="/admin/etiquettes/pdf" id="form-etiquettes">

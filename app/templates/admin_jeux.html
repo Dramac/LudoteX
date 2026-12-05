@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% from "_cases_categories.html" import cases_categories as bloc_categories %}
-{% block titre %}Jeux — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+{# `adm-page-jeu` : la règle de 44 px à portée de page de la famille
+   « Jeux et boîtes » (lots admin-5 et admin-6). Titre lu dans le menu. #}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
-  <h1>Jeux</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
+  <h1>{{ titre_page }}</h1>
   <form method="get" action="/admin/jeux" class="recherche-form">
     <div class="champ">
-      <label for="q">Rechercher un jeu</label>
+      <label for="q">Nom du jeu</label>
       <input type="search" id="q" name="q" value="{{ q or '' }}" placeholder="Nom du jeu…">
     </div>
     {# Mêmes cases que le catalogue public (macro partagée), filtre en ET. #}
