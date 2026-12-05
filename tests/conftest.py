@@ -33,6 +33,10 @@ repart avec un fichier neuf dans un `tmp_path` dédié, JOURNAL_PATH aligné en
 environnement (au cas où du code lirait la variable directement) et le logger
 reconfiguré vers ce chemin.
 
+`_donnees_du_depot_intouchables` (autouse) : aucun test n'ouvre une base du
+dossier `data/` du dépôt ; `FORMATION_SOURCE_DB` vise un fichier absent et un
+crochet d'audit fait échouer le test fautif (voir la fixture).
+
 `vieillir_prets` (sur demande) : dans un test, un prêt et son retour sont
 séparés de quelques microsecondes — ce qu'un bénévole ne peut pas faire. Un tel
 retour est désormais requalifié en ERREUR DE PRÊT (moins d'une minute, voir
@@ -45,8 +49,10 @@ régression sur le comportement lui-même.
 
 import io
 import ipaddress
+import os
 import socket
 import sqlite3
+import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
@@ -226,6 +232,66 @@ def _journal_isole(tmp_path, monkeypatch):
     monkeypatch.setenv("JOURNAL_PATH", str(chemin))
     journal.configurer(chemin, console=False)
     yield chemin
+
+
+# ---------------------------------------------------------------------------
+# Les bases du dossier `data/` du dépôt sont intouchables
+# ---------------------------------------------------------------------------
+# Constat du 2026-12-05 : pendant une suite redirigée (les quatre chemins de
+# base vers un dossier temporaire), la date de `data/pret-jeux.db-shm` changeait.
+# En cause, `test_gagnant.py::test_formation_gagnants_fictifs` : le peuplement de
+# formation tire des noms de jeux du VRAI catalogue (`FORMATION_SOURCE_DB`, à
+# défaut `data/pret-jeux.db`, chemin relatif au dossier courant, voir
+# app/formation.py::_chemin_catalogue_source). Lecture seule, mais une base en
+# WAL écrit son `-shm` même pour lire — et le test dépendait du contenu du
+# catalogue local. Chaque fichier de tests posait la variable de son côté ;
+# celui-là l'avait oubliée. Le défaut est désormais posé ici pour tous.
+DONNEES_DU_DEPOT = os.path.realpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "data"))
+_acces_donnees_du_depot: list[str] = []
+
+
+def _surveiller_sqlite(evenement: str, arguments: tuple) -> None:
+    """Crochet d'audit : note toute ouverture SQLite d'un fichier sous `data/`."""
+    if evenement != "sqlite3.connect" or not arguments:
+        return
+    chemin = arguments[0]
+    if isinstance(chemin, bytes):
+        chemin = chemin.decode(errors="replace")
+    chemin = str(chemin)
+    if chemin.startswith("file:"):
+        chemin = chemin[len("file:"):].split("?", 1)[0]
+    if not chemin or chemin == ":memory:":
+        return
+    reel = os.path.realpath(chemin)
+    if reel == DONNEES_DU_DEPOT or reel.startswith(DONNEES_DU_DEPOT + os.sep):
+        _acces_donnees_du_depot.append(chemin)
+
+
+# Un crochet d'audit ne se retire pas : posé une fois pour tout le processus,
+# il ne fait que noter (lever ici serait avalé par les `except` de l'appelant).
+sys.addaudithook(_surveiller_sqlite)
+
+
+@pytest.fixture(autouse=True)
+def _donnees_du_depot_intouchables(tmp_path, monkeypatch):
+    """
+    Aucun test n'ouvre une base du dossier `data/` du dépôt (voir ci-dessus).
+
+    - `FORMATION_SOURCE_DB` vise un fichier absent : le peuplement de formation
+      retombe sur ses noms de secours. Un test qui veut une source la pose
+      lui-même (son `setenv` passe après celui-ci).
+    - Le crochet d'audit fait échouer le test qui ouvrirait malgré tout une
+      base sous `data/`, dans ce processus (un sous-processus lancé par un test
+      lui échappe : à lui de recevoir des chemins redirigés).
+    """
+    monkeypatch.setenv("FORMATION_SOURCE_DB", str(tmp_path / "catalogue-source-absent.db"))
+    _acces_donnees_du_depot.clear()
+    yield
+    if _acces_donnees_du_depot:
+        ouverts = sorted(set(_acces_donnees_du_depot))
+        _acces_donnees_du_depot.clear()
+        pytest.fail(f"Base du dossier data/ du dépôt ouverte par ce test : {ouverts}")
 
 
 @pytest.fixture
