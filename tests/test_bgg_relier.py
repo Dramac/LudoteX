@@ -974,7 +974,7 @@ def test_titre_sans_exemplaire_s_ouvre_avec_son_bloc(admin):
 def test_passer_mene_au_suivant_sans_rien_ecrire(admin):
     avant = _instantane()
     page = admin.get("/admin/jeu/AZUL").text
-    assert ('<a class="lien" href="/admin/jeu/BAZAR?enchainer=1#relier-bgg">'
+    assert ('<a class="lien lien-cible" href="/admin/jeu/BAZAR?enchainer=1#relier-bgg">'
             'Passer au jeu suivant') in page
     assert "4 jeux à relier, celui-ci compris." in _texte(page)
     assert _instantane() == avant
@@ -1014,7 +1014,7 @@ def test_marquer_sort_le_jeu_de_la_liste_et_reste_sur_le_jeu(admin, _journal_iso
     page = admin.get(_ou(reponse)).text
     assert "Ce jeu est marqué « pas sur BGG »" in page
     assert "Enregistrer et passer au jeu suivant" in page
-    assert ('<a class="lien" href="/admin/jeu/BAZAR?enchainer=1#relier-bgg">Passer au jeu suivant\n'
+    assert ('<a class="lien lien-cible" href="/admin/jeu/BAZAR?enchainer=1#relier-bgg">Passer au jeu suivant\n'
             '       sans enregistrer : « Bazar bizarre »</a>') in page
     liste = admin.get("/admin/jeux?sans_bgg=1").text
     assert 'href="/admin/jeu/AZUL"' not in liste

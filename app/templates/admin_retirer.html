@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block titre %}Retirer une boîte — Administration — {{ nom_association }}{% endblock %}
+{# Règle de 44 px de la fiche d'un jeu et de ses confirmations (lot admin-5). #}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {# Confirmation du retrait d'une boîte (série comptoir, lot 6). Une LECTURE :
    rien n'est écrit avant le bouton. Elle dit ce que fait le retrait ET ce
@@ -12,7 +14,7 @@
   <h1>Boîte inconnue</h1>
   <p class="resultat resultat-attention" role="alert">Aucune boîte de ce jeu ne
      porte le code « {{ id_exemplaire }} ». Rien n'a été modifié.</p>
-  <p><a class="lien" href="{% if titre %}/admin/jeu/{{ reference_titre }}{% else %}/admin/jeux{% endif %}">← Revenir à la fiche du jeu</a></p>
+  <p><a class="lien lien-cible" href="{% if titre %}/admin/jeu/{{ reference_titre }}{% else %}/admin/jeux{% endif %}">← Revenir à la fiche du jeu</a></p>
 {% elif info.retiree_le %}
   <h1>Boîte {{ info.id_exemplaire }} — {{ info.nom }}</h1>
   <p class="resultat resultat-info" role="status">Cette boîte est déjà retirée
@@ -21,7 +23,7 @@
   <form method="post" action="/admin/jeu/{{ reference_titre }}/exemplaire/{{ info.id_exemplaire }}/remettre">
     <button type="submit" class="bouton bouton-secondaire">Remettre en service</button>
   </form>
-  <p><a class="lien" href="/admin/jeu/{{ reference_titre }}#boite-{{ info.id_exemplaire }}">← Revenir à la fiche du jeu</a></p>
+  <p><a class="lien lien-cible" href="/admin/jeu/{{ reference_titre }}#boite-{{ info.id_exemplaire }}">← Revenir à la fiche du jeu</a></p>
 {% elif refus == "sortie" %}
   <h1>Boîte {{ info.id_exemplaire }} — {{ info.nom }}</h1>
   <div class="resultat resultat-attention" role="alert">
@@ -32,10 +34,10 @@
        puis retirez-la.</p>
   </div>
   <p><a class="bouton bouton-principal" href="/pret/{{ info.id_exemplaire }}">Ouvrir sa page de prêt pour la rendre</a></p>
-  <p><a class="lien" href="/admin/jeu/{{ reference_titre }}#boite-{{ info.id_exemplaire }}">← Revenir à la fiche du jeu</a></p>
+  <p><a class="lien lien-cible" href="/admin/jeu/{{ reference_titre }}#boite-{{ info.id_exemplaire }}">← Revenir à la fiche du jeu</a></p>
 {% else %}
   <h1>Retirer la boîte {{ info.id_exemplaire }} — {{ info.nom }}</h1>
-  <p><a class="lien" href="/admin/jeu/{{ reference_titre }}#boite-{{ info.id_exemplaire }}">← Annuler et revenir à la fiche du jeu</a></p>
+  <p><a class="lien lien-cible" href="/admin/jeu/{{ reference_titre }}#boite-{{ info.id_exemplaire }}">← Annuler et revenir à la fiche du jeu</a></p>
 
   <h2>Ce que fait le retrait</h2>
   <ul>

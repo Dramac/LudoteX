@@ -909,6 +909,11 @@ def test_zero_vaut_absent_en_lisible_mais_pas_en_dense(client):
 # ===========================================================================
 # 8. EFFACER LES LETTRES DE CLASSEMENT (POINT 5)
 # ===========================================================================
+# Effacer les lettres passe par une page de confirmation (série admin, lot 5) :
+# la case cochée, envoyée avec le formulaire.
+CONFIRMER_LETTRES = {"confirmation": "oui"}
+
+
 def _poser_lettres(ref="CATANE", lettres=("T", "P", "C")):
     _executer("UPDATE titres SET lettre_public = ?, lettre_jeu = ?, lettre_materiel = ? "
               "WHERE reference_titre = ?", (*lettres, ref))
@@ -947,7 +952,8 @@ def test_une_lettre_seule_suffit_a_montrer_le_bouton(client):
 
 def test_effacer_les_trois_lettres(client, listes_remplies, _journal_isole):
     _poser_lettres()
-    r = client.post("/admin/jeu/CATANE/lettres/effacer", follow_redirects=False)
+    r = client.post("/admin/jeu/CATANE/lettres/effacer", data=CONFIRMER_LETTRES,
+                    follow_redirects=False)
     assert r.status_code == 303
     # Les lettres étaient imprimables : l'étiquette change, on le dit.
     assert r.headers["location"] == "/admin/jeu/CATANE?ok=lettres&etiquette=1"
@@ -962,13 +968,15 @@ def test_effacer_les_trois_lettres(client, listes_remplies, _journal_isole):
 def test_effacer_des_lettres_non_imprimables_n_annonce_rien(client, _journal_isole):
     """Listes 2 et 3 vides : ces lettres ne s'imprimaient pas."""
     _poser_lettres()
-    r = client.post("/admin/jeu/CATANE/lettres/effacer", follow_redirects=False)
+    r = client.post("/admin/jeu/CATANE/lettres/effacer", data=CONFIRMER_LETTRES,
+                    follow_redirects=False)
     assert r.headers["location"] == "/admin/jeu/CATANE?ok=lettres"
     assert _lettres() == (None, None, None)
 
 
 def test_effacer_sans_lettre_n_ecrit_rien(client, _journal_isole):
-    r = client.post("/admin/jeu/CATANE/lettres/effacer", follow_redirects=False)
+    r = client.post("/admin/jeu/CATANE/lettres/effacer", data=CONFIRMER_LETTRES,
+                    follow_redirects=False)
     assert r.headers["location"] == "/admin/jeu/CATANE?ok=inchange"
     assert _journal(_journal_isole, "lettres_effacees") == []
 
@@ -987,7 +995,7 @@ def test_la_fiche_s_elargit_sur_grand_ecran(client):
     écrans d'au moins 900px par la feuille de style.
     """
     page = client.get("/admin/jeu/CATANE").text
-    assert re.search(r'<main class="contenu contenu-large"', page)
+    assert re.search(r'<main class="contenu contenu-large[ "]', page)
     assert "form-2col" in page
     assert 'class="exemplaires-grille"' in page
     css = Path("app/static/css/style.css").read_text(encoding="utf-8")

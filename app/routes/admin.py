@@ -781,22 +781,29 @@ def _rendre_fiche(request: Request, reference_titre: str, *, message=None,
                           "trouves": trouves[:RESULTATS_RATTACHEMENT],
                           "en_plus": max(0, len(trouves) - RESULTATS_RATTACHEMENT)},
             "champs_fiche": services.CHAMPS_FICHE,
-            # Lettres en base, avec leur libellé quand la lettre est dans sa
-            # liste (sinon « hors liste ») : affichées, jamais saisissables.
-            "lettres": [
-                (position, lettre, liste.get(lettre, "hors liste"))
-                for position, lettre, liste in zip(
-                    POSITIONS_LETTRES,
-                    (titre[c] for c in classement.COLONNES_LETTRES),
-                    (classement.LETTRES_PUBLIC, classement.LETTRES_JEU,
-                     classement.LETTRES_MATERIEL))
-                if lettre is not None
-            ],
+            "lettres": _lettres_affichees(titre),
         })
     return templates.TemplateResponse(
         request, "admin_fiche.html", contexte,
         status_code=(400 if erreurs else 200) if titre else 404,
     )
+
+
+def _lettres_affichees(titre: dict) -> list[tuple[str, str, str]]:
+    """
+    Les lettres de classement en base, avec leur libellé quand la lettre est
+    dans sa liste (sinon « hors liste ») : affichées, jamais saisissables.
+    Lues par la fiche et par la confirmation de leur effacement.
+    """
+    return [
+        (position, lettre, liste.get(lettre, "hors liste"))
+        for position, lettre, liste in zip(
+            POSITIONS_LETTRES,
+            (titre[c] for c in classement.COLONNES_LETTRES),
+            (classement.LETTRES_PUBLIC, classement.LETTRES_JEU,
+             classement.LETTRES_MATERIEL))
+        if lettre is not None
+    ]
 
 
 def _etiquette_change(avant: dict, apres: dict) -> bool:
@@ -1229,11 +1236,64 @@ def fiche_retirer_absent_bgg(request: Request, reference_titre: str):
     return _ancre_relier(f"/admin/jeu/{quote(reference_titre)}?ok=bgg_present")
 
 
-@router.post("/jeu/{reference_titre}/lettres/effacer")
-def fiche_effacer_lettres(request: Request, reference_titre: str):
-    """Efface les trois lettres de classement du titre, d'un coup."""
+# Case non cochée sur la page de confirmation des lettres : rien n'est écrit.
+MESSAGE_LETTRES_NON_CONFIRME = ("Cochez la case pour confirmer : aucune lettre "
+                                "n'a été effacée.")
+
+
+def _confirmer_lettres(request: Request, titre: dict, erreur: str | None = None):
+    """
+    Page de confirmation de l'effacement des lettres de classement (série
+    admin, lot 5 ; arbitrage 6 : une page plutôt qu'un bouton immédiat). Les
+    lettres ne se saisissent pas sur la fiche : effacées, elles ne reviennent
+    qu'avec une prochaine classification. L'afficher n'écrit rien et ne se
+    journalise pas. Elle dit si l'étiquette imprimée changera (même calcul que
+    l'effacement, sans rien écrire).
+    """
+    lettres = _lettres_affichees(titre)
+    apres = dict(titre, **{c: None for c in classement.COLONNES_LETTRES})
+    return templates.TemplateResponse(
+        request, "admin_lettres_effacer.html",
+        {"titre": titre, "lettres": lettres, "erreur": erreur,
+         "etiquette_change": bool(lettres) and _etiquette_change(titre, apres)},
+    )
+
+
+def _titre_ou_none(reference_titre: str) -> dict | None:
+    conn = get_connection()
+    try:
+        return services.get_titre(conn, reference_titre)
+    finally:
+        conn.close()
+
+
+@router.get("/jeu/{reference_titre}/lettres/effacer")
+def fiche_effacer_lettres_confirmer(request: Request, reference_titre: str):
+    """« Effacer les trois lettres… » : la confirmation. Rien n'est écrit."""
     if (garde := _garde(request)):
         return garde
+    titre = _titre_ou_none(reference_titre)
+    if titre is None:
+        return _rendre_fiche(request, reference_titre)
+    return _confirmer_lettres(request, titre)
+
+
+@router.post("/jeu/{reference_titre}/lettres/effacer")
+def fiche_effacer_lettres(request: Request, reference_titre: str,
+                          confirmation: str = Form("")):
+    """
+    Efface les trois lettres de classement du titre, d'un coup. Exige la case
+    `confirmation=oui` (lot admin-5) : sans elle, la page de confirmation
+    revient avec un message — rien n'est effacé, rien n'est journalisé. Un
+    titre inconnu donne la fiche « Jeu inconnu » (404), case ou pas.
+    """
+    if (garde := _garde(request)):
+        return garde
+    if confirmation != "oui":
+        titre = _titre_ou_none(reference_titre)
+        if titre is None:
+            return _rendre_fiche(request, reference_titre)
+        return _confirmer_lettres(request, titre, MESSAGE_LETTRES_NON_CONFIRME)
     conn = get_connection()
     try:
         resultat = services.effacer_lettres(conn, reference_titre)

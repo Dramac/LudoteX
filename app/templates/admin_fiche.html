@@ -3,16 +3,25 @@
 {% from "_vignette_bgg.html" import vignette_bgg %}
 {% block titre %}{{ titre.nom if titre else "Jeu inconnu" }} — Administration — {{ nom_association }}{% endblock %}
 {# Écran de saisie : large sur ordinateur (le formulaire passe en deux
-   colonnes de champs, les boîtes en grille), inchangé sur téléphone. #}
-{% block conteneur_extra %}contenu-large{% endblock %}
+   colonnes de champs, les boîtes en grille), inchangé sur téléphone.
+   `adm-page-jeu` : la règle de 44 px de la fiche et de ses pages de
+   confirmation (série admin, lot 5), à portée de ces seules pages. #}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {# L'image de la boîte : macro partagée avec la fiche publique, voir le fragment. #}
 
+{#- Ordre de la page (série admin, lot 5) : l'en-tête et ses messages ;
+    « Relier à BoardGameGeek » (le travail un par un, qui arrive par
+    #relier-bgg) ; les boîtes (le geste du jour J, qui arrive par
+    #boite-<code> depuis la page de prêt) ; la fiche ; les prêts ; les
+    lettres ; les actions définitives en dernier. Les ancres venues
+    d'ailleurs (#boite-<code>, #relier-bgg, #modifier, #rattacher,
+    #vue-commune, #homonymes) ne changent pas. -#}
 {% block contenu %}
 {% if titre is none %}
   <section class="carte">
     <h1>Jeu inconnu</h1>
-    <p><a class="lien" href="/admin/jeux">← Retour à la liste</a></p>
+    <p><a class="lien lien-cible" href="/admin/jeux">← Retour à la liste</a></p>
   </section>
 {% else %}
   {# Boîtes au parc et boîtes retirées (lot comptoir-6) : toutes sont
@@ -20,19 +29,42 @@
      compteurs ne parlent que des boîtes au parc. #}
   {% set au_parc = exemplaires | selectattr("retiree_le", "none") | list %}
   {% set nb_retirees = exemplaires | length - au_parc | length %}
+  {# Les actions définitives : rattacher (s'il y a des boîtes), effacer les
+     lettres (s'il y en a). Sans l'une ni l'autre, la zone n'existe pas. #}
+  {% set definitives = exemplaires or lettres %}
   <section class="carte">
     <h1>{{ titre.nom }}</h1>
-    {# La fiche publique est celle d'une BOÎTE (/jeu/<id_exemplaire>) : un
-       titre sans exemplaire n'en a pas. Il en naît un quand un import de
-       tableur fait passer toutes ses boîtes sous un autre nom ; sa fiche doit
-       rester ouverte (ne jamais bloquer). #}
-    <p><a class="lien" href="/admin/jeux">← Liste</a>
-       {%- if au_parc %} ·
-       <a class="lien" href="/jeu/{{ au_parc[0].id_exemplaire }}" target="_blank">Voir la fiche publique</a>
+    <p class="dispo-titre">
+       {% if titre.type_jeu %}{{ titre.type_jeu }} · {% endif %}
+       Référence : <code>{{ titre.reference_titre }}</code> ·
+       {{ au_parc | length }} {{ pluriel(au_parc | length, 'exemplaire', 'exemplaires') }}
+       {%- if nb_retirees %} · {{ nb_retirees }} {{ pluriel(nb_retirees, 'boîte retirée', 'boîtes retirées') }}{% endif %}</p>
+    {# « ← Liste » reste : le fil d'admin-1 mène au tableau de bord, pas à
+       la liste des jeux, et le bandeau latéral n'existe qu'à partir de
+       1024 px. La fiche publique est celle d'une BOÎTE
+       (/jeu/<id_exemplaire>) : un titre sans exemplaire n'en a pas. Il en
+       naît un quand un import de tableur fait passer toutes ses boîtes sous
+       un autre nom ; sa fiche doit rester ouverte (ne jamais bloquer). #}
+    <p class="fiche-liens"><a class="lien lien-cible" href="/admin/jeux">← Liste</a>
+       {%- if au_parc %}<span aria-hidden="true"> · </span>
+       <a class="lien lien-cible" href="/jeu/{{ au_parc[0].id_exemplaire }}" target="_blank">Voir la fiche publique</a>
        {%- endif %}</p>
     {# Le lien vers BoardGameGeek n'est plus ici : il vit sous la case « Fiche
        BoardGameGeek », avec le nom du jeu chez BGG. Un seul lien, à côté de
        ce qu'il vérifie. #}
+
+    {# Sommaire (série admin, lot 5) : des ancres, sans JavaScript, et
+       seulement vers les sections rendues sur CETTE page. #}
+    <nav class="adm-sommaire" aria-label="Sur cette page">
+      <ul>
+        {% if relier %}<li><a href="#relier-bgg">BoardGameGeek</a></li>{% endif %}
+        <li><a href="#boites">Boîtes</a></li>
+        <li><a href="#modifier">Fiche</a></li>
+        {% if vue_commune %}<li><a href="#vue-commune">Prêts et rendez-vous</a></li>{% endif %}
+        {% if lettres %}<li><a href="#lettres">Lettres</a></li>{% endif %}
+        {% if definitives %}<li><a href="#actions-definitives">Actions définitives</a></li>{% endif %}
+      </ul>
+    </nav>
 
     {# Après un enregistrement : un message choisi par CODE (MESSAGES_FICHE et
        MESSAGES_BGG_FICHE de app/routes/admin.py), jamais un texte libre venu
@@ -56,6 +88,7 @@
     </div>
     {% endif %}
 
+
     {# Un autre jeu porte le même nom, au slug près (casse, accents,
        ponctuation) : calculé À L'AFFICHAGE (services.homonymes), donc aussi
        pour un doublon créé avant ce lot. Un bouton par destination, chacun
@@ -70,7 +103,7 @@
       <ul>
         {% for h in homonymes %}
         <li>
-          <a class="lien" href="/admin/jeu/{{ h.reference_titre }}">Ouvrir la fiche « {{ h.nom }} »
+          <a class="lien lien-cible" href="/admin/jeu/{{ h.reference_titre }}">Ouvrir la fiche « {{ h.nom }} »
              (référence {{ h.reference_titre }}, {{ h.boites }} {{ pluriel(h.boites, 'boîte', 'boîtes') }})</a>
           {% if exemplaires %}
           <form method="get" action="/admin/jeu/{{ titre.reference_titre }}/rattacher">
@@ -83,43 +116,7 @@
       </ul>
     </div>
     {% endif %}
-
-    <p class="dispo-titre">
-       {% if titre.type_jeu %}{{ titre.type_jeu }} · {% endif %}
-       Référence : <code>{{ titre.reference_titre }}</code> ·
-       {{ au_parc | length }} {{ pluriel(au_parc | length, 'exemplaire', 'exemplaires') }}
-       {%- if nb_retirees %} · {{ nb_retirees }} {{ pluriel(nb_retirees, 'boîte retirée', 'boîtes retirées') }}{% endif %}</p>
-    {% if not exemplaires %}
-    <p class="stats-note">Ce jeu n'a plus aucune boîte : il n'apparaît pas
-       au catalogue public. Ajoutez un exemplaire pour imprimer son étiquette.</p>
-    {% elif not au_parc %}
-    <p class="stats-note">Toutes les boîtes de ce jeu sont retirées : il
-       n'apparaît pas au catalogue public. Ses prêts passés restent comptés.
-       Remettez une boîte en service, ou ajoutez un exemplaire.</p>
-    {% endif %}
-
-    <form method="post" action="/admin/jeu/{{ titre.reference_titre }}/exemplaire">
-      <button type="submit" class="bouton-filtrer">➕ Ajouter un exemplaire</button>
-    </form>
   </section>
-
-  {# Vue commune (série soirees, lot 3) : l'événement et les rendez-vous hors
-     événement, côte à côte. Deux écrans de bilan séparés, un seul endroit où
-     les voir ensemble pour un jeu. Sans graphique. #}
-  {% if vue_commune %}
-  <section class="carte rdv-ancre" id="vue-commune">
-    <h2>Prêts et rendez-vous</h2>
-    <dl class="rdv-vue-commune">
-      <div><dt>À l'événement</dt>
-        <dd>{{ vue_commune.prets }} {{ pluriel(vue_commune.prets, 'prêt', 'prêts') }}
-          <span class="stats-note">toutes éditions, hors tournois et démonstrations</span></dd></div>
-      <div><dt>En rendez-vous</dt>
-        <dd>{% if vue_commune.rendez_vous %}Joué à {{ vue_commune.rendez_vous }} {{ pluriel(vue_commune.rendez_vous, 'rendez-vous', 'rendez-vous') }}
-          <span class="stats-note">la dernière fois le {{ vue_commune.dernier_txt }}</span>
-          {% else %}Jamais noté comme joué{% endif %}</dd></div>
-    </dl>
-  </section>
-  {% endif %}
 
   {# Relier à BoardGameGeek (série « fiche », lot 3) : seulement pour un jeu
      SANS fiche BGG. Tout ici lit la base : les candidats sont la copie gardée
@@ -143,7 +140,7 @@
     <p class="stats-note">{{ relier.restants }} {{ pluriel(relier.restants, 'jeu', 'jeux') }}
        à relier{% if au_parc %}, celui-ci compris{% endif %}.</p>
     {% if relier.suivant %}
-    <p><a class="lien" href="/admin/jeu/{{ relier.suivant.reference_titre }}?enchainer=1#relier-bgg">Passer au jeu suivant :
+    <p><a class="lien lien-cible" href="/admin/jeu/{{ relier.suivant.reference_titre }}?enchainer=1#relier-bgg">Passer au jeu suivant :
        « {{ relier.suivant.nom }} »</a></p>
     {% elif au_parc %}
     <p class="stats-note">C'est le dernier jeu à relier.</p>
@@ -219,6 +216,102 @@
     {% endif %}
   </section>
   {% endif %}
+
+  {# Les boîtes (série admin, lot 5) : en tête de la page après BGG. Un
+     titre et « Ajouter un exemplaire », puis une carte par boîte. #}
+  <section class="carte" id="boites" aria-labelledby="titre-boites">
+    <h2 id="titre-boites">Boîtes</h2>
+    {% if not exemplaires %}
+    <p class="stats-note">Ce jeu n'a plus aucune boîte : il n'apparaît pas
+       au catalogue public. Ajoutez un exemplaire pour imprimer son étiquette.</p>
+    {% elif not au_parc %}
+    <p class="stats-note">Toutes les boîtes de ce jeu sont retirées : il
+       n'apparaît pas au catalogue public. Ses prêts passés restent comptés.
+       Remettez une boîte en service, ou ajoutez un exemplaire.</p>
+    {% endif %}
+    <form method="post" action="/admin/jeu/{{ titre.reference_titre }}/exemplaire">
+      <button type="submit" class="bouton-filtrer">➕ Ajouter un exemplaire</button>
+    </form>
+  </section>
+
+  <div class="exemplaires-grille">
+  {% for ex in exemplaires %}
+    {# Ancre de la boîte : « Gérer cette boîte », depuis sa page de prêt,
+       et le retour du retrait mènent ici (lot comptoir-6). #}
+    {% if ex.retiree_le %}
+    {# Boîte retirée : ni étiquette ni rangement, elle n'en reçoit plus. Le
+       mot « retirée » porte le sens, jamais la couleur seule. #}
+    <section class="carte etiquette-bloc boite-retiree" id="boite-{{ ex.id_exemplaire }}">
+      <div class="etiquette-entete">
+        <span><strong>{{ ex.id_exemplaire }}</strong>
+          <span class="badge badge-retiree">retirée le {{ ex.retiree_le_txt }}</span>
+        </span>
+      </div>
+      {% if message_boite and message_boite.code == ex.id_exemplaire %}<p class="resultat resultat-ok" role="status">{{ message_boite.texte }}</p>{% endif %}
+      {% if ex.motif_retrait_txt %}<p class="stats-note">Motif : {{ ex.motif_retrait_txt | lower }}</p>{% endif %}
+      <p class="stats-note">Hors du catalogue. Ses prêts passés restent comptés.</p>
+      <form method="post" action="/admin/jeu/{{ titre.reference_titre }}/exemplaire/{{ ex.id_exemplaire }}/remettre">
+        <button type="submit" class="bouton-filtrer">Remettre en service<span class="sr-only"> la boîte {{ ex.id_exemplaire }}</span></button>
+      </form>
+    </section>
+    {% else %}
+    <section class="carte etiquette-bloc" id="boite-{{ ex.id_exemplaire }}">
+      <div class="etiquette-entete">
+        <span><strong>{{ ex.id_exemplaire }}</strong>
+          {% if ex.sorti %}<span class="badge badge-sorti">sorti</span>
+          {% else %}<span class="badge badge-dispo">disponible</span>{% endif %}
+        </span>
+        <a class="lien lien-cible" href="/admin/etiquette/{{ ex.id_exemplaire }}.png" target="_blank">
+          Ouvrir / imprimer l'étiquette<span class="sr-only"> de la boîte {{ ex.id_exemplaire }}</span>
+        </a>
+      </div>
+      {# Message d'après un geste sur CETTE boîte (remise en service, double
+         envoi) : dans la carte, là où mène l'ancre. #}
+      {% if message_boite and message_boite.code == ex.id_exemplaire %}<p class="resultat resultat-ok" role="status">{{ message_boite.texte }}</p>{% endif %}
+      <img class="etiquette-apercu" src="/admin/etiquette/{{ ex.id_exemplaire }}.png"
+           alt="Étiquette {{ ex.id_exemplaire }}">
+
+      {# Rangement à l'unité (§4.c) : les deux contextes, indépendants. Sur
+         téléphone : l'étiquette, puis le champ, puis le bouton (lot admin-5).
+         Chaque bouton dit, pour un lecteur d'écran, ce qu'il enregistre. #}
+      <div class="rangement-edition">
+        <form method="post"
+              action="/admin/jeu/{{ titre.reference_titre }}/exemplaire/{{ ex.id_exemplaire }}/emplacement-evenement"
+              class="rangement-form-inline">
+          <label for="evenement-{{ ex.id_exemplaire }}">🗄️ Événement :</label>
+          <input type="text" id="evenement-{{ ex.id_exemplaire }}" name="emplacement_texte"
+                 value="{{ ex.emplacement_evenement or '' }}" placeholder="ex. Étagère 2">
+          <button type="submit" class="bouton-filtrer">Enregistrer<span class="sr-only"> l'emplacement événement de la boîte {{ ex.id_exemplaire }}</span></button>
+        </form>
+        <form method="post"
+              action="/admin/jeu/{{ titre.reference_titre }}/exemplaire/{{ ex.id_exemplaire }}/emplacement-local"
+              class="rangement-form-inline">
+          <label for="local-{{ ex.id_exemplaire }}">🗄️ Local :</label>
+          <select id="local-{{ ex.id_exemplaire }}" name="emplacement_id">
+            <option value="">— aucun —</option>
+            {% for e in emplacements_locaux %}
+            <option value="{{ e.id_emplacement }}"
+                    {% if ex.emplacement_local_id == e.id_emplacement %}selected{% endif %}>
+              {{ e.nom }}
+            </option>
+            {% endfor %}
+            {% if ex.emplacement_local_id and ex.emplacement_local_actif == False %}
+            <option value="{{ ex.emplacement_local_id }}" selected>{{ ex.emplacement_local_nom }} (archivé)</option>
+            {% endif %}
+          </select>
+          <button type="submit" class="bouton-filtrer">Enregistrer<span class="sr-only"> l'emplacement local de la boîte {{ ex.id_exemplaire }}</span></button>
+        </form>
+      </div>
+      {# Retirer (lot comptoir-6) : un LIEN vers une confirmation, qui dit ce
+         que le retrait fait et ne fait pas. Rien n'est écrit ici. Il reste
+         dans la carte de SA boîte (lot admin-5, écart voulu à la maquette :
+         le geste vise une boîte précise et il est réversible) ; le « … »
+         dit qu'une page suit. #}
+      <p class="retirer-boite"><a class="lien" href="/admin/jeu/{{ titre.reference_titre }}/exemplaire/{{ ex.id_exemplaire }}/retirer">Retirer<span class="sr-only"> la boîte {{ ex.id_exemplaire }} du catalogue</span>…</a></p>
+    </section>
+    {% endif %}
+  {% endfor %}
+  </div>
 
   <section class="carte" id="modifier">
     <h2>Modifier la fiche</h2>
@@ -306,7 +399,8 @@
          <code>{{ titre.reference_titre }}</code> jamais : les étiquettes et
          les statistiques restent rattachées à ce jeu. Donner à ce jeu le nom
          d'un autre ne réunit pas leurs boîtes : pour cela, « Rattacher ces
-         boîtes à un autre jeu », en bas de la fiche.</p>
+         boîtes à un autre jeu », en bas de la fiche, sous « Actions
+         définitives ».</p>
       {# Liste à relier : on avance quand on le décide. « Enregistrer et
          passer » vient en premier, c'est le geste de la série (et celui de la
          touche Entrée) ; il reste sur la fiche s'il y a une étiquette à
@@ -323,114 +417,64 @@
     {# Le lien pour avancer sans enregistrer : l'encadré « Relier à
        BoardGameGeek » le porte déjà pour un jeu encore à relier. #}
     {% if enchainer and suivant and not (relier and not relier.marque) %}
-    <p><a class="lien" href="/admin/jeu/{{ suivant.reference_titre }}?enchainer=1#relier-bgg">Passer au jeu suivant
+    <p><a class="lien lien-cible" href="/admin/jeu/{{ suivant.reference_titre }}?enchainer=1#relier-bgg">Passer au jeu suivant
        sans enregistrer : « {{ suivant.nom }} »</a></p>
     {% endif %}
   </section>
 
+  {# Vue commune (série soirees, lot 3) : l'événement et les rendez-vous hors
+     événement, côte à côte. Deux écrans de bilan séparés, un seul endroit où
+     les voir ensemble pour un jeu. Sans graphique. #}
+  {% if vue_commune %}
+  <section class="carte rdv-ancre" id="vue-commune">
+    <h2>Prêts et rendez-vous</h2>
+    <dl class="rdv-vue-commune">
+      <div><dt>À l'événement</dt>
+        <dd>{{ vue_commune.prets }} {{ pluriel(vue_commune.prets, 'prêt', 'prêts') }}
+          <span class="stats-note">toutes éditions, hors tournois et démonstrations</span></dd></div>
+      <div><dt>En rendez-vous</dt>
+        <dd>{% if vue_commune.rendez_vous %}Joué à {{ vue_commune.rendez_vous }} {{ pluriel(vue_commune.rendez_vous, 'rendez-vous', 'rendez-vous') }}
+          <span class="stats-note">la dernière fois le {{ vue_commune.dernier_txt }}</span>
+          {% else %}Jamais noté comme joué{% endif %}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+
   {# Lettres de classement : affichées, jamais saisies ici — elles viendront
-     de la classification. On peut seulement les effacer, les TROIS d'un coup
-     (jamais de lettres partielles, app/classement.py). #}
+     de la classification. Leur effacement (les TROIS d'un coup, jamais de
+     lettres partielles, app/classement.py) est rangé sous « Actions
+     définitives », avec une page de confirmation (lot admin-5). #}
   {% if lettres %}
-  <section class="carte">
+  <section class="carte" id="lettres">
     <h2>Lettres de classement</h2>
     <ul>
       {% for position, lettre, libelle in lettres %}
       <li>{{ position }} : <strong>{{ lettre }}</strong> — {{ libelle }}</li>
       {% endfor %}
     </ul>
-    <form method="post" action="/admin/jeu/{{ titre.reference_titre }}/lettres/effacer">
-      <button type="submit" class="bouton-filtrer">🗑️ Effacer les trois lettres</button>
-    </form>
-    <p class="stats-note">Les trois lettres disparaissent ensemble, de la fiche
-       et des prochaines étiquettes imprimées.</p>
+    <p class="stats-note">Elles viennent de la classification et ne se
+       saisissent pas ici. Pour les effacer : « Actions définitives », en bas
+       de la page.</p>
   </section>
   {% endif %}
 
-  <div class="exemplaires-grille">
-  {% for ex in exemplaires %}
-    {# Ancre de la boîte : « Gérer cette boîte », depuis sa page de prêt,
-       et le retour du retrait mènent ici (lot comptoir-6). #}
-    {% if ex.retiree_le %}
-    {# Boîte retirée : ni étiquette ni rangement, elle n'en reçoit plus. Le
-       mot « retirée » porte le sens, jamais la couleur seule. #}
-    <section class="carte etiquette-bloc boite-retiree" id="boite-{{ ex.id_exemplaire }}">
-      <div class="etiquette-entete">
-        <span><strong>{{ ex.id_exemplaire }}</strong>
-          <span class="badge badge-retiree">retirée le {{ ex.retiree_le_txt }}</span>
-        </span>
-      </div>
-      {% if message_boite and message_boite.code == ex.id_exemplaire %}<p class="resultat resultat-ok" role="status">{{ message_boite.texte }}</p>{% endif %}
-      {% if ex.motif_retrait_txt %}<p class="stats-note">Motif : {{ ex.motif_retrait_txt | lower }}</p>{% endif %}
-      <p class="stats-note">Hors du catalogue. Ses prêts passés restent comptés.</p>
-      <form method="post" action="/admin/jeu/{{ titre.reference_titre }}/exemplaire/{{ ex.id_exemplaire }}/remettre">
-        <button type="submit" class="bouton-filtrer">Remettre en service<span class="sr-only"> la boîte {{ ex.id_exemplaire }}</span></button>
-      </form>
-    </section>
-    {% else %}
-    <section class="carte etiquette-bloc" id="boite-{{ ex.id_exemplaire }}">
-      <div class="etiquette-entete">
-        <span><strong>{{ ex.id_exemplaire }}</strong>
-          {% if ex.sorti %}<span class="badge badge-sorti">sorti</span>
-          {% else %}<span class="badge badge-dispo">disponible</span>{% endif %}
-        </span>
-        <a class="lien" href="/admin/etiquette/{{ ex.id_exemplaire }}.png" target="_blank">
-          Ouvrir / imprimer l'étiquette
-        </a>
-      </div>
-      {# Message d'après un geste sur CETTE boîte (remise en service, double
-         envoi) : dans la carte, là où mène l'ancre. #}
-      {% if message_boite and message_boite.code == ex.id_exemplaire %}<p class="resultat resultat-ok" role="status">{{ message_boite.texte }}</p>{% endif %}
-      <img class="etiquette-apercu" src="/admin/etiquette/{{ ex.id_exemplaire }}.png"
-           alt="Étiquette {{ ex.id_exemplaire }}">
-
-      {# Rangement à l'unité (§4.c) : les deux contextes, indépendants. #}
-      <div class="rangement-edition">
-        <form method="post"
-              action="/admin/jeu/{{ titre.reference_titre }}/exemplaire/{{ ex.id_exemplaire }}/emplacement-evenement"
-              class="rangement-form-inline">
-          <label>🗄️ Événement :
-            <input type="text" name="emplacement_texte" value="{{ ex.emplacement_evenement or '' }}"
-                   placeholder="ex. Étagère 2">
-          </label>
-          <button type="submit" class="bouton-filtrer">Enregistrer</button>
-        </form>
-        <form method="post"
-              action="/admin/jeu/{{ titre.reference_titre }}/exemplaire/{{ ex.id_exemplaire }}/emplacement-local"
-              class="rangement-form-inline">
-          <label>🗄️ Local :
-            <select name="emplacement_id">
-              <option value="">— aucun —</option>
-              {% for e in emplacements_locaux %}
-              <option value="{{ e.id_emplacement }}"
-                      {% if ex.emplacement_local_id == e.id_emplacement %}selected{% endif %}>
-                {{ e.nom }}
-              </option>
-              {% endfor %}
-              {% if ex.emplacement_local_id and ex.emplacement_local_actif == False %}
-              <option value="{{ ex.emplacement_local_id }}" selected>{{ ex.emplacement_local_nom }} (archivé)</option>
-              {% endif %}
-            </select>
-          </label>
-          <button type="submit" class="bouton-filtrer">Enregistrer</button>
-        </form>
-      </div>
-      {# Retirer (lot comptoir-6) : un LIEN vers une confirmation, qui dit ce
-         que le retrait fait et ne fait pas. Rien n'est écrit ici. #}
-      <p class="retirer-boite"><a class="lien" href="/admin/jeu/{{ titre.reference_titre }}/exemplaire/{{ ex.id_exemplaire }}/retirer">Retirer<span class="sr-only"> la boîte {{ ex.id_exemplaire }} du catalogue</span></a></p>
-    </section>
-    {% endif %}
-  {% endfor %}
-  </div>
-
-  {# Rattacher les boîtes à un autre jeu (série « fiche », lot 5). La
+  {# Actions définitives (série admin, lot 5 ; arbitrage 6) : en dernier,
+     dans une zone à part, chaque geste mène à une page de confirmation.
+     « Retirer… » une boîte n'y est pas : il vise une boîte précise, il est
+     réversible, il reste dans la carte de sa boîte. #}
+  {% if definitives %}
+  <section class="carte adm-sensible" id="actions-definitives" aria-labelledby="titre-definitives">
+    <h2 id="titre-definitives">Actions définitives</h2>
+    <p class="stats-note">Chacune passe par une page de confirmation.</p>
+    {# Rattacher les boîtes à un autre jeu (série « fiche », lot 5). La
      recherche est celle de la liste des jeux (services.lister_catalogue),
      le jeu ouvert en moins ; le nom tapé ne va ni en base ni au journal.
      Choisir mène à une CONFIRMATION, qui dit ce qui sera repris et perdu :
-     rien ne bouge avant elle. #}
-  {% if exemplaires %}
-  <section class="carte" id="rattacher">
-    <h2>Rattacher ces boîtes à un autre jeu</h2>
+     rien ne bouge avant elle. Rangé sous « Actions définitives » (lot
+     admin-5) : le jeu vidé est supprimé. #}
+    {% if exemplaires %}
+    <div id="rattacher">
+    <h3>Rattacher ces boîtes à un autre jeu</h3>
     <p class="stats-note">Pour un jeu saisi deux fois sous deux noms (une faute
        de frappe, une ancienne graphie) :
        {% if exemplaires | length == 1 %}la boîte de ce jeu rejoint le jeu
@@ -470,6 +514,17 @@
        un nom qui contient « {{ rattacher.cherche }} ». Essayez une partie du
        nom seulement.</p>
     {% endif %}
+    {% endif %}
+    </div>
+    {% endif %}
+    {% if lettres %}
+    <div id="effacer-lettres">
+    <h3>Effacer les lettres de classement</h3>
+    <p class="stats-note">Les trois lettres disparaissent ensemble, de la
+       fiche et des prochaines étiquettes imprimées. Elles ne reviennent
+       qu'avec une prochaine classification.</p>
+    <p><a class="adm-bouton-danger" href="/admin/jeu/{{ titre.reference_titre }}/lettres/effacer">Effacer les trois lettres…</a></p>
+    </div>
     {% endif %}
   </section>
   {% endif %}

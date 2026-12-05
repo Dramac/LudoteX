@@ -1,16 +1,20 @@
 {% extends "base.html" %}
 {% block titre %}Rattacher des boîtes — Administration — {{ nom_association }}{% endblock %}
+{# Règle de 44 px de la fiche d'un jeu et de ses confirmations (lot admin-5). #}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {# Confirmation du rattachement (série « fiche », lot 5) : tout ce qui est
    affiché ici vient de services.preparer_rattachement, la fonction même que
    le rattachement rejoue dans sa transaction. Rien n'est écrit avant le
-   bouton. Un refus garde un retour à la fiche en un tap. #}
+   bouton. Un refus garde un retour à la fiche en un tap. Le bouton final est
+   ROUGE (lot admin-5, § 2 quinquies de docs/ui-composants.md) : le jeu vidé
+   est supprimé, le geste ne se défait pas. #}
 {% block contenu %}
 <section class="carte carte-rattacher">
 {% if message_refus %}
   <h1>Rattacher des boîtes</h1>
   <p class="resultat resultat-attention" role="alert">{{ message_refus }}</p>
-  <p><a class="lien" href="/admin/jeu/{{ reference_titre }}">← Revenir à la fiche du jeu</a></p>
+  <p><a class="lien lien-cible" href="/admin/jeu/{{ reference_titre }}">← Revenir à la fiche du jeu</a></p>
 {% else %}
   {% set s = plan.source %}{% set c = plan.cible %}{% set n = plan.boites | length %}
   {# Deux jeux de même nom sont le cas courant ici : chaque nom porte sa
@@ -18,7 +22,7 @@
   {% set nom_s = "« " ~ s.nom ~ " » (" ~ s.reference_titre ~ ")" %}
   {% set nom_c = "« " ~ c.nom ~ " » (" ~ c.reference_titre ~ ")" %}
   <h1>Rattacher les boîtes de {{ nom_s }} à {{ nom_c }}</h1>
-  <p><a class="lien" href="/admin/jeu/{{ s.reference_titre }}">← Annuler et revenir à la fiche {{ nom_s }}</a></p>
+  <p><a class="lien lien-cible" href="/admin/jeu/{{ s.reference_titre }}">← Annuler et revenir à la fiche {{ nom_s }}</a></p>
 
   <h2>Ce qui change</h2>
   <ul>
@@ -71,7 +75,7 @@
 
   <form method="post" action="/admin/jeu/{{ s.reference_titre }}/rattacher">
     <input type="hidden" name="cible" value="{{ c.reference_titre }}">
-    <button type="submit" class="bouton-filtrer">Rattacher {{ pluriel(n, 'la boîte', 'les ' ~ n ~ ' boîtes') }} à « {{ c.nom }} » ({{ c.reference_titre }})</button>
+    <button type="submit" class="bouton bouton-danger">Rattacher {{ pluriel(n, 'la boîte', 'les ' ~ n ~ ' boîtes') }} à « {{ c.nom }} » ({{ c.reference_titre }})</button>
   </form>
 {% endif %}
 </section>

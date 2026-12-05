@@ -399,7 +399,10 @@ body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-
 /* Zone des actions définitives : cadre rouge (couleur sémantique, 6,5:1 sur
    blanc), en bas du tableau de bord ; chaque geste mène à une page de
    confirmation et son libellé finit par « … ». */
-.adm-sensible { border: 2px solid var(--rouge); }
+/* `.carte.adm-sensible` : la règle `.carte` vient plus bas dans la feuille et
+   reprenait la bordure grise (1,23:1) — constaté au lot admin-5. */
+.adm-sensible,
+.carte.adm-sensible { border: 2px solid var(--rouge); }
 .adm-sensible h2 { color: var(--rouge); margin-top: 0; }
 .adm-sensible h3 { font-size: 1rem; margin: 16px 0 4px; }
 .adm-bouton-danger {
@@ -1783,6 +1786,64 @@ summary:focus-visible,
    hauteur ailleurs (composant commun). */
 .annonce-ajout .champ input,
 .adm-reglage .champ input { min-height: 44px; }
+/* Fiche d'un jeu et ses pages de confirmation (série admin, lot 5).
+   `.adm-page-jeu` est posée sur <main> par ces seuls gabarits
+   (`admin_fiche`, `admin_retirer`, `admin_rattacher`,
+   `admin_lettres_effacer`) : UNE règle de 44 px à portée de page, plutôt
+   qu'une règle par bloc ; `.bouton-filtrer` et `.champ input` gardent leur
+   hauteur ailleurs (catalogue, pages bénévoles). Les cases à cocher n'en
+   sont pas : leur libellé englobant fait la cible. */
+.adm-page-jeu .bouton-filtrer,
+.adm-page-jeu .champ input:not([type="checkbox"]):not([type="radio"]),
+.adm-page-jeu .champ select,
+.adm-page-jeu .rangement-edition input,
+.adm-page-jeu .rangement-edition select,
+.adm-page-jeu .bloc-categories > summary { min-height: 44px; }
+.adm-page-jeu .bloc-categories > summary { display: flex; align-items: center; }
+/* Les ancres de la fiche (sommaire, #boite-<code>, #relier-bgg…) : la barre
+   du haut, collante, ne cache pas le titre de la section atteinte. */
+.adm-page-jeu section[id],
+.adm-page-jeu #rattacher,
+.adm-page-jeu #effacer-lettres { scroll-margin-top: 9rem; }
+/* Sommaire d'une page longue : des liens d'ancre en pastilles de 44 px,
+   texte `--texte` sur blanc (16,1:1), contour `--bord-champ` (3,05:1).
+   Une liste dans un <nav> nommé « Sur cette page ». Sans JS. */
+.adm-sommaire ul {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin: 8px 0 4px; padding: 0; list-style: none;
+}
+.adm-sommaire a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--bord-champ); border-radius: 22px; background: #fff;
+  color: var(--texte); text-decoration: none; font-weight: 600; font-size: 0.95rem;
+}
+.adm-sommaire a:hover { background: var(--primaire-fond-leger); text-decoration: underline; }
+/* « Ouvrir … sur BoardGameGeek » d'un candidat : 44 px de haut par son
+   remplissage, pas par `.lien-cible` (inline-flex avalait l'espace entre le
+   nom masqué `.sr-only` et « sur »). */
+.adm-page-jeu .candidat-bgg .actions-bgg a { display: inline-block; line-height: 20px; padding: 12px 0; }
+.fiche-liens { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+/* Rangement d'une boîte : sur téléphone, l'étiquette, puis le champ, puis
+   le bouton ; à partir de 640 px, le champ et son bouton côte à côte. */
+.adm-page-jeu .rangement-edition .rangement-form-inline {
+  display: grid; grid-template-columns: 1fr; gap: 4px; margin: 0;
+}
+.adm-page-jeu .rangement-edition input[type="text"],
+.adm-page-jeu .rangement-edition select {
+  width: 100%; box-sizing: border-box; font-size: 1rem; padding: 6px 10px;
+}
+.adm-page-jeu .rangement-edition .bouton-filtrer { justify-self: start; }
+/* Sur ordinateur, la grille des boîtes a des cartes sans marge (3e) : un
+   écart avant la carte qui la suit. */
+@media (min-width: 900px) {
+  .adm-page-jeu .exemplaires-grille { margin-bottom: 16px; }
+}
+@media (min-width: 640px) {
+  .adm-page-jeu .rangement-edition .rangement-form-inline {
+    grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  }
+  .adm-page-jeu .rangement-edition label { grid-column: 1 / -1; }
+}
 /* Ordre ▲ ▼ : vraies cibles de 44 px, nommées par `aria-label`. Une case
    vide de même taille remplace le bouton sans effet (premier, dernier). */
 .adm-ordre { display: inline-flex; gap: 6px; vertical-align: middle; }

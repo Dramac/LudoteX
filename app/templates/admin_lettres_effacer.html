@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{#- Confirmation sans JavaScript de l'effacement des trois lettres de
+    classement d'un jeu (série admin, lot 5 ; arbitrage 6 : une page plutôt
+    qu'un bouton immédiat). Les lettres ne se saisissent pas sur la fiche :
+    effacées, elles ne reviennent qu'avec une prochaine classification.
+    Arriver ici n'écrit rien et ne se journalise pas ; le POST exige la case
+    `confirmation=oui`, sans quoi cette page revient avec un message. Même
+    motif qu'admin_supprimer_entree.html. -#}
+{% block titre %}Effacer les lettres de classement — {{ titre.nom }} — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Effacer les lettres de classement de « {{ titre.nom }} »</h1>
+  {% if lettres %}
+  <p>Lettres en place :</p>
+  <ul>
+    {% for position, lettre, libelle in lettres %}
+    <li>{{ position }} : <strong>{{ lettre }}</strong> — {{ libelle }}</li>
+    {% endfor %}
+  </ul>
+  <div class="resultat resultat-attention">
+    <p>Les trois lettres disparaissent ensemble, de la fiche et des prochaines
+       étiquettes imprimées.{% if etiquette_change %} L'étiquette déjà collée
+       sur les boîtes de ce jeu ne dira
+       plus la même chose : la fiche vous proposera de la réimprimer.{% endif %}</p>
+    <p><strong>Elles ne se saisissent pas sur la fiche</strong> : une fois
+       effacées, elles ne reviendront qu'avec une prochaine classification.</p>
+  </div>
+  <form method="post" action="/admin/jeu/{{ titre.reference_titre }}/lettres/effacer" class="edition-supprimer">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      Je confirme vouloir effacer les trois lettres de « {{ titre.nom }} ».
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-danger">Effacer les trois lettres</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/admin/jeu/{{ titre.reference_titre }}#lettres">Annuler</a></p>
+  {% else %}
+  <p class="resultat resultat-info" role="status">Ce jeu n'a aucune lettre de
+     classement : il n'y a rien à effacer. Rien n'a été modifié.</p>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/admin/jeu/{{ titre.reference_titre }}">← Revenir à la fiche du jeu</a></p>
+  {% endif %}
+</section>
+{% endblock %}

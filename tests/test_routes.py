@@ -1214,7 +1214,10 @@ def test_confirmations_definitives_en_rouge(client):
     for nom in ("admin_cloturer.html", "admin_edition_supprimer.html",
                 "admin_supprimer_entree.html", "admin_palmares_purger.html",
                 "admin_interne_purger.html", "programme_supprimer.html",
-                "tournoi_supprimer.html", "admin_jeux_demandes_confirmer.html"):
+                "tournoi_supprimer.html", "admin_jeux_demandes_confirmer.html",
+                # Lot admin-5 : le rattachement supprime le jeu vidé ;
+                # l'effacement des lettres ne se défait qu'en reclassant.
+                "admin_rattacher.html", "admin_lettres_effacer.html"):
         texte = (templates / nom).read_text(encoding="utf-8")
         assert "bouton-danger" in texte, nom
     assert "else 'bouton-danger'" in (templates / "admin_jeux_demandes_confirmer.html").read_text(encoding="utf-8")

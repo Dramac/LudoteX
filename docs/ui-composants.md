@@ -120,7 +120,8 @@ non thématisée ; texte blanc à 6,54:1). Réservé au bouton qui **exécute** 
 geste définitif, **sur sa page de confirmation** (case `confirmation=oui`) :
 supprimer une entrée, une édition, une séance, un tournoi, des jeux demandés ;
 purger les gagnants ou les consignes ; clôturer les prêts ; réinitialiser la
-formation. Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
+formation ; rattacher les boîtes d'un jeu à un autre (le jeu vidé est
+supprimé) ; effacer les lettres de classement d'un jeu (lot admin-5). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
 le geste qui **mène** à la confirmation est un lien (`.adm-bouton-danger`,
 « Supprimer… » dans `.adm-plus`). La **fusion** de jeux demandés, qui n'efface
 rien, garde le vert. Une page qui ne fait qu'un geste réversible (retirer une
@@ -992,7 +993,7 @@ dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, au
 | `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27). | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
 | `.tuile-pc` | Marque 💻 en coin d'une tuile d'ordinateur. | L'émoji est muet ; le texte « (conseillé sur ordinateur) » est en `.sr-only`. Légende sous les tuiles. `--gris` sur blanc, 6,05:1. |
 | `.adm-etat` | « État du serveur » du tableau de bord, en résumé. | Une ligne par bloc (sauvegarde, disque, bases, accès bénévole, annonces affichées s'il y en a, version), l'état **dit en texte** dans une `.badge`. Le détail reste sur `/admin/supervision` (`admin_supervision.html`, qui a absorbé l'ancien fragment au lot admin-3). |
-| `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord. | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
+| `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord (et de l'accès bénévole, de la fiche d'un jeu). | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Sélecteur `.carte.adm-sensible` : `.carte`, plus bas dans la feuille, reprenait la bordure grise (1,23:1) jusqu'au lot admin-5. Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
 | `.adm-bouton-danger` | Lien-bouton d'un geste définitif. | 44 px de haut, texte et contour `--rouge` sur blanc ; survol `--rouge-clair` (5,55:1). Jamais un `<button>` qui agirait sans confirmation. |
 
 **Page de confirmation** (`admin_cloturer.html`, clôture de fin d'événement et
@@ -1122,3 +1123,72 @@ thème (5,11:1 au pire des thèmes extrêmes ; `--primaire` seule tombait à
 1,28:1 sur `#f0e68c`). Un raccourci du champ, qui reste éditable et
 envoyé sans JS. Les champs numériques de la page (`.annonce-ajout`,
 `.adm-reglage`) font aussi 44 px.
+
+### Fiche d'un jeu — sommaire, règle de page, actions définitives (lot admin-5)
+
+Trois pages et une neuve : la fiche d'un jeu (`/admin/jeu/<référence>`,
+`admin_fiche.html`), la confirmation du retrait d'une boîte
+(`admin_retirer.html`), celle du rattachement (`admin_rattacher.html`) et
+celle de l'effacement des lettres (`admin_lettres_effacer.html`).
+
+**Ordre de la fiche** : l'en-tête (titre, référence, « ← Liste » et « Voir
+la fiche publique », sommaire, messages d'après un geste, étiquette périmée,
+homonymes) ; « Relier à BoardGameGeek » quand le jeu n'a pas de fiche BGG
+(le travail un par un, qui arrive par `#relier-bgg`) ; « Boîtes » et
+« ➕ Ajouter un exemplaire », puis une carte par boîte (`#boite-<code>`, où
+mènent « Gérer cette boîte » et le retour du retrait) ; « Modifier la
+fiche » ; « Prêts et rendez-vous » ; « Lettres de classement » ; la zone
+« Actions définitives » **en dernier**. Les ancres venues d'ailleurs
+(`#boite-<code>`, `#relier-bgg`, `#modifier`, `#rattacher`, `#vue-commune`,
+`#homonymes`) ne changent pas. Le message d'une boîte reste dans sa carte.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.adm-sommaire` (`<nav aria-label="Sur cette page">` et sa `<ul>`) | Sommaire d'une page longue : des liens d'ancre, sous le `<h1>`. | **Ne liste que les sections rendues** sur la page (un jeu relié à BGG n'a pas « BoardGameGeek », un jeu sans lettres pas « Lettres », un jeu sans boîte ni lettre pas « Actions définitives »). Pastilles de 44 px, texte `--texte` sur blanc (16,1:1), contour `--bord-champ` (3,05:1), survol `--primaire-fond-leger` souligné ; focus de la règle globale. Aucun JavaScript. |
+| `.adm-page-jeu` (sur `<main>`, par `conteneur_extra`) | **Règle de 44 px à portée de page** : boutons `.bouton-filtrer`, champs `.champ` (hors cases à cocher), champs et listes du rangement, résumé « Catégories ». | Posée par les quatre gabarits ci-dessus seulement. `.bouton-filtrer` et `.champ input` gardent leur hauteur ailleurs (catalogue, pages bénévoles) ; une page qui en veut autant prend la classe plutôt qu'une règle de plus par bloc. Donne aussi aux sections à ancre la marge de la barre collante (`scroll-margin-top: 9rem`). |
+
+**Piège de `.lien-cible`** : un lien dont le texte visible **reprend après**
+un nom masqué (`Ouvrir<span class="sr-only"> nom</span> sur
+BoardGameGeek`) ne la prend pas — en `inline-flex`, l'espace qui ouvre
+« sur » est avalé (« Ouvrirsur BoardGameGeek »). Il prend ses 44 px par son
+remplissage (`.candidat-bgg .actions-bgg a`). Un nom masqué **en fin** de
+lien (« Retirer… », « Ouvrir / imprimer l'étiquette ») ne pose pas ce
+problème.
+
+**Les boîtes.** Chaque carte (`.etiquette-bloc`) garde son ancre. Son
+rangement : sur téléphone, l'étiquette (`<label for>`), puis le champ, puis
+« Enregistrer » ; à partir de 640 px, le champ et son bouton côte à côte.
+Chaque « Enregistrer » dit, en `.sr-only`, l'emplacement et la boîte qu'il
+enregistre. « Ouvrir / imprimer l'étiquette » est une cible de 44 px
+(`.lien-cible`). **« Retirer… » reste dans la carte de sa boîte** et ne va
+pas dans la zone définitive : il vise une boîte précise et il est
+réversible (écart voulu à la maquette, qui le plaçait en bas sans dire
+quelle boîte). Son nom accessible porte la boîte (« Retirer la boîte 001
+du catalogue… »), comme « Remettre en service la boîte 002 ».
+
+**Zone « Actions définitives »** (`.adm-sensible`, même composant que le
+tableau de bord) : « Rattacher ces boîtes à un autre jeu » (`#rattacher`,
+s'il y a des boîtes ; sa recherche et ses « Choisir … » inchangés, menant à
+la confirmation) et « Effacer les lettres de classement » (s'il y en a ;
+lien `.adm-bouton-danger` « Effacer les trois lettres… »), chacun sous un
+`<h3>`. Sans l'un ni l'autre, la zone n'existe pas. Les boutons
+« Rattacher les boîtes de ce jeu à … » de l'encadré des homonymes restent en
+tête : c'est l'avertissement qui les appelle, ils mènent à la même
+confirmation.
+
+**Confirmation des lettres** (`admin_lettres_effacer.html`, `GET
+/admin/jeu/<référence>/lettres/effacer`) : même motif que la suppression
+d'une entrée de liste — les lettres en place, ce qui se passe (les trois
+disparaissent ensemble ; elles ne se saisissent pas sur la fiche et ne
+reviennent qu'avec une prochaine classification ; l'étiquette collée à
+réimprimer si ce qui s'imprime change), la case `confirmation=oui`, le
+bouton rouge « Effacer les trois lettres », « Annuler » vers `#lettres`.
+Afficher la page n'écrit rien et ne se journalise pas ; le `POST` sans la
+case la réaffiche avec un message `role="alert"`, rien n'est effacé ni
+journalisé ; un jeu sans lettres le dit, sans formulaire ; un jeu inconnu
+donne la fiche « Jeu inconnu » (404).
+
+**Rattachement et retrait.** Le bouton final du rattachement est rouge
+(`.bouton-danger`) : le jeu vidé est supprimé. Celui du retrait reste vert :
+le geste se défait par « Remettre en service ». Sur les deux pages, le retour
+à la fiche est une cible de 44 px.
