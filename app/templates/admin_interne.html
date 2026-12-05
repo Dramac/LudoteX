@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {#- Responsables et consignes internes, côté bureau (lot creneaux-7) : des nombres, aucun
-    texte, et la purge. Page sœur de admin_palmares.html. -#}
+    texte, et la purge. Page sœur de admin_palmares.html : même ordre, purges en
+    dernier dans la zone « Actions définitives » (lot admin-11). -#}
 {% block titre %}Responsables et consignes — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
   <h1>Responsables et consignes</h1>
-  <p><a class="lien lieux-cible" href="/admin">← Tableau de bord</a></p>
   {% if message %}
     <div class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}"
          role="{{ 'status' if message[0] == 'succes' else 'alert' }}"><p>{{ message[1] }}</p></div>
@@ -27,9 +28,15 @@
       derniers jours, celles à venir et celles sans date.
     {%- endif %}
     La purge n'efface ni les trames déjà téléchargées, ni les sauvegardes déjà faites.</p>
-  {% for grain, libelle in (("passees", "Purger les éditions passées"), ("en_cours", "Purger l'édition en cours"), ("toutes", "Tout purger")) if nombres[grain] %}
-    <a class="bouton bouton-secondaire" href="/admin/organisation-interne/purger?grain={{ grain }}">{{ libelle }} ({{ nombres[grain] }})</a>
-  {% endfor %}
   {% if not nombres.toutes %}<p><em>Aucun responsable ni aucune consigne enregistrés.</em></p>{% endif %}
 </section>
+{% if nombres.toutes %}
+<section class="carte adm-sensible" id="actions-definitives" aria-labelledby="adm-definitif">
+  <h2 id="adm-definitif">Actions définitives</h2>
+  <p class="stats-note">Une page de confirmation redit combien de séances seront touchées.</p>
+  {% for grain, libelle in (("passees", "Purger les éditions passées"), ("en_cours", "Purger l'édition en cours"), ("toutes", "Tout purger")) if nombres[grain] %}
+  <p><a class="adm-bouton-danger" href="/admin/organisation-interne/purger?grain={{ grain }}">{{ libelle }} ({{ nombres[grain] }})…</a></p>
+  {% endfor %}
+</section>
+{% endif %}
 {% endblock %}

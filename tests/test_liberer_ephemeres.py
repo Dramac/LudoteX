@@ -670,3 +670,21 @@ def test_le_motif_passage_s_affiche_sur_la_fiche(admin):
     _liberer("X01")
     page = admin.get("/admin/jeu/AZUL").text
     assert "Motif : jeu de passage, reparti" in page and "X01-2026" in page
+
+
+# ===========================================================================
+# 7. HABILLAGE (série admin, lot 11)
+# ===========================================================================
+def test_regle_de_page_et_bouton_toujours_vert(admin):
+    """Le bouton reste vert : tranché le 2026-12-04 (le geste se rattrape en
+    renommant le QR, ce n'est pas une suppression)."""
+    for i in range(1, 10):
+        _nommer_en_base(f"X0{i}", f"Jeu de passage {i}")
+    page = admin.get(LIBERER).text
+    assert 'class="contenu adm-page-jeu"' in page
+    assert '<button type="submit" class="bouton bouton-principal">Libérer ces QR éphémères</button>' in page
+    assert "bouton-danger" not in page and "adm-sensible" not in page
+    assert page.count("← Revenir aux étiquettes") == 1
+    assert '<a class="lien lieux-cible" href="/admin/etiquettes#ephemeres">' in page
+    carte = page[page.index("<section"):page.rindex("</section>")]
+    assert 'href="/admin"' not in carte

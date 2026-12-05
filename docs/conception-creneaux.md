@@ -904,7 +904,8 @@ arbitrage 9). Des prénoms de bénévoles et une consigne d'organisation.
   no-store`. **Pas** sur `/grille`, même pour un bénévole (elle se projette et
   s'imprime), ni sur `/live`, les pages publiques, les `.ics`, le palmarès, l'accueil,
   les statistiques, le journal, une adresse ou un message de refus.
-- **Purger** (`/admin/organisation-interne`, page sœur du palmarès) : même grain
+- **Purger** (`/admin/organisation-interne`, « Responsables et consignes », page sœur de
+  « Gagnants des tournois ») : même grain
   (éditions passées, en cours, toutes), au mot de passe, module désactivé compris ;
   confirmation sans JavaScript avec le **nombre** de séances. N'efface que ces deux
   colonnes. La clôture le rappelle. Journal : `internes_purges`, un nombre et le grain.
@@ -940,7 +941,7 @@ arbitrage 9). Des prénoms de bénévoles et une consigne d'organisation.
   inscrit, ou texte remplacé par un texte, ou même nom d'un texte à un inscrit. Un autre
   inscrit la relance. Entre deux textes, rien ne distingue une faute corrigée d'une autre
   personne : effacer, puis saisir, relance.
-- **Purger** (`/admin/palmares`) : éditions passées, en cours, ou toutes ; ni inscriptions,
+- **Purger** (`/admin/palmares`, « Gagnants des tournois ») : éditions passées, en cours, ou toutes ; ni inscriptions,
   ni scores. La clôture le rappelle.
 - **Décocher « C'est un tournoi »** avec un gagnant est refusé. `fiche.enregistrer` vérifie
   et écrit sous un seul verrou.

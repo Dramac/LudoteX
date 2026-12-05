@@ -141,7 +141,7 @@ Couleur d'identité (`--primaire`), compact (padding 10px 20px, texte 1rem,
 pas pleine largeur). Le texte est `--primaire-texte`, calculé, jamais `#fff`
 en dur — voir le § 18. Pour les
 actions **denses/utilitaires** : filtres de recherche, actions d'un écran
-admin (importer, créer un jeu, se connecter, copier un lien/code), boutons
+admin (importer, créer un jeu, copier un lien/code), boutons
 `type="button"` avec `onclick` (copier-coller). Ne sert jamais de CTA
 principal d'un flux bénévole (prêt/retour/scanner) — c'est le rôle de
 `.bouton.bouton-principal`.
@@ -997,7 +997,7 @@ dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, au
 | `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27). | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
 | `.tuile-pc` | Marque 💻 en coin d'une tuile d'ordinateur. | L'émoji est muet ; le texte « (conseillé sur ordinateur) » est en `.sr-only`. Légende sous les tuiles. `--gris` sur blanc, 6,05:1. |
 | `.adm-etat` | « État du serveur » du tableau de bord, en résumé. | Une ligne par bloc (sauvegarde, disque, bases, accès bénévole, annonces affichées s'il y en a, version), l'état **dit en texte** dans une `.badge`. Le détail reste sur `/admin/supervision` (`admin_supervision.html`, qui a absorbé l'ancien fragment au lot admin-3). |
-| `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord (et de l'accès bénévole, de la fiche d'un jeu, des jeux demandés). | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Sélecteur `.carte.adm-sensible` : `.carte`, plus bas dans la feuille, reprenait la bordure grise (1,23:1) jusqu'au lot admin-5. Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
+| `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord (et de l'accès bénévole, de la fiche d'un jeu, des jeux demandés, des gagnants des tournois, des responsables et consignes). | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Sélecteur `.carte.adm-sensible` : `.carte`, plus bas dans la feuille, reprenait la bordure grise (1,23:1) jusqu'au lot admin-5. Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
 | `.adm-bouton-danger` | Lien-bouton d'un geste définitif. | 44 px de haut, texte et contour `--rouge` sur blanc ; survol `--rouge-clair` (5,55:1). Jamais un `<button>` qui agirait sans confirmation. |
 
 **Page de confirmation** (`admin_cloturer.html`, clôture de fin d'événement et
@@ -1383,3 +1383,16 @@ restent des tableaux dans `.rdv-tableau-defile` et le graphique dans
 celui des cadres ; la page, elle, tient (`innerWidth` = 375). Replis du
 bilan (`.rdv-repli`) à 44 px par le remplissage.
 
+### Gagnants, responsables et consignes, QR éphémères, connexion (lot admin-11)
+
+Les quatre derniers gabarits que la série n'avait pas touchés
+(`admin_palmares.html`, `admin_interne.html`,
+`admin_liberer_ephemeres.html`, `admin_login.html`) prennent
+`.adm-page-jeu` ; plus aucun gabarit `admin*.html` n'est hors série.
+
+| Page | Règle |
+| --- | --- |
+| « Gagnants des tournois », « Responsables et consignes » | Titre égal à l'entrée du menu (`ENTREES["palmares"]`, `ENTREES["interne"]`) ; « Palmarès » reste le nom de la page **publique** `/palmares`, citée par un lien. Plus de « ← Tableau de bord » (le fil y mène). Des **nombres**, jamais un pseudo, un nom ni un texte de consigne. Les trois purges sont des actions définitives : en **dernier**, dans une zone `.carte.adm-sensible` « Actions définitives » (`aria-labelledby` sur son `<h2>`), en liens `.adm-bouton-danger` du plus étroit au plus large (« Purger les éditions passées (N)… », « Purger l'édition en cours (N)… », « Tout purger (N)… » : le nombre **avant** les points de suspension, pour que le libellé finisse par « … »). Un lien n'apparaît que si son nombre n'est pas nul ; **sans rien d'enregistré, pas de zone**. Le message d'après purge (`role="status"`) reste en tête. |
+| Pages de purge (`admin_palmares_purger.html`, `admin_interne_purger.html`) | Inchangées : case `confirmation=oui` dans le formulaire, bouton rouge « Purger », refus sous la case (`aria-invalid`, `autofocus`), « Annuler » vers la page de départ. Mesurées sans cible sous 44 px : la règle de page n'y est pas posée. |
+| « Libérer les QR éphémères » | Bouton **vert** gardé (tranché le 2026-12-04 : le geste se rattrape en renommant le QR) ; « ← Revenir aux étiquettes » gardé (page sœur), à 44 px (`.lieux-cible`). |
+| Connexion (`admin_login.html`) | Habillage seul : « Se connecter » en bouton principal (`.bouton.bouton-principal`), champ à 44 px par la règle de page. Servie **sans session** : ni fil, ni bandeau latéral, ni cadre. Route, limitation de débit, champ `suite` (filtré par `admin_auth.suite_sure`) et liaison du refus au champ (`aria-describedby`, `aria-invalid`, `autofocus`) inchangés. |

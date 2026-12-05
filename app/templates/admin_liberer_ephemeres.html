@@ -1,15 +1,18 @@
 {% extends "base.html" %}
 {% block titre %}Libérer les QR éphémères — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {# Libérer les QR éphémères en fin d'événement (série comptoir, lot 8b).
    Confirmation PUIS résultat, sur le même écran, sans JS. Arriver ici
    n'écrit rien ; le bouton libère les codes MONTRÉS (champs cachés), chacun
    dans sa transaction (`services.liberer_code_ephemere`). Une liste et non un
-   tableau : elle doit se lire à 375 px. Aucun champ libre. #}
+   tableau : elle doit se lire à 375 px. Aucun champ libre. Le bouton reste
+   VERT (tranché le 2026-12-04, série admin) : le geste se rattrape en
+   renommant le QR, ce n'est pas une suppression. #}
 {% block contenu %}
 <section class="carte carte-rattacher">
   <h1>Libérer les QR éphémères</h1>
-  <p><a class="lien" href="/admin/etiquettes#ephemeres">← Revenir aux étiquettes</a></p>
+  <p><a class="lien lieux-cible" href="/admin/etiquettes#ephemeres">← Revenir aux étiquettes</a></p>
 
   {% if resultat %}
     {% set n = resultat.liberees | length %}

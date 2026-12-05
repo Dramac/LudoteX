@@ -1804,7 +1804,9 @@ summary:focus-visible,
    un `.champ input` ; le sélecteur de couleur et son champ texte, une
    `.champ-couleur`. Depuis les lots admin-9 et admin-10, aussi les pages
    du groupe « Hors événement » (rendez-vous, valises, programme du mois,
-   bilan). */
+   bilan) ; depuis le lot admin-11, « Gagnants des tournois »,
+   « Responsables et consignes », la libération des QR éphémères et la
+   connexion. */
 .adm-page-jeu .bouton-filtrer,
 .adm-page-jeu .champ input:not([type="checkbox"]):not([type="radio"]),
 .adm-page-jeu .champ select,

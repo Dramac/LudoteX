@@ -1,11 +1,15 @@
 {% extends "base.html" %}
-{#- Palmarès, côté bureau (lot creneaux-6b) : des nombres, aucun nom, et la purge. -#}
-{% block titre %}Palmarès — Administration — {{ nom_association }}{% endblock %}
+{#- Gagnants des tournois, côté bureau (lot creneaux-6b) : des nombres, aucun nom, et la purge.
+    Titre égal à l'entrée du menu (`admin_menu.ENTREES["palmares"]`, lot admin-11) ;
+    « Palmarès » reste le nom de la page publique `/palmares`. Les purges sont
+    des actions définitives : en dernier, dans leur zone, chacune vers sa page
+    de confirmation. Page sœur de admin_interne.html. -#}
+{% block titre %}Gagnants des tournois — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
-  <h1>Palmarès</h1>
-  <p><a class="lien lieux-cible" href="/admin">← Tableau de bord</a></p>
+  <h1>Gagnants des tournois</h1>
   {% if message %}
     <div class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}"
          role="{{ 'status' if message[0] == 'succes' else 'alert' }}"><p>{{ message[1] }}</p></div>
@@ -24,9 +28,15 @@
     {%- else %}Aucune date d'événement n'est réglée : le palmarès ne montre que les tournois des trente derniers jours,
       ceux à venir et ceux sans date.
     {%- endif %}</p>
-  {% for grain, libelle in (("passees", "Purger les éditions passées"), ("en_cours", "Purger l'édition en cours"), ("toutes", "Tout purger")) if nombres[grain] %}
-    <a class="bouton bouton-secondaire" href="/admin/palmares/purger?grain={{ grain }}">{{ libelle }} ({{ nombres[grain] }})</a>
-  {% endfor %}
   {% if not nombres.toutes %}<p><em>Aucun gagnant enregistré.</em></p>{% endif %}
 </section>
+{% if nombres.toutes %}
+<section class="carte adm-sensible" id="actions-definitives" aria-labelledby="adm-definitif">
+  <h2 id="adm-definitif">Actions définitives</h2>
+  <p class="stats-note">Une page de confirmation redit combien de gagnants seront effacés.</p>
+  {% for grain, libelle in (("passees", "Purger les éditions passées"), ("en_cours", "Purger l'édition en cours"), ("toutes", "Tout purger")) if nombres[grain] %}
+  <p><a class="adm-bouton-danger" href="/admin/palmares/purger?grain={{ grain }}">{{ libelle }} ({{ nombres[grain] }})…</a></p>
+  {% endfor %}
+</section>
+{% endif %}
 {% endblock %}
