@@ -151,7 +151,8 @@ Par ordre de complexité (et de phasage suggéré) :
 - Ajouter / supprimer manuellement un participant.
 - Lancer le tournoi : choix du mode de scoring → génération des appariements.
 - Saisir les scores ronde par ronde (par rencontre).
-- Supprimer un tournoi : **doubles confirmations**.
+- Supprimer un tournoi : page de confirmation et case cochée (`confirmation=oui`), lien rouge en zone « Actions définitives » de la gestion (série admin, lot 13 ; plus de `confirm()`).
+- « Ouvrir tous les tournois du jour » : `GET /tournoi/ouvrir-aujourdhui` liste les tournois concernés sans rien écrire ; le `POST` n'ouvre que les identifiants montrés (`services.tournois_a_ouvrir_du_jour`, relus sous le verrou) ; sans identifiant, retour à la page (série admin, lot 13).
 
 ## 8. E-mail (envoi du code)
 

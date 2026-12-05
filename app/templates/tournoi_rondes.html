@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}Rondes — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
@@ -38,7 +38,7 @@
 {# Classement courant #}
 <section class="carte">
   <h2>Classement</h2>
-  <table class="detail">
+  <table class="detail saisie-resultats">
     <thead><tr><th>Rang</th><th>Participant</th><th>Points</th></tr></thead>
     <tbody>
       {% for c in classement %}
@@ -53,7 +53,7 @@
   <section class="carte">
     <h2>Ronde {{ r.ronde }}{% if r.complete %} <small>(complète)</small>{% endif %}</h2>
     <form method="post" action="/tournoi/{{ t.id_tournoi }}/rondes/{{ r.ronde }}/resultats">
-      <table class="detail">
+      <table class="detail saisie-resultats">
         <tbody>
           {% for m in r.rencontres %}
             <tr>

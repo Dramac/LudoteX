@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}Scores — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
@@ -16,7 +16,7 @@
 
   {% if lignes %}
     <form method="post" action="/tournoi/{{ t.id_tournoi }}/scores">
-      <table class="detail">
+      <table class="detail saisie-resultats">
         <thead><tr><th>Participant</th><th>Points</th></tr></thead>
         <tbody>
           {% for l in lignes %}

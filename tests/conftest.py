@@ -330,3 +330,17 @@ def vieillir_prets():
 # éprouvent autre chose (bornes, journal, contenu) la portent tous, par cette
 # constante, pour garder leur sens.
 CONFIRMER_ENVOI = {"confirmation": "oui"}
+
+
+# « Ouvrir tous les tournois du jour » passe par une page de confirmation qui
+# liste les tournois concernés (série admin, lot 13, à la place du confirm()) :
+# l'envoi direct n'ouvre plus rien. Les tests qui éprouvent autre chose (la
+# nuit, les annulés, le journal) font le geste en deux temps par cette aide,
+# comme un bénévole. None si la page ne propose rien à ouvrir.
+def ouvrir_tournois_du_jour(client):
+    import re as _re
+    page = client.get("/tournoi/ouvrir-aujourdhui").text
+    ids = _re.findall(r'name="ids" value="(\d+)"', page)
+    if not ids:
+        return None
+    return client.post("/tournoi/ouvrir-aujourdhui", data={"ids": ids})

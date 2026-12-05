@@ -128,7 +128,7 @@ le geste qui **mène** à la confirmation est un lien (`.adm-bouton-danger`,
 « Supprimer… » dans `.adm-plus`) — sauf « Supprimer… » d'un jeu demandé, un
 bouton de formulaire de même habit (`.bouton-lien`), parce que la clé du
 groupe ne doit jamais passer par une adresse (lot admin-7). La **fusion** de jeux demandés, qui n'efface
-rien, garde le vert. Une page qui ne fait qu'un geste réversible (retirer une
+rien, garde le vert, comme « Ouvrir N tournois » (ouverture groupée des tournois du jour, lot admin-13). Une page qui ne fait qu'un geste réversible (retirer une
 boîte, libérer des QR éphémères) garde le vert.
 
 ## 3. Bouton compact — `.bouton-filtrer`
@@ -1285,8 +1285,8 @@ complète à télécharger, les archives du serveur (`#archives`), l'import du
 catalogue (`#importer-catalogue`), puis la zone « Actions définitives »
 (`.carte.adm-sensible`, `#restaurer`) avec « Sauvegarde complète —
 restaurer ». Plus aucun `confirm()` dans les pages de l'administration du
-bureau depuis le lot admin-9 (rendez-vous) ; restent les pages partagées
-(fin de série).
+bureau depuis le lot admin-9 (rendez-vous) ; les pages partagées ont perdu
+les leurs au lot admin-13.
 
 **Sommaire de l'aide** : le `.adm-sommaire` de la fiche d'un jeu, sous le
 `<h1>`, vers les quatre parties. Les parties restent **ouvertes** (aucun
@@ -1438,4 +1438,36 @@ absolue) d'une case lointaine prend la page pour bloc conteneur et l'élargit
 malgré le cadre (814 px de large mesurés à 375 px).
 
 Pages publiques du planning (`planning_public`, `planning_collecte`) : inchangées, elles gardent `.pl-scroll`.
+
+### Programme et tournois — pages partagées avec les bénévoles (lot admin-13)
+
+Pages derrière le **jeton bénévole**, utilisées le jour J sur téléphone : la
+liste du programme (`programme_gestion.html`), la gestion d'un tournoi
+(`tournoi_gerer.html`), la liste des tournois (gestes bénévoles en tête), la
+confirmation neuve `tournoi_ouvrir_jour.html` et les pages voisines (fiche
+courte, inscrits, rondes, scores, dupliquer, jeux liés, tout publier, publier
+le programme, annuler, supprimer). Le cadre d'admin-1 ne s'y pose que pour un
+administrateur connecté : chaque page **se suffit sans lui**, aucun lien de
+retour n'est retiré. **Plus aucun `confirm()` dans `app/templates/`** (garde
+`tests/test_admin_programme_tournois.py`, commentaires exclus ; le commentaire
+de `base.html` qui cite `onsubmit="return confirm(...)"` décrit le script
+anti double-appui et reste vrai).
+
+**Composants `adm-` sur une page bénévole.** Ils sont réutilisés tels quels
+(`.adm-page-jeu`, `.adm-actions`, `.adm-plus`, `.carte.adm-sensible`,
+`.adm-bouton-danger`) : un seul composant par rôle, quel que soit le public.
+Le préfixe dit « composant de la série admin », pas « réservé à
+l'administrateur ». `.adm-page-jeu` (règle de 44 px à portée de page, nom
+historique) est posée sur les seize gabarits du lot ; jamais sur une page
+publique (`tournoi_liste.html` est aussi la liste publique : ses gestes
+bénévoles prennent `.lien-cible` un par un).
+
+| Écran | Règle |
+| --- | --- |
+| Liste du programme | Titre lu dans `ENTREES["programme"]` (« Programme et tournois ») ; le lien « Gérer les tournois » (vers `/tournois`) rend le titre vrai. Liens d'en-tête en `.prog-liens` (cibles `.lien-cible`, sans « · »). Tableau `.admin-table--cartes` (`.prog-gestion`) : une carte par élément sous 640 px, intitulé en tête (`.cartes-titre`), type, quand, lieu, état avec `.cartes-libelle`. **Une action visible**, « Modifier » (même geste, même place, quel que soit l'état) ; « Autres actions » (`.adm-plus`, nommé par l'intitulé en `.sr-only`) : « Page publique » (absente d'un brouillon, 404 pour le public), « Publier » ou « Repasser en brouillon », « Dupliquer », « Annuler », puis « Supprimer… » (`li.adm-plus-danger`, lien vers la confirmation). Les responsables et la consigne interne restent sous l'intitulé (lot creneaux-7 : page derrière le jeton, `Cache-Control: no-store`), jamais dans un nom de geste, une adresse ni la page publique. |
+| « Annuler » un élément | **Immédiat**, sans page : réversible (« Publier », « Repasser en brouillon »), sans motif. La liste revient avec `annule=<id>` et un message `role="status"` qui nomme l'élément et dit comment le rétablir. Journal inchangé (`programme_etat_change`). |
+| « Ouvrir tous les tournois du jour » | Lien vers `GET /tournoi/ouvrir-aujourdhui`, page qui **liste** les tournois concernés (heure, « deviendra public » pour un brouillon) sans rien écrire ni journaliser ; bouton **vert** « Ouvrir N tournois » qui envoie leurs identifiants (ce qui s'ouvre est ce qui a été montré, patron de « Tout publier »). Un `POST` sans identifiant revient à la page. Sans tournoi à ouvrir : une phrase, pas de formulaire. |
+| Gestion d'un tournoi | Liens d'en-tête à 44 px (`.prog-liens`). Gestes d'état : **un seul bouton principal** selon l'état (annoncé avec des inscrits : « Lancer » ; ouvert sans inscrit : aucun, le geste du moment est « Inscrire »). « Annuler le tournoi » reste un geste d'état, réversible, avec sa page. Zone `.carte.adm-sensible` « Actions définitives » (`#actions-definitives`, `aria-labelledby`) **en dernier** : lien `.adm-bouton-danger` « Supprimer ce tournoi… ». |
+| Pages de suppression (élément, tournoi) | La page et sa case `required` suffisent : le `confirm()` du bouton (troisième confirmation) est retiré ; bouton rouge gardé. |
+| Rondes, scores | Listes et champs numériques de saisie à 44 px (`.saisie-resultats`). Les tables tiennent à 375 px : pas de cadre qui défile. |
 

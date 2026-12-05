@@ -17,6 +17,8 @@ from datetime import date, datetime, timedelta, timezone
 from html import unescape
 
 import pytest
+
+from tests.conftest import ouvrir_tournois_du_jour
 from fastapi.testclient import TestClient
 
 from app import formation, journal, modules, organisation
@@ -371,7 +373,7 @@ def test_ouvrir_les_tournois_du_jour_et_publier(conn, benevole):
         _couple(conn, t, "annule", deroule)
         annules.append(t)
     assert services.ouvrir_tournois_du_jour(conn, jour) == 0
-    benevole.post("/tournoi/ouvrir-aujourdhui")
+    assert ouvrir_tournois_du_jour(benevole) is None     # la page ne propose rien
     assert publication.publiables(conn, jour) == []
     assert publication.publier(conn, annules, jour, programme_actif=True,
                                tournois_actif=True) is None

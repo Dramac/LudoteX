@@ -169,11 +169,9 @@ def test_confirmation_d_archivage_en_rouge():
 # ---------------------------------------------------------------------------
 # 2. Plus aucun confirm( dans l'administration
 # ---------------------------------------------------------------------------
-# Pages partagées hors administration, qui gardent leur confirm() jusqu'au
-# lot des pages partagées (arbitrage 7 de la série) : planning
-# (planning_gerer, planning_creneau, planning_admin), programme
-# (programme_gestion, programme_supprimer), tournois (tournoi_liste,
-# tournoi_supprimer), et base.html. Elles ne commencent pas par « admin_ ».
+# Depuis le lot admin-13, la garde vaut pour TOUS les gabarits
+# (tests/test_admin_programme_tournois.py::test_aucun_confirm_dans_aucun_gabarit) ;
+# celle-ci reste, plus étroite, avec ses comptes de gabarits.
 def test_aucun_confirm_dans_les_gabarits_de_l_administration():
     # Lot admin-12 : la garde s'étend aux gabarits du planning bénévole
     # (gestion côté bureau et pages publiques, qui n'en ont jamais eu).

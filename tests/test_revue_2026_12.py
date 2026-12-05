@@ -8,6 +8,8 @@ from datetime import datetime, time, timedelta
 
 import pytest
 
+from tests.conftest import ouvrir_tournois_du_jour
+
 from app import auth
 from app.services import FUSEAU_LOCAL
 from app.tournoi import importation, programme, services, trame
@@ -50,7 +52,7 @@ def test_ouvrir_aujourd_hui_apres_minuit(client, conn, monkeypatch, heure, ouver
 
     _creer(conn, est_tournoi=True, date_heure="2026-11-15T03:30", fin="")
     monkeypatch.setattr(module, "datetime", Fige)
-    client.post("/tournoi/ouvrir-aujourdhui")
+    ouvrir_tournois_du_jour(client)
     etat = conn.execute("SELECT etat FROM creneaux").fetchone()[0]
     assert etat == ("publie" if ouvert else "brouillon")
 

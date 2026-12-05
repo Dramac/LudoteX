@@ -252,8 +252,13 @@ telle quelle à l'intérieur) : aucune régression sur l'existant.
   changements d'état un par un : le bouton n'ajoute aucun pouvoir, seulement
   de la vitesse.
 - `GET|POST /programme/nouveau`, `GET|POST /programme/{id}/editer`,
-  `GET|POST /programme/{id}/supprimer` (double confirmation, comme les
-  tournois), `POST /programme/{id}/etat`.
+  `GET|POST /programme/{id}/supprimer` (page de confirmation et case
+  `confirmation=oui`, comme les tournois ; plus de `confirm()` depuis le lot
+  admin-13), `POST /programme/{id}/etat` (toutes les transitions immédiates :
+  chacune se défait par une autre ; après « Annuler », la liste revient avec
+  `annule=<id>` et un message `role="status"` qui dit comment rétablir).
+  La liste passe en cartes sous 640 px, une action visible (« Modifier »),
+  le reste sous « Autres actions » (`docs/ui-composants.md` § 28).
 - `GET /programme/{id}/jeux`, `POST /programme/{id}/jeux/lier|delier` — les
   jeux du catalogue liés à l'élément (§4.4).
 - `POST /programme/{id}/dupliquer` — un atelier se rejoue souvent le dimanche à

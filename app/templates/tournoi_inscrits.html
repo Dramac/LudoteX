@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{#- Série admin, lot 13 : règle de 44 px à portée de page (`.adm-page-jeu`, nom historique). -#}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 {% block titre %}Inscrits — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
 {#- Inscrire au comptoir (lot creneaux-6c). Le champ d'abord, la liste ensuite ; aucun
     script propre à la page. Un formulaire par bouton : le script anti double-appui de

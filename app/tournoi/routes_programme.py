@@ -61,6 +61,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app import auth, journal
+from app.admin_menu import ENTREES
 from app.auth import exiger_jeton
 from app.db import get_connection as get_pret_connection
 from app.modules import module_visible
@@ -393,7 +394,7 @@ def _elements_filtres(conn, filtres: dict) -> list[dict]:
 @router.get("/programme/gestion")
 def gestion(request: Request, _=Depends(exiger_jeton),
             type: str = "", lieu: str = "", etat: str = "", public: str = "",
-            fait: str = "", nb: str = ""):
+            fait: str = "", nb: str = "", annule: str = ""):
     """
     Liste de travail (brouillons compris) : toutes les actions y sont
     regroupées. Filtrable par type, lieu et état ; « Tout publier » et « Tout
@@ -446,6 +447,12 @@ def gestion(request: Request, _=Depends(exiger_jeton),
         verbe = "publié" if fait == "publie" else "repassé en brouillon"
         compte_rendu = f"{n} élément{'s' if n > 1 else ''} {verbe}{'s' if n > 1 else ''}."
 
+    # Après « Annuler » (série admin, lot 13 : geste immédiat, réversible) :
+    # le message dit comment rétablir. Seulement si l'élément est bien annulé.
+    annule_id = _int_ou_none(annule)
+    element_annule = next((e for e in elements if e["id_element"] == annule_id
+                           and e["etat"] == "annule"), None)
+
     brouillons = [e for e in elements if e["etat"] == "brouillon"]
     publiables = [e for e in brouillons if _publiable_en_lot(e)]
     return templates.TemplateResponse(
@@ -459,6 +466,8 @@ def gestion(request: Request, _=Depends(exiger_jeton),
          "nb_anciens": len(brouillons) - len(publiables),
          "nb_publies": sum(1 for e in elements if e["etat"] == "publie"),
          "compte_rendu": compte_rendu,
+         "element_annule": element_annule,
+         "titre_page": ENTREES["programme"].libelle,
          "internes": internes, "libelles_internes": interne.LIBELLES},
         headers={"Cache-Control": "no-store"} if internes else None,
     )
@@ -648,7 +657,13 @@ def editer_action(
 def changer_etat_action(request: Request, id_element: int,
                         _=Depends(exiger_jeton), etat: str = Form(""),
                         retour: str = Form("")):
-    """Effectue une transition d'état (publier / dépublier / annuler / réinstaurer)."""
+    """
+    Effectue une transition d'état (publier / dépublier / annuler / réinstaurer).
+
+    Tous immédiats, sans confirmation (série admin, lot 13 : le `confirm()`
+    d'« Annuler » est retiré) : chaque transition se défait par une autre. Après
+    une annulation, la liste dit comment rétablir (`annule=<id>`).
+    """
     conn = get_connection()
     try:
         e = programme.get_element(conn, id_element)
@@ -660,7 +675,9 @@ def changer_etat_action(request: Request, id_element: int,
         objet=f"{e['intitule']} → {etat.strip()}" if e else etat.strip(),
         ref=str(id_element), ok=bool(res), detail=None if res else "transition_refusee",
     )
-    return RedirectResponse(_url_gestion(_filtres_depuis_retour(retour)), status_code=303)
+    extra = {"annule": str(id_element)} if res and etat.strip() == "annule" else {}
+    suite = _url_gestion(_filtres_depuis_retour(retour), **extra)
+    return RedirectResponse(suite, status_code=303)
 
 
 @router.post("/programme/{id_element:int}/dupliquer")

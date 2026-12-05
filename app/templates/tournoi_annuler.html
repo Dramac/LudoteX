@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{#- Série admin, lot 13 : règle de 44 px à portée de page (`.adm-page-jeu`, nom historique). -#}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 {% block titre %}Annuler — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
 
 {% block contenu %}

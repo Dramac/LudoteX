@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{#- Série admin, lot 13 : règle de 44 px à portée de page (`.adm-page-jeu`, nom historique). -#}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 {#- Fiche courte d'un créneau (lot creneaux-3) : créer ou modifier un tournoi
     ou un élément du programme en un écran, sans JavaScript.
 
@@ -53,9 +55,9 @@
       {% endif %}
       <p class="lien-fiche">
         {% if actuel.est_tournoi %}
-          <a class="lien" href="/tournoi/{{ id_creneau }}/gerer">Gérer le tournoi</a>
+          <a class="lien lien-cible" href="/tournoi/{{ id_creneau }}/gerer">Gérer le tournoi</a>
         {% else %}
-          <a class="lien" href="{{ url_programme }}">Retour au programme</a>
+          <a class="lien lien-cible" href="{{ url_programme }}">Retour au programme</a>
         {% endif %}
         &nbsp;·&nbsp;
         <a class="lien" href="/creneaux/{{ id_creneau }}/dupliquer{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Dupliquer</a>
@@ -275,14 +277,14 @@
     {% if actuel and not actuel.est_tournoi and programme_actif %}
     <p class="champ">
       <span>Jeux liés : {{ nb_jeux or "aucun" }}</span><br>
-      <a class="lien" href="/programme/{{ id_creneau }}/jeux{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Choisir les jeux liés</a>
+      <a class="lien lien-cible" href="/programme/{{ id_creneau }}/jeux{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Choisir les jeux liés</a>
       <small>(enregistrez d'abord vos modifications)</small>
     </p>
     {% elif actuel and actuel.est_tournoi and tournois_actif %}
     {# Un tournoi a ses jeux liés depuis le lot creneaux-8 : les boîtes à sortir. #}
     <p class="champ">
       <span>Jeux liés : {{ nb_jeux or "aucun" }}</span><br>
-      <a class="lien" href="/tournoi/{{ id_creneau }}/jeux">Choisir les jeux liés</a>
+      <a class="lien lien-cible" href="/tournoi/{{ id_creneau }}/jeux">Choisir les jeux liés</a>
       <small>(enregistrez d'abord vos modifications)</small>
     </p>
     {% endif %}
@@ -294,13 +296,13 @@
 
   <p class="lien-fiche">
     {% if actuel and actuel.est_tournoi %}
-      <a class="lien" href="/tournoi/{{ id_creneau }}/gerer">Annuler</a>
+      <a class="lien lien-cible" href="/tournoi/{{ id_creneau }}/gerer">Annuler</a>
     {% elif actuel %}
-      <a class="lien" href="{{ url_programme }}">Annuler</a>
+      <a class="lien lien-cible" href="{{ url_programme }}">Annuler</a>
     {% elif genre_tournoi %}
-      <a class="lien" href="/tournois">Annuler</a>
+      <a class="lien lien-cible" href="/tournois">Annuler</a>
     {% else %}
-      <a class="lien" href="{{ url_programme }}">Annuler</a>
+      <a class="lien lien-cible" href="{{ url_programme }}">Annuler</a>
     {% endif %}
   </p>
 </section>

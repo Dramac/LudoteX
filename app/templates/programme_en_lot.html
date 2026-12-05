@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{#- Série admin, lot 13 : règle de 44 px à portée de page (`.adm-page-jeu`, nom historique). -#}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 {% set publier = vers == 'publie' %}
 {% block titre %}{{ "Tout publier" if publier else "Tout dépublier" }} — Programme — {{ nom_association }}{% endblock %}
 
@@ -38,6 +40,6 @@
     </button>
   </form>
 
-  <p class="lien-fiche"><a class="lien" href="{{ url_gestion }}">Annuler</a></p>
+  <p class="lien-fiche"><a class="lien lien-cible" href="{{ url_gestion }}">Annuler</a></p>
 </section>
 {% endblock %}

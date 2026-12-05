@@ -1,10 +1,14 @@
 {% extends "base.html" %}
-{% block titre %}Gestion — Programme — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block titre %}{{ titre_page }} — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
+{#- Série admin, lot 13 : titre lu dans `admin_menu.ENTREES["programme"]` (la
+    route le passe) ; « Gérer les tournois » rend le titre vrai — l'entrée du
+    menu est la seule de l'administration vers les tournois. Page partagée avec
+    les bénévoles (jeton) : elle se suffit sans le cadre d'administration. -#}
 <section class="carte">
-  <h1>Programme du week-end</h1>
+  <h1>{{ titre_page }}</h1>
   <p class="stats-note">
     Animations, ateliers, initiations, temps forts et interventions
     partenaires — brouillons compris. Un élément n'apparaît publiquement
@@ -14,11 +18,19 @@
   <p>
     <a class="bouton bouton-principal" href="/creneaux/nouveau">+ Nouvel élément</a>
   </p>
-  <p><a class="lien lieux-cible" href="/grille">Voir la grille par lieu</a>
-     &nbsp;·&nbsp; <a class="lien" href="/programme/aide">❓ Aide</a></p>
+  <ul class="prog-liens">
+    <li><a class="lien lien-cible" href="/tournois">Gérer les tournois</a></li>
+    <li><a class="lien lien-cible" href="/grille">Voir la grille par lieu</a></li>
+    <li><a class="lien lien-cible" href="/programme/aide">❓ Aide</a></li>
+  </ul>
 
   {% if compte_rendu %}
     <p class="resultat resultat-ok" role="status">{{ compte_rendu }}</p>
+  {% endif %}
+  {% if element_annule %}
+    <p class="resultat resultat-ok" role="status">« {{ element_annule.intitule }} » est annulé : sa page
+      publique et l'écran de salle le montrent barré. Pour le rétablir : « Autres actions »,
+      puis « Publier » ou « Repasser en brouillon ».</p>
   {% endif %}
 
   {% if total %}
@@ -66,7 +78,7 @@
       </div>
       <div class="recherche-actions">
         <button type="submit" class="bouton-filtrer">Filtrer</button>
-        {% if filtres %}<a class="lien" href="/programme/gestion">Réinitialiser</a>{% endif %}
+        {% if filtres %}<a class="lien lien-cible" href="/programme/gestion">Réinitialiser</a>{% endif %}
       </div>
     </form>
   </details>
@@ -77,7 +89,7 @@
     {% for c in puces %}
       <a class="chip-filtre" href="{{ c.url }}" title="Retirer ce filtre">{{ c.label }} <span class="croix" aria-hidden="true">✕</span></a>
     {% endfor %}
-    <a class="lien" href="/programme/gestion">Tout effacer</a>
+    <a class="lien lien-cible" href="/programme/gestion">Tout effacer</a>
   </div>
   {% endif %}
 
@@ -113,67 +125,80 @@
 </section>
 
 {% if elements %}
-<section class="carte">
-  <table class="detail">
+<section class="carte" aria-labelledby="liste-elements">
+  <h2 id="liste-elements" class="sr-only">Éléments du programme</h2>
+  {#- Série admin, lot 13 (arbitrage 4) : sous 640 px, une carte par élément
+      (`.admin-table--cartes`, § 9) ; au-delà, le tableau. Une action visible,
+      « Modifier » (le même geste à la même place, quel que soit l'état) ; le
+      reste replié dans « Autres actions » (`.adm-plus`, nommé par l'intitulé,
+      un texte du bureau — jamais un responsable) : page publique, publier ou
+      repasser en brouillon, dupliquer, annuler (immédiat et réversible, le
+      message d'après dit comment rétablir), puis « Supprimer… » en dernier,
+      en rouge, qui mène à la page de confirmation. Sans JavaScript. -#}
+  <table class="admin-table admin-table--cartes prog-gestion">
     <thead>
       <tr>
-        <th>Intitulé</th>
-        <th>Type</th>
-        <th>Quand</th>
-        <th>Lieu</th>
-        <th>État</th>
-        <th>Actions</th>
+        <th scope="col">Intitulé</th>
+        <th scope="col">Type</th>
+        <th scope="col">Quand</th>
+        <th scope="col">Lieu</th>
+        <th scope="col">État</th>
+        <th scope="col">Actions</th>
       </tr>
     </thead>
     <tbody>
       {% for e in elements %}
         {% set t = types_par_id.get(e.id_type) %}
         {% set possibles = transitions.get(e.etat, []) %}
+        {% set suite = ('?retour=' ~ (retour|urlencode)) if retour else '' %}
         <tr>
-          <td>{{ e.intitule }}
+          <td class="cartes-titre">{{ e.intitule }}
             {% if e.jeux_introuvables %}
-              <br><a class="badge-attention" href="/programme/{{ e.id_element }}/jeux{{ ('?retour=' ~ (retour|urlencode)) if retour }}"
-                     title="Un jeu lié n'existe plus au catalogue">⚠ {{ e.jeux_introuvables }} {{ pluriel(e.jeux_introuvables, 'jeu introuvable', 'jeux introuvables') }}</a>
+              <br><a class="badge-attention" href="/programme/{{ e.id_element }}/jeux{{ suite }}">⚠ {{ e.jeux_introuvables }} {{ pluriel(e.jeux_introuvables, 'jeu introuvable', 'jeux introuvables') }}<span class="sr-only"> : un jeu lié n'existe plus au catalogue</span></a>
             {% endif %}
             {#- Portes (lot creneaux-7) : page derrière le jeton, jamais publique. #}
             {% for colonne, texte in (internes.get(e.id_element) or {}).items() if texte %}
-              <br><small>{{ libelles_internes[colonne] }} : {{ texte }}</small>
+              <br><small class="prog-interne">{{ libelles_internes[colonne] }} : {{ texte }}</small>
             {% endfor %}
           </td>
-          <td>{% if t %}{{ t.icone ~ ' ' if t.icone }}{{ t.nom }}{% endif %}</td>
-          <td>{{ e.date_heure | dt_local if e.date_heure else "—" }}</td>
-          <td>{{ e.lieu if e.lieu else "—" }}</td>
-          <td>
-            <span class="badge {{ 'badge-dispo' if e.etat == 'publie' else 'badge-sorti' }}">
-              {{ libelles_etat.get(e.etat, e.etat) }}</span>
-          </td>
-          <td class="rangement-actions">
-            <a class="bouton-filtrer" href="/creneaux/{{ e.id_element }}/modifier{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Modifier</a>
-            <a class="bouton-filtrer" href="/programme/{{ e.id_element }}" title="Ce que voit le public (404 tant que l'élément n'est pas publié)">Page publique</a>
-            {% if "publie" in possibles %}
-              <form method="post" action="/programme/{{ e.id_element }}/etat" class="rangement-form-inline">
-                {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
-                <input type="hidden" name="etat" value="publie">
-                <button type="submit" class="bouton-filtrer">Publier</button>
-              </form>
-            {% endif %}
-            {% if "brouillon" in possibles %}
-              <form method="post" action="/programme/{{ e.id_element }}/etat" class="rangement-form-inline">
-                {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
-                <input type="hidden" name="etat" value="brouillon">
-                <button type="submit" class="bouton-filtrer">Repasser en brouillon</button>
-              </form>
-            {% endif %}
-            {% if "annule" in possibles %}
-              <form method="post" action="/programme/{{ e.id_element }}/etat" class="rangement-form-inline"
-                    onsubmit='return confirm({{ ("Annuler « " ~ e.intitule ~ " » ?") | tojson }});'>
-                {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
-                <input type="hidden" name="etat" value="annule">
-                <button type="submit" class="bouton-filtrer">Annuler</button>
-              </form>
-            {% endif %}
-            <a class="bouton-filtrer" href="/creneaux/{{ e.id_element }}/dupliquer{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Dupliquer</a>
-            <a class="bouton-filtrer" href="/programme/{{ e.id_element }}/supprimer{{ ('?retour=' ~ (retour|urlencode)) if retour }}">Supprimer</a>
+          <td><span class="cartes-libelle">Type</span>{% if t %}{{ t.icone ~ ' ' if t.icone }}{{ t.nom }}{% else %}—{% endif %}</td>
+          <td><span class="cartes-libelle">Quand</span>{{ e.date_heure | dt_local if e.date_heure else "—" }}</td>
+          <td><span class="cartes-libelle">Lieu</span>{{ e.lieu if e.lieu else "—" }}</td>
+          <td><span class="cartes-libelle">État</span><span class="badge {{ 'badge-dispo' if e.etat == 'publie' else 'badge-sorti' }}">{{ libelles_etat.get(e.etat, e.etat) }}</span></td>
+          <td class="cartes-action">
+            <div class="adm-actions">
+              <a class="bouton-filtrer" href="/creneaux/{{ e.id_element }}/modifier{{ suite }}">Modifier<span class="sr-only"> « {{ e.intitule }} »</span></a>
+              <details class="adm-plus">
+                <summary>Autres actions<span class="sr-only"> pour « {{ e.intitule }} »</span></summary>
+                <ul>
+                  {% if e.etat != "brouillon" %}
+                  <li><a class="bouton-lien" href="/programme/{{ e.id_element }}">Page publique<span class="sr-only"> de « {{ e.intitule }} »</span></a></li>
+                  {% endif %}
+                  {% for cible, libelle in (("publie", "Publier"), ("brouillon", "Repasser en brouillon")) if cible in possibles %}
+                  <li>
+                    <form method="post" action="/programme/{{ e.id_element }}/etat">
+                      {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
+                      <input type="hidden" name="etat" value="{{ cible }}">
+                      <button type="submit" class="bouton-lien">{{ libelle }}<span class="sr-only"> « {{ e.intitule }} »</span></button>
+                    </form>
+                  </li>
+                  {% endfor %}
+                  <li><a class="bouton-lien" href="/creneaux/{{ e.id_element }}/dupliquer{{ suite }}">Dupliquer<span class="sr-only"> « {{ e.intitule }} »</span></a></li>
+                  {% if "annule" in possibles %}
+                  <li>
+                    <form method="post" action="/programme/{{ e.id_element }}/etat">
+                      {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
+                      <input type="hidden" name="etat" value="annule">
+                      <button type="submit" class="bouton-lien">Annuler<span class="sr-only"> « {{ e.intitule }} »</span></button>
+                    </form>
+                  </li>
+                  {% endif %}
+                  <li class="adm-plus-danger">
+                    <a class="bouton-lien" href="/programme/{{ e.id_element }}/supprimer{{ suite }}">Supprimer<span class="sr-only"> « {{ e.intitule }} »</span>…</a>
+                  </li>
+                </ul>
+              </details>
+            </div>
           </td>
         </tr>
       {% endfor %}
@@ -182,5 +207,5 @@
 </section>
 {% endif %}
 
-<p class="lien-fiche"><a class="lien" href="/programme">Voir la page publique</a></p>
+<p class="lien-fiche"><a class="lien lien-cible" href="/programme">Voir la page publique</a></p>
 {% endblock %}

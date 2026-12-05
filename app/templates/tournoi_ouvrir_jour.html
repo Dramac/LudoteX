@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titre %}Ouvrir tous les tournois du jour — Tournois — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
+
+{#- Série admin, lot 13 : confirmation d'« Ouvrir tous les tournois du jour »,
+    à la place du `confirm()` (arbitrage 6). Geste groupé à effet public, rien
+    d'effacé, chaque tournoi se referme un par un : bouton vert. La page LISTE
+    les tournois concernés (patron de `programme_en_lot.html`) et le bouton
+    envoie leurs identifiants : ce qui s'ouvre est ce qui a été montré. Aucun
+    pseudo, aucun responsable : des noms de tournois (texte du bureau). -#}
+{% block contenu %}
+<section class="carte">
+  <h1>Ouvrir tous les tournois du jour</h1>
+
+  {% set n = concernes|length %}
+  {% if not n %}
+    <p class="resultat resultat-attention" role="status">Aucun tournoi en brouillon ou annoncé n'est
+      programmé aujourd'hui : rien à ouvrir.</p>
+  {% else %}
+    <p>Les inscriptions en ligne vont s'ouvrir pour {{ n }} {{ pluriel(n, 'tournoi', 'tournois') }} :</p>
+    <ul>
+      {% for t in concernes %}
+        <li>{{ t.nom }}{% if t.date_heure %} — {{ t.date_heure | dt_local }}{% endif %}
+          {%- if t.etat == "brouillon" %} <span class="badge badge-sorti">brouillon : deviendra public</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <p class="stats-note">Les tournois annulés, déjà ouverts, lancés ou terminés ne sont pas concernés.
+      Chaque tournoi peut ensuite être refermé depuis sa page « Gérer ».</p>
+
+    <form method="post" action="/tournoi/ouvrir-aujourdhui">
+      {% for t in concernes %}<input type="hidden" name="ids" value="{{ t.id_tournoi }}">{% endfor %}
+      <button type="submit" class="bouton bouton-principal">Ouvrir {{ n }} {{ pluriel(n, 'tournoi', 'tournois') }}</button>
+    </form>
+  {% endif %}
+
+  <p class="lien-fiche"><a class="lien lien-cible" href="/tournois">{{ "Annuler" if n else "← Retour aux tournois" }}</a></p>
+</section>
+{% endblock %}

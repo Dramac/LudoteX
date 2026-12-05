@@ -8,6 +8,8 @@ from datetime import date
 
 import pytest
 
+from tests.conftest import ouvrir_tournois_du_jour
+
 from app import services as app_services
 from app.tournoi import models, services
 from tests.outils_horloge import HEURES_PIEGES, IDS_HEURES, figer_horloge
@@ -389,14 +391,15 @@ def test_ouvrir_aujourdhui_route(client, monkeypatch, heure):
                     data={"jeu": "Du jour", "date_heure": f"{today}T11:00"},
                     follow_redirects=False)
     tid = r.headers["location"].split("/")[2]
-    res = client.post("/tournoi/ouvrir-aujourdhui")
+    res = ouvrir_tournois_du_jour(client)
     assert res.status_code == 200 and "ouvert(s)" in res.text
     # Le tournoi est désormais ouvert aux inscriptions.
     assert "Inscriptions ouvertes" in client.get(f"/tournoi/{tid}").text
     # M9 (docs/idees-ux.md) : confirmation reformulée, sans le jargon d'état
     # interne « en brouillon ».
     liste = client.get("/tournois").text
-    assert "Ouvrir les inscriptions de tous les tournois du jour ?" in liste
+    # Série admin, lot 13 : plus de confirm(), une page qui liste les tournois.
+    assert 'href="/tournoi/ouvrir-aujourdhui"' in liste and "confirm(" not in liste.split("<main")[1].split("</main>")[0]
     assert "en brouillon" not in liste
 
 

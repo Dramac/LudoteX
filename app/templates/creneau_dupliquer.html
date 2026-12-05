@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{#- Série admin, lot 13 : règle de 44 px à portée de page (`.adm-page-jeu`, nom historique). -#}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 {#- Dupliquer un créneau (lot creneaux-3) : un seul champ, le nouveau début.
     Après chaque copie, la page se rouvre pré-remplie avec le début suivant
     (début de la copie + durée) : quatre séances, quatre taps. -#}
@@ -42,9 +44,9 @@
 
   <p class="lien-fiche">
     {% if tournoi %}
-      <a class="lien" href="/tournoi/{{ c.id_creneau }}/gerer">Retour au tournoi</a>
+      <a class="lien lien-cible" href="/tournoi/{{ c.id_creneau }}/gerer">Retour au tournoi</a>
     {% else %}
-      <a class="lien" href="{{ url_programme }}">Retour au programme</a>
+      <a class="lien lien-cible" href="{{ url_programme }}">Retour au programme</a>
     {% endif %}
   </p>
 </section>

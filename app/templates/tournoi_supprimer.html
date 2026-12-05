@@ -1,4 +1,8 @@
 {% extends "base.html" %}
+{#- Série admin, lot 13 : règle de 44 px à portée de page (`.adm-page-jeu`, nom historique). -#}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
+{#- Série admin, lot 13 : la page et sa case suffisent ; le confirm() du
+    bouton (une troisième confirmation) est retiré. -#}
 {% block titre %}Supprimer — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
 
 {% block contenu %}
@@ -17,12 +21,11 @@
       <input type="checkbox" name="confirmation" value="oui" required>
       Je confirme vouloir supprimer ce tournoi.
     </label>
-    <button type="submit" class="bouton bouton-danger"
-            onclick="return confirm('Confirmer la suppression définitive ?');">
+    <button type="submit" class="bouton bouton-danger">
       Supprimer définitivement
     </button>
   </form>
 
-  <p class="lien-fiche"><a class="lien" href="/tournoi/{{ t.id_tournoi }}/gerer">Annuler</a></p>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/tournoi/{{ t.id_tournoi }}/gerer">Annuler</a></p>
 </section>
 {% endblock %}

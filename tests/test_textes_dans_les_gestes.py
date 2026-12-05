@@ -5,14 +5,12 @@ de lire le script. Seule forme admise : attribut entre apostrophes et `| tojson`
 qui écrit un littéral JavaScript.
 """
 
-import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
 
-from app.templating import templates
 from app.tournoi import db as tdb
 from app.tournoi import services
 from tests.test_tournoi import client  # noqa: F401  (fixture)
@@ -55,7 +53,9 @@ def test_aucun_texte_dans_un_geste_hors_tojson():
     # 4 depuis le lot creneaux-6c : « Retirer » un inscrit se confirme sur une page, sans script.
     # 1 depuis le lot admin-2 : les listes réglables confirment la suppression
     # sur une page (tests/test_listes_reglables.py lit leurs textes hostiles).
-    assert admis == 1            # un motif que l'expression ne lirait plus se verrait ici
+    # 0 depuis le lot admin-13 : « Annuler » un élément du programme, le dernier,
+    # est un geste immédiat sans confirm() (son intitulé ne passe plus par un script).
+    assert admis == 0            # un motif que l'expression ne lirait plus se verrait ici
 
 
 @pytest.mark.parametrize("texte", HOSTILES)
@@ -100,23 +100,16 @@ def _colonne(conn):
     return "id_creneau" if "id_creneau" in noms else "id_tournoi"
 
 
-def _litteral(geste: str) -> str:
-    """Le texte montré, si le geste est EXACTEMENT un confirm() d'un seul littéral."""
-    m = re.fullmatch(r"return confirm\((\".*\")\);", geste, re.S)
-    assert m, geste
-    return json.loads(m[1])
-
 
 @pytest.mark.parametrize("texte", HOSTILES)
-@pytest.mark.parametrize("gabarit", ["programme_gestion.html"])
-def test_chaque_geste_rendu_seul(gabarit, texte):
-    """Le geste restant, extrait de son gabarit et rendu avec un texte hostile."""
-    source = (Path(__file__).parent.parent / "app/templates" / gabarit).read_text(encoding="utf-8")
-    attribut = next(a for a in re.findall(r"on(?:click|submit)='.*?\}\}\);'", source, re.S)
-                    if "tojson" in a)
-    nom = {"pseudo": texte, "nom": texte, "intitule": texte}
-    rendu = templates.env.from_string(f"<form {attribut}></form>").render(
-        p=nom, e=nom, c=nom, t=nom)
-    page = _gestes(rendu)
-    assert page.balises == ["form"] and len(page.gestes) == 1
-    assert texte in _litteral(page.gestes[0])
+def test_annuler_un_element_ne_lit_que_du_texte(client, texte):  # noqa: F811
+    """Lot admin-13 : le dernier geste à texte interpolé (« Annuler « … » ? ») est
+    devenu un bouton replié ; l'intitulé hostile n'est plus que du texte, sans geste."""
+    from app.tournoi import db as _tdb, programme as _programme
+    conn = _tdb.get_connection()
+    e = _programme.creer_element(conn, texte)
+    _programme.changer_etat(conn, e, "publie")
+    conn.close()
+    reponse = client.get("/programme/gestion")
+    page = _gestes(reponse.text[reponse.text.index("<main"):reponse.text.index("</main>")])
+    assert reponse.status_code == 200 and not page.gestes and "img" not in page.balises

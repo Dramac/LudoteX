@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}{{ t.nom if t else "Tournoi inconnu" }} — Gestion — Tournois — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 {% if t is none %}
@@ -29,15 +29,13 @@
       {% endfor %}
     </dl>
 
-    <p class="lien-fiche">
-      <a class="lien" href="/creneaux/{{ t.id_tournoi }}/modifier">Modifier les infos</a>
-      &nbsp;·&nbsp;
-      <a class="lien" href="/creneaux/{{ t.id_tournoi }}/dupliquer">Dupliquer à un autre horaire</a>
-      &nbsp;·&nbsp;
-      <a class="lien" href="/tournoi/{{ t.id_tournoi }}">Voir la page publique</a>
-      &nbsp;·&nbsp;
-      <a class="lien" href="/tournoi/aide">❓ Aide</a>
-    </p>
+    {#- Série admin, lot 13 : les quatre liens en cibles de 44 px, sans « · ». -#}
+    <ul class="prog-liens">
+      <li><a class="lien lien-cible" href="/creneaux/{{ t.id_tournoi }}/modifier">Modifier les infos</a></li>
+      <li><a class="lien lien-cible" href="/creneaux/{{ t.id_tournoi }}/dupliquer">Dupliquer à un autre horaire</a></li>
+      <li><a class="lien lien-cible" href="/tournoi/{{ t.id_tournoi }}">Voir la page publique</a></li>
+      <li><a class="lien lien-cible" href="/tournoi/aide">❓ Aide</a></li>
+    </ul>
   </section>
 
   {# --- Inscrits : un seul endroit, l'écran de comptoir (lot creneaux-6c) --- #}
@@ -54,7 +52,12 @@ Inscrire, corriger, retirer</a>
 
   {% include "_tournoi_gagnant.html" %}
 
-  {# --- Transitions d'état --- #}
+  {# --- Transitions d'état ---
+     Série admin, lot 13 : UN seul bouton principal selon l'état. Annoncé avec
+     des inscrits (reportés au comptoir) : « Lancer » est le geste qui suit,
+     « Ouvrir les inscriptions » passe en secondaire. « Annuler le tournoi »
+     reste ici, hors de la zone définitive : réversible (« Rétablir »), avec sa
+     page de confirmation. #}
   <section class="carte">
     <h2>État du tournoi</h2>
     {% if etat == "annule" %}
@@ -104,7 +107,7 @@ Inscrire, corriger, retirer</a>
     {% if "inscriptions" in transitions %}
       <form method="post" action="/tournoi/{{ t.id_tournoi }}/etat">
         <input type="hidden" name="etat" value="inscriptions">
-        <button class="bouton {{ 'bouton-principal' if t.etat == 'annonce' else 'bouton-secondaire' }}" type="submit">Ouvrir les inscriptions</button>
+        <button class="bouton {{ 'bouton-principal' if t.etat == 'annonce' and not ('lance' in transitions and participants) else 'bouton-secondaire' }}" type="submit">Ouvrir les inscriptions</button>
       </form>
     {% endif %}
     {% if "brouillon" in transitions %}
@@ -212,10 +215,15 @@ Inscrire, corriger, retirer</a>
     {% endif %}
   </section>
 
-  {# --- Suppression (double confirmation) --- #}
-  <section class="carte">
-    <h2>Zone de danger</h2>
-    <p><a class="lien" href="/tournoi/{{ t.id_tournoi }}/supprimer">Supprimer ce tournoi…</a></p>
+  {# --- Actions définitives (série admin, lot 13 ; arbitrage 6) : en dernier,
+       zone `.adm-sensible` de la série, lien rouge vers la page de
+       confirmation (case, bouton rouge). Mêmes composants `adm-` que
+       l'administration : un seul composant, même sur une page bénévole. --- #}
+  <section class="carte adm-sensible" id="actions-definitives" aria-labelledby="actions-definitives-titre">
+    <h2 id="actions-definitives-titre">Actions définitives</h2>
+    <p>Supprimer efface le tournoi, ses inscriptions et ses résultats.{% if annulable %} Pour le
+      retirer du public sans rien perdre, « Annuler le tournoi » suffit.{% endif %}</p>
+    <p><a class="adm-bouton-danger" href="/tournoi/{{ t.id_tournoi }}/supprimer">Supprimer ce tournoi…</a></p>
   </section>
 {% endif %}
 {% endblock %}

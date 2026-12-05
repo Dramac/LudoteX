@@ -464,31 +464,52 @@ def retablir_tournoi(conn: sqlite3.Connection, id_tournoi: int, *,
     return etat
 
 
-def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date) -> int:
+def tournois_a_ouvrir_du_jour(conn: sqlite3.Connection, jour: date) -> list[dict]:
+    """
+    Les tournois qu'ouvrirait « Ouvrir tous les tournois du jour » : EN BROUILLON
+    ou ANNONCÉS, jamais annulés, dont la date tombe le `jour` donné au sens du
+    programme (règle de la nuit : dimanche 0 h 30 est de samedi). Lecture seule
+    (série admin, lot 13 : la page de confirmation les montre avant d'ouvrir).
+
+    Returns:
+        Une liste de {id_tournoi, nom, date_heure, etat}, dans l'ordre des heures.
+    """
+    lignes = []
+    # Jamais un annulé, même au déroulé illisible (il se présente en brouillon).
+    for r in conn.execute(
+        f"SELECT t.id_tournoi, t.nom, t.date_heure, t.etat FROM {TOURNOIS_SQL} t "
+        "WHERE t.etat IN ('brouillon', 'annonce') AND NOT t.annule "
+        "AND t.date_heure IS NOT NULL ORDER BY t.date_heure, t.id_tournoi"
+    ).fetchall():
+        try:
+            if jour_de_programme(_local_naive(r["date_heure"])) == jour:
+                lignes.append(dict(r))
+        except (ValueError, TypeError):
+            continue
+    return lignes
+
+
+def ouvrir_tournois_du_jour(conn: sqlite3.Connection, jour: date,
+                            ids: list[int] | None = None) -> int:
     """
     Ouvre les inscriptions de tous les tournois EN BROUILLON ou ANNONCÉS dont la
     date tombe le `jour` donné, au sens du programme (règle de la nuit : dimanche
     0 h 30 est de samedi). Gain de temps le jour de l'événement.
 
     Ne touche pas aux tournois déjà ouverts/lancés/terminés ni à ceux d'un autre
-    jour ou sans date. Renvoie le nombre de tournois ouverts.
+    jour ou sans date. `ids` (série admin, lot 13) restreint aux tournois MONTRÉS
+    sur la page de confirmation : un tournoi ajouté entre-temps n'est pas ouvert,
+    un tournoi montré mais devenu inéligible non plus (relu sous le verrou).
+    Renvoie le nombre de tournois ouverts.
     """
-    ids = []
-    # Jamais un annulé, même au déroulé illisible (il se présente en brouillon).
     with transaction(conn):
-        for r in conn.execute(
-            f"SELECT t.id_tournoi, t.date_heure FROM {TOURNOIS_SQL} t "
-            "WHERE t.etat IN ('brouillon', 'annonce') AND NOT t.annule "
-            "AND t.date_heure IS NOT NULL"
-        ).fetchall():
-            try:
-                if jour_de_programme(_local_naive(r["date_heure"])) == jour:
-                    ids.append(r["id_tournoi"])
-            except (ValueError, TypeError):
-                continue
-        for tid in ids:
+        a_ouvrir = [t["id_tournoi"] for t in tournois_a_ouvrir_du_jour(conn, jour)]
+        if ids is not None:
+            montres = set(ids)
+            a_ouvrir = [tid for tid in a_ouvrir if tid in montres]
+        for tid in a_ouvrir:
             _ecrire_etat(conn, tid, "inscriptions")
-    return len(ids)
+    return len(a_ouvrir)
 
 
 def phase(etat: str) -> str:

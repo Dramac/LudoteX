@@ -2512,6 +2512,28 @@ button.lien {
 }
 .pl-affecte-geste select { min-height: 44px; max-width: 100%; border: 1px solid var(--bord-champ); border-radius: 8px; }
 
+/* Série admin, lot 13 — pages de gestion partagées avec les bénévoles
+   (programme, tournois ; docs/ui-composants.md § 28). Elles prennent
+   `.adm-page-jeu` (règle de 44 px de page) et les composants `adm-` de la
+   série, sans le cadre d'administration pour un bénévole. Aucune couleur neuve. */
+/* Liens d'en-tête (« Gérer les tournois », « Voir la grille par lieu »,
+   « ❓ Aide » ; liens de la gestion d'un tournoi) : une rangée de cibles de
+   44 px (`.lien-cible`), sans « · » entre eux. */
+.prog-liens { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 0 18px; }
+/* Liste du programme : intitulé lisible en tête de carte ; badge « jeux
+   introuvables » à 44 px (c'est un lien vers les jeux de l'élément). */
+.prog-gestion .badge-attention { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; }
+.prog-gestion .prog-interne { color: var(--gris); font-weight: 400; font-size: 0.9rem; }
+/* Saisie des scores et des rondes : listes et champs numériques à 44 px
+   (gestes répétés au comptoir, entre deux parties). */
+.saisie-resultats select,
+.saisie-resultats input[type="number"] { min-height: 44px; }
+@media (min-width: 641px) {
+  .prog-gestion td { vertical-align: top; }
+  .prog-gestion .cartes-action { width: 1%; white-space: nowrap; }
+  .prog-gestion .adm-plus ul { white-space: normal; }
+}
+
 /* --- Round robin : tableau des confrontations --- */
 .rr-scroll { overflow-x: auto; }                 /* défilement horizontal si beaucoup de joueurs */
 .rr-table { min-width: max-content; }

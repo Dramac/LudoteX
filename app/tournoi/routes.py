@@ -193,20 +193,45 @@ def liste(request: Request):
     )
 
 
-@router.post("/tournoi/ouvrir-aujourdhui")
-def ouvrir_aujourdhui(request: Request, _=Depends(exiger_jeton)):
-    """
-    Ouvre d'un coup les inscriptions de tous les tournois en brouillon ou annoncés,
-    programmés aujourd'hui (heure locale). Réservé aux bénévoles ; bouton avec confirmation.
-    """
+def _jour_du_programme():
     from datetime import datetime
 
     from app.services import FUSEAU_LOCAL
 
-    jour = services.jour_de_programme(datetime.now(FUSEAU_LOCAL))
+    return services.jour_de_programme(datetime.now(FUSEAU_LOCAL))
+
+
+@router.get("/tournoi/ouvrir-aujourdhui")
+def ouvrir_aujourdhui_confirmation(request: Request, _=Depends(exiger_jeton)):
+    """
+    Confirmation d'« Ouvrir tous les tournois du jour » (série admin, lot 13, à la
+    place du `confirm()`) : la page LISTE les tournois concernés, sans rien écrire
+    ni journaliser. Le bouton envoie leurs identifiants : ce qui s'ouvre est ce
+    qui a été montré (patron de « Tout publier » du programme).
+    """
     conn = get_connection()
     try:
-        n = services.ouvrir_tournois_du_jour(conn, jour)
+        concernes = services.tournois_a_ouvrir_du_jour(conn, _jour_du_programme())
+    finally:
+        conn.close()
+    return templates.TemplateResponse(
+        request, "tournoi_ouvrir_jour.html", {"concernes": concernes},
+    )
+
+
+@router.post("/tournoi/ouvrir-aujourdhui")
+def ouvrir_aujourdhui(request: Request, _=Depends(exiger_jeton), ids: list[int] = Form([])):
+    """
+    Ouvre d'un coup les inscriptions des tournois du jour MONTRÉS sur la page de
+    confirmation (`ids`). Un envoi sans identifiant (l'ancien bouton direct, une
+    page restée ouverte d'avant la mise à jour) n'ouvre rien et ramène à la page
+    de confirmation : rien d'écrit, rien de journalisé.
+    """
+    if not ids:
+        return RedirectResponse("/tournoi/ouvrir-aujourdhui", status_code=303)
+    conn = get_connection()
+    try:
+        n = services.ouvrir_tournois_du_jour(conn, _jour_du_programme(), ids=ids)
         tournois = services.lister_tournois(conn, inclure_brouillons=True)
     finally:
         conn.close()

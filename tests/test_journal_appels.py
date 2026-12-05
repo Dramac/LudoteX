@@ -660,7 +660,11 @@ def test_tournoi_lance_echec_puis_succes_sans_fuite_de_pseudo(client, _journal_i
 
 def test_tournois_jour_ouverts(client, _journal_isole):
     _connexion(client)
-    client.post("/tournoi/ouvrir-aujourdhui")
+    # Série admin, lot 13 : la page de confirmation ne journalise rien ;
+    # l'envoi confirmé (même sans tournoi encore éligible), une ligne.
+    client.get("/tournoi/ouvrir-aujourdhui")
+    assert not _actions(_journal_isole, "tournois_jour_ouverts")
+    client.post("/tournoi/ouvrir-aujourdhui", data={"ids": ["999999"]})
     ligne = _derniere(_journal_isole, "tournois_jour_ouverts")
     assert ligne["module"] == "tournois"
 
