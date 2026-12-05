@@ -4,8 +4,10 @@
    liste, seule l'adresse change.
    `prefixe` vient de `app/carnet.py` : /maintenance ou /admin/signalements.
    Écrire l'URL en dur ici renverrait le bénévole vers l'écran protégé par le
-   mot de passe. #}
-<details class="recherche" {% if filtres_actifs %}open{% endif %}>
+   mot de passe.
+   `.carnet-filtres` (lot admin-7) : cibles de 44 px sur les DEUX pages — le
+   carnet est un geste du jour J pour les bénévoles aussi (style.css). #}
+<details class="recherche carnet-filtres" {% if filtres_actifs %}open{% endif %}>
   <summary>Filtrer</summary>
   <form method="get" action="{{ prefixe }}" class="recherche-form">
     <div class="champ">
@@ -31,17 +33,17 @@
 
     <div class="recherche-actions">
       <button type="submit" class="bouton-filtrer">Filtrer</button>
-      {% if filtres_actifs %}<a class="lien" href="{{ prefixe }}">Réinitialiser</a>{% endif %}
+      {% if filtres_actifs %}<a class="lien lien-cible" href="{{ prefixe }}">Réinitialiser</a>{% endif %}
     </div>
   </form>
 </details>
 
 {% if chips %}
-<div class="filtres-actifs">
+<div class="filtres-actifs carnet-filtres">
   <span class="fa-label">Filtres actifs :</span>
   {% for c in chips %}
     <a class="chip-filtre" href="{{ c.url }}" title="Retirer ce filtre">{{ c.label }} <span class="croix" aria-hidden="true">✕</span></a>
   {% endfor %}
-  <a class="lien" href="{{ prefixe }}">Tout effacer</a>
+  <a class="lien lien-cible" href="{{ prefixe }}">Tout effacer</a>
 </div>
 {% endif %}

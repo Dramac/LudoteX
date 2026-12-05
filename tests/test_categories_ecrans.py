@@ -520,7 +520,8 @@ def test_service_etiquettes_par_appartenance(parc):
 
 def _noms_ranger(page):
     corps = re.search(r"<tbody>.*?</tbody>", page, re.S).group(0)
-    return re.findall(r"<td>([^<]+)</td>\s*<td>\d+</td>", corps)
+    # Lot admin-7 : le nom est l'étiquette de la case de son jeu.
+    return re.findall(r'<td class="cartes-titre"><label for="[^"]+">([^<]+)</label></td>', corps)
 
 
 def test_ranger_filtre_par_appartenance(client, parc):

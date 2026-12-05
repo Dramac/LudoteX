@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block titre %}Ranger les jeux — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{# `adm-page-jeu` : règle de 44 px à portée de page de la famille « Jeux et
+   boîtes » (série admin, lots 5 à 7 ; docs/ui-composants.md § 28). #}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
@@ -8,7 +10,7 @@
 
   <p class="rangement-bandeau">
     🗄️ Contexte actif : <strong>{{ 'Événement' if contexte == 'evenement' else 'Local' }}</strong>
-    <a class="lien" href="/admin/rangement">changer</a>
+    <a class="lien lien-cible" href="/admin/rangement">changer</a>
   </p>
 
   {# Issue de « Appliquer » : choisie par CODE (MESSAGES_RANGER de
@@ -70,7 +72,7 @@
       <div class="recherche-actions">
         <button type="submit" class="bouton-filtrer">Filtrer</button>
         {% if categorie or q or age or joueurs or tous %}
-          <a class="lien" href="/admin/rangement/ranger">Réinitialiser</a>
+          <a class="lien lien-cible" href="/admin/rangement/ranger">Réinitialiser</a>
         {% endif %}
       </div>
     </form>
@@ -102,20 +104,25 @@
       <span class="compteur" id="compteur-coches">0 jeu coché</span>
     </div>
 
-    <table class="admin-table">
+    {# Une liste d'objets à cocher (arbitrage 4 de la série admin) : un
+       tableau sur ordinateur, une carte par jeu sous 640 px. Chaque case est
+       nommée par le nom de SON jeu, un vrai <label for> (avant le lot
+       admin-7, aucune case n'avait de nom) ; sur téléphone, toute la carte
+       est la cible de l'étiquette (`.ranger-table`, style.css). #}
+    <table class="admin-table admin-table--cartes ranger-table">
       <thead>
-        <tr><th></th><th>Jeu</th><th>Boîtes</th><th>Emplacement actuel</th></tr>
+        <tr><th><span class="sr-only">Cocher</span></th><th>Jeu</th><th>Boîtes</th><th>Emplacement actuel</th></tr>
       </thead>
       <tbody>
         {% for jeu in jeux %}
           <tr>
-            <td>
+            <td class="ranger-coche">
               <input type="checkbox" name="titres_coches" value="{{ jeu.reference_titre }}"
-                     class="jeu-coche" onchange="majCompteurCoches()">
+                     id="coche-{{ loop.index }}" class="jeu-coche" onchange="majCompteurCoches()">
             </td>
-            <td>{{ jeu.nom }}</td>
-            <td>{{ jeu.total }}</td>
-            <td>
+            <td class="cartes-titre"><label for="coche-{{ loop.index }}">{{ jeu.nom }}</label></td>
+            <td><span class="cartes-libelle">Boîtes</span>{{ jeu.total }}</td>
+            <td><span class="cartes-libelle">Emplacement</span>
               {% if jeu.rangement_affichage == '—' %}
                 —
               {% elif jeu.rangement_complet %}
@@ -132,10 +139,10 @@
     </table>
 
     {% if nb_pages > 1 %}
-      <p class="stats-note" style="margin-top:10px">
-        {% if url_precedente %}<a class="lien" href="{{ url_precedente }}">← Précédent</a>{% endif %}
-        &nbsp;Page {{ page }} / {{ nb_pages }}&nbsp;
-        {% if url_suivante %}<a class="lien" href="{{ url_suivante }}">Suivant →</a>{% endif %}
+      <p class="stats-note ranger-pages">
+        {% if url_precedente %}<a class="lien lien-cible" href="{{ url_precedente }}">← Précédent</a>{% endif %}
+        <span>Page {{ page }} / {{ nb_pages }}</span>
+        {% if url_suivante %}<a class="lien lien-cible" href="{{ url_suivante }}">Suivant →</a>{% endif %}
       </p>
     {% endif %}
 
@@ -196,5 +203,8 @@
   majCompteurCoches();
 </script>
 
-<p class="lien-fiche"><a class="lien" href="/admin/rangement">← Retour au rangement</a></p>
+{# Gardé (lot admin-7) : le fil « ← Administration · Jeux et boîtes » mène à
+   /admin, pas à /admin/rangement, et le bandeau latéral n'existe qu'à partir
+   de 1024 px — comme « ← Liste » sur la fiche d'un jeu (lot admin-5). #}
+<p class="lien-fiche"><a class="lien lien-cible" href="/admin/rangement">← Retour au rangement</a></p>
 {% endblock %}

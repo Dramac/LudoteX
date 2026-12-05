@@ -1786,11 +1786,12 @@ summary:focus-visible,
    hauteur ailleurs (composant commun). */
 .annonce-ajout .champ input,
 .adm-reglage .champ input { min-height: 44px; }
-/* Pages de la famille « Jeux et boîtes » (série admin, lots 5 et 6).
+/* Pages de la famille « Jeux et boîtes » (série admin, lots 5 à 7).
    `.adm-page-jeu` est posée sur <main> par ces seuls gabarits
    (`admin_fiche`, `admin_retirer`, `admin_rattacher`,
    `admin_lettres_effacer`, `admin_jeux`, `admin_jeu_nouveau`,
-   `admin_etiquettes`) : UNE règle de 44 px à portée de page, plutôt
+   `admin_etiquettes`, `admin_rangement_ranger`, `admin_signalements`,
+   `admin_jeux_demandes`, `admin_jeux_demandes_confirmer`) : UNE règle de 44 px à portée de page, plutôt
    qu'une règle par bloc ; `.bouton-filtrer` et `.champ input` gardent leur
    hauteur ailleurs (catalogue, pages bénévoles). Les cases à cocher n'en
    sont pas : leur libellé englobant fait la cible. Les trois dernières
@@ -1806,6 +1807,11 @@ summary:focus-visible,
 .adm-page-jeu .grille-params input,
 .adm-page-jeu .filtre-cat select,
 .adm-page-jeu .select-actions .lien-bouton { min-height: 44px; }
+/* Résumés « Rechercher / filtrer » et « ❓ … » (lot admin-7) : 44 px par
+   le remplissage, pas par `display: flex`, qui ôterait le triangle natif
+   du repli. */
+.adm-page-jeu .recherche > summary,
+.adm-page-jeu .aide-inline > summary { padding-block: 10px; }
 .adm-page-jeu .select-actions .lien-bouton { display: inline-flex; align-items: center; padding: 0 4px; }
 .adm-page-jeu .bloc-categories > summary { display: flex; align-items: center; }
 /* Les ancres de la fiche (sommaire, #boite-<code>, #relier-bgg…) : la barre
@@ -1852,6 +1858,75 @@ summary:focus-visible,
   }
   .adm-page-jeu .rangement-edition label { grid-column: 1 / -1; }
 }
+/* Ranger les jeux, carnet de maintenance, jeux demandés (série admin,
+   lot 7 ; docs/ui-composants.md § 28). */
+/* Carnet : les fragments `_carnet_filtres.html` et `_carnet_liste.html`
+   sont PARTAGÉS avec la page bénévole `/maintenance`, sans `.adm-page-jeu` :
+   leurs règles de 44 px valent donc sur les deux pages (le carnet est un
+   geste du jour J pour les bénévoles aussi). « Filtrer » (résumé et
+   bouton), les listes, les puces de filtre, « Réinitialiser » /
+   « Tout effacer » et « Marquer traité ». `.chip-filtre` du catalogue
+   public n'est pas touchée. */
+.carnet-filtres select,
+.carnet-filtres .bouton-filtrer,
+.carnet-filtres .chip-filtre,
+.carnet-liste .bouton-filtrer { min-height: 44px; }
+.carnet-filtres > summary { padding-block: 10px; }
+.carnet-filtres .chip-filtre { padding: 0 14px; font-size: .9rem; }
+.carnet-exports { display: flex; flex-wrap: wrap; gap: 8px; }
+.adm-page-jeu .carnet-exports .bouton-filtrer { display: inline-flex; align-items: center; text-decoration: none; }
+/* Ranger les jeux : une liste d'objets à cocher. Sur ordinateur, le
+   tableau ; sous 640 px, une carte par jeu (`.admin-table--cartes`), la
+   case à gauche, et TOUTE la carte cible de l'étiquette (`::after` étalé
+   sur la carte, qui est `position: relative`). Carte cochée : fond
+   `--primaire-fond`, filet `--primaire-lisible`. Focus de la case : un
+   contour sur la carte entière, la case seule étant trop petite pour
+   qu'on le voie. */
+.ranger-table .jeu-coche { width: 1.25rem; height: 1.25rem; accent-color: var(--primaire-lisible); }
+.ranger-table label { cursor: pointer; }
+.ranger-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 10px; }
+@media (max-width: 640px) {
+  /* Carte compacte (50 jeux par page) : le nom sur la première ligne, le
+     nombre de boîtes et l'emplacement côte à côte sur la seconde. La
+     cible, c'est la carte entière (56 px au moins), pas la ligne du nom. */
+  .admin-table--cartes.ranger-table tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 12px;
+    margin-bottom: 6px;
+  }
+  .admin-table--cartes.ranger-table td { grid-row: 2; }
+  .admin-table--cartes.ranger-table td.ranger-coche { grid-column: 1; grid-row: 1 / span 2; }
+  .admin-table--cartes.ranger-table td.cartes-titre { grid-column: 2 / -1; grid-row: 1; padding-bottom: 0; }
+  .admin-table--cartes.ranger-table td[colspan] { grid-column: 1 / -1; grid-row: 1; }
+  .admin-table--cartes.ranger-table .cartes-titre label::after {
+    content: ""; position: absolute; inset: 0; border-radius: 12px;
+  }
+  .admin-table--cartes.ranger-table tr:has(.jeu-coche:checked) {
+    background: var(--primaire-fond);
+    border-color: var(--primaire-lisible);
+  }
+  .admin-table--cartes.ranger-table tr:has(.jeu-coche:focus-visible) {
+    outline: 3px solid var(--primaire-lisible);
+    outline-offset: 2px;
+  }
+}
+/* Jeux demandés : une seule colonne d'actions (« Fusionner », visible, puis
+   « Autres actions »). Sur ordinateur, la liste de fusion ne s'élargit pas
+   au nom le plus long (un nom de 80 caractères faisait déborder la page de
+   173 px à 1024 px). */
+@media (min-width: 641px) {
+  .jeux-demandes-table .jeux-demandes-fusion select { max-width: 16rem; }
+}
+@media (max-width: 640px) {
+  .jeux-demandes-table .jeux-demandes-fusion { flex: 1 1 100%; min-width: 0; }
+  .jeux-demandes-table .jeux-demandes-fusion select { flex: 1 1 100%; min-width: 0; width: 100%; }
+}
+
 /* Ordre ▲ ▼ : vraies cibles de 44 px, nommées par `aria-label`. Une case
    vide de même taille remplace le bouton sans effet (premier, dernier). */
 .adm-ordre { display: inline-flex; gap: 6px; vertical-align: middle; }

@@ -123,7 +123,9 @@ purger les gagnants ou les consignes ; clôturer les prêts ; réinitialiser la
 formation ; rattacher les boîtes d'un jeu à un autre (le jeu vidé est
 supprimé) ; effacer les lettres de classement d'un jeu (lot admin-5). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
 le geste qui **mène** à la confirmation est un lien (`.adm-bouton-danger`,
-« Supprimer… » dans `.adm-plus`). La **fusion** de jeux demandés, qui n'efface
+« Supprimer… » dans `.adm-plus`) — sauf « Supprimer… » d'un jeu demandé, un
+bouton de formulaire de même habit (`.bouton-lien`), parce que la clé du
+groupe ne doit jamais passer par une adresse (lot admin-7). La **fusion** de jeux demandés, qui n'efface
 rien, garde le vert. Une page qui ne fait qu'un geste réversible (retirer une
 boîte, libérer des QR éphémères) garde le vert.
 
@@ -993,7 +995,7 @@ dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, au
 | `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27). | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
 | `.tuile-pc` | Marque 💻 en coin d'une tuile d'ordinateur. | L'émoji est muet ; le texte « (conseillé sur ordinateur) » est en `.sr-only`. Légende sous les tuiles. `--gris` sur blanc, 6,05:1. |
 | `.adm-etat` | « État du serveur » du tableau de bord, en résumé. | Une ligne par bloc (sauvegarde, disque, bases, accès bénévole, annonces affichées s'il y en a, version), l'état **dit en texte** dans une `.badge`. Le détail reste sur `/admin/supervision` (`admin_supervision.html`, qui a absorbé l'ancien fragment au lot admin-3). |
-| `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord (et de l'accès bénévole, de la fiche d'un jeu). | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Sélecteur `.carte.adm-sensible` : `.carte`, plus bas dans la feuille, reprenait la bordure grise (1,23:1) jusqu'au lot admin-5. Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
+| `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord (et de l'accès bénévole, de la fiche d'un jeu, des jeux demandés). | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Sélecteur `.carte.adm-sensible` : `.carte`, plus bas dans la feuille, reprenait la bordure grise (1,23:1) jusqu'au lot admin-5. Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
 | `.adm-bouton-danger` | Lien-bouton d'un geste définitif. | 44 px de haut, texte et contour `--rouge` sur blanc ; survol `--rouge-clair` (5,55:1). Jamais un `<button>` qui agirait sans confirmation. |
 
 **Page de confirmation** (`admin_cloturer.html`, clôture de fin d'événement et
@@ -1145,7 +1147,7 @@ fiche » ; « Prêts et rendez-vous » ; « Lettres de classement » ; la zone
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
 | `.adm-sommaire` (`<nav aria-label="Sur cette page">` et sa `<ul>`) | Sommaire d'une page longue : des liens d'ancre, sous le `<h1>`. | **Ne liste que les sections rendues** sur la page (un jeu relié à BGG n'a pas « BoardGameGeek », un jeu sans lettres pas « Lettres », un jeu sans boîte ni lettre pas « Actions définitives »). Pastilles de 44 px, texte `--texte` sur blanc (16,1:1), contour `--bord-champ` (3,05:1), survol `--primaire-fond-leger` souligné ; focus de la règle globale. Aucun JavaScript. |
-| `.adm-page-jeu` (sur `<main>`, par `conteneur_extra`) | **Règle de 44 px à portée de page** : boutons `.bouton-filtrer`, champs `.champ` (hors cases à cocher), champs et listes du rangement, résumé « Catégories » ; sur les étiquettes, champs de mise en page (`.grille-params`), liste du filtre et « Tout cocher » / « Tout décocher » (`.select-actions .lien-bouton`). | Posée par les quatre gabarits ci-dessus et, depuis le lot admin-6, par la liste des jeux, la création d'un jeu et les étiquettes (famille « Jeux et boîtes »), seulement. `.bouton-filtrer` et `.champ input` gardent leur hauteur ailleurs (catalogue, pages bénévoles) ; une page qui en veut autant prend la classe plutôt qu'une règle de plus par bloc. Donne aussi aux sections à ancre la marge de la barre collante (`scroll-margin-top: 9rem`). |
+| `.adm-page-jeu` (sur `<main>`, par `conteneur_extra`) | **Règle de 44 px à portée de page** : boutons `.bouton-filtrer`, champs `.champ` (hors cases à cocher), champs et listes du rangement, résumé « Catégories » ; sur les étiquettes, champs de mise en page (`.grille-params`), liste du filtre et « Tout cocher » / « Tout décocher » (`.select-actions .lien-bouton`). | Posée par les quatre gabarits ci-dessus et, depuis le lot admin-6, par la liste des jeux, la création d'un jeu et les étiquettes, depuis le lot admin-7 par « Ranger les jeux », le carnet du bureau et les deux pages des jeux demandés (famille « Jeux et boîtes »), seulement. Couvre aussi les résumés « Rechercher / filtrer » (`.recherche`) et « ❓ … » (`.aide-inline`), à 44 px par leur remplissage (`display: flex` ôterait le triangle natif). `.bouton-filtrer` et `.champ input` gardent leur hauteur ailleurs (catalogue, pages bénévoles) ; une page qui en veut autant prend la classe plutôt qu'une règle de plus par bloc. Donne aussi aux sections à ancre la marge de la barre collante (`scroll-margin-top: 9rem`). |
 
 **Piège de `.lien-cible`** : un lien dont le texte visible **reprend après**
 un nom masqué (`Ouvrir<span class="sr-only"> nom</span> sur
@@ -1209,3 +1211,31 @@ a des colonnes `minmax(0, 1fr)` et des champs à `width: 100%` — une colonne
 `1fr` ne descend pas sous la largeur propre d'un champ numérique et la page
 débordait de 13 px à 375 px. « Tout cocher » / « Tout décocher » sont des
 boutons JavaScript : sans lui, on coche case par case.
+
+### Ranger les jeux, carnet de maintenance, jeux demandés (lot admin-7)
+
+Les trois pages qui terminent le groupe « Jeux et boîtes » prennent
+`.adm-page-jeu` et perdent leurs liens de retour en doublon du fil
+(« ← Tableau de bord », « ← Retour à l'administration »). « ← Retour au
+rangement » reste sur « Ranger les jeux » (`.lien-cible`) : le fil mène à
+`/admin`, pas à `/admin/rangement`.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.ranger-table` (avec `.admin-table--cartes`) | La liste à cocher de « Ranger les jeux ». | **Chaque case est nommée par son jeu** : un `<label for>` sur le nom (aucune case n'avait de nom avant ce lot). Sur ordinateur, le tableau ; sous 640 px, une carte compacte par jeu — la case à gauche, le nom en première ligne, « Boîtes » et « Emplacement » côte à côte en seconde — dont **toute la surface est la cible de l'étiquette** (`label::after` étalé sur la carte, `position: relative`). Carte cochée : fond `--primaire-fond`, filet `--primaire-lisible` ; case au clavier : contour de 3 px `--primaire-lisible` sur **la carte** (la case seule est trop petite pour qu'on voie le sien). La garde « Entrée ne range rien » (premier bouton invisible du formulaire) ne change pas. |
+| `.ranger-pages` | « ← Précédent » / « Suivant → » de « Ranger les jeux ». | Liens `.lien-cible` (44 px). |
+| `.carnet-filtres` | Sur le repli « Filtrer » et sur les puces de filtres actifs du fragment **partagé** `_carnet_filtres.html`. | Pas de `.adm-page-jeu` sur `/maintenance` : la règle de 44 px vit sur les classes du fragment et vaut **sur les deux pages** (le carnet est aussi un geste du jour J pour les bénévoles). Résumé à 44 px par le remplissage ; listes, « Filtrer » et puces (`.chip-filtre`, padding 0 14 px) à 44 px ; « Réinitialiser » et « Tout effacer » en `.lien-cible`. `.chip-filtre` du catalogue public n'est pas touchée. |
+| `.carnet-liste` | Sur le tableau du fragment partagé `_carnet_liste.html`. | « Marquer traité » à 44 px sur les deux pages. Le geste reste **immédiat** : c'est le geste du jour ; il est sans retour (aucune route ne rouvre un signalement), la ligne reste lisible avec le filtre « déjà traités ». |
+| `.carnet-exports` | Les deux exports du carnet du bureau. | **En bas de page**, sous un `<h2>` « Exporter », après la liste et l'aide repliée : ce sont des gestes d'après l'événement. Ordre de `/admin/signalements` : le compte et les filtres, la liste, l'aide, les exports. |
+
+**Jeux demandés** : une seule colonne « Actions ». Par ligne, une action
+visible, « Fusionner » (sa liste et son bouton ; la liste plafonnée à
+16 rem sur ordinateur — un nom de 80 caractères faisait déborder la page de
+173 px à 1024 px), puis « Autres actions » (`.adm-plus`) qui ne contient que
+« Supprimer… », en rouge, en dernier. C'est un **bouton de formulaire**
+(`POST`, sans case : la page de confirmation revient) et non un lien : un
+lien porterait la clé du groupe dans l'adresse. Un seul chemin de
+confirmation par geste. « Tout purger (N demandes)… » est un
+`.adm-bouton-danger` dans la zone « Actions définitives » (`.adm-sensible`),
+sous la liste.
+

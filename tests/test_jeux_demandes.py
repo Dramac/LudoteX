@@ -382,7 +382,7 @@ def test_liste_groupee_du_bureau(admin):
     assert "3 jeux demandés" in _texte(r)
     groupes = [g["nom"] for g in jeux_demandes.groupes(_conn())]
     assert groupes[0] == "catan" or groupes[0] == "Catan"
-    assert '<a class="lien" href="/admin/jeu/CODENAMES">Oui, 2' in _texte(r)
+    assert '<a class="lien lien-cible" href="/admin/jeu/CODENAMES">Oui, 2' in _texte(r)
     assert "Tout purger (4 demandes)" in _texte(r)
 
 

@@ -326,7 +326,14 @@ la **catégorie**, le **détail**, la **date**, les **deux emplacements**, et un
 bouton « Marquer traité ».
 
 Filtres : ouverts / traités / tous, et par catégorie. Compteur d'ouverts en
-tête, et repris sur le lien du tableau de bord.
+tête, et repris dans « À traiter » du tableau de bord (lot admin-1).
+
+Ordre de la page depuis le lot admin-7 : le compteur et les filtres, la
+liste, l'aide repliée, puis les **exports en bas** (gestes d'après
+l'événement). « Marquer traité » est immédiat et **sans retour** : aucune
+route ne rouvre un signalement traité ; la ligne reste lisible avec le
+filtre « déjà traités », et une erreur se rattrape par un nouveau
+signalement depuis la fiche de la boîte.
 
 Entrée dans le groupe **« Jeux & étiquettes »** du tableau de bord — c'est du
 soin apporté au parc, au même titre que la création de fiche et les étiquettes,

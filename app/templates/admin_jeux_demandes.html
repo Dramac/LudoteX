@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}Jeux demandés — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {# Jeux demandés au comptoir, version BUREAU (série comptoir, lot 11 ;
    docs/conception-jeux-demandes.md) : relire, fusionner, supprimer, purger,
@@ -8,11 +8,17 @@
 
    Les gestes passent par des formulaires POST : la clé d'un groupe (tirée
    d'un texte libre) ne passe jamais par une adresse, que nginx journalise.
-   Chaque geste mène d'abord à une page de confirmation. #}
+   Chaque geste mène d'abord à une page de confirmation.
+
+   Ligne (lot admin-7, décision 4 de la maquette) : une action visible,
+   « Fusionner » ; « Supprimer… » replié dans « Autres actions » (`.adm-plus`
+   du lot admin-2), en dernier, en rouge. C'est un BOUTON de formulaire, pas
+   un lien : un lien porterait la clé dans l'adresse. Un seul chemin de
+   confirmation par geste : le POST sans case la rend.
+   « Tout purger… » est dans la zone « Actions définitives ». #}
 {% block contenu %}
 <section class="carte">
   <h1>Jeux demandés</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
   <p class="stats-note">
     Les jeux que des visiteurs ont demandés au comptoir, notés par les
     bénévoles. Une ligne par jeu, avec le nombre de demandes. Fusionnez les
@@ -52,8 +58,7 @@
           <th>Demandes</th>
           <th>Première et dernière</th>
           <th>Au catalogue</th>
-          <th>Fusionner</th>
-          <th>Supprimer</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -65,11 +70,11 @@
               {{ g.premiere_txt }}{% if g.derniere != g.premiere %}<br>{{ g.derniere_txt }}{% endif %}</td>
           <td><span class="cartes-libelle">Au catalogue</span>
             {% if g.titre %}
-              <a class="lien" href="/admin/jeu/{{ g.titre.reference_titre }}">Oui, {{ g.titre.total }}
+              <a class="lien lien-cible" href="/admin/jeu/{{ g.titre.reference_titre }}">Oui, {{ g.titre.total }}
                 {{ pluriel(g.titre.total, 'boîte', 'boîtes') }}</a>
             {% else %}Non{% endif %}
           </td>
-          <td class="cartes-action">
+          <td class="cartes-action"><div class="adm-actions">
             {% if tous_groupes | length > 1 %}
             <form method="post" action="/admin/jeux-demandes/fusionner" class="jeux-demandes-fusion">
               <input type="hidden" name="source" value="{{ g.cle }}">
@@ -82,13 +87,18 @@
               <button type="submit" class="bouton-filtrer">Fusionner<span class="sr-only"> « {{ g.nom }} »</span></button>
             </form>
             {% endif %}
-          </td>
-          <td class="cartes-action">
-            <form method="post" action="/admin/jeux-demandes/supprimer">
-              <input type="hidden" name="cle" value="{{ g.cle }}">
-              <button type="submit" class="bouton-filtrer">Supprimer<span class="sr-only"> « {{ g.nom }} »</span></button>
-            </form>
-          </td>
+            <details class="adm-plus">
+              <summary>Autres actions<span class="sr-only"> pour « {{ g.nom }} »</span></summary>
+              <ul>
+                <li class="adm-plus-danger">
+                  <form method="post" action="/admin/jeux-demandes/supprimer">
+                    <input type="hidden" name="cle" value="{{ g.cle }}">
+                    <button type="submit" class="bouton-lien">Supprimer<span class="sr-only"> « {{ g.nom }} »</span>…</button>
+                  </form>
+                </li>
+              </ul>
+            </details>
+          </div></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -104,11 +114,13 @@
 </section>
 
 {% if nb_total %}
-<section class="carte">
-  <h2>Après l'événement</h2>
-  <p>Quand vous avez fini de vous en servir, effacez les demandes : le nom tapé
-     au comptoir peut contenir autre chose qu'un nom de jeu.</p>
-  <p><a class="lien lien-cible" href="/admin/jeux-demandes/purger">Tout purger ({{ nb_total }} {{ pluriel(nb_total, 'demande', 'demandes') }})</a></p>
+<section class="carte adm-sensible" aria-labelledby="adm-definitif">
+  <h2 id="adm-definitif">Actions définitives</h2>
+  <h3>Après l'événement</h3>
+  <p class="stats-note">Quand vous avez fini de vous en servir, effacez les demandes : le nom tapé
+     au comptoir peut contenir autre chose qu'un nom de jeu. Une page de
+     confirmation vous le redemande.</p>
+  <p><a class="adm-bouton-danger" href="/admin/jeux-demandes/purger">Tout purger ({{ nb_total }} {{ pluriel(nb_total, 'demande', 'demandes') }})…</a></p>
 </section>
 {% endif %}
 {% endblock %}

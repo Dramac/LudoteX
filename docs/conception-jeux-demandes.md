@@ -97,6 +97,10 @@ d'administration si le jeu est au catalogue), filtrable par édition.
   n'est pas conservé à côté : moins de texte libre en base. Confirmation.
 - **Supprimer** un groupe, **tout purger** : confirmation qui dit que c'est
   définitif.
+- Disposition (lot admin-7) : par ligne, **Fusionner** visible, puis
+  **Autres actions** replié avec **Supprimer…** (un bouton de formulaire,
+  pour que la clé ne passe pas par l'adresse) ; **Tout purger…** dans la zone
+  « Actions définitives », sous la liste.
 - **Exporter** (Excel) les groupes et leur nombre, filtre compris.
 - Corriger un nom tapé de travers : fusionner suffit (on fond la faute dans la
   bonne graphie). Pas de geste à part.

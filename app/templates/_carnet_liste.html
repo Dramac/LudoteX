@@ -9,9 +9,14 @@
 
    `prefixe` (voir app/carnet.py) porte l'adresse de l'écran courant : c'est
    lui qui fabrique l'action du formulaire, pour que le bénévole ne soit pas
-   renvoyé vers une page qui lui demande le mot de passe. #}
+   renvoyé vers une page qui lui demande le mot de passe.
+
+   `.carnet-liste` (lot admin-7) : « Marquer traité » à 44 px sur les deux
+   pages. Le geste reste IMMÉDIAT : c'est celui du jour. Il est sans retour
+   (aucune route ne rouvre un signalement), la ligne reste lisible avec le
+   filtre « déjà traités ». #}
 {% if signalements %}
-<table class="admin-table admin-table--cartes">
+<table class="admin-table admin-table--cartes carnet-liste">
   <thead>
     <tr>
       <th>Jeu</th>

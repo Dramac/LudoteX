@@ -3,7 +3,7 @@
 {# Tableau dense : sans `contenu-large`, le max-width de 540 px du conteneur
    par défaut le bride sur ordinateur (même cause déjà rencontrée sur la
    grille du planning, /stats, l'arbre des tournois…). #}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {#
   Liste des signalements d'état des boîtes (docs/conception-signalements.md §7),
@@ -15,20 +15,15 @@
 #}
 
 {% block contenu %}
+{# Ordre (lot admin-7) : le compte, les filtres et la liste d'abord ; l'aide
+   repliée ; les exports en dernier, gestes d'après l'événement. Plus de
+   liens de retour : le fil « ← Administration · Jeux et boîtes » y mène. #}
 <section class="carte">
   <h1>Carnet de maintenance</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
   <p class="stats-note">
     Ce que les bénévoles ont signalé sur les boîtes : pièce manquante, boîte
     abîmée… À traiter au calme après l'événement — qu'est-ce qu'on répare,
     qu'est-ce qu'on rachète.
-  </p>
-  <p class="stats-note">
-    Les bénévoles consultent la même liste depuis
-    <a class="lien" href="/maintenance">Carnet</a>, et peuvent y marquer un
-    signalement traité : la liste peut donc diminuer sans que vous soyez
-    passé par ici. Les exports et le réglage des catégories restent réservés
-    à cette page.
   </p>
 
   {% if message %}
@@ -37,12 +32,25 @@
 
   <p class="dispo-titre">⚠️ {{ nb_ouverts }} {{ pluriel(nb_ouverts, 'signalement', 'signalements') }} {{ pluriel(nb_ouverts, 'ouvert', 'ouverts') }}</p>
 
+  {% include "_carnet_filtres.html" %}
+</section>
+
+<section class="carte">
+  {% include "_carnet_liste.html" %}
+</section>
+
+<section class="carte">
   <details class="aide-inline">
     <summary>❓ Comment se lit ce carnet</summary>
     <p>Un signalement est ouvert tant que personne ne l'a refermé.
        <strong>Marquer traité</strong> le referme : la boîte cesse d'afficher
        l'alerte au comptoir, et la ligne reste consultable avec le filtre
        « déjà traités ».</p>
+    <p>Les bénévoles consultent la même liste depuis
+       <a class="lien" href="/maintenance">Carnet</a>, et peuvent y marquer un
+       signalement traité : la liste peut donc diminuer sans que vous soyez
+       passé par ici. Les exports et le réglage des catégories restent réservés
+       à cette page.</p>
     <p>Les deux emplacements sont rappelés côte à côte pour retrouver la boîte :
        celui de la salle et celui du local. L'emplacement de la salle est
        réécrit à chaque édition — sur un signalement ancien, c'est le local qui
@@ -50,22 +58,16 @@
     <p>La liste des catégories proposées au comptoir se règle depuis
        <a class="lien" href="/admin/categories-signalement">Catégories de
        signalement</a>.</p>
-    <p><a class="lien" href="/admin/aide#apres-signalements">Voir l'aide complète — carnet de maintenance</a></p>
+    <p><a class="lien lien-cible" href="/admin/aide#apres-signalements">Voir l'aide complète — carnet de maintenance</a></p>
   </details>
 
-  {% include "_carnet_filtres.html" %}
-
-  {# Exports réservés à cette page (§7) : jamais depuis /stats, qui est
+  {# Exports réservés à cette page (§7) : jamais depuis /stats, qui peut être
      publique. Ils emportent la vue courante, filtres compris. #}
-  <p>
+  <h2>Exporter</h2>
+  <p class="stats-note">La liste affichée ci-dessus, filtres compris.</p>
+  <p class="carnet-exports">
     <a class="bouton-filtrer" href="{{ url_export_xlsx }}">Exporter en Excel</a>
     <a class="bouton-filtrer" href="{{ url_export_pdf }}">Liste imprimable (PDF)</a>
   </p>
 </section>
-
-<section class="carte">
-  {% include "_carnet_liste.html" %}
-</section>
-
-<p class="lien-fiche"><a class="lien" href="/admin">← Retour à l'administration</a></p>
 {% endblock %}
