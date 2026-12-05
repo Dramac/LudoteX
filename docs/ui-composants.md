@@ -1200,8 +1200,9 @@ Les trois pages prennent `.adm-page-jeu` et leur titre dans
 « Étiquettes ») ; le champ de recherche s'intitule « Nom du jeu ». La liste
 des jeux reste **entière** (composant du catalogue, une tuile par jeu) :
 mesurée à 710 jeux, 85 écrans au téléphone, mais une lecture qu'on ne
-parcourt pas, la recherche étant au premier écran. « Créer le jeu » garde
-l'habit d'« Enregistrer la fiche ». Les étiquettes restent une **page
+parcourt pas, la recherche étant au premier écran. « Créer le jeu » et
+« Enregistrer la fiche » sont des boutons principaux (`.bouton.bouton-principal`),
+même habit pour les deux pages qui partagent `_champs_jeu.html`. Les étiquettes restent une **page
 d'ordinateur** non réorganisée (arbitrage 5) : le filtre par catégorie a son
 bouton « Filtrer » (le `onchange` n'est qu'un raccourci) ; `.grille-params`
 a des colonnes `minmax(0, 1fr)` et des champs à `width: 100%` — une colonne

@@ -154,12 +154,12 @@ def test_les_boutons_des_etiquettes_sont_couverts(client):
 
 
 def test_creer_le_jeu_reste_coherent_avec_la_fiche(client):
-    # « Enregistrer la fiche » (lot admin-5) est un `.bouton-filtrer` à 44 px
-    # par la règle de page : « Créer le jeu » garde le même habit.
+    # « Enregistrer la fiche » et « Créer le jeu » partagent `_champs_jeu.html` :
+    # même habit, le bouton principal (tranché par Simon le 2026-12-05).
     page = client.get("/admin/jeu-nouveau").text
-    assert '<button type="submit" class="bouton-filtrer">Créer le jeu</button>' in page
+    assert '<button type="submit" class="bouton bouton-principal">Créer le jeu</button>' in page
     fiche = (GABARITS / "admin_fiche.html").read_text(encoding="utf-8")
-    assert '<button type="submit" class="bouton-filtrer">Enregistrer la fiche</button>' in fiche
+    assert '<button type="submit" class="bouton bouton-principal">Enregistrer la fiche</button>' in fiche
 
 
 # ===========================================================================
