@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{#- Confirmation sans JavaScript de l'archivage d'un rendez-vous régulier
+    (série admin, lot 9 ; arbitrage 6 : une page plutôt qu'un confirm(),
+    le dernier de l'administration). Arriver ici n'écrit rien et ne se
+    journalise pas ; le POST exige la case `confirmation=oui`, sans quoi
+    cette page revient avec un message. Bouton rouge : « Réactiver » recrée
+    les dates, mais ni les emplacements ajoutés à ces rendez-vous ni leurs
+    sorties de valise, partis avec eux (§ 2 quinquies de ui-composants.md). -#}
+{% block titre %}Archiver « {{ regulier.nom }} » — Nos rendez-vous — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Archiver « {{ regulier.nom }} »</h1>
+  <div class="resultat resultat-attention">
+    <p>Ce rendez-vous régulier ne créera plus de rendez-vous.
+      {% if bilan.retires %}Ses <strong>{{ bilan.retires }} {{ pluriel(bilan.retires, 'rendez-vous', 'rendez-vous') }}
+      à venir</strong> {{ pluriel(bilan.retires, 'sera retiré', 'seront retirés') }} de l'agenda et de la page publique.
+      {% else %}Il n'a aucun rendez-vous à venir à retirer.{% endif %}</p>
+    {% if bilan.gardes %}
+    <p>{{ bilan.gardes }} {{ pluriel(bilan.gardes, 'rendez-vous que vous avez retouché reste', 'rendez-vous que vous avez retouchés restent') }}
+      (déplacé, modifié ou annulé) ; le rendez-vous du jour et les passés ne bougent pas.</p>
+    {% else %}
+    <p>Le rendez-vous du jour et les passés ne bougent pas.</p>
+    {% endif %}
+    {% if bilan.avec_ajouts %}
+    <p><strong>{{ bilan.avec_ajouts }} {{ pluriel(bilan.avec_ajouts, 'de ces rendez-vous a', 'de ces rendez-vous ont') }}
+      un emplacement ajouté ou une valise prévue</strong> : ces ajouts partent avec eux.</p>
+    {% endif %}
+    <p>« Réactiver » recrée plus tard les rendez-vous des trois prochains mois,
+      mais pas les emplacements ajoutés ni les valises. Pour un seul soir,
+      annulez plutôt ce rendez-vous depuis sa fiche.</p>
+  </div>
+  <form method="post" action="/admin/rendez-vous/reguliers/{{ regulier.id_regulier }}/archiver" class="edition-supprimer">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      Je confirme vouloir archiver « {{ regulier.nom }} ».
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-danger">Archiver le rendez-vous régulier</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/admin/rendez-vous">Annuler</a></p>
+</section>
+{% endblock %}

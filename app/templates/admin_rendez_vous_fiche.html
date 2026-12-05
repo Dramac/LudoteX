@@ -9,6 +9,8 @@
 {% endmacro %}
 {% macro invalide(cle, ident) %}{% if erreurs[cle] %} aria-invalid="true" aria-describedby="{{ ident }}-erreur"{% endif %}{% endmacro %}
 
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
+
 {% block contenu %}
 <section class="carte">
   <h1>{% if rdv %}{{ rdv.titre }}{% else %}Ajouter un rendez-vous{% endif %}</h1>
@@ -24,43 +26,30 @@
   {% else %}
     <p class="stats-note">Un rendez-vous ponctuel, hors rendez-vous régulier : une intervention, un événement extérieur, une soirée en plus.</p>
   {% endif %}
+  {#- « ← Nos rendez-vous » gardé : le fil mène à /admin, et le bandeau
+      latéral n'existe qu'à partir de 1024 px (patron de « ← Liste »). -#}
   <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+  {% if rdv %}
+  {#- Sommaire (patron de la fiche d'un jeu, lot admin-5) : seulement les
+      sections rendues. Ordre du soir (série admin, lot 9) : le compteur et
+      les jeux d'abord, puis ce qui se prépare avant (emplacements, valises,
+      publication), la fiche, et le définitif en dernier. -#}
+  <nav class="adm-sommaire" aria-label="Sur cette page">
+    <ul>
+      <li><a href="#frequentation">Fréquentation</a></li>
+      <li><a href="#jeux">Jeux</a></li>
+      <li><a href="#disponibles">Emplacements</a></li>
+      <li><a href="#valises">Valises</a></li>
+      <li><a href="#publier">Publier</a></li>
+      <li><a href="#modifier">Déplacer ou modifier</a></li>
+      <li><a href="#annuler">{% if rdv.annule %}Rétablir{% else %}Annuler{% endif %}</a></li>
+      {% if peut_supprimer or erreur_suppression %}<li><a href="#actions-definitives">Actions définitives</a></li>{% endif %}
+    </ul>
+  </nav>
+  {% endif %}
 </section>
 
 {% if rdv %}
-{# Le kit de publication (lot 5, app/kit_publication.py) : rien n'est
-   publié d'ici ; le bureau copie, partage, publie lui-même. #}
-<section class="carte rdv-ancre" id="publier">
-  <h2>Publier</h2>
-  {% if kit.etat == "passe" %}
-    <p>Ce rendez-vous est passé : il n'y a plus rien à annoncer.</p>
-  {% elif kit.etat == "non_annonce" %}
-    <p>Ce rendez-vous n'est pas annoncé publiquement : il n'est ni sur la page « Nos rendez-vous »
-       ni dans l'agenda. Annoncez-le d'abord, le kit apparaîtra ici.</p>
-    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/modifier" class="rdv-formulaire">
-      {% for c in ("date", "heure_debut", "heure_fin", "id_lieu", "type", "intitule") %}
-      <input type="hidden" name="{{ c }}" value="{{ rdv[c] if rdv[c] is not none else '' }}">
-      {% endfor %}
-      <input type="hidden" name="annonce_publique" value="1">
-      <button type="submit" class="bouton-filtrer">Annoncer publiquement</button>
-    </form>
-  {% elif kit.etat == "annule" %}
-    <p>Ce rendez-vous est annulé : pas d'affiche, qui se lirait comme une annonce. Voici un texte
-       pour prévenir celles et ceux qui comptaient venir.</p>
-    {{ kitp.copiable("texte-annonce", "Texte de l'annulation", kit.texte,
-                     "Modifiable ici avant de copier ; rien n'est enregistré.", 7) }}
-  {% else %}
-    {{ kitp.gestes() }}
-    {{ kitp.copiable("texte-annonce", "Texte de la publication", kit.texte,
-                     "Modifiable ici avant de copier ; rien n'est enregistré.", 7) }}
-    {{ kitp.formats(kit.formats, kit.format, kit.adresse, "publier") }}
-    {{ kitp.visuel("image-rdv", kit.image, kit.nom_fichier, kit.alt) }}
-    {{ kitp.copiable("alt-rdv", "Texte alternatif de l'image", kit.alt,
-                     "À coller dans le champ « Texte alternatif » de la publication : il décrit l'image aux personnes qui ne la voient pas.", 3) }}
-  {% endif %}
-  {% if kit.etat != "passe" %}<p><a class="lien rdv-cible" href="/admin/rendez-vous/publier?mois={{ rdv.date[:7] }}">Programme du mois</a></p>{% endif %}
-</section>
-
 <section class="carte rdv-ancre" id="frequentation">
   <h2>Fréquentation</h2>
   {% if refus_comptage == "annule" %}
@@ -116,6 +105,53 @@
   <p><a class="lien rdv-cible" href="/admin/rendez-vous/bilan">Bilan de fréquentation</a></p>
 </section>
 
+<section class="carte rdv-ancre" id="jeux">
+  <h2>{{ j.TITRE_LISTE }}</h2>
+  {% if confirmation_joue %}{{ confirmation_joue_macro(confirmation_joue) }}{% endif %}
+  {% if liste_phrase %}<p class="resultat resultat-ok" role="status">{{ liste_phrase }}</p>{% endif %}
+  {% if liste_refus %}<p class="resultat resultat-attention" role="alert">{{ liste_refus }}</p>{% endif %}
+  {% if refus_liste == "futur" %}
+    <p>La liste s'ouvre le jour du rendez-vous. Pendant le rendez-vous, scannez une boîte :
+       l'écran propose « {{ j.libelle_joue(rdv) }} ».</p>
+  {% elif refus_liste == "annule" %}
+    <p>Ce rendez-vous est annulé : on n'y note pas de jeux.{% if nb_notes %} {{ nb_notes }}
+       {{ pluriel(nb_notes, 'jeu avait été noté', 'jeux avaient été notés') }} : ils restent hors du bilan tant qu'il est annulé.{% endif %}</p>
+  {% else %}
+    <p class="stats-note">Cochez les jeux qui ont servi, puis enregistrez. Cocher ajoute, décocher
+       retire. Pendant le rendez-vous, le plus simple est de scanner chaque boîte :
+       « {{ j.libelle_joue(rdv) }} ».</p>
+    {% set l = liste_de_fin %}
+    {% if not l.groupes and not l.hors %}
+      <p>Aucun jeu à cocher : ce rendez-vous n'a pas d'emplacement, et aucun jeu n'y a été noté au scan.</p>
+    {% else %}
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/jeux" class="rdv-formulaire rdv-liste-jeux">
+      {% for g in l.groupes %}
+      <fieldset>
+        <legend>{{ g.emplacement.nom }}{% if not g.emplacement.actif %} (archivé){% endif %}</legend>
+        {% for jeu in g.jeux %}
+          {% if jeu.joue %}<input type="hidden" name="avant" value="{{ jeu.id_exemplaire }}">{% endif %}
+          <label class="rdv-jeu-case" for="jeu-{{ jeu.id_exemplaire }}"><input type="checkbox" id="jeu-{{ jeu.id_exemplaire }}" name="joue" value="{{ jeu.id_exemplaire }}"{% if jeu.joue %} checked{% endif %}>
+            <span>{{ jeu.nom }} <span class="stats-note">{{ jeu.id_exemplaire }}</span></span></label>
+        {% else %}
+          <p class="stats-note">Aucune boîte rangée ici.</p>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+      {% if l.hors %}
+      <fieldset>
+        <legend>{{ j.LIBELLE_HORS }}</legend>
+        {% for jeu in l.hors %}
+          <input type="hidden" name="avant" value="{{ jeu.id_exemplaire }}">
+          <label class="rdv-jeu-case" for="jeu-{{ jeu.id_exemplaire }}"><input type="checkbox" id="jeu-{{ jeu.id_exemplaire }}" name="joue" value="{{ jeu.id_exemplaire }}" checked>
+            <span>{{ jeu.nom }} <span class="stats-note">{{ jeu.id_exemplaire }}</span></span></label>
+        {% endfor %}
+      </fieldset>
+      {% endif %}
+      <div class="recherche-actions"><button type="submit" class="bouton-filtrer">Enregistrer</button></div>
+    </form>
+    {% endif %}
+  {% endif %}
+</section>
 {# Les jeux (série soirees, lot 3 ; app/jeux_rendez_vous.py). Les jeux
    disponibles sont ceux des emplacements du rendez-vous : celui de son lieu
    (rappelé, il se change sur l'écran des lieux) et ceux qu'on ajoute ici. #}
@@ -173,56 +209,42 @@
   <p><a class="lien rdv-cible" href="/admin/rendez-vous/valises?rdv={{ rdv.id_rendez_vous }}#partir">Faire partir une valise pour ce rendez-vous</a></p>
 </section>
 
-<section class="carte rdv-ancre" id="jeux">
-  <h2>{{ j.TITRE_LISTE }}</h2>
-  {% if confirmation_joue %}{{ confirmation_joue_macro(confirmation_joue) }}{% endif %}
-  {% if liste_phrase %}<p class="resultat resultat-ok" role="status">{{ liste_phrase }}</p>{% endif %}
-  {% if liste_refus %}<p class="resultat resultat-attention" role="alert">{{ liste_refus }}</p>{% endif %}
-  {% if refus_liste == "futur" %}
-    <p>La liste s'ouvre le jour du rendez-vous. Pendant le rendez-vous, scannez une boîte :
-       l'écran propose « {{ j.libelle_joue(rdv) }} ».</p>
-  {% elif refus_liste == "annule" %}
-    <p>Ce rendez-vous est annulé : on n'y note pas de jeux.{% if nb_notes %} {{ nb_notes }}
-       {{ pluriel(nb_notes, 'jeu avait été noté', 'jeux avaient été notés') }} : ils restent hors du bilan tant qu'il est annulé.{% endif %}</p>
-  {% else %}
-    <p class="stats-note">Cochez les jeux qui ont servi, puis enregistrez. Cocher ajoute, décocher
-       retire. Pendant le rendez-vous, le plus simple est de scanner chaque boîte :
-       « {{ j.libelle_joue(rdv) }} ».</p>
-    {% set l = liste_de_fin %}
-    {% if not l.groupes and not l.hors %}
-      <p>Aucun jeu à cocher : ce rendez-vous n'a pas d'emplacement, et aucun jeu n'y a été noté au scan.</p>
-    {% else %}
-    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/jeux" class="rdv-formulaire rdv-liste-jeux">
-      {% for g in l.groupes %}
-      <fieldset>
-        <legend>{{ g.emplacement.nom }}{% if not g.emplacement.actif %} (archivé){% endif %}</legend>
-        {% for jeu in g.jeux %}
-          {% if jeu.joue %}<input type="hidden" name="avant" value="{{ jeu.id_exemplaire }}">{% endif %}
-          <label class="rdv-jeu-case" for="jeu-{{ jeu.id_exemplaire }}"><input type="checkbox" id="jeu-{{ jeu.id_exemplaire }}" name="joue" value="{{ jeu.id_exemplaire }}"{% if jeu.joue %} checked{% endif %}>
-            <span>{{ jeu.nom }} <span class="stats-note">{{ jeu.id_exemplaire }}</span></span></label>
-        {% else %}
-          <p class="stats-note">Aucune boîte rangée ici.</p>
-        {% endfor %}
-      </fieldset>
+{# Le kit de publication (lot 5, app/kit_publication.py) : rien n'est
+   publié d'ici ; le bureau copie, partage, publie lui-même. #}
+<section class="carte rdv-ancre" id="publier">
+  <h2>Publier</h2>
+  {% if kit.etat == "passe" %}
+    <p>Ce rendez-vous est passé : il n'y a plus rien à annoncer.</p>
+  {% elif kit.etat == "non_annonce" %}
+    <p>Ce rendez-vous n'est pas annoncé publiquement : il n'est ni sur la page « Nos rendez-vous »
+       ni dans l'agenda. Annoncez-le d'abord, le kit apparaîtra ici.</p>
+    <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/modifier" class="rdv-formulaire">
+      {% for c in ("date", "heure_debut", "heure_fin", "id_lieu", "type", "intitule") %}
+      <input type="hidden" name="{{ c }}" value="{{ rdv[c] if rdv[c] is not none else '' }}">
       {% endfor %}
-      {% if l.hors %}
-      <fieldset>
-        <legend>{{ j.LIBELLE_HORS }}</legend>
-        {% for jeu in l.hors %}
-          <input type="hidden" name="avant" value="{{ jeu.id_exemplaire }}">
-          <label class="rdv-jeu-case" for="jeu-{{ jeu.id_exemplaire }}"><input type="checkbox" id="jeu-{{ jeu.id_exemplaire }}" name="joue" value="{{ jeu.id_exemplaire }}" checked>
-            <span>{{ jeu.nom }} <span class="stats-note">{{ jeu.id_exemplaire }}</span></span></label>
-        {% endfor %}
-      </fieldset>
-      {% endif %}
-      <div class="recherche-actions"><button type="submit" class="bouton-filtrer">Enregistrer</button></div>
+      <input type="hidden" name="annonce_publique" value="1">
+      <button type="submit" class="bouton-filtrer">Annoncer publiquement</button>
     </form>
-    {% endif %}
+  {% elif kit.etat == "annule" %}
+    <p>Ce rendez-vous est annulé : pas d'affiche, qui se lirait comme une annonce. Voici un texte
+       pour prévenir celles et ceux qui comptaient venir.</p>
+    {{ kitp.copiable("texte-annonce", "Texte de l'annulation", kit.texte,
+                     "Modifiable ici avant de copier ; rien n'est enregistré.", 7) }}
+  {% else %}
+    {{ kitp.gestes() }}
+    {{ kitp.copiable("texte-annonce", "Texte de la publication", kit.texte,
+                     "Modifiable ici avant de copier ; rien n'est enregistré.", 7) }}
+    {{ kitp.formats(kit.formats, kit.format, kit.adresse, "publier") }}
+    {{ kitp.visuel("image-rdv", kit.image, kit.nom_fichier, kit.alt) }}
+    {{ kitp.copiable("alt-rdv", "Texte alternatif de l'image", kit.alt,
+                     "À coller dans le champ « Texte alternatif » de la publication : il décrit l'image aux personnes qui ne la voient pas.", 3) }}
   {% endif %}
+  {% if kit.etat != "passe" %}<p><a class="lien rdv-cible" href="/admin/rendez-vous/publier?mois={{ rdv.date[:7] }}">Programme du mois</a></p>{% endif %}
 </section>
+
 {% endif %}
 
-<section class="carte">
+<section class="carte rdv-ancre" id="modifier">
   <h2>{% if rdv %}Déplacer ou modifier{% else %}Le rendez-vous{% endif %}</h2>
   {% if erreurs %}
     <p class="resultat resultat-attention" role="alert">Rien n'a été enregistré : corrigez les champs signalés.</p>
@@ -282,13 +304,15 @@
     <label class="case"><input type="checkbox" name="annonce_publique" value="1" {% if saisie.annonce_publique %}checked{% endif %}>
       Annoncer publiquement (page « Nos rendez-vous » et agenda)</label>
     <div class="recherche-actions">
-      <button type="submit" class="bouton-filtrer">{% if rdv %}Enregistrer{% else %}Ajouter le rendez-vous{% endif %}</button>
+      <button type="submit" class="bouton bouton-principal">{% if rdv %}Enregistrer{% else %}Ajouter le rendez-vous{% endif %}</button>
     </div>
   </form>
 </section>
 
 {% if rdv %}
-<section class="carte">
+{#- Annuler n'est pas définitif (« Rétablir ») et il est public : hors de la
+    zone « Actions définitives », son motif et sa consigne inchangés. -#}
+<section class="carte rdv-ancre" id="annuler">
   <h2>{% if rdv.annule %}Rétablir{% else %}Annuler{% endif %}</h2>
   {% if rdv.annule %}
     <p>Ce rendez-vous est annulé : il reste affiché, barré, sur la page publique jusqu'à sa date.</p>
@@ -310,10 +334,15 @@
   {% endif %}
 </section>
 
-{% if peut_supprimer %}
-<section class="carte">
-  <h2>Supprimer</h2>
-  <p class="stats-note">Définitif. Pour prévenir le public, annulez plutôt : le rendez-vous reste affiché, barré.</p>
+{% if peut_supprimer or erreur_suppression %}
+{#- Zone « Actions définitives » (lot admin-5), en dernier. La case reste
+    dans le formulaire (supprimer un rendez-vous ne passe pas par une page à
+    part depuis la série soirees) ; le bouton est rouge (§ 2 quinquies). -#}
+<section class="carte adm-sensible rdv-ancre" id="actions-definitives" aria-labelledby="titre-definitives">
+  <h2 id="titre-definitives">Actions définitives</h2>
+  <h3>Supprimer le rendez-vous</h3>
+  {% if peut_supprimer %}
+  <p class="stats-note" id="supprimer-aide">Définitif. Pour prévenir le public, annulez plutôt : le rendez-vous reste affiché, barré.</p>
   {% if rdv.compte %}
   <p class="resultat resultat-info">Ce rendez-vous est compté ({{ rdv.frequentation_txt }}) :
      ces chiffres partent avec lui et sortent du bilan.</p>
@@ -322,18 +351,18 @@
   <p class="resultat resultat-info">{{ nb_notes }} {{ pluriel(nb_notes, 'jeu noté comme joué', 'jeux notés comme joués') }} :
      ces notes partent avec lui et sortent du bilan des jeux.</p>
   {% endif %}
-  {% if erreur_suppression %}<p class="resultat resultat-attention" role="alert">{{ erreur_suppression }}</p>{% endif %}
   <form method="post" action="/admin/rendez-vous/{{ rdv.id_rendez_vous }}/supprimer" class="recherche-form rdv-formulaire">
-    <label class="case"><input type="checkbox" name="confirmation" value="oui" required> Je confirme la suppression de ce rendez-vous{% if rdv.compte %} et de sa fréquentation{% endif %}{% if nb_notes %}{{ ',' if rdv.compte else '' }} et de ses jeux joués{% endif %}</label>
+    <label class="case"><input type="checkbox" name="confirmation" value="oui" required
+      aria-describedby="supprimer-aide{% if erreur_suppression %} supprimer-erreur{% endif %}"
+      {%- if erreur_suppression %} aria-invalid="true" autofocus{% endif %}> Je confirme la suppression de ce rendez-vous{% if rdv.compte %} et de sa fréquentation{% endif %}{% if nb_notes %}{{ ',' if rdv.compte else '' }} et de ses jeux joués{% endif %}</label>
+    {% if erreur_suppression %}<p class="resultat resultat-attention" role="alert" id="supprimer-erreur">{{ erreur_suppression }}</p>{% endif %}
     <div class="recherche-actions">
-      <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">Supprimer le rendez-vous</button>
+      <button type="submit" class="bouton bouton-danger">Supprimer le rendez-vous</button>
     </div>
   </form>
-</section>
-{% elif erreur_suppression %}
-<section class="carte">
-  <h2>Supprimer</h2>
+  {% else %}
   <p class="resultat resultat-attention" role="alert">{{ erreur_suppression }}</p>
+  {% endif %}
 </section>
 {% endif %}
 {% endif %}

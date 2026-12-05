@@ -2614,6 +2614,20 @@ body.mode-formation::after {
 .rdv-formulaire .case, .rdv-formulaire button { min-height: 44px; }
 .rdv-formulaire fieldset { border: none; padding: 0; margin: 0 0 12px; }
 .rdv-formulaire legend { font-weight: 600; margin-bottom: 4px; }
+/* Écrans du bureau (série admin, lot 9) : un régulier, un lieu portent la
+   ligne d'actions des listes réglables (`.adm-actions`, `.adm-plus`,
+   `.adm-ordre` du lot admin-2). `.rdv-boutons` centre les boutons d'une
+   ligne : le repli s'aligne en haut, sinon il descendrait en s'ouvrant. Sous
+   640 px, le repli prend la largeur de la carte, comme dans les tableaux en
+   cartes. */
+.rdv-admin .adm-actions { align-items: flex-start; }
+.rdv-admin .adm-plus-form .bouton-filtrer { min-height: 44px; }
+/* « Gérer », « Lieux » : des mots courts, à 44 px de large au moins. */
+.adm-page-jeu .rdv-cible { min-width: 44px; }
+@media (max-width: 640px) {
+  .rdv-admin .adm-plus { flex: 1 1 100%; }
+  .rdv-admin .adm-plus > summary { width: 100%; justify-content: center; }
+}
 
 /* Fréquentation (série soirees, lot 2). Le compteur sert DEBOUT, à une main,
    en pleine soirée : boutons de 56 px de haut (au-delà des 44 px exigés),

@@ -121,7 +121,9 @@ geste définitif, **sur sa page de confirmation** (case `confirmation=oui`) :
 supprimer une entrée, une édition, une séance, un tournoi, des jeux demandés ;
 purger les gagnants ou les consignes ; clôturer les prêts ; réinitialiser la
 formation ; rattacher les boîtes d'un jeu à un autre (le jeu vidé est
-supprimé) ; effacer les lettres de classement d'un jeu (lot admin-5). Et « Restaurer » une sauvegarde complète, qui se confirme par une case **dans son formulaire** d'envoi de fichier (§ 28, lot admin-8). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
+supprimé) ; effacer les lettres de classement d'un jeu (lot admin-5) ;
+archiver un rendez-vous régulier (lot admin-9 : « Réactiver » recrée les
+dates, pas les emplacements ajoutés ni les valises de ces soirs). Et « Restaurer » une sauvegarde complète, qui se confirme par une case **dans son formulaire** d'envoi de fichier (§ 28, lot admin-8), ainsi que « Supprimer le rendez-vous », dont la case est dans son formulaire depuis la série soirees (lot admin-9). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
 le geste qui **mène** à la confirmation est un lien (`.adm-bouton-danger`,
 « Supprimer… » dans `.adm-plus`) — sauf « Supprimer… » d'un jeu demandé, un
 bouton de formulaire de même habit (`.bouton-lien`), parce que la clé du
@@ -1283,7 +1285,8 @@ complète à télécharger, les archives du serveur (`#archives`), l'import du
 catalogue (`#importer-catalogue`), puis la zone « Actions définitives »
 (`.carte.adm-sensible`, `#restaurer`) avec « Sauvegarde complète —
 restaurer ». Plus aucun `confirm()` dans les pages de l'administration du
-bureau, hors pages partagées et rendez-vous (fin de série).
+bureau depuis le lot admin-9 (rendez-vous) ; restent les pages partagées
+(fin de série).
 
 **Sommaire de l'aide** : le `.adm-sommaire` de la fiche d'un jeu, sous le
 `<h1>`, vers les quatre parties. Les parties restent **ouvertes** (aucun
@@ -1294,3 +1297,60 @@ navigateur, et les ancres venues des autres écrans (`#probleme-restauration`,
 **Identité** : « Revenir au logo LudoteX » reste un `POST` immédiat dans son
 propre formulaire, après « Enregistrer » : réversible (on redépose un logo),
 il n'est pas rouge.
+
+### Rendez-vous — agenda, fiche d'un rendez-vous, réguliers, lieux (lot admin-9)
+
+Les quatre écrans du groupe « Hors événement » (`admin_rendez_vous.html`,
+`admin_rendez_vous_fiche.html`, `admin_rendez_vous_regulier.html`,
+`admin_rendez_vous_lieux.html`) et la confirmation neuve
+(`admin_rendez_vous_regulier_archiver.html`) prennent `.adm-page-jeu`.
+« ← Retour à l'administration » (agenda) est retiré ; « ← Nos rendez-vous »
+reste sur la fiche et les lieux : le fil mène à `/admin`, et le bandeau
+latéral n'existe qu'à partir de 1024 px (patron de « ← Liste »).
+
+**Ligne d'un régulier** : une action visible, « Modifier » (lien), puis
+« Autres actions » (`.adm-plus`) qui ne contient que « Archiver… »
+(`li.adm-plus-danger`, **lien** vers `GET …/reguliers/<id>/archiver`). Un
+régulier archivé montre « Réactiver » (bouton, immédiat : il ne retire
+rien), sans repli.
+
+**Confirmation de l'archivage** : même motif que la suppression d'une
+entrée — ce que le régulier cesse de faire, le **nombre** de rendez-vous à
+venir retirés (`rendez_vous.bilan_archivage`, lecture seule), ceux qu'on
+garde (retouchés, du jour, passés), ceux qui portent un emplacement ajouté
+ou une valise prévue, ce que « Réactiver » ne rend pas, la case
+`confirmation=oui`, le bouton rouge « Archiver le rendez-vous régulier »,
+« Annuler ». Le `GET` et le `POST` sans case n'écrivent ni ne journalisent
+rien (le `POST` revient en 400, message `role="alert"`, case en
+`aria-invalid` et `autofocus`) ; un régulier disparu ou déjà archivé ramène
+à l'agenda avec une phrase. C'était le dernier `confirm()` de
+l'administration du bureau.
+
+**Ordre de la fiche d'un rendez-vous** : l'en-tête (titre, quand et où,
+étiquettes, « ← Nos rendez-vous », sommaire `.adm-sommaire`), puis les
+gestes du soir — « Fréquentation » (`#frequentation`, compteur, `#total`),
+la liste des jeux et les jeux joués (`#jeux`) —, ce qui se prépare avant —
+les emplacements (`#disponibles`), « Valises » (`#valises`), « Publier »
+(`#publier`) —, « Déplacer ou modifier » (`#modifier`, bouton principal),
+« Annuler » ou « Rétablir » (`#annuler`), et la zone « Actions
+définitives » (`.carte.adm-sensible`, `#actions-definitives`) en dernier.
+Le sommaire ne liste que les sections rendues (la zone n'existe que si
+« Supprimer » est proposé ou vient d'être refusé). Les ancres venues
+d'ailleurs (`#compteur-<id>`, `#total`, `#frequentation`, `#jeux`,
+`#disponibles`, `#publier`) ne changent pas.
+
+| Geste | Où | Règle |
+| --- | --- | --- |
+| Compteur, « Joué ce soir », « Annuler cette note » | Fiche, agenda (« En ce moment »), scanner | **Un tap**, sans case ni page : ce sont les gestes du soir. Fragments `_rdv_compteur.html` et `_rdv_joue.html` inchangés. |
+| « Annuler le rendez-vous » | Hors zone définitive | Public et réversible (« Rétablir ») ; motif publié, consigne « Jamais le nom d'une personne » sous le champ. |
+| « Supprimer le rendez-vous » | Zone « Actions définitives », en dernier | Case **dans son formulaire** (`confirmation=oui`, `required`) gardée, bouton rouge `.bouton-danger` ; sans case, la fiche revient (400) avec le message sous la case, en `aria-invalid` et `autofocus`. |
+| « Archiver » / « Réactiver » un lieu | Repli « Modifier » du lieu, en dernier | **Immédiat** : réversible, les rendez-vous gardent leur lieu. |
+
+**Lieux des rendez-vous** : le même habit que les listes réglables (carte
+par lieu, `.adm-ordre` à `aria-label` nommé et `.adm-ordre-vide` pour le
+premier et le dernier, repli « Modifier » à libellés visibles, saisie
+refusée qui rouvre le repli de **sa** ligne), mais **pas** la macro
+`_liste_reglable.html` : un lieu a trois champs, dont un emplacement relié
+(menu, emplacement archivé gardé), et ni suppression ni compteur d'usage.
+Sous 640 px, le repli prend la largeur de la carte (`.rdv-admin .adm-plus`).
+

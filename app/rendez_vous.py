@@ -508,6 +508,30 @@ def changer_actif_regulier(conn: sqlite3.Connection, id_regulier: int, actif: bo
         return _creer_occurrences(conn, lire_regulier(conn, id_regulier), jour, fin)
 
 
+def bilan_archivage(conn: sqlite3.Connection, id_regulier: int, *,
+                    jour: date | None = None) -> dict:
+    """
+    Ce qu'archiver ce régulier retirerait, pour sa page de confirmation (série
+    admin, lot 9). Lecture seule. `retires` : ses rendez-vous après `jour` non
+    retouchés (ceux de `_retirer_futurs`) ; `gardes` : ses rendez-vous à venir
+    retouchés, qui restent ; `avec_ajouts` : parmi les retirés, ceux qui ont
+    un emplacement ajouté ou une sortie de valise — « Réactiver » recrée les
+    dates, jamais ces ajouts (CASCADE à la suppression).
+    """
+    jour = (jour or aujourd_hui()).isoformat()
+    retires, gardes = conn.execute(
+        "SELECT COALESCE(SUM(retouche = 0), 0), COALESCE(SUM(retouche = 1), 0) "
+        "FROM rendez_vous WHERE id_regulier = ? AND date > ?",
+        (id_regulier, jour)).fetchone()
+    (avec_ajouts,) = conn.execute(
+        "SELECT COUNT(*) FROM rendez_vous r WHERE r.id_regulier = ? AND r.retouche = 0 "
+        "AND r.date > ? AND (EXISTS (SELECT 1 FROM rendez_vous_emplacements e "
+        "WHERE e.id_rendez_vous = r.id_rendez_vous) OR EXISTS (SELECT 1 FROM "
+        "sorties_valise_rendez_vous s WHERE s.id_rendez_vous = r.id_rendez_vous))",
+        (id_regulier, jour)).fetchone()
+    return {"retires": retires, "gardes": gardes, "avec_ajouts": avec_ajouts}
+
+
 # ---------------------------------------------------------------------------
 # Le générateur
 # ---------------------------------------------------------------------------

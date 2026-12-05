@@ -486,10 +486,51 @@ def _regulier_actif(request: Request, id_regulier: int, actif: bool):
     return _vers(ACCUEIL, "regulier_reactive" if actif else "regulier_archive")
 
 
-@router_admin.post("/reguliers/{id_regulier:int}/archiver")
-def admin_regulier_archiver(request: Request, id_regulier: int):
+def _page_archiver(request: Request, id_regulier: int, *, erreur: str | None = None,
+                   status_code: int = 200):
+    """
+    Confirmation sans JavaScript de l'archivage d'un régulier (série admin,
+    lot 9 ; arbitrage 6 : une page plutôt qu'un confirm()). L'afficher prépare
+    les rendez-vous comme l'accueil (même compte que le geste), n'archive
+    rien et ne se journalise pas. Régulier disparu ou déjà archivé : retour à
+    l'accueil avec une phrase, rien d'écrit.
+    """
+    conn = get_connection()
+    try:
+        jour = _jour()
+        rendez_vous.preparer(conn, jour)
+        regulier = rendez_vous.lire_regulier(conn, id_regulier)
+        bilan = (rendez_vous.bilan_archivage(conn, id_regulier, jour=jour)
+                 if regulier is not None else None)
+    finally:
+        conn.close()
+    if regulier is None:
+        return _vers(ACCUEIL, "disparu")
+    if not regulier["actif"]:
+        return _vers(ACCUEIL, "rien")
+    return templates.TemplateResponse(
+        request, "admin_rendez_vous_regulier_archiver.html",
+        {"regulier": regulier, "bilan": bilan, "erreur": erreur},
+        status_code=status_code)
+
+
+@router_admin.get("/reguliers/{id_regulier:int}/archiver")
+def admin_regulier_archiver_confirmer(request: Request, id_regulier: int):
     if (garde := _garde(request)):
         return garde
+    return _page_archiver(request, id_regulier)
+
+
+@router_admin.post("/reguliers/{id_regulier:int}/archiver")
+def admin_regulier_archiver(request: Request, id_regulier: int,
+                            confirmation: str = Form("")):
+    """Archive après la case cochée ; sans elle, la confirmation revient (400)."""
+    if (garde := _garde(request)):
+        return garde
+    if confirmation != "oui":
+        return _page_archiver(request, id_regulier, status_code=400,
+                              erreur="Cochez la case pour confirmer l'archivage : "
+                                     "rien n'a été archivé.")
     return _regulier_actif(request, id_regulier, False)
 
 

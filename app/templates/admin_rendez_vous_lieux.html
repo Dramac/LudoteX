@@ -1,5 +1,12 @@
 {% extends "base.html" %}
 {% block titre %}Lieux des rendez-vous — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
+{#- Série admin, lot 9 : même habit que les listes réglables du lot admin-2
+    (carte par lieu, ▲ ▼ de 44 px nommés, « Modifier » replié, « Archiver »
+    en dernier dans le repli), mais pas la macro `_liste_reglable.html` : un
+    lieu a trois champs, dont un emplacement relié (menu, emplacement archivé
+    gardé), et ni suppression ni compteur d'usage. Archiver un lieu reste
+    immédiat : « Réactiver » le rend tel quel, les rendez-vous le gardent. -#}
 
 
 {% macro champs_lieu(prefixe, v, actuel=None) %}
@@ -43,41 +50,59 @@
     L'emplacement dit où sont rangés les jeux de ce lieu (voir
     <a class="lien rdv-cible" href="/admin/rangement">Rangement</a>).
   </p>
+  {#- Gardé : le fil mène à /admin, pas à la page du groupe. -#}
   <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
 </section>
 
 <section class="carte">
   <h2>Lieux</h2>
   {% if not lieux %}<p>Aucun lieu pour l'instant.</p>{% endif %}
-  <ul class="rdv-liste">
+  <ul class="rdv-liste rdv-lieux">
     {% for l in lieux %}
     {% set prefixe = l.id_lieu ~ '' %}
+    {% set refuse = id_edite == l.id_lieu %}
     <li class="rdv rdv-admin">
       <h3 class="rdv-titre">{{ l.nom }}{% if not l.actif %} <span class="badge-attention">Archivé</span>{% endif %}</h3>
+      {% if l.adresse %}<p class="stats-note">Adresse : {{ l.adresse }}</p>{% endif %}
       <p class="stats-note">Jeux sur place :
         {% if l.emplacement_nom %}{{ l.emplacement_nom }}{% if not l.emplacement_actif %} (emplacement archivé){% endif %}{% else %}aucun emplacement{% endif %}</p>
-      <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/modifier" class="recherche-form rdv-formulaire">
-        {{ champs_lieu(prefixe, saisie if id_edite == l.id_lieu else l, l) }}
-        <div class="recherche-actions">
-          <button type="submit" class="bouton-filtrer" aria-label="Enregistrer le lieu {{ l.nom }}">Enregistrer</button>
-        </div>
-      </form>
-      <div class="rdv-boutons">
-        {% if l.actif %}
-        <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/archiver" class="rdv-formulaire">
-          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire" aria-label="Archiver {{ l.nom }}">Archiver</button>
-        </form>
-        {% else %}
-        <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/reactiver" class="rdv-formulaire">
-          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire" aria-label="Réactiver {{ l.nom }}">Réactiver</button>
-        </form>
-        {% endif %}
-        <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/monter" class="rdv-formulaire">
-          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire" aria-label="Monter {{ l.nom }} dans la liste">▲</button>
-        </form>
-        <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/descendre" class="rdv-formulaire">
-          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire" aria-label="Descendre {{ l.nom }} dans la liste">▼</button>
-        </form>
+      <div class="rdv-boutons adm-actions">
+        <span class="adm-ordre">
+          {#- Le premier ne monte pas, le dernier ne descend pas : une case
+              vide de même taille (patron du lot admin-2). -#}
+          {% if loop.first %}<span class="adm-ordre-vide" aria-hidden="true"></span>
+          {% else %}<form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/monter">
+            <button type="submit" aria-label="Monter « {{ l.nom }} »">▲</button></form>
+          {% endif %}
+          {% if loop.last %}<span class="adm-ordre-vide" aria-hidden="true"></span>
+          {% else %}<form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/descendre">
+            <button type="submit" aria-label="Descendre « {{ l.nom }} »">▼</button></form>
+          {% endif %}
+        </span>
+        {#- Une saisie refusée rend le repli de SA ligne ouvert : fermé, il
+            cacherait l'erreur (patron du lot admin-2). -#}
+        <details class="adm-plus"{% if refuse %} open{% endif %}>
+          <summary>Modifier<span class="sr-only"> « {{ l.nom }} »</span></summary>
+          <ul>
+            <li>
+              <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/modifier" class="adm-plus-form">
+                {{ champs_lieu(prefixe, saisie if refuse else l, l) }}
+                <button type="submit" class="bouton-filtrer">Enregistrer<span class="sr-only"> le lieu « {{ l.nom }} »</span></button>
+              </form>
+            </li>
+            <li>
+              {% if l.actif %}
+              <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/archiver">
+                <button type="submit" class="bouton-lien">Archiver<span class="sr-only"> « {{ l.nom }} »</span></button>
+              </form>
+              {% else %}
+              <form method="post" action="/admin/rendez-vous/lieux/{{ l.id_lieu }}/reactiver">
+                <button type="submit" class="bouton-lien">Réactiver<span class="sr-only"> « {{ l.nom }} »</span></button>
+              </form>
+              {% endif %}
+            </li>
+          </ul>
+        </details>
       </div>
     </li>
     {% endfor %}

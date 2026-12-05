@@ -1222,7 +1222,10 @@ def test_confirmations_definitives_en_rouge(client):
                 "tournoi_supprimer.html", "admin_jeux_demandes_confirmer.html",
                 # Lot admin-5 : le rattachement supprime le jeu vidé ;
                 # l'effacement des lettres ne se défait qu'en reclassant.
-                "admin_rattacher.html", "admin_lettres_effacer.html"):
+                "admin_rattacher.html", "admin_lettres_effacer.html",
+                # Lot admin-9 : « Réactiver » recrée les dates d'un régulier,
+                # pas les emplacements ajoutés ni les valises de ces soirs.
+                "admin_rendez_vous_regulier_archiver.html"):
         texte = (templates / nom).read_text(encoding="utf-8")
         assert "bouton-danger" in texte, nom
     assert "else 'bouton-danger'" in (templates / "admin_jeux_demandes_confirmer.html").read_text(encoding="utf-8")

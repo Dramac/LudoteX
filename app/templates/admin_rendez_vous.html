@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_rdv_compteur.html" import compteur %}
 {% block titre %}Nos rendez-vous — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
@@ -108,19 +108,25 @@
       <p>{{ g.regle_txt }}, {{ g.heures_txt }} · {{ g.type_txt }} · {{ g.lieu_nom }}
          {%- if not g.lieu_actif %} <span class="badge-attention">Lieu archivé : choisissez-en un autre</span>{% endif %}
          {%- if not g.annonce_publique %} · non annoncé{% endif %}</p>
-      <div class="rdv-boutons">
-        <a class="lien rdv-cible" href="/admin/rendez-vous/reguliers/{{ g.id_regulier }}"
-           aria-label="Modifier {{ g.nom }}">Modifier</a>
+      {#- Une action visible (« Modifier », ou « Réactiver » d'un archivé) ;
+          « Archiver… » replié dans « Autres actions », en dernier et en rouge
+          (décision 4 de la maquette) : il mène à une page de confirmation
+          (série admin, lot 9, à la place du dernier confirm() de
+          l'administration). Réactiver reste immédiat : il ne retire rien. -#}
+      <div class="rdv-boutons adm-actions">
+        <a class="lien rdv-cible" href="/admin/rendez-vous/reguliers/{{ g.id_regulier }}">Modifier<span class="sr-only"> « {{ g.nom }} »</span></a>
         {% if g.actif %}
-        <form method="post" action="/admin/rendez-vous/reguliers/{{ g.id_regulier }}/archiver" class="rdv-formulaire"
-              onsubmit="return confirm('Archiver ce rendez-vous régulier ? Ses rendez-vous à venir seront retirés, sauf ceux que vous avez retouchés.');">
-          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire"
-                  aria-label="Archiver {{ g.nom }}">Archiver</button>
-        </form>
+        <details class="adm-plus">
+          <summary>Autres actions<span class="sr-only"> pour « {{ g.nom }} »</span></summary>
+          <ul>
+            <li class="adm-plus-danger">
+              <a class="bouton-lien" href="/admin/rendez-vous/reguliers/{{ g.id_regulier }}/archiver">Archiver<span class="sr-only"> « {{ g.nom }} »</span>…</a>
+            </li>
+          </ul>
+        </details>
         {% else %}
         <form method="post" action="/admin/rendez-vous/reguliers/{{ g.id_regulier }}/reactiver" class="rdv-formulaire">
-          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire"
-                  aria-label="Réactiver {{ g.nom }}">Réactiver</button>
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">Réactiver<span class="sr-only"> « {{ g.nom }} »</span></button>
         </form>
         {% endif %}
       </div>
@@ -131,10 +137,9 @@
   <p>Aucun rendez-vous régulier pour l'instant.</p>
   {% endif %}
   {% if nb_lieux %}
-  <p><a class="bouton-filtrer" href="/admin/rendez-vous/reguliers/nouveau">Créer un rendez-vous régulier</a></p>
+  <p class="rdv-actions"><a class="bouton-filtrer" href="/admin/rendez-vous/reguliers/nouveau">Créer un rendez-vous régulier</a></p>
   {% endif %}
 </section>
 {% endif %}
 
-<p class="lien-fiche"><a class="lien rdv-cible" href="/admin">← Retour à l'administration</a></p>
 {% endblock %}

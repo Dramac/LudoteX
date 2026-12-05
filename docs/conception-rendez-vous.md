@@ -120,7 +120,10 @@ retouchés, puis recrée ce que la nouvelle règle propose. Les passés, celui d
 jour (il peut être en cours) et les retouchés ne bougent pas. Un simple
 renommage ne recrée rien (le nom n'est pas recopié dans les rendez-vous).
 Archiver un régulier retire de même ses rendez-vous à venir non retouchés ;
-le réactiver les recrée.
+le réactiver les recrée — les dates, pas les emplacements ajoutés à ces
+rendez-vous ni leurs liens aux sorties de valise, partis avec eux
+(`ON DELETE CASCADE`). D'où une page de confirmation qui en dit le nombre
+et un bouton rouge (série admin, lot 9).
 
 **Supprimer** n'est proposé que pour un ponctuel, ou pour une occurrence
 **à venir** d'un régulier, après une case à cocher. Une occurrence supprimée
@@ -136,16 +139,21 @@ le bureau prépare, puis ouvre la page au public.
 
 - **Nos rendez-vous** : les prochains rendez-vous (trois mois) par mois, avec
   leurs étiquettes (Annulé, Non annoncé, Déplacé, Ponctuel) et un lien
-  **Gérer** ; la liste des rendez-vous réguliers (**Modifier**, **Archiver**,
-  **Réactiver**) ; **Ajouter un rendez-vous**, **Lieux**, **Rendez-vous
+  **Gérer** ; la liste des rendez-vous réguliers (**Modifier** ; sous
+  **Autres actions**, **Archiver…**, qui mène à une page de confirmation ;
+  **Réactiver** pour un régulier archivé) ; **Ajouter un rendez-vous**, **Lieux**, **Rendez-vous
   passés**, **Voir la page publique**.
 - **Lieux** : nom, adresse, emplacement des jeux sur place (menu des
-  emplacements actifs, ou « Aucun ») ; **Enregistrer**, **Archiver**,
-  **Réactiver**, ▲ ▼ pour l'ordre ; **Ajouter le lieu**.
+  emplacements actifs, ou « Aucun ») ; ▲ ▼ pour l'ordre ; sous
+  **Modifier**, **Enregistrer** puis **Archiver** ou **Réactiver**
+  (immédiats) ; **Ajouter le lieu**.
 - **Un rendez-vous** (« Gérer ») : **Déplacer ou modifier** (date, heures,
   lieu, type, intitulé pour un ponctuel, annonce publique), **Annuler le
   rendez-vous** (motif court, publié, facultatif) ou **Rétablir le
-  rendez-vous**, **Supprimer le rendez-vous** (case de confirmation).
+  rendez-vous**, **Supprimer le rendez-vous** (case de confirmation, en
+  dernier dans « Actions définitives »). Ordre de la fiche : fréquentation et
+  jeux d'abord (les gestes du soir), puis emplacements, valises, publication,
+  « Déplacer ou modifier », « Annuler », et le définitif.
 - **Ajouter un rendez-vous** : le même formulaire, pour un ponctuel.
 
 **Ne jamais bloquer.** Date illisible, heure vide ou impossible, lieu archivé
