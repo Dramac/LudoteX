@@ -25,6 +25,7 @@ import unicodedata
 import zipfile
 from collections import Counter
 from pathlib import Path
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -707,6 +708,7 @@ def test_une_categorie_portee_ne_se_supprime_pas(bases):
 def _envoyer(client, lignes):
     contenu = (ENTETE + "\n" + "\n".join(lignes) + "\n").encode()
     return client.post("/admin/donnees/import",
+                       data=CONFIRMER_ENVOI,
                        files={"fichier": ("c.csv", contenu, "text/csv")}).text
 
 

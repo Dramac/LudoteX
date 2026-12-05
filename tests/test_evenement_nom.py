@@ -314,7 +314,7 @@ def test_page_gestion_evenement_porte_les_deux_champs_et_les_renvois(client):
     _connexion(client)
     page = client.get("/admin/evenement")
     assert page.status_code == 200
-    assert "<h1>Gestion de l'événement</h1>" in page.text
+    assert "<h1>Nom, date, éditions</h1>" in page.text  # titre du menu (lot admin-8)
     assert 'name="nom_evenement"' in page.text and 'name="date_evenement"' in page.text
     # Renvois vers les pages qui gardent leurs réglages propres.
     for cible in ("/admin/ecran-salle", "/admin/programme-types", "/planning/admin"):

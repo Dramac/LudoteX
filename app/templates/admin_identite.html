@@ -1,9 +1,12 @@
 {% extends "base.html" %}
-{% block titre %}Identité de l'association — Administration — {{ nom_association }}{% endblock %}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+{# `adm-page-jeu` : la règle de 44 px à portée de page (série admin, lots 5 à
+   8) : champ du logo et sélecteur de couleur compris. Titre lu dans le menu. #}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
-  <h1>Identité de l'association</h1>
+  <h1>{{ titre_page }}</h1>
   <p class="stats-note">
     Qui utilise cette application, et ce qu'en dit la page
     <a class="lien" href="/apropos">À propos</a>. Ces réglages se font
@@ -242,7 +245,6 @@
 </section>
 {% endif %}
 
-<p class="lien-fiche"><a class="lien" href="/admin">← Retour à l'administration</a></p>
 
 {% if suggestions_couleur %}
 <script>

@@ -2108,9 +2108,10 @@ CATEGORIES_AFFICHEES = 10
 def _page_donnees(
     request: Request, message: tuple | None = None, status_code: int = 200,
     manques: int | None = None, corrections: list | None = None,
+    refus_case: str | None = None,
 ):
     """
-    Rend la page « Données & sauvegarde » avec les compteurs actuels.
+    Rend la page « Catalogue et sauvegardes » avec les compteurs actuels.
 
     Page UNIQUE regroupant le catalogue (import/export CSV/Excel) et la
     sauvegarde complète des 3 bases (export/import zip) — anciennement deux
@@ -2127,6 +2128,11 @@ def _page_donnees(
     défaire (`import_csv.corrections_defaites`). Passées à part pour la même
     raison : chaque fiche porte un lien vers elle, construit ici. L'affichage
     est borné à `CORRECTIONS_AFFICHEES` fiches ; le total, lui, est exact.
+
+    `refus_case` : « catalogue » ou « restauration » quand l'envoi est arrivé
+    sans sa case de confirmation (`_REFUS_CASE_ENVOI`) ; le message est alors
+    rendu SOUS le formulaire concerné, en `role="alert"`, et la case prend le
+    focus (série admin, lot 8).
     """
     conn = get_connection()
     try:
@@ -2139,11 +2145,14 @@ def _page_donnees(
         conn.close()
     return templates.TemplateResponse(
         request, "admin_donnees.html",
-        {"nb_titres": nb_titres, "nb_ex": nb_ex, "message": message, "manques": manques,
+        {"titre_page": admin_menu.ENTREES["donnees"].libelle,
+         "nb_titres": nb_titres, "nb_ex": nb_ex, "message": message, "manques": manques,
          "corrections": (corrections or [])[:CORRECTIONS_AFFICHEES],
          "corrections_total": len(corrections or []),
          "longueur_valeur": LONGUEUR_VALEUR_AFFICHEE,
-         "archives": _archives_du_serveur()},
+         "archives": _archives_du_serveur(),
+         "refus_case": refus_case,
+         "refus_case_message": _REFUS_CASE_ENVOI.get(refus_case)},
         status_code=status_code,
     )
 
@@ -2178,6 +2187,26 @@ def _phrase_categories_nouvelles(noms: list[str]) -> str:
     return phrase + "."
 
 
+# Les deux envois de fichier de « Catalogue et sauvegardes » se confirment par
+# une CASE DANS LE FORMULAIRE MÊME, et non par une page qui suivrait (série
+# admin, lot 8, à la place des deux derniers `confirm()` de l'administration) :
+# une page de confirmation après l'envoi obligerait à GARDER LE FICHIER côté
+# serveur entre deux requêtes — et une sauvegarde complète contient le
+# planning, donc des données personnelles. Sans `confirmation=oui`, la route
+# refuse AVANT de lire le fichier ou d'écrire quoi que ce soit : rien n'est
+# importé, remplacé, mis de côté ni journalisé. Le navigateur ne garde pas un
+# fichier choisi d'une page à l'autre : le message le dit.
+_REFUS_CASE_ENVOI = {
+    "catalogue": ("Cochez la case « Je mets à jour le catalogue avec ce fichier » "
+                  "pour importer : rien n'a été importé. Choisissez de nouveau "
+                  "le fichier, le navigateur ne le garde pas."),
+    "restauration": ("Cochez la case « Je remplace toutes les données par cette "
+                     "sauvegarde » pour restaurer : rien n'a été remplacé. "
+                     "Choisissez de nouveau le fichier, le navigateur ne le "
+                     "garde pas."),
+}
+
+
 @router.get("/donnees")
 def donnees(request: Request):
     """Page d'import / export du catalogue."""
@@ -2187,7 +2216,8 @@ def donnees(request: Request):
 
 
 @_envoi_admin("/donnees/import")
-def donnees_import(request: Request, fichier: UploadFile = File(...)):
+def donnees_import(request: Request, fichier: UploadFile = File(...),
+                   confirmation: str = Form("")):
     """
     Importe un catalogue CSV téléversé (mêmes règles que scripts/import_csv :
     tolérant aux colonnes, idempotent en UPSERT). Réaffiche la page avec un
@@ -2196,11 +2226,16 @@ def donnees_import(request: Request, fichier: UploadFile = File(...)):
     Borné deux fois, avant toute écriture en base : en octets
     (`import_csv.TAILLE_MAX_CATALOGUE`) à la lecture, en lignes
     (`import_csv.MAX_LIGNES_CATALOGUE`) pendant l'analyse.
+
+    Sans la case `confirmation=oui` (`_REFUS_CASE_ENVOI`) : refus avant toute
+    lecture du fichier, rien d'importé, rien de journalisé.
     """
     # Déjà gardée AVANT la lecture du corps (`RouteEnvoiAdmin`) ; celle-ci ne
     # coûte rien et tient si la route perdait un jour sa classe.
     if (garde := _garde(request)):
         return garde
+    if confirmation != "oui":
+        return _page_donnees(request, status_code=400, refus_case="catalogue")
 
     import tempfile
     from pathlib import Path
@@ -2377,7 +2412,7 @@ def sauvegarde_archive(request: Request, nom: str):
     Le nom reçu n'est jamais ouvert tel quel : `archive_telechargeable` exige
     qu'il respecte le motif d'un nom d'archive ET qu'il figure dans la liste
     réellement lue dans le dossier. Refus (nom inconnu, purgé entre-temps,
-    tentative de chemin) : la page « Données & sauvegarde » réaffichée avec
+    tentative de chemin) : la page « Catalogue et sauvegardes » réaffichée avec
     un message et la liste à jour — le rattrapage est sous les yeux.
     """
     if (garde := _garde(request)):
@@ -2405,7 +2440,8 @@ def sauvegarde_archive(request: Request, nom: str):
 
 
 @_envoi_admin("/sauvegarde/import")
-def sauvegarde_import(request: Request, fichier: UploadFile = File(...)):
+def sauvegarde_import(request: Request, fichier: UploadFile = File(...),
+                      confirmation: str = Form("")):
     """
     Restaure les 3 bases depuis un zip de sauvegarde téléversé.
 
@@ -2416,11 +2452,17 @@ def sauvegarde_import(request: Request, fichier: UploadFile = File(...)):
 
     Bornée à la lecture (`sauvegarde.TAILLE_MAX_ARCHIVE`), puis sur la taille
     décompressée à la validation (`sauvegarde.TAILLE_MAX_BASES_DECOMPRESSEES`).
+
+    Sans la case `confirmation=oui` (`_REFUS_CASE_ENVOI`) : refus avant toute
+    lecture du fichier — aucune base remplacée, aucun filet écrit, rien de
+    journalisé.
     """
     # Déjà gardée AVANT la lecture du corps (`RouteEnvoiAdmin`) ; celle-ci ne
     # coûte rien et tient si la route perdait un jour sa classe.
     if (garde := _garde(request)):
         return garde
+    if confirmation != "oui":
+        return _page_donnees(request, status_code=400, refus_case="restauration")
 
     import tempfile
     from pathlib import Path
@@ -2467,7 +2509,7 @@ def sauvegarde_import(request: Request, fichier: UploadFile = File(...)):
             "succes",
             "Restauration réussie : les 3 bases ont été remplacées par le "
             "contenu de la sauvegarde. L'état précédent a été conservé sur le "
-            "serveur : il figure dans « Archives du serveur », en bas de cette "
+            "serveur : il figure dans « Archives du serveur », sur cette "
             "page, sous « Filet avant restauration ».",
         )
         status_code = 200
@@ -2789,7 +2831,9 @@ def aide_admin(request: Request):
     """Mode d'emploi administrateur, organisé par moment de la vie de l'événement."""
     if (garde := _garde(request)):
         return garde
-    return templates.TemplateResponse(request, "admin_aide.html", {})
+    return templates.TemplateResponse(
+        request, "admin_aide.html",
+        {"titre_page": admin_menu.ENTREES["aide"].libelle})
 
 
 # ---------------------------------------------------------------------------
@@ -3010,7 +3054,8 @@ def _page_identite(request: Request, saisies: dict, message, status_code: int = 
 
     return templates.TemplateResponse(
         request, "admin_identite.html",
-        {"logo_regle": logo.logo_regle(),
+        {"titre_page": admin_menu.ENTREES["identite"].libelle,
+         "logo_regle": logo.logo_regle(),
          "logo_taille_max_mo": logo.TAILLE_MAX_OCTETS // (1024 * 1024),
          "logo_dimension_max": logo.DIMENSION_MAX,
          "nom_association_saisi": saisies.get("nom"),
@@ -3387,6 +3432,7 @@ def _rendre_evenement(request: Request, contexte: dict, status_code: int = 200):
         "message_edition": None,
         "conflit_edition": None,
         "longueur_nom_edition": editions.LONGUEUR_NOM,
+        "titre_page": admin_menu.ENTREES["evenement"].libelle,
         **contexte,
     }
     return templates.TemplateResponse(request, "admin_evenement.html", contexte,

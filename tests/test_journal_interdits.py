@@ -42,6 +42,7 @@ arriveront.
 """
 
 import json
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -276,6 +277,7 @@ def scenario(client, bases, _journal_isole):
     archive = sauvegarde.creer_zip_sauvegarde()
     client.post(
         "/admin/sauvegarde/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("ludotex-backup.zip", archive, "application/zip")},
     )
 

@@ -1797,7 +1797,12 @@ summary:focus-visible,
    sont pas : leur libellé englobant fait la cible. Les trois dernières
    lignes ne servent qu'aux étiquettes (champs de mise en page, filtre,
    « Tout cocher » / « Tout décocher », partagés avec le rangement, qui
-   n'a pas la classe). */
+   n'a pas la classe). Le lot admin-8 la pose aussi sur les pages de
+   réglages et de données (`admin_evenement`, `admin_identite`,
+   `admin_donnees`, `admin_import_programme`, `admin_import_apercu`,
+   `admin_aide`) : un nom historique, une seule règle. Le champ fichier est
+   un `.champ input` ; le sélecteur de couleur et son champ texte, une
+   `.champ-couleur`. */
 .adm-page-jeu .bouton-filtrer,
 .adm-page-jeu .champ input:not([type="checkbox"]):not([type="radio"]),
 .adm-page-jeu .champ select,
@@ -1806,7 +1811,8 @@ summary:focus-visible,
 .adm-page-jeu .bloc-categories > summary,
 .adm-page-jeu .grille-params input,
 .adm-page-jeu .filtre-cat select,
-.adm-page-jeu .select-actions .lien-bouton { min-height: 44px; }
+.adm-page-jeu .select-actions .lien-bouton,
+.adm-page-jeu .champ-couleur input { min-height: 44px; }
 /* Résumés « Rechercher / filtrer » et « ❓ … » (lot admin-7) : 44 px par
    le remplissage, pas par `display: flex`, qui ôterait le triangle natif
    du repli. */
@@ -1875,6 +1881,11 @@ summary:focus-visible,
 .carnet-filtres .chip-filtre { padding: 0 14px; font-size: .9rem; }
 .carnet-exports { display: flex; flex-wrap: wrap; gap: 8px; }
 .adm-page-jeu .carnet-exports .bouton-filtrer { display: inline-flex; align-items: center; text-decoration: none; }
+/* Liens de téléchargement de « Catalogue et sauvegardes » (lot admin-8) :
+   des `.lien-cible` côte à côte, qui passent à la ligne sur téléphone. */
+.adm-page-jeu .stats-export { display: flex; flex-wrap: wrap; gap: 0 16px; }
+/* Renvois « Autres réglages de l'événement » de « Nom, date, éditions ». */
+.adm-page-jeu .admin-menu li a { min-height: 44px; }
 /* Ranger les jeux : une liste d'objets à cocher. Sur ordinateur, le
    tableau ; sous 640 px, une carte par jeu (`.admin-table--cartes`), la
    case à gauche, et TOUTE la carte cible de l'étiquette (`::after` étalé

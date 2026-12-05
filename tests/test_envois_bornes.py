@@ -26,6 +26,7 @@ import re
 import sqlite3
 import zipfile
 from pathlib import Path
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -108,8 +109,8 @@ def _connexion(client):
 GROS = b"x" * (2 * 1024 * 1024)
 
 ENVOIS = [
-    ("/admin/donnees/import", {}, "fichier", "catalogue.csv", "text/csv"),
-    ("/admin/sauvegarde/import", {}, "fichier", "sauvegarde.zip", "application/zip"),
+    ("/admin/donnees/import", CONFIRMER_ENVOI, "fichier", "catalogue.csv", "text/csv"),
+    ("/admin/sauvegarde/import", CONFIRMER_ENVOI, "fichier", "sauvegarde.zip", "application/zip"),
     ("/admin/identite", {"nom_association": ""}, "logo_fichier", "logo.png", "image/png"),
     ("/admin/creneaux/importer", {}, "fichier", "programme.xlsx",
      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
@@ -231,11 +232,13 @@ def test_catalogue_a_la_borne_accepte_au_dessus_refuse(client, bases, monkeypatc
     _connexion(client)
 
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("c.csv", contenu, "text/csv")})
     assert "Import réussi : 2 exemplaire(s)" in r.text
     assert _exemplaires(bases) == 3
 
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("c.csv", contenu + b"x", "text/csv")})
     assert r.status_code == 200
     assert "Fichier trop volumineux" in r.text
@@ -254,6 +257,7 @@ def test_archive_a_la_borne_acceptee_au_dessus_refusee(client, bases, monkeypatc
 
     monkeypatch.setattr(sauvegarde, "TAILLE_MAX_ARCHIVE", len(archive) - 1)
     r = client.post("/admin/sauvegarde/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("s.zip", archive, "application/zip")})
     assert r.status_code == 400
     assert "Fichier trop volumineux" in r.text
@@ -264,6 +268,7 @@ def test_archive_a_la_borne_acceptee_au_dessus_refusee(client, bases, monkeypatc
 
     monkeypatch.setattr(sauvegarde, "TAILLE_MAX_ARCHIVE", len(archive))
     r = client.post("/admin/sauvegarde/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("s.zip", archive, "application/zip")})
     assert r.status_code == 200
     assert "Restauration réussie" in r.text
@@ -387,6 +392,7 @@ def test_catalogue_au_plafond_de_lignes_accepte_au_dessus_refuse_sans_ecrire(
     _connexion(client)
 
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("c.csv", _catalogue(3), "text/csv")})
     assert "Import réussi : 3 exemplaire(s)" in r.text
     assert _exemplaires(bases) == 4
@@ -394,6 +400,7 @@ def test_catalogue_au_plafond_de_lignes_accepte_au_dessus_refuse_sans_ecrire(
     # 40 lignes dont 37 codes nouveaux : un import même partiel ferait monter
     # le compte.
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("c.csv", _catalogue(40), "text/csv")})
     assert r.status_code == 200
     assert "ne ressemble pas à un catalogue" in r.text
@@ -606,6 +613,7 @@ def test_import_de_catalogue_de_la_formation_passe(client, bases, monkeypatch):
     _connexion(client)
     avant = _exemplaires(bases)
     reponse = client.post("/admin/donnees/import",
+                          data=CONFIRMER_ENVOI,
                           files={"fichier": ("c.csv", _catalogue(3), "text/csv")})
     assert reponse.status_code == 200
     assert _exemplaires(bases) == avant + 3

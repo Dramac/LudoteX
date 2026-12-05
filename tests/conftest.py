@@ -256,3 +256,11 @@ def vieillir_prets():
         conn.commit()
 
     return _vieillir
+
+
+# Les deux envois de fichier de « Catalogue et sauvegardes » (import du
+# catalogue, restauration) exigent leur case de confirmation depuis le lot
+# admin-8 : sans elle, la route refuse avant de lire le fichier. Les tests qui
+# éprouvent autre chose (bornes, journal, contenu) la portent tous, par cette
+# constante, pour garder leur sens.
+CONFIRMER_ENVOI = {"confirmation": "oui"}

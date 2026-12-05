@@ -105,7 +105,7 @@ Pour revenir proprement, restaurer, **après** avoir réinstallé l'ancienne
 version, la sauvegarde prise par `update.sh` juste avant la mise à jour :
 le fichier `avant-mise-a-jour-….zip` le plus récent du dossier des
 sauvegardes (`/var/lib/ludotex/sauvegardes/` sur une installation par
-défaut), depuis **Données & sauvegarde** de l'administration. Tout ce qui a
+défaut), depuis **Catalogue et sauvegardes** de l'administration (case à cocher, puis **Restaurer**). Tout ce qui a
 été saisi entre la mise à jour et le retour arrière est alors perdu : le
 noter avant.
 
@@ -269,7 +269,7 @@ s'affichent sans image, rien d'autre ne change.
 
 ### Image de la boîte sur les fiches publiques : rien à faire côté serveur
 
-Un réglage en base, dans « Identité de l'association » : **Afficher l'image
+Un réglage en base, dans « Identité » : **Afficher l'image
 de la boîte sur les fiches publiques**, décoché par défaut. Tant que le bureau
 ne le coche pas, le public ne voit rien de nouveau. Aucun fichier de
 `deploy/` ne change : l'image publique reste la copie servie par
@@ -427,7 +427,7 @@ que les archives ne contiennent pas »).
    de préférence : le site reste utilisable, mais autant ne pas solliciter
    BGG un jour d'affluence.
 6. **Le lien sur les fiches publiques**, si l'association le souhaite :
-   **Identité de l'association** → cocher **Afficher le lien BoardGameGeek
+   **Identité** → cocher **Afficher le lien BoardGameGeek
    sur les fiches publiques** → **Enregistrer**. La page « À propos » porte
    alors la mention « Powered by BGG ».
 

@@ -24,6 +24,7 @@ Deux propriétés structurantes s'y vérifient au passage :
 
 import json
 import zipfile
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -197,6 +198,7 @@ def test_import_csv_journalise_depuis_la_route(client, _journal_isole):
     _connexion(client)
     client.post(
         "/admin/donnees/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("catalogue-2026.csv", CSV_MINIMAL.encode("utf-8"), "text/csv")},
     )
     ligne = _derniere(_journal_isole, "import_csv")
@@ -223,7 +225,7 @@ def test_import_csv_en_ligne_de_commande_n_ecrit_rien(bases, tmp_path, _journal_
 
 def test_import_csv_fichier_vide_journalise_l_echec(client, _journal_isole):
     _connexion(client)
-    client.post("/admin/donnees/import", files={"fichier": ("vide.csv", b"", "text/csv")})
+    client.post("/admin/donnees/import", data=CONFIRMER_ENVOI, files={"fichier": ("vide.csv", b"", "text/csv")})
     ligne = _derniere(_journal_isole, "import_csv")
     assert ligne["ok"] is False and ligne["detail"] == "fichier_vide"
 
@@ -244,6 +246,7 @@ def test_sauvegarde_restauree_journalisee_avant_le_remplacement(client, _journal
     archive = sauvegarde.creer_zip_sauvegarde()
     reponse = client.post(
         "/admin/sauvegarde/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("ludotex-backup.zip", archive, "application/zip")},
     )
     assert reponse.status_code == 200
@@ -263,6 +266,7 @@ def test_sauvegarde_archive_refusee_journalisee_en_echec(client, _journal_isole,
 
     client.post(
         "/admin/sauvegarde/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("incomplet.zip", incomplet.read_bytes(), "application/zip")},
     )
     ligne = _derniere(_journal_isole, "sauvegarde_restauree")

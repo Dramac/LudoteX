@@ -121,7 +121,7 @@ geste définitif, **sur sa page de confirmation** (case `confirmation=oui`) :
 supprimer une entrée, une édition, une séance, un tournoi, des jeux demandés ;
 purger les gagnants ou les consignes ; clôturer les prêts ; réinitialiser la
 formation ; rattacher les boîtes d'un jeu à un autre (le jeu vidé est
-supprimé) ; effacer les lettres de classement d'un jeu (lot admin-5). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
+supprimé) ; effacer les lettres de classement d'un jeu (lot admin-5). Et « Restaurer » une sauvegarde complète, qui se confirme par une case **dans son formulaire** d'envoi de fichier (§ 28, lot admin-8). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
 le geste qui **mène** à la confirmation est un lien (`.adm-bouton-danger`,
 « Supprimer… » dans `.adm-plus`) — sauf « Supprimer… » d'un jeu demandé, un
 bouton de formulaire de même habit (`.bouton-lien`), parce que la clé du
@@ -1239,3 +1239,58 @@ confirmation par geste. « Tout purger (N demandes)… » est un
 `.adm-bouton-danger` dans la zone « Actions définitives » (`.adm-sensible`),
 sous la liste.
 
+
+### Réglages et données — case de confirmation d'un envoi de fichier, sommaire de l'aide (lot admin-8)
+
+Cinq pages : « Nom, date, éditions », « Identité », « Catalogue et
+sauvegardes », « Importer le programme » (et son aperçu), « Aide ». Toutes
+prennent leur titre dans `admin_menu.ENTREES` (passé par la route en
+`titre_page`, sauf « Importer le programme », déjà égal) et la règle de 44 px
+à portée de page `.adm-page-jeu` (nom historique : une seule règle pour la
+série), qui couvre aussi le champ fichier (un `.champ input`) et le
+sélecteur de couleur avec son champ texte (`.champ-couleur input`). Les liens
+de retour en doublon du fil sont retirés. Les liens seuls sur leur ligne
+(« Corriger », « Supprimer » d'une édition, téléchargements, « Annuler »)
+sont des `.lien-cible`.
+
+**Case de confirmation dans un envoi de fichier.** Un envoi de fichier ne
+passe pas par une page de confirmation qui suivrait : il faudrait garder le
+fichier sur le serveur entre deux requêtes, et une sauvegarde complète
+contient le planning (données personnelles). Le formulaire porte donc
+lui-même la case, sous le champ fichier (macro `case_confirmation` de
+`admin_donnees.html`) :
+
+```html
+<label class="case" for="restauration-confirmation">
+  <input type="checkbox" id="restauration-confirmation" name="confirmation" value="oui"
+         aria-describedby="restauration-consigne">
+  Je remplace toutes les données par cette sauvegarde
+</label>
+<small class="stats-note" id="restauration-consigne">Ce qui va se passer…</small>
+```
+
+| Règle | Pourquoi |
+| --- | --- |
+| Le libellé dit le geste à la première personne, la consigne dit ce qui va se passer (ce qui est écrasé, ce qui est mis de côté). | La case remplace le texte du `confirm()` ; elle doit se suffire. |
+| La case n'est ni `disabled` ni `required`. | Ne jamais bloquer : sans elle, le serveur répond par un message, pas le navigateur par une bulle muette. |
+| Sans `confirmation=oui`, la route refuse **avant de lire le fichier** : rien d'importé, remplacé, mis de côté ni journalisé ; réponse 400. | La garde `RouteEnvoiAdmin` passe toujours d'abord ; aucun fichier gardé, aucune ligne de journal pour un refus. |
+| Le refus vient **sous son formulaire** (`role="alert"`), la case prend `aria-invalid` et `autofocus`, la page défile jusqu'à elle. Le message dit que le fichier est à rechoisir. | Un navigateur ne garde pas un fichier choisi d'une page à l'autre. |
+| Bouton : rouge (`.bouton-danger`) pour un geste définitif (« Restaurer »), dans la zone « Actions définitives » ; principal pour un geste qui n'efface rien (« Importer » le catalogue). | § 2 quinquies : la case tient lieu de page de confirmation. |
+
+**Ordre de « Catalogue et sauvegardes »** : l'en-tête (titre, aide repliée,
+compte rendu du dernier geste), les exports du catalogue, la sauvegarde
+complète à télécharger, les archives du serveur (`#archives`), l'import du
+catalogue (`#importer-catalogue`), puis la zone « Actions définitives »
+(`.carte.adm-sensible`, `#restaurer`) avec « Sauvegarde complète —
+restaurer ». Plus aucun `confirm()` dans les pages de l'administration du
+bureau, hors pages partagées et rendez-vous (fin de série).
+
+**Sommaire de l'aide** : le `.adm-sommaire` de la fiche d'un jeu, sous le
+`<h1>`, vers les quatre parties. Les parties restent **ouvertes** (aucun
+repli) : une aide se parcourt et se cherche avec la recherche du
+navigateur, et les ancres venues des autres écrans (`#probleme-restauration`,
+`#apres-signalements`…) doivent tomber sur un texte visible.
+
+**Identité** : « Revenir au logo LudoteX » reste un `POST` immédiat dans son
+propre formulaire, après « Enregistrer » : réversible (on redépose un logo),
+il n'est pas rouge.

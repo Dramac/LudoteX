@@ -1,6 +1,10 @@
 {% extends "base.html" %}
-{% block titre %}Aide — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+{# Titre lu dans le menu (lot admin-8). Les quatre parties restent OUVERTES
+   (aucun repli) : une aide se parcourt et se cherche avec la recherche
+   du navigateur, et les ancres venues des autres écrans doivent tomber sur un
+   texte visible. Le sommaire est celui de la fiche d'un jeu (`.adm-sommaire`). #}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {#
   Aide en ligne de l'ADMINISTRATEUR (fiche C1, docs/audit-ux-2026-07-18.md).
@@ -22,16 +26,17 @@
 
 {% block contenu %}
 <section class="carte">
-  <h1>Aide — Administration</h1>
+  <h1>{{ titre_page }}</h1>
   <p class="stats-note">Ce qu'il y a à faire avant, pendant et après
      l'événement, et comment se rattraper si quelque chose se passe mal.</p>
-  <ul class="admin-menu">
-    <li><a class="lien" href="#avant">Avant l'événement</a></li>
-    <li><a class="lien" href="#pendant">Pendant l'événement</a></li>
-    <li><a class="lien" href="#apres">Après l'événement</a></li>
-    <li><a class="lien" href="#probleme">En cas de problème</a></li>
-  </ul>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
+  <nav class="adm-sommaire" aria-label="Sur cette page">
+    <ul>
+      <li><a href="#avant">Avant l'événement</a></li>
+      <li><a href="#pendant">Pendant l'événement</a></li>
+      <li><a href="#apres">Après l'événement</a></li>
+      <li><a href="#probleme">En cas de problème</a></li>
+    </ul>
+  </nav>
 </section>
 
 <!-- ------------------------------------------------------------------ -->
@@ -39,9 +44,11 @@
   <h2>Avant l'événement</h2>
 
   <h3 id="avant-catalogue">Importer le catalogue des jeux</h3>
-  <p>Depuis <a class="lien" href="/admin/donnees">Données &amp; sauvegarde</a>,
+  <p>Depuis <a class="lien" href="/admin/donnees">Catalogue et sauvegardes</a>,
      envoyez le fichier CSV du catalogue (un classeur Excel s'enregistre
-     d'abord au format CSV : l'import n'accepte rien d'autre). L'import
+     d'abord au format CSV : l'import n'accepte rien d'autre) : choisissez-le,
+     cochez la case « Je mets à jour le catalogue avec ce fichier », puis
+     <strong>Importer</strong>. L'import
      <strong>n'efface jamais</strong> de jeu : il met à jour les fiches dont le
      code figure dans le fichier et ajoute celles qui manquent. Vous pouvez donc
      le relancer autant de fois que nécessaire.</p>
@@ -61,7 +68,7 @@
      étiquettes sont à refaire.</p>
 
   <h3 id="avant-date">Régler le nom et la date de l'événement</h3>
-  <p><a class="lien" href="/admin/evenement">Gestion de l'événement</a> porte
+  <p><a class="lien" href="/admin/evenement">Nom, date, éditions</a> porte
      les deux réglages de l'édition en cours.</p>
   <p>La <strong>date</strong> détermine la frise du programme affichée sur la
      page d'accueil publique (ce jour-là et le lendemain). <strong>Tant que la
@@ -189,7 +196,7 @@
      <em>avant</em> de clôturer.</p>
 
   <h3 id="apres-sauvegarde">Faire une sauvegarde et la mettre à l'abri</h3>
-  <p>Sur <a class="lien" href="/admin/donnees">Données &amp; sauvegarde</a>,
+  <p>Sur <a class="lien" href="/admin/donnees">Catalogue et sauvegardes</a>,
      <strong>Télécharger la sauvegarde complète</strong> produit un fichier zip
      contenant les trois bases de l'application (prêts, tournois, planning).
      <strong>Conservez-le ailleurs que sur le serveur</strong> — sur
@@ -305,10 +312,12 @@
      actuelles. L'application conserve une copie de l'état précédent sur le
      serveur avant de remplacer quoi que ce soit, et
      <strong>elle est récupérable depuis
-     <a class="lien" href="/admin/donnees#archives">Données &amp; sauvegarde</a></strong>,
+     <a class="lien" href="/admin/donnees#archives">Catalogue et sauvegardes</a></strong>,
      section « Archives du serveur » : téléchargez la ligne
      <strong>Filet avant restauration</strong> la plus récente, puis
-     restaurez ce fichier depuis la même page.</p>
+     restaurez ce fichier depuis la même page, dans « Actions
+     définitives » : choisissez-le, cochez la case, puis
+     <strong>Restaurer</strong>.</p>
   <p>Ce filet est effacé du serveur au bout de 30 jours. Le réflexe qui évite
      tout reste donc de <strong>télécharger une sauvegarde juste avant d'en
      restaurer une</strong> : vous disposez alors d'un retour en arrière que
@@ -357,8 +366,7 @@
 </section>
 
 <section class="carte">
-  <p class="lien-fiche"><a class="lien" href="/admin">← Tableau de bord</a>
-     &nbsp;·&nbsp; <a class="lien" href="/aide">❓ Aide</a> (bénévoles et
+  <p class="lien-fiche"><a class="lien lien-cible" href="/aide">❓ Aide</a> (bénévoles et
      visiteurs)</p>
 </section>
 {% endblock %}

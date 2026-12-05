@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% block titre %}Gestion de l'événement — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+{# `adm-page-jeu` : la règle de 44 px à portée de page (série admin, lots 5 à
+   8). Titre lu dans le menu (lot admin-8). #}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
-  <h1>Gestion de l'événement</h1>
+  <h1>{{ titre_page }}</h1>
   <p class="stats-note">
     Le <strong>nom</strong> et la <strong>date</strong> de l'édition en cours,
     et qui peut <strong>inscrire aux tournois</strong>. Ces réglages se font
@@ -104,9 +106,9 @@
         <span class="edition-nom">{{ e.nom }}</span>
         <span class="edition-dates">{{ e.dates }}</span>
         <span class="edition-actions">
-          <a class="lien" href="/admin/evenement?edition={{ e.id }}#edition-form"
+          <a class="lien lien-cible" href="/admin/evenement?edition={{ e.id }}#edition-form"
              aria-label="Corriger l'édition {{ e.nom }}">Corriger</a>
-          <a class="lien" href="/admin/evenement/editions/{{ e.id }}/supprimer"
+          <a class="lien lien-cible" href="/admin/evenement/editions/{{ e.id }}/supprimer"
              aria-label="Supprimer l'édition {{ e.nom }}">Supprimer</a>
         </span>
       </li>
@@ -159,7 +161,7 @@
     </div>
     <div class="recherche-actions">
       <button type="submit" class="bouton-filtrer">Enregistrer l'édition</button>
-      {% if f.id %}<a class="lien" href="/admin/evenement#editions">Annuler la correction</a>{% endif %}
+      {% if f.id %}<a class="lien lien-cible" href="/admin/evenement#editions">Annuler la correction</a>{% endif %}
     </div>
   </form>
 
@@ -178,20 +180,20 @@
 </section>
 
 {# Les autres réglages qui concernent l'événement gardent leurs pages propres :
-   cette page ne fait qu'y renvoyer, elle n'en absorbe aucun. #}
+   cette page ne fait qu'y renvoyer, elle n'en absorbe aucun. Libellés et
+   icônes égaux à ceux du menu (`app/admin_menu.py`, lot admin-8). #}
 <section class="carte">
   <h2>Autres réglages de l'événement</h2>
   <ul class="admin-menu">
     <li><a class="lien" href="/admin/ecran-salle"><span class="admin-icone">📺</span>Écran de salle</a>
         — titre projeté, annonce, panneaux affichés.</li>
-    <li><a class="lien" href="/admin/programme-types"><span class="admin-icone">🎪</span>Types de programme</a>
+    <li><a class="lien" href="/admin/programme-types"><span class="admin-icone">🎪</span>Types de séance</a>
         — animation, atelier, initiation…</li>
-    <li><a class="lien" href="/admin/programme-publics"><span class="admin-icone">👪</span>Publics du programme</a>
+    <li><a class="lien" href="/admin/programme-publics"><span class="admin-icone">👪</span>Publics</a>
         — enfants, familles, adultes…</li>
-    <li><a class="lien" href="/planning/admin"><span class="admin-icone">🗓️</span>Planning bénévole</a>
+    <li><a class="lien" href="/planning/admin"><span class="admin-icone">👥</span>Planning bénévole</a>
         — souhaits, préremplissage, publication.</li>
   </ul>
 </section>
 
-<p class="lien-fiche"><a class="lien" href="/admin">← Retour à l'administration</a></p>
 {% endblock %}

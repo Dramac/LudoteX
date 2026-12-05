@@ -11,6 +11,7 @@ L'UTF-8 reste tenté d'abord ; s'il casse, le fichier est lu comme un CSV
 d'Excel, et le message de fin d'import le dit.
 """
 import sqlite3
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -110,7 +111,7 @@ def client(tmp_path, monkeypatch):
 
 
 def _envoyer(client, encodage: str):
-    return client.post("/admin/donnees/import", files={
+    return client.post("/admin/donnees/import", data=CONFIRMER_ENVOI, files={
         "fichier": ("catalogue.csv", CATALOGUE.encode(encodage), "text/csv")})
 
 

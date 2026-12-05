@@ -2,6 +2,7 @@
 
 import os
 import re
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -141,10 +142,11 @@ def test_ecrans_larges_declarent_contenu_large():
         "admin_evenement.html",  # exception assumée (formulaire court)
         "aide.html",             # exception assumée (page de lecture)
     ]
+    # Une page peut ajouter une classe à côté (`adm-page-jeu`, série admin).
     manquants = [
         nom for nom in attendus
-        if "{% block conteneur_extra %}contenu-large{% endblock %}"
-        not in (dossier / nom).read_text(encoding="utf-8")
+        if not re.search(r"\{% block conteneur_extra %\}[^{]*\bcontenu-large\b[^{]*\{% endblock %\}",
+                         (dossier / nom).read_text(encoding="utf-8"))
     ]
     assert manquants == []
 
@@ -1062,16 +1064,17 @@ def test_admin_donnees_import_export(client, monkeypatch):
     # Import d'un CSV téléversé -> nouveau jeu créé.
     contenu = "Code jeu;Nom jeu;Type\n900;Jeu Importé;Jeu\n".encode("utf-8")
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("cat.csv", contenu, "text/csv")})
     assert r.status_code == 200 and "Import réussi" in r.text
     assert client.get("/jeu/900").status_code == 200
 
-    # M9 (docs/idees-ux.md) : confirmation de restauration reformulée (patron
-    # « Action ? + conséquence + porte de sortie », plus de détails techniques
-    # énumérés entre parenthèses).
+    # M9 (docs/idees-ux.md), puis lot admin-8 : la confirmation de
+    # restauration n'est plus un confirm() mais une case du formulaire, qui
+    # dit l'action et sa porte de sortie (le filet mis de côté).
     page = client.get("/admin/donnees").text
-    assert "Remplacer TOUTES les données par cette sauvegarde ?" in page
-    assert "L\\'état actuel sera d\\'abord mis de côté automatiquement." in page
+    assert "Je remplace toutes les données par cette sauvegarde" in page
+    assert "mis de côté sur le serveur" in page
 
 
 def test_confirmations_reformulees_m9(client, monkeypatch):

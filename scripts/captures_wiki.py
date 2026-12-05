@@ -344,7 +344,7 @@ CAPTURES: list[Capture] = [
         nom="guide-admin-identite",
         page="Guide-Admin", format="ordinateur", profil="admin",
         url="/admin/identite", priorite="rouge",
-        alt="Écran Identité de l'association, rempli avec un nom d'association fictif",
+        alt="Écran Identité, rempli avec un nom d'association fictif",
     ),
     Capture(
         nom="guide-admin-jeton",
@@ -366,7 +366,8 @@ CAPTURES: list[Capture] = [
         nom="guide-admin-donnees-sauvegarde",
         page="Guide-Admin", format="ordinateur", profil="admin",
         url="/admin/donnees", priorite="rouge",
-        alt="Écran Données et sauvegarde : import, export et sauvegarde",
+        alt="Écran Catalogue et sauvegardes : exports, archives du serveur, import du catalogue "
+            "et restauration dans les actions définitives",
     ),
     Capture(
         nom="guide-admin-retirer-boite",

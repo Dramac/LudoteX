@@ -2,11 +2,13 @@
 {#- Import du programme depuis un tableur (lot creneaux-4) : la trame, puis deux
     entrées (déposer, coller). L'aperçu est dans admin_import_apercu.html. -#}
 {% block titre %}Importer le programme — Administration — {{ nom_association }}{% endblock %}
+{# `adm-page-jeu` : la règle de 44 px à portée de page (série admin, lot 8).
+   Page d'ordinateur (arbitrage 5) : lisible sans casse, non réorganisée. #}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
   <h1>Importer le programme</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
 
   {% if bilan %}
     <div class="resultat resultat-ok" role="status">
@@ -22,8 +24,8 @@
         <p><a class="bouton bouton-principal" href="/creneaux/publier">Publier le programme</a></p>
       {% endif %}
       <p class="lien-fiche">
-        <a class="lien" href="/programme">Voir le programme</a>
-        {% if bilan.tournois %}&nbsp;·&nbsp; <a class="lien" href="/tournois">Voir les tournois</a>{% endif %}
+        <a class="lien lien-cible" href="/programme">Voir le programme</a>
+        {% if bilan.tournois %}<a class="lien lien-cible" href="/tournois">Voir les tournois</a>{% endif %}
       </p>
     </div>
   {% endif %}

@@ -326,7 +326,9 @@ du serveur ».
 
 Chaque sauvegarde est une archive `.zip` regroupant les **trois bases** (prêt,
 tournois, planning) — directement restaurable depuis l'espace admin
-(`/admin/donnees` → « Sauvegarde complète — restaurer »).
+(`/admin/donnees` → « Sauvegarde complète — restaurer », dans « Actions
+définitives » : choisir le fichier, cocher la case « Je
+remplace toutes les données par cette sauvegarde », puis **Restaurer**).
 
 > **Dossier sensible (SEC-11)** : `deploy/install.sh` pose
 > `$DATA_DIR/sauvegardes` en **0700, propriétaire du service** — ces
@@ -711,7 +713,7 @@ mise à jour ordinaire la met à jour, sans geste nginx.
   la modifier dans `.env`, ou relancer `install.sh`, ne change **rien**. Le
   recours est un script, qui remplace le hash en base.
 
-  1. **Sauvegarder d'abord** (« Données & sauvegarde » si quelqu'un a encore
+  1. **Sauvegarder d'abord** (« Catalogue et sauvegardes » si quelqu'un a encore
      accès à l'administration, sinon
      `sudo -u pretjeux /opt/ludotex/deploy/sauvegarde.sh /opt/ludotex /var/lib/ludotex/sauvegardes`,
      voir § 7).

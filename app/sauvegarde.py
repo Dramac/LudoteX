@@ -68,7 +68,7 @@ nuit qui ne tournait pas.
 
 Cette convention, la rotation et la purge vivent ICI et nulle part ailleurs :
 `deploy/sauvegarde.sh` appelle `ecrire_archive` puis `purger_archives`, la
-supervision et l'écran « Données & sauvegarde » appellent `lister_archives`.
+supervision et l'écran « Catalogue et sauvegardes » appellent `lister_archives`.
 Chaque nature a sa règle de fin de vie (`purger_archives`) : ces archives
 contiennent les trois bases, dont les noms et contacts du planning, et une
 archive qu'aucune règle ne purge resterait pour toujours.

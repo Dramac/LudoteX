@@ -168,7 +168,7 @@ Donner au site de formation **les mêmes boîtes que la production**, en trois
 gestes. C'est un **instantané** : un fichier déposé à la main, rafraîchi quand
 le bureau le décide. Les deux instances ne communiquent jamais entre elles.
 
-1. **Sur la production**, tableau de bord admin → **Données & sauvegarde** →
+1. **Sur la production**, tableau de bord admin → **Catalogue et sauvegardes** →
    exporter le catalogue au format **CSV**.
 2. **Déposer le fichier sur le serveur**, à un emplacement lisible par le
    service (par exemple `/var/lib/ludotex-formation/catalogue.csv`) :

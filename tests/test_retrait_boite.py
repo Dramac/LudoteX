@@ -26,6 +26,7 @@ et « Dobble » (DOBBLE, boîte 003).
 import html
 import re
 import sqlite3
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -698,6 +699,7 @@ def test_l_import_depuis_l_administration_le_dit(client, tmp_path):
     _retirer("002")
     contenu = f"{ENTETE}\n001;Catane;10\n002;Catane;10\n".encode()
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("cat.csv", contenu, "text/csv")})
     assert "Import réussi" in r.text
     assert "1 boîte retirée est encore dans le tableur : 002 (Catane)." in r.text

@@ -13,6 +13,9 @@
     vit dans l'adresse, sans dépendre du script anti double-appui de base.html
     (un bouton désactivé pendant l'envoi ne transmet pas sa valeur). -#}
 {% block titre %}Aperçu de l'import — Administration — {{ nom_association }}{% endblock %}
+{# `adm-page-jeu` : règle de 44 px à portée de page (lot admin-8) ; l'aperçu
+   n'est pas réorganisé. #}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {%- macro caches(e) -%}
   <input type="hidden" name="l{{ e.rang }}-n" value="{{ e.numero }}">
@@ -80,7 +83,7 @@
     <p class="import-avertissement"><strong>À vérifier :</strong> la colonne Réf n'est pas dans ce
       que vous avez envoyé. Toutes les lignes seront créées comme des séances nouvelles.</p>
   {% endif %}
-  <p><a class="lien" href="/admin/creneaux/importer">← Recommencer avec un autre fichier</a></p>
+  <p><a class="lien lien-cible" href="/admin/creneaux/importer">← Recommencer avec un autre fichier</a></p>
 </section>
 
 {% if fautives or ecartees %}
@@ -249,7 +252,7 @@
   {% if plan.publics_inconnus %}
     <p>{{ pluriel(plan.publics_inconnus | length, "Public inconnu, ignoré", "Publics inconnus, ignorés") }} :
       {{ plan.publics_inconnus | join(", ") }}.
-      La liste se règle dans <a class="lien" href="/admin/programme-publics">Publics du programme</a>.</p>
+      La liste se règle dans <a class="lien" href="/admin/programme-publics">Publics</a>.</p>
   {% endif %}
 </section>
 {% endif %}
@@ -270,7 +273,7 @@
   {% if fautives %}
     <button type="submit" formaction="/admin/creneaux/importer/confirmer?action=importer_sans" class="bouton bouton-secondaire">Importer sans les lignes à corriger</button>
   {% endif %}
-  <p class="lien-fiche"><a class="lien" href="/admin/creneaux/importer">Annuler</a></p>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/admin/creneaux/importer">Annuler</a></p>
 </section>
 </form>
 {% endblock %}

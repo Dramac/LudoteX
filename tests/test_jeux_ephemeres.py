@@ -22,6 +22,7 @@ Stratégie) et « Dobble » (DOBBLE, boîte 003).
 import json
 import re
 import sqlite3
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -626,6 +627,7 @@ def test_import_ne_touche_pas_une_boite_ephemere_nommee(benevole, bases, tmp_pat
 def test_import_dans_l_ecran_d_administration(admin, tmp_path):
     contenu = "Code jeu;Nom jeu\n001;Catane\nX01;Azul\n".encode("utf-8")
     r = admin.post("/admin/donnees/import",
+                   data=CONFIRMER_ENVOI,
                    files={"fichier": ("catalogue.csv", contenu, "text/csv")})
     assert "son code (X01) est celui d&#39;un QR éphémère" in r.text
 

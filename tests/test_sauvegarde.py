@@ -7,6 +7,7 @@ import sqlite3
 import zipfile
 from io import BytesIO
 from pathlib import Path
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -452,6 +453,7 @@ def test_import_restaure_les_donnees(client, tmp_path):
 
     r = client.post(
         "/admin/sauvegarde/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("ludotex-backup.zip", zip_avant, "application/zip")},
     )
     assert r.status_code == 200
@@ -475,6 +477,7 @@ def test_import_refuse_zip_invalide(client):
 
     r = client.post(
         "/admin/sauvegarde/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("invalide.zip", b"n'importe quoi", "application/zip")},
     )
     assert r.status_code == 400

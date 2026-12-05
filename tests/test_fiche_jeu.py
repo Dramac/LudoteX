@@ -27,6 +27,7 @@ import json
 import re
 import sqlite3
 from pathlib import Path
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -648,7 +649,7 @@ def test_import_bgg_premiere_valeur_valide_du_titre(client, tmp_path):
 
 def test_le_message_d_import_dit_les_fiches_bgg_refusees(client):
     contenu = (f"{ENTETE};Fiche BoardGameGeek\n001;Catane;10;pas une fiche\n").encode()
-    r = client.post("/admin/donnees/import", files={"fichier": ("c.csv", contenu, "text/csv")})
+    r = client.post("/admin/donnees/import", data=CONFIRMER_ENVOI, files={"fichier": ("c.csv", contenu, "text/csv")})
     assert "Import réussi" in r.text
     assert "Fiche BoardGameGeek non reconnue sur 1 ligne(s)" in r.text
 
@@ -776,6 +777,7 @@ def test_fichier_ancien_signale_ecrase_et_remet_modifie_le_a_vide(client, tmp_pa
     _enregistrer(client, age_min="12", editeur="Filosofia")
     contenu = ancien.read_bytes()
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("ancien.csv", contenu, "text/csv")})
     assert "Import réussi" in r.text
     # L'import s'est fait : le fichier fait foi.
@@ -794,6 +796,7 @@ def test_fichier_ancien_signale_ecrase_et_remet_modifie_le_a_vide(client, tmp_pa
     assert "Filosofia" not in json.dumps(ligne, ensure_ascii=False)
     # Ré-importer le même fichier ne redit rien : la base lui est conforme.
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("ancien.csv", contenu, "text/csv")})
     assert "fiche corrigée" not in r.text
 
@@ -840,6 +843,7 @@ def test_affichage_borne_total_exact(client, tmp_path, monkeypatch):
     _enregistrer(client, age_min="12")
     _enregistrer(client, "DOBBLE", age_min="8")
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("a.csv", ancien.read_bytes(), "text/csv")})
     assert "2 fiches corrigées" in r.text
     assert r.text.count('href="/admin/jeu/') == 1

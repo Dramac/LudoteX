@@ -9,6 +9,7 @@ import time
 import zipfile
 from datetime import datetime, timedelta
 from io import BytesIO
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -312,6 +313,7 @@ def test_restauration_reussie_indique_ou_retrouver_le_filet(client):
     archive = sauvegarde.creer_zip_sauvegarde()
     r = client.post(
         "/admin/sauvegarde/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("ludotex-backup.zip", archive, "application/zip")},
     )
     assert r.status_code == 200

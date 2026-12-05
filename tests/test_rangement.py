@@ -11,6 +11,7 @@ affichages...) ajouteront leurs tests dans ce même fichier.
 
 import html
 import sqlite3
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 
@@ -1193,6 +1194,7 @@ def test_import_route_signale_les_emplacements_crees(client):
     ).encode("utf-8")
     r = client.post(
         "/admin/donnees/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("cat.csv", contenu, "text/csv")},
     )
     assert r.status_code == 200
@@ -1208,6 +1210,7 @@ def test_import_route_lien_vers_manques_apparait_si_boites_restantes(client):
     contenu = "Code jeu;Nom jeu\n902;Jeu sans emplacement\n".encode("utf-8")
     r = client.post(
         "/admin/donnees/import",
+        data=CONFIRMER_ENVOI,
         files={"fichier": ("cat.csv", contenu, "text/csv")},
     )
     assert r.status_code == 200

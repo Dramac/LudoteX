@@ -32,6 +32,7 @@ import io
 import re
 import sqlite3
 import string
+from tests.conftest import CONFIRMER_ENVOI
 
 import pytest
 from PIL import Image, ImageDraw, ImageFont
@@ -684,6 +685,7 @@ def test_le_message_d_import_compte_les_lettres_refusees(client):
     contenu = ("Code jeu;Nom jeu;Lettres classement\n"
                "001;Catan;TPC\n").encode("utf-8")
     r = client.post("/admin/donnees/import",
+                    data=CONFIRMER_ENVOI,
                     files={"fichier": ("cat.csv", contenu, "text/csv")})
     assert r.status_code == 200
     assert "Import réussi" in r.text

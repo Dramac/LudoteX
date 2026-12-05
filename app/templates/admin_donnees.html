@@ -1,6 +1,11 @@
 {% extends "base.html" %}
-{% block titre %}Données &amp; sauvegarde — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+{# `adm-page-jeu` : la règle de 44 px à portée de page (série admin, lots 5 à
+   8). Titre lu dans le menu. Page d'ordinateur (arbitrage 5) : le bandeau
+   du cadre le dit sur téléphone, la page n'est pas réorganisée au-delà de
+   l'ordre des gestes (lot admin-8) : les exports et les archives d'abord,
+   l'import du catalogue, puis la restauration en « Actions définitives ». #}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {% block contenu %}
 {# UNE phrase, deux emplois : le téléchargement direct et les archives du
@@ -14,8 +19,7 @@
 {% endset %}
 <div class="admin-cols">
 <section class="carte">
-  <h1>Données &amp; sauvegarde</h1>
-  <p><a class="lien" href="/admin">← Tableau de bord</a></p>
+  <h1>{{ titre_page }}</h1>
 
   {# Fiche C1 point 3 : écran à risque (un import écrase, une restauration
      remplace tout). Deux ou trois phrases sur place, le détail dans la page
@@ -29,11 +33,12 @@
        le contenu de l'archive. Le réflexe qui évite tout :
        <strong>téléchargez d'abord une sauvegarde</strong> de l'état actuel,
        elle sera votre retour en arrière.</p>
-    <p><a class="lien" href="/admin/aide#probleme-restauration">Voir l'aide complète — sauvegardes et restauration</a></p>
+    <p><a class="lien lien-cible" href="/admin/aide#probleme-restauration">Voir l'aide complète — sauvegardes et restauration</a></p>
   </details>
 
   {% if message %}
-    <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}">
+    <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}"
+       role="{{ 'status' if message[0] == 'succes' else 'alert' }}">
       {{ message[1] }}
     </p>
   {% endif %}
@@ -78,30 +83,33 @@
      {{ nb_ex }} {{ pluriel(nb_ex, 'exemplaire', 'exemplaires') }}.</p>
 </section>
 
-<section class="carte">
-  <h2>Catalogue — importer (CSV)</h2>
-  <p class="stats-note">
-    L'import est <strong>idempotent</strong> : il met à jour les jeux existants et
-    ajoute les nouveaux, sans doublon. Formats de colonnes tolérés (mêmes en-têtes
-    que l'export ci-dessous).
-  </p>
-  <form method="post" action="/admin/donnees/import" enctype="multipart/form-data"
-        onsubmit="return confirm('Importer ce fichier et mettre à jour le catalogue ?');">
-    <div class="champ">
-      <label for="fichier-csv">Fichier CSV</label>
-      <input type="file" id="fichier-csv" name="fichier" accept=".csv,text/csv" required>
-    </div>
-    <button type="submit" class="bouton-filtrer">Importer</button>
-  </form>
-</section>
+{# Une case DANS le formulaire, et non une page de confirmation qui suivrait
+   l'envoi : celle-ci obligerait à garder le fichier sur le serveur entre deux
+   requêtes (lot admin-8). Sans la case, la route refuse avant de lire le
+   fichier ; le message vient sous le formulaire et la case prend le focus.
+   La case n'est jamais `disabled`, rien ne dépend du JavaScript. #}
+{% macro case_confirmation(cle, libelle) %}
+  {% set refus = refus_case == cle %}
+  {% if refus %}
+    <p class="resultat resultat-attention" role="alert" id="{{ cle }}-refus">{{ refus_case_message }}</p>
+  {% endif %}
+  <div class="champ">
+    <label class="case" for="{{ cle }}-confirmation">
+      <input type="checkbox" id="{{ cle }}-confirmation" name="confirmation" value="oui"
+             aria-describedby="{% if refus %}{{ cle }}-refus {% endif %}{{ cle }}-consigne"
+             {%- if refus %} aria-invalid="true" autofocus{% endif %}>
+      {{ libelle }}
+    </label>
+    <small class="stats-note" id="{{ cle }}-consigne">{{ caller() }}</small>
+  </div>
+{% endmacro %}
 
 <section class="carte">
   <h2>Catalogue — exporter</h2>
-  <p class="stats-note">Export d'une ligne par exemplaire, ré-importable ci-dessus.</p>
+  <p class="stats-note">Export d'une ligne par exemplaire, ré-importable plus bas.</p>
   <p class="stats-export">
-    <a class="lien" href="/admin/donnees/export.csv">⬇️ Télécharger en CSV</a>
-    &nbsp;·&nbsp;
-    <a class="lien" href="/admin/donnees/export.xlsx">⬇️ Télécharger en Excel</a>
+    <a class="lien lien-cible" href="/admin/donnees/export.csv">⬇️ Télécharger en CSV</a>
+    <a class="lien lien-cible" href="/admin/donnees/export.xlsx">⬇️ Télécharger en Excel</a>
   </p>
 </section>
 
@@ -115,27 +123,8 @@
   </p>
   {{ mention_donnees_personnelles }}
   <p class="stats-export">
-    <a class="lien" href="/admin/sauvegarde/export">⬇️ Télécharger la sauvegarde complète (.zip)</a>
+    <a class="lien lien-cible" href="/admin/sauvegarde/export">⬇️ Télécharger la sauvegarde complète (.zip)</a>
   </p>
-</section>
-
-<section class="carte">
-  <h2>Sauvegarde complète — restaurer</h2>
-  <p class="resultat resultat-attention">
-    ⚠️ Ceci remplacera l'intégralité des données actuelles (prêts, tournois,
-    planning) par le contenu du fichier choisi. Un filet de sécurité de l'état
-    actuel est conservé automatiquement (il apparaît ensuite dans
-    « Archives du serveur », en bas de page), mais cette action reste lourde de
-    conséquences — à réserver à une vraie restauration.
-  </p>
-  <form method="post" action="/admin/sauvegarde/import" enctype="multipart/form-data"
-        onsubmit="return confirm('Remplacer TOUTES les données par cette sauvegarde ? L\'état actuel sera d\'abord mis de côté automatiquement.');">
-    <div class="champ">
-      <label for="fichier-zip">Fichier de sauvegarde (.zip)</label>
-      <input type="file" id="fichier-zip" name="fichier" accept=".zip,application/zip" required>
-    </div>
-    <button type="submit" class="bouton bouton-secondaire">Restaurer</button>
-  </form>
 </section>
 
 {# EXP-06 : les archives que le serveur a déposées lui-même, jusqu'ici
@@ -150,7 +139,7 @@
     l'application (<strong>Filet avant mise à jour</strong>) et juste avant
     une restauration (<strong>Filet avant restauration</strong>). Pour revenir
     à l'une d'elles, téléchargez-la, puis choisissez le fichier dans
-    « Sauvegarde complète — restaurer », ci-dessus.
+    « Sauvegarde complète — restaurer », dans « Actions définitives ».
   </p>
   {{ mention_donnees_personnelles }}
   {% if archives is none %}
@@ -177,13 +166,62 @@
         <td><span class="cartes-libelle">Nature</span>{{ a.libelle }}<br><small class="stats-note">{{ a.nom }}</small></td>
         <td><span class="cartes-libelle">Taille</span>{{ a.taille }}</td>
         <td>
-          <a class="lien" href="/admin/sauvegarde/archives/{{ a.nom }}">⬇️ Télécharger<span class="sr-only"> l'archive du {{ a.modifie | dt_local }}</span></a>
+          <a class="lien lien-cible" href="/admin/sauvegarde/archives/{{ a.nom }}">⬇️ Télécharger<span class="sr-only"> l'archive du {{ a.modifie | dt_local }}</span></a>
         </td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   {% endif %}
+</section>
+
+<section class="carte" id="importer-catalogue">
+  <h2>Catalogue — importer (CSV)</h2>
+  <p class="stats-note">
+    L'import est <strong>idempotent</strong> : il met à jour les jeux existants et
+    ajoute les nouveaux, sans doublon. Formats de colonnes tolérés (mêmes en-têtes
+    que l'export ci-dessus).
+  </p>
+  <form method="post" action="/admin/donnees/import" enctype="multipart/form-data">
+    <div class="champ">
+      <label for="fichier-csv">Fichier CSV</label>
+      <input type="file" id="fichier-csv" name="fichier" accept=".csv,text/csv" required>
+    </div>
+    {% call case_confirmation("catalogue", "Je mets à jour le catalogue avec ce fichier") %}
+      Aucun jeu n'est supprimé. Mais chaque fiche dont le code figure dans le
+      fichier est <strong>remplacée</strong> par le fichier, colonnes vides
+      comprises (sauf le rangement), même si elle a été corrigée à l'écran
+      depuis.
+    {% endcall %}
+    <button type="submit" class="bouton bouton-principal">Importer</button>
+  </form>
+</section>
+
+{# Zone des actions définitives (arbitrage 6 de la série admin) : la
+   restauration remplace les trois bases. Bouton rouge (§ 2 quinquies) : il
+   exécute le geste, la case tenant lieu de page de confirmation. #}
+<section class="carte adm-sensible" id="restaurer">
+  <h2>Actions définitives</h2>
+  <h3>Sauvegarde complète — restaurer</h3>
+  <p class="resultat resultat-attention">
+    ⚠️ Ceci remplacera l'intégralité des données actuelles (prêts, tournois,
+    planning) par le contenu du fichier choisi. Un filet de sécurité de l'état
+    actuel est conservé automatiquement (il apparaît ensuite dans
+    « Archives du serveur », plus haut sur cette page), mais cette action reste
+    lourde de conséquences — à réserver à une vraie restauration.
+  </p>
+  <form method="post" action="/admin/sauvegarde/import" enctype="multipart/form-data">
+    <div class="champ">
+      <label for="fichier-zip">Fichier de sauvegarde (.zip)</label>
+      <input type="file" id="fichier-zip" name="fichier" accept=".zip,application/zip" required>
+    </div>
+    {% call case_confirmation("restauration", "Je remplace toutes les données par cette sauvegarde") %}
+      Prêts, tournois, programme et planning : tout ce qui est enregistré
+      aujourd'hui est remplacé par le contenu de l'archive. L'état actuel est
+      d'abord mis de côté sur le serveur (« Filet avant restauration »).
+    {% endcall %}
+    <button type="submit" class="bouton bouton-danger">Restaurer</button>
+  </form>
 </section>
 </div>
 {% endblock %}
