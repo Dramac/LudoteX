@@ -123,7 +123,7 @@ purger les gagnants ou les consignes ; clôturer les prêts ; réinitialiser la
 formation ; rattacher les boîtes d'un jeu à un autre (le jeu vidé est
 supprimé) ; effacer les lettres de classement d'un jeu (lot admin-5) ;
 archiver un rendez-vous régulier (lot admin-9 : « Réactiver » recrée les
-dates, pas les emplacements ajoutés ni les valises de ces soirs). Et « Restaurer » une sauvegarde complète, qui se confirme par une case **dans son formulaire** d'envoi de fichier (§ 28, lot admin-8), ainsi que « Supprimer le rendez-vous », dont la case est dans son formulaire depuis la série soirees (lot admin-9). De même « Annuler la sortie » d'une valise, qui supprime la sortie et son contenu figé (lot admin-10). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
+dates, pas les emplacements ajoutés ni les valises de ces soirs). Et « Restaurer » une sauvegarde complète, qui se confirme par une case **dans son formulaire** d'envoi de fichier (§ 28, lot admin-8), ainsi que « Supprimer le rendez-vous », dont la case est dans son formulaire depuis la série soirees (lot admin-9). De même « Annuler la sortie » d'une valise, qui supprime la sortie et son contenu figé (lot admin-10), et, au planning bénévole, « Purger définitivement » une édition et « Supprimer définitivement » un poste ou un créneau (lot admin-12). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
 le geste qui **mène** à la confirmation est un lien (`.adm-bouton-danger`,
 « Supprimer… » dans `.adm-plus`) — sauf « Supprimer… » d'un jeu demandé, un
 bouton de formulaire de même habit (`.bouton-lien`), parce que la clé du
@@ -754,8 +754,8 @@ d'abord ici.
 | `.planning-bloc` (+ `--lance`, `--termine`, `--programme`) | Un **créneau d'agenda** : tournoi ou élément de programme sur la grille du jour. | `accueil.html`, `programme_public.html` | Cliquable quand il mène à une page de détail ; la variante `--programme` n'est **pas** cliquable (pas de page de détail), d'où l'absence de relief au survol. En dessous de 640 px, la grille devient une pile de cartes. |
 
 Restent hors de ce tableau, parce qu'ils ne se réutilisent pas : les classes
-propres à la grille d'ajustement du planning (`pl-x`, `pl-horaire-lien`,
-`pl-case-lien`), le lien d'évitement `.saut-contenu`, le titre `.bandeau-titre`
+propres à la grille d'ajustement du planning (`pl-horaire-lien`,
+`pl-case-lien`, `.pl-affecte-geste` ; § 28, lot admin-12), le lien d'évitement `.saut-contenu`, le titre `.bandeau-titre`
 et le bouton `.rangement-quitter` du bandeau.
 
 ## 20. Graphique dessiné par le serveur — `.graph-*` (lot bilan-4)
@@ -1063,7 +1063,7 @@ fonctionnalités, mot de passe. Aucune couleur neuve.
 
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
-| `.defile-cadre` | Conteneur à défilement horizontal d'une **vraie grille** (arbitrage 4 de la série admin) : le tableau défile dans le cadre, la page ne déborde jamais. | Toujours avec `tabindex="0"`, `role="region"` et un `aria-label` qui dit ce qui défile : atteint au clavier, il défile aux flèches ; contour de focus de `[tabindex]:focus-visible` (`--primaire-lisible`, 3 px). Bord `--bord-champ` (3,05:1). Seul usage : le journal (`.journal-table`, 46 rem au moins, colonne « Heure » collante sur fond blanc opaque). Composant **unique** : `.graph-defile`, `.pl-scroll`, `.rr-scroll`, `.rdv-tableau-defile` et `.lieux-defile` font la même chose sous d'autres noms et pourront le rejoindre. |
+| `.defile-cadre` | Conteneur à défilement horizontal d'une **vraie grille** (arbitrage 4 de la série admin) : le tableau défile dans le cadre, la page ne déborde jamais. | Toujours avec `tabindex="0"`, `role="region"` et un `aria-label` qui dit ce qui défile : atteint au clavier, il défile aux flèches ; contour de focus de `[tabindex]:focus-visible` (`--primaire-lisible`, 3 px). Bord `--bord-champ` (3,05:1). Usages : le journal (`.journal-table`, 46 rem au moins, colonne « Heure » collante sur fond blanc opaque) et, depuis le lot admin-12, la gestion du planning (besoins, une grille par jour). Composant **unique** : `.graph-defile`, `.pl-scroll`, `.rr-scroll`, `.rdv-tableau-defile` et `.lieux-defile` font la même chose sous d'autres noms et pourront le rejoindre. |
 | `.texte-coupe` | Texte d'un seul tenant (chemin de fichier) qui se coupe n'importe où. | `overflow-wrap: anywhere`. Sur la supervision, le chemin d'une base faisait déborder la page de 142 px à 375 px. |
 | `.fonct-module` (`<fieldset>`) | Un module de `/admin/fonctionnalites` et ses états. | La `<legend>` (`.fonct-nom`) porte le nom du module et nomme le groupe de radios. Sous 640 px, une carte, les états empilés ; au-delà, une grille d'une ligne par module, les quatre états alignés en colonnes de 7 rem d'un module à l'autre (même gabarit pour toutes les lignes). La légende est **flottante** : elle n'est plus la « légende rendue » du cadre et devient une case de la grille ; un navigateur qui ne suivrait pas cette règle la poserait au-dessus de la ligne. Un seul HTML : la bascule est en CSS. |
 | `.fonct-etat` | Un état : l'étiquette **entière** est la cible, 44 px au moins, libellé **visible**. | Contour `--bord-champ`, fond blanc ; coché (`:has(input:checked)`) : fond `--primaire-fond`, contour 2 px `--primaire-lisible`, texte gras. Radio de 1,25 rem, `accent-color: --primaire-lisible`. Les `id` (`mod_<module>_<état>`) et `name` ne changent pas : tests et scripts les lisent. |
@@ -1396,3 +1396,46 @@ Les quatre derniers gabarits que la série n'avait pas touchés
 | Pages de purge (`admin_palmares_purger.html`, `admin_interne_purger.html`) | Inchangées : case `confirmation=oui` dans le formulaire, bouton rouge « Purger », refus sous la case (`aria-invalid`, `autofocus`), « Annuler » vers la page de départ. Mesurées sans cible sous 44 px : la règle de page n'y est pas posée. |
 | « Libérer les QR éphémères » | Bouton **vert** gardé (tranché le 2026-12-04 : le geste se rattrape en renommant le QR) ; « ← Revenir aux étiquettes » gardé (page sœur), à 44 px (`.lieux-cible`). |
 | Connexion (`admin_login.html`) | Habillage seul : « Se connecter » en bouton principal (`.bouton.bouton-principal`), champ à 44 px par la règle de page. Servie **sans session** : ni fil, ni bandeau latéral, ni cadre. Route, limitation de débit, champ `suite` (filtré par `admin_auth.suite_sure`) et liaison du refus au champ (`aria-describedby`, `aria-invalid`, `autofocus`) inchangés. |
+
+### Planning bénévole côté bureau — liste, gestion, case, créneau (lot admin-12)
+
+Les quatre pages `/planning/admin*` (administrateur seul) prennent
+`.adm-page-jeu` ; la gestion garde `contenu-large`. La liste prend son titre
+dans `admin_menu.ENTREES["planning"]` (« Planning bénévole ») et perd
+« ← Retour à l'administration » ; « ← Tous les plannings » (gestion) et
+« ← Retour à la grille » (case, créneau) restent : pages sœurs. Plus aucun
+`confirm()` dans `planning_*.html` (garde de `test_admin_rendez_vous.py`).
+
+**Ordre de la gestion** : l'en-tête (titre, état, nombre de réponses, liens,
+message `role="status"`, le geste d'état principal selon l'état — « 🔒
+Fermer le questionnaire », « 📢 Publier » ou « Dépublier » —, exports,
+sommaire `.adm-sommaire`), puis `#trame`, `#besoins`, `#generer`, `#grille`,
+`#reponses` et la zone `.carte.adm-sensible` `#actions-definitives` **en
+dernier**. Le repli de la trame est ouvert tant qu'il manque des postes ou
+des créneaux ; celui des besoins, tant que la trame existe sans aucun besoin.
+
+| Geste | Règle |
+| --- | --- |
+| « Purger cet événement… » | Lien `.adm-bouton-danger` dans la zone définitive → page `planning_purger.html` (`GET …/purger`) : des **nombres** (réponses, souhaits, affectations, trame), jamais un nom ; la promesse sur les archives (`duree_archives_jours`) ; case `confirmation=oui`, bouton rouge « Purger définitivement », « Annuler ». Le `POST` sans case revient en 400 (`role="alert"`), rien d'effacé ni de journalisé ; une édition déjà partie ramène à la liste, hors journal. La purge elle-même (`secure_delete`, journal d'écriture vidé) ne change pas. |
+| « Supprimer… » d'un poste, d'un créneau | Lien `.adm-bouton-danger` nommé par son objet (« Supprimer le poste « Bar »… » en `.sr-only`) dans la trame ; sur la page du créneau, « Supprimer ce créneau… » en zone définitive, en dernier. Une **page commune** `planning_supprimer.html` dit combien de cases à besoin, d'affectations et de souhaits partent (cascade). Même refus sans case ; un objet d'une autre édition ou disparu ramène à la gestion avec une phrase. |
+| « ⚙️ Générer le planning » | Bouton **principal** (vert : il se refait et n'efface aucune donnée personnelle). **Immédiat** sans affectation non verrouillée ; sinon une case **dans le formulaire** (« Je recalcule les N affectations non verrouillées », patron d'admin-8, ni `required` ni `disabled`), le compte relu à l'envoi ; sans elle, la page revient en 400, refus sous la case (`aria-invalid`, `autofocus`), rien de recalculé ni de journalisé. |
+| « 🔒 Fermer le questionnaire », démonstration | **Immédiats** : la fermeture se défait par « ↩ Rouvrir la collecte », que le message d'après (`role="status"`) cite ; la démonstration n'efface rien. |
+| Remplacer, verrouiller, Retirer, Ajouter (case) | Un tap, sans JavaScript ; chaque geste nommé par le bénévole en `.sr-only` (le nom est déjà affiché ; jamais dans une adresse). « Retirer » n'efface pas le bénévole. Un bloc par affecté (`.pl-affectes`, `.pl-affecte-geste`), boutons de ligne à 44 px, qui passent à la ligne au téléphone. |
+
+**Grille** : chaque table dans un `.defile-cadre` (`tabindex="0"`,
+`role="region"`, `aria-label="Grille du <jour>"`) ; `<th scope>` sur les
+en-têtes. Chaque lien de case **occupe sa cellule** (`.pl-grille-gestion` :
+cellule sans remplissage, lien de 44 px, colonnes de 6,5 rem au moins) et
+porte, en `.sr-only`, le poste, le jour, l'horaire et **l'état en mots**
+(« en manque », « incomplet », « complet », « trop de monde » ; « Aucun
+besoin » dans une case grisée), en plus de la couleur et du compte `n/requis`
+visible. 🔒 est muet, « (verrouillé) » dit. Le lien d'horaire se lit
+« Modifier le créneau du <jour> <horaire> ». Focus rentré (`outline-offset:
+-3px`), mesuré à 4,34:1 au pire sur les cinq fonds (thème `#f0e68c`). La
+colonne horaire n'est **pas** collante (elle ne l'était pas). **Piège** : les
+cellules sont `position: relative` — sans cela, un `.sr-only` (position
+absolue) d'une case lointaine prend la page pour bloc conteneur et l'élargit
+malgré le cadre (814 px de large mesurés à 375 px).
+
+Pages publiques du planning (`planning_public`, `planning_collecte`) : inchangées, elles gardent `.pl-scroll`.
+

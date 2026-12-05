@@ -1,111 +1,164 @@
 {% extends "base.html" %}
+{#- Gestion d'un planning (administrateur seul). Série admin, lot 12 :
+    sommaire ; ordre = en-tête (état, réponses, gestes d'état, exports), les
+    quatre étapes (trame, besoins, générer, grille), les réponses, puis la
+    zone « Actions définitives » en dernier. Plus aucun confirm() : la purge
+    et la suppression d'un poste ou d'un créneau passent par une page de
+    confirmation (le serveur refuse sans la case) ; « Générer le planning »
+    porte sa case dans le formulaire dès qu'il y a des affectations non
+    verrouillées à recalculer ; fermer le questionnaire est immédiat
+    (« ↩ Rouvrir la collecte » le défait). Tout marche sans JavaScript. -#}
 {% block titre %}{{ ev.nom }} — Gestion — Planning — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
+
+{% set mots_etat = {"trou": "en manque", "partiel": "incomplet", "complet": "complet", "surcharge": "trop de monde"} %}
+{% set trame_vide = not postes or not creneaux_service %}
 
 {% block contenu %}
 <section class="carte">
   <h1>{{ ev.nom }}</h1>
   <p>État : <span class="pl-tag">{{ ev.etat }}</span>
-    &nbsp;·&nbsp; {{ benevoles | length }} {{ pluriel(benevoles | length, 'réponse', 'réponses') }}
-    &nbsp;·&nbsp; <a class="lien" href="/planning/admin">tous les plannings</a>
-    &nbsp;·&nbsp; <a class="lien" href="/planning/aide">❓ Aide</a></p>
-  {% if message %}<p class="resultat resultat-ok">{{ message }}</p>{% endif %}
+    — {{ benevoles | length }} {{ pluriel(benevoles | length, 'réponse', 'réponses') }}</p>
+  <p class="pl-liens">
+    <a class="lien lien-cible" href="/planning/admin">← Tous les plannings</a>
+    <a class="lien lien-cible" href="/planning/aide">❓ Aide</a>
+  </p>
+  {% if message %}<p class="resultat resultat-ok" role="status">{{ message }}</p>{% endif %}
 
   <div class="pl-actions">
     {% if ev.etat == "collecte" %}
-      <form method="post" action="/planning/admin/{{ ev.id_evenement }}/etat"
-            onsubmit="return confirm('Fermer le questionnaire ? Les bénévoles ne pourront plus déclarer leurs disponibilités.');">
+      <form method="post" action="/planning/admin/{{ ev.id_evenement }}/etat">
         <input type="hidden" name="etat" value="brouillon">
         <button class="bouton bouton-principal">🔒 Fermer le questionnaire</button>
       </form>
     {% elif ev.etat == "brouillon" %}
       <form method="post" action="/planning/admin/{{ ev.id_evenement }}/etat">
-        <input type="hidden" name="etat" value="collecte">
-        <button class="bouton bouton-secondaire">↩ Rouvrir la collecte</button>
-      </form>
-      <form method="post" action="/planning/admin/{{ ev.id_evenement }}/etat">
         <input type="hidden" name="etat" value="publie">
         <button class="bouton bouton-principal">📢 Publier</button>
+      </form>
+      <form method="post" action="/planning/admin/{{ ev.id_evenement }}/etat">
+        <input type="hidden" name="etat" value="collecte">
+        <button class="bouton bouton-secondaire">↩ Rouvrir la collecte</button>
       </form>
     {% elif ev.etat == "publie" %}
       <form method="post" action="/planning/admin/{{ ev.id_evenement }}/etat">
         <input type="hidden" name="etat" value="brouillon">
         <button class="bouton bouton-secondaire">Dépublier (→ brouillon)</button>
       </form>
-      <a class="lien" href="/planning">Voir la page publique →</a>
+      <a class="lien lien-cible" href="/planning">Voir la page publique →</a>
     {% endif %}
+  </div>
+  {% if ev.etat == "collecte" %}
+    <p class="stats-note">Fermer le questionnaire arrête les réponses ; il se
+      rouvre à tout moment avant publication (« ↩ Rouvrir la collecte »).</p>
+  {% endif %}
+  <div class="pl-actions">
     <a class="bouton bouton-secondaire" href="/planning/admin/{{ ev.id_evenement }}/export.xlsx">⬇ Excel</a>
     <a class="bouton bouton-secondaire" href="/planning/admin/{{ ev.id_evenement }}/export.pdf">⬇ PDF</a>
   </div>
+
+  <nav class="adm-sommaire" aria-label="Sur cette page">
+    <ul>
+      <li><a href="#trame">1. Trame</a></li>
+      <li><a href="#besoins">2. Besoins</a></li>
+      <li><a href="#generer">3. Générer</a></li>
+      <li><a href="#grille">4. Grille</a></li>
+      <li><a href="#reponses">Réponses</a></li>
+      <li><a href="#actions-definitives">Actions définitives</a></li>
+    </ul>
+  </nav>
 </section>
 
 <!-- ===================== TRAME : postes & créneaux ===================== -->
-<section class="carte">
-  <details>
+<section class="carte" id="trame">
+  {#- Ouverte tant que la trame est incomplète : c'est alors la première chose à faire. -#}
+  <details{% if trame_vide %} open{% endif %}>
     <summary><strong>1. Trame — postes &amp; créneaux</strong></summary>
 
     <h2>Postes</h2>
+    {% if postes %}
     <ul class="pl-inline-liste">
       {% for p in postes %}
         <li>
-          {{ p.nom }}
-          <form method="post" action="/planning/admin/{{ ev.id_evenement }}/poste/{{ p.id_poste }}/supprimer"
-                onsubmit="return confirm('Supprimer ce poste ?');" class="pl-inline-form">
-            <button class="pl-x" title="Supprimer">✕</button>
-          </form>
+          <span>{{ p.nom }}</span>
+          <a class="adm-bouton-danger" href="/planning/admin/{{ ev.id_evenement }}/poste/{{ p.id_poste }}/supprimer">Supprimer<span class="sr-only"> le poste « {{ p.nom }} »</span>…</a>
         </li>
       {% endfor %}
     </ul>
+    {% else %}
+      <p>Aucun poste pour l'instant.</p>
+    {% endif %}
     <form method="post" action="/planning/admin/{{ ev.id_evenement }}/poste" class="pl-recherche">
-      <input type="text" name="nom" placeholder="Nouveau poste" required>
+      <label class="champ">
+        Nouveau poste
+        <input type="text" name="nom" placeholder="ex. Accueil" required>
+      </label>
       <button class="bouton bouton-secondaire">Ajouter</button>
     </form>
 
     <h2>Créneaux</h2>
+    {% if creneaux_service %}
     <ul class="pl-inline-liste">
       {% for c in creneaux_service %}
         <li>
-          {{ c.libelle_jour }} {{ c.debut | heure_local }}–{{ c.fin | heure_local }}
-          <form method="post" action="/planning/admin/{{ ev.id_evenement }}/creneau/{{ c.id_creneau }}/supprimer"
-                onsubmit="return confirm('Supprimer ce créneau ?');" class="pl-inline-form">
-            <button class="pl-x" title="Supprimer">✕</button>
-          </form>
+          <span>{{ c.libelle_jour }} {{ c.debut | heure_local }}–{{ c.fin | heure_local }}</span>
+          <a class="adm-bouton-danger" href="/planning/admin/{{ ev.id_evenement }}/creneau/{{ c.id_creneau }}/supprimer">Supprimer<span class="sr-only"> le créneau {{ c.libelle_jour }} {{ c.debut | heure_local }}–{{ c.fin | heure_local }}</span>…</a>
         </li>
       {% endfor %}
     </ul>
+    {% else %}
+      <p>Aucun créneau de service pour l'instant.</p>
+    {% endif %}
     <form method="post" action="/planning/admin/{{ ev.id_evenement }}/creneau" class="pl-recherche">
-      <input type="text" name="libelle_jour" placeholder="Jour (ex. Samedi)" required>
-      <input type="datetime-local" name="debut" required>
-      <input type="datetime-local" name="fin" required>
-      <select name="type_creneau">
-        <option value="poste">Service</option>
-        <option value="tache">Tâche</option>
-      </select>
-      <input type="text" name="libelle" placeholder="Libellé (si tâche)">
+      <label class="champ">
+        Jour
+        <input type="text" name="libelle_jour" placeholder="ex. Samedi" required>
+      </label>
+      <label class="champ">
+        Début
+        <input type="datetime-local" name="debut" required>
+      </label>
+      <label class="champ">
+        Fin
+        <input type="datetime-local" name="fin" required>
+      </label>
+      <label class="champ">
+        Type
+        <select name="type_creneau">
+          <option value="poste">Service</option>
+          <option value="tache">Tâche</option>
+        </select>
+      </label>
+      <label class="champ">
+        Libellé (si tâche)
+        <input type="text" name="libelle">
+      </label>
       <button class="bouton bouton-secondaire">Ajouter</button>
     </form>
   </details>
 </section>
 
 <!-- ===================== BESOINS ===================== -->
-<section class="carte">
-  <details>
+<section class="carte" id="besoins">
+  {#- Ouverte quand la trame existe mais qu'aucun besoin n'est encore saisi. -#}
+  <details{% if not trame_vide and not besoins %} open{% endif %}>
     <summary><strong>2. Besoins par case</strong> (nombre de personnes ; 0 = grisé)</summary>
     {% if creneaux_service and postes %}
     <form method="post" action="/planning/admin/{{ ev.id_evenement }}/besoins">
-      <div class="pl-scroll">
+      <div class="defile-cadre" tabindex="0" role="region" aria-label="Besoins par case">
         <table class="pl-grille">
           <thead>
-            <tr><th>Horaire</th>{% for p in postes %}<th>{{ p.nom }}</th>{% endfor %}</tr>
+            <tr><th scope="col">Horaire</th>{% for p in postes %}<th scope="col">{{ p.nom }}</th>{% endfor %}</tr>
           </thead>
           <tbody>
             {% for c in creneaux_service %}
               <tr>
-                <th class="pl-horaire">{{ c.libelle_jour }}<br>{{ c.debut | heure_local }}</th>
+                <th scope="row" class="pl-horaire">{{ c.libelle_jour }}<br>{{ c.debut | heure_local }}</th>
                 {% for p in postes %}
                   <td>
                     <input type="number" min="0" class="pl-besoin"
                            name="b_{{ c.id_creneau }}_{{ p.id_poste }}"
+                           aria-label="{{ p.nom }}, {{ c.libelle_jour }} {{ c.debut | heure_local }}"
                            value="{{ besoins.get((c.id_creneau, p.id_poste), 0) }}">
                   </td>
                 {% endfor %}
@@ -123,10 +176,21 @@
 </section>
 
 <!-- ===================== PRÉREMPLISSAGE + COUVERTURE ===================== -->
-<section class="carte">
+<section class="carte" id="generer">
   <h2>3. Générer le planning</h2>
-  <form method="post" action="/planning/admin/{{ ev.id_evenement }}/prefiller"
-        onsubmit="return confirm('Générer le planning ? Les cases non verrouillées seront recalculées.');">
+  <form method="post" action="/planning/admin/{{ ev.id_evenement }}/prefiller">
+    {% if affectations_libres or erreur_generer %}
+      <label class="case" for="generer-confirmation">
+        <input type="checkbox" id="generer-confirmation" name="confirmation" value="oui"
+               aria-describedby="generer-consigne{% if erreur_generer %} generer-erreur{% endif %}"
+               {%- if erreur_generer %} aria-invalid="true" autofocus{% endif %}>
+        {% if affectations_libres == 1 %}Je recalcule l'affectation non verrouillée{% else %}Je recalcule les {{ affectations_libres }} affectations non verrouillées{% endif %}
+      </label>
+      <small class="stats-note" id="generer-consigne">Elles seront effacées puis
+        recalculées, y compris celles retouchées à la main sans verrou. Les
+        affectations <strong>verrouillées</strong> 🔒 restent en place.</small>
+      {% if erreur_generer %}<p class="resultat resultat-attention" id="generer-erreur" role="alert">{{ erreur_generer }}</p>{% endif %}
+    {% endif %}
     <button class="bouton bouton-principal">⚙️ Générer le planning</button>
   </form>
   <p class="stats-note">Brouillon dégrossi : remplit au mieux et laisse les trous.
@@ -150,13 +214,15 @@
 </section>
 
 <!-- ===================== GRILLE ÉDITABLE ===================== -->
-<section class="carte">
+<section class="carte" id="grille">
   <h2>4. Grille</h2>
   <details class="aide-inline">
     <summary>❓ Comment lire et modifier la grille ?</summary>
-    <p>Cliquez sur une case pour la modifier (remplacer, ajouter, retirer,
-       verrouiller un bénévole). Cliquez sur un horaire pour changer sa durée.</p>
-    <p>Couleur des cases : <strong>rouge</strong> = personne dessus,
+    <p>Touchez une case pour la modifier (remplacer, ajouter, retirer,
+       verrouiller un bénévole). Touchez un horaire pour changer sa durée. Sur
+       un petit écran, la grille défile de côté.</p>
+    <p>Chaque case dit combien de personnes elle a sur combien il en faut.
+       Couleur des cases : <strong>rouge</strong> = personne dessus,
        <strong>orange</strong> = incomplet, <strong>vert</strong> = complet,
        <strong>bleu</strong> = trop de monde, <strong>gris</strong> = aucun
        besoin sur cette case.</p>
@@ -164,19 +230,18 @@
   </details>
   {% for jour in grille.jours %}
     <h3>{{ jour.libelle }}</h3>
-    <div class="pl-scroll">
-      <table class="pl-grille">
+    <div class="defile-cadre" tabindex="0" role="region" aria-label="Grille du {{ jour.libelle }}">
+      <table class="pl-grille pl-grille-gestion">
         <thead>
-          <tr><th>Horaire</th>{% for p in grille.postes %}<th>{{ p.nom }}</th>{% endfor %}</tr>
+          <tr><th scope="col">Horaire</th>{% for p in grille.postes %}<th scope="col">{{ p.nom }}</th>{% endfor %}</tr>
         </thead>
         <tbody>
           {% for ligne in jour.creneaux %}
+            {% set horaire = (ligne.creneau.debut | heure_local) ~ "–" ~ (ligne.creneau.fin | heure_local) %}
             <tr>
-              <th class="pl-horaire">
+              <th scope="row" class="pl-horaire">
                 <a class="pl-horaire-lien"
-                   href="/planning/admin/{{ ev.id_evenement }}/creneau/{{ ligne.creneau.id_creneau }}/editer">
-                  {{ ligne.creneau.debut | heure_local }}–{{ ligne.creneau.fin | heure_local }} ✎
-                </a>
+                   href="/planning/admin/{{ ev.id_evenement }}/creneau/{{ ligne.creneau.id_creneau }}/editer"><span class="sr-only">Modifier le créneau du {{ jour.libelle }} </span>{{ horaire }} <span aria-hidden="true">✎</span></a>
               </th>
               {% for case in ligne.cases %}
                 {% set n = case.affectations | length %}
@@ -194,12 +259,14 @@
                 <td class="pl-etat-{{ etat }}">
                   {% if case.nb_requis > 0 %}
                     <a class="pl-case-lien"
-                       href="/planning/admin/{{ ev.id_evenement }}/case/{{ ligne.creneau.id_creneau }}/{{ case.poste.id_poste }}">
-                      {% for a in case.affectations %}
-                        <span class="pl-nom {{ 'pl-verrou' if a.verrouille }}">{{ a.nom }}{{ ' 🔒' if a.verrouille }}</span>
-                      {% endfor %}
-                      <span class="pl-compte">{{ n }}/{{ case.nb_requis }}{{ ' ✎' if n == 0 }}</span>
+                       href="/planning/admin/{{ ev.id_evenement }}/case/{{ ligne.creneau.id_creneau }}/{{ case.poste.id_poste }}"><span class="sr-only">{{ case.poste.nom }}, {{ jour.libelle }} {{ horaire }} : </span>
+                      {%- for a in case.affectations %}
+                        <span class="pl-nom {{ 'pl-verrou' if a.verrouille }}">{{ a.nom }}{% if a.verrouille %} <span aria-hidden="true">🔒</span><span class="sr-only"> (verrouillé)</span>{% endif %}</span>
+                      {%- endfor %}
+                      <span class="pl-compte">{{ n }}/{{ case.nb_requis }}<span class="sr-only"> — {{ mots_etat[etat] }}</span>{% if n == 0 %} <span aria-hidden="true">✎</span>{% endif %}</span>
                     </a>
+                  {% else %}
+                    <span class="sr-only">Aucun besoin</span>
                   {% endif %}
                 </td>
               {% endfor %}
@@ -224,8 +291,8 @@
   {% endif %}
 </section>
 
-<!-- ===================== RÉPONSES + PURGE ===================== -->
-<section class="carte">
+<!-- ===================== RÉPONSES ===================== -->
+<section class="carte" id="reponses">
   <details>
     <summary><strong>Réponses des bénévoles</strong> ({{ benevoles | length }})</summary>
     <ul>
@@ -237,18 +304,17 @@
   </details>
 </section>
 
-<section class="carte">
-  <h2>Fin d'événement</h2>
+<!-- ===================== ACTIONS DÉFINITIVES ===================== -->
+<section class="carte adm-sensible" id="actions-definitives" aria-labelledby="adm-definitif">
+  <h2 id="adm-definitif">Actions définitives</h2>
   <p class="stats-note">
     La purge efface de l'application les noms, contacts, disponibilités et
     affectations de cet événement. Elle ne touche pas les archives déjà
     produites&nbsp;: celles du serveur disparaissent d'elles-mêmes en
     {{ duree_archives_jours }}&nbsp;jours environ&nbsp;; une sauvegarde que vous
-    avez téléchargée reste à supprimer vous-même.
+    avez téléchargée reste à supprimer vous-même. Une page de confirmation
+    redit combien de réponses et d'affectations partent.
   </p>
-  <form method="post" action="/planning/admin/{{ ev.id_evenement }}/purger"
-        onsubmit="return confirm('Purger définitivement cet événement et toutes ses données ? Cette action est irréversible.');">
-    <button class="bouton bouton-secondaire">🗑️ Purger cet événement</button>
-  </form>
+  <p><a class="adm-bouton-danger" href="/planning/admin/{{ ev.id_evenement }}/purger">🗑️ Purger cet événement…</a></p>
 </section>
 {% endblock %}

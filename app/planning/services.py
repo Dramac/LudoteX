@@ -197,6 +197,68 @@ def purger_evenement(conn: sqlite3.Connection, id_evenement: int) -> None:
     vider_le_journal_d_ecriture(conn)
 
 
+# ---------------------------------------------------------------------------
+# Ce qu'un geste définitif emporterait (série admin, lot 12) — LECTURE SEULE.
+# Les pages de confirmation disent des NOMBRES, jamais un nom de bénévole.
+# ---------------------------------------------------------------------------
+def _compte(conn: sqlite3.Connection, sql: str, *params) -> int:
+    return conn.execute(sql, params).fetchone()[0]
+
+
+def bilan_purge(conn: sqlite3.Connection, id_evenement: int) -> dict:
+    """Ce que `purger_evenement` effacerait : réponses, souhaits, affectations, trame."""
+    return {
+        "reponses": compter_reponses(conn, id_evenement),
+        "souhaits": _compte(
+            conn,
+            "SELECT (SELECT COUNT(*) FROM disponibilites d JOIN benevoles b USING (id_benevole) "
+            "        WHERE b.id_evenement = ?) + "
+            "       (SELECT COUNT(*) FROM preferences p JOIN benevoles b USING (id_benevole) "
+            "        WHERE b.id_evenement = ?)",
+            id_evenement, id_evenement,
+        ),
+        "affectations": _compte(
+            conn,
+            "SELECT COUNT(*) FROM affectations a JOIN creneaux c USING (id_creneau) "
+            "WHERE c.id_evenement = ?",
+            id_evenement,
+        ),
+        "postes": _compte(conn, "SELECT COUNT(*) FROM postes WHERE id_evenement = ?", id_evenement),
+        "creneaux": _compte(conn, "SELECT COUNT(*) FROM creneaux WHERE id_evenement = ?",
+                            id_evenement),
+    }
+
+
+def bilan_suppression(conn: sqlite3.Connection, objet: str, ident: int) -> dict:
+    """
+    Ce que la suppression d'un poste ou d'un créneau emporterait par cascade
+    (`objet` : "poste" ou "creneau") : cases à besoin, affectations, souhaits
+    (préférences d'un poste, disponibilités d'un créneau).
+    """
+    colonne = "id_poste" if objet == "poste" else "id_creneau"
+    souhaits = "preferences" if objet == "poste" else "disponibilites"
+    return {
+        "besoins": _compte(conn, f"SELECT COUNT(*) FROM besoins WHERE {colonne} = ? "
+                                 "AND nb_requis > 0", ident),
+        "affectations": _compte(conn, f"SELECT COUNT(*) FROM affectations WHERE {colonne} = ?",
+                                ident),
+        "souhaits": _compte(conn, f"SELECT COUNT(*) FROM {souhaits} WHERE {colonne} = ?", ident),
+    }
+
+
+def compter_affectations_libres(conn: sqlite3.Connection, id_evenement: int) -> int:
+    """
+    Affectations NON verrouillées de l'événement : celles que `prefiller`
+    efface puis recalcule (même requête que son étape 1).
+    """
+    return _compte(
+        conn,
+        "SELECT COUNT(*) FROM affectations WHERE verrouille = 0 AND id_creneau IN "
+        "(SELECT id_creneau FROM creneaux WHERE id_evenement = ?)",
+        id_evenement,
+    )
+
+
 # ===========================================================================
 # Trame — postes
 # ===========================================================================

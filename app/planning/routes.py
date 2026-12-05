@@ -22,6 +22,16 @@ CARTE DES URL
     /planning/admin/{ev}            [admin]    gestion d'un événement (tout-en-un)
     /planning/admin/{ev}/...        [admin]    actions POST (trame, besoins, grille…)
     /planning/admin/{ev}/export.xlsx|pdf [admin] exports
+
+GESTES DÉFINITIFS (série admin, lot 12)
+---------------------------------------
+Purger une édition, supprimer un poste ou un créneau : un GET affiche une page
+de confirmation (des nombres, jamais un nom de bénévole) sans rien écrire ni
+journaliser ; le POST n'agit qu'avec `confirmation=oui`, sinon la page revient
+en 400 avec un message `role="alert"`, rien d'effacé ni de journalisé. Le
+JavaScript n'est plus une garde : il n'y a plus de `confirm()`. « Générer le
+planning » ne demande la case que s'il existe des affectations non
+verrouillées à recalculer (voir `admin_prefiller`).
 """
 
 from __future__ import annotations
@@ -29,11 +39,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime
 from io import BytesIO
+from urllib.parse import quote
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import admin_auth, journal
+from app import admin_auth, admin_menu, journal
 from app.planning import demo, exports, services
 from app.planning.db import get_connection
 from app.services import FUSEAU_LOCAL, nom_association, theme_association
@@ -330,7 +341,8 @@ def admin_liste(request: Request):
         conn.close()
     return templates.TemplateResponse(
         request, "planning_admin.html",
-        {"evenements": evenements, "message": request.query_params.get("msg")},
+        {"evenements": evenements, "message": request.query_params.get("msg"),
+         "titre_page": admin_menu.ENTREES["planning"].libelle},
     )
 
 
@@ -400,6 +412,30 @@ def admin_demo(request: Request):
 # ===========================================================================
 # ADMIN — gestion d'un événement (écran tout-en-un)
 # ===========================================================================
+_INTROUVABLE = "Planning introuvable : il a sans doute déjà été purgé. Rien n'a été modifié."
+
+
+def _page_gerer(request: Request, conn, evenement: dict, *, message=None,
+                erreur_generer=None, status_code=200):
+    """
+    Rend l'écran de gestion — point de rendu commun au GET et au refus de
+    « Générer le planning » (case non cochée), qui réaffiche la page en 400.
+    """
+    ev = evenement["id_evenement"]
+    return templates.TemplateResponse(
+        request, "planning_gerer.html",
+        {"ev": evenement, "postes": services.lister_postes(conn, ev),
+         "creneaux_service": services.lister_creneaux(conn, ev, "poste"),
+         "besoins": services.matrice_besoins(conn, ev),
+         "benevoles": services.lister_benevoles(conn, ev),
+         "grille": services.construire_grille(conn, ev),
+         "couverture": services.analyser_couverture(conn, ev),
+         "affectations_libres": services.compter_affectations_libres(conn, ev),
+         "message": message, "erreur_generer": erreur_generer},
+        status_code=status_code,
+    )
+
+
 @router.get("/planning/admin/{ev:int}")
 def admin_gerer(request: Request, ev: int):
     if (r := _garde(request)) is not None:
@@ -408,22 +444,11 @@ def admin_gerer(request: Request, ev: int):
     try:
         evenement = services.get_evenement(conn, ev)
         if evenement is None:
-            conn.close()
             return RedirectResponse("/planning/admin", status_code=303)
-        postes = services.lister_postes(conn, ev)
-        creneaux_service = services.lister_creneaux(conn, ev, "poste")
-        besoins = services.matrice_besoins(conn, ev)
-        benevoles = services.lister_benevoles(conn, ev)
-        grille = services.construire_grille(conn, ev)
-        couverture = services.analyser_couverture(conn, ev)
+        return _page_gerer(request, conn, evenement,
+                           message=request.query_params.get("msg"))
     finally:
         conn.close()
-    return templates.TemplateResponse(
-        request, "planning_gerer.html",
-        {"ev": evenement, "postes": postes, "creneaux_service": creneaux_service,
-         "besoins": besoins, "benevoles": benevoles, "grille": grille,
-         "couverture": couverture, "message": request.query_params.get("msg")},
-    )
 
 
 def _retour(ev: int, msg: str | None = None, retour: str = "") -> RedirectResponse:
@@ -454,16 +479,88 @@ def admin_poste(request: Request, ev: int, nom: str = Form(""),
     return _retour(ev)
 
 
-@router.post("/planning/admin/{ev:int}/poste/{id_poste:int}/supprimer")
-def admin_poste_suppr(request: Request, ev: int, id_poste: int):
-    if (r := _garde(request)) is not None:
-        return r
+def _objet_a_supprimer(conn, ev: int, objet: str, ident: int) -> dict | None:
+    """
+    Le poste ou le créneau `ident` S'IL appartient à l'édition `ev`, mis en
+    forme pour la page de confirmation commune ; None sinon.
+    """
+    if objet == "poste":
+        poste = next((p for p in services.lister_postes(conn, ev) if p["id_poste"] == ident),
+                     None)
+        if poste is None:
+            return None
+        return {"objet": "poste", "id": ident, "nom": f"le poste « {poste['nom']} »",
+                "titre": f"Supprimer le poste « {poste['nom']} »"}
+    creneau = services.get_creneau(conn, ident)
+    if creneau is None or creneau["id_evenement"] != ev:
+        return None
+    horaire = f"{creneau['libelle_jour']} {_heure(creneau['debut'])}–{_heure(creneau['fin'])}"
+    quoi = (f"la tâche « {creneau['libelle'] or 'Tâche'} » ({horaire})"
+            if creneau["type"] == "tache" else f"le créneau {horaire}")
+    return {"objet": "creneau", "id": ident, "nom": quoi, "titre": f"Supprimer {quoi}"}
+
+
+def _heure(horodatage: str) -> str:
+    """Heure locale d'un horodatage UTC, par le filtre des gabarits (un seul domicile)."""
+    return templates.env.filters["heure_local"](horodatage)
+
+
+def _page_supprimer(request: Request, conn, evenement: dict, cible: dict, *,
+                    erreur=None, status_code=200):
+    return templates.TemplateResponse(
+        request, "planning_supprimer.html",
+        {"ev": evenement, "cible": cible, "erreur": erreur,
+         "bilan": services.bilan_suppression(conn, cible["objet"], cible["id"])},
+        status_code=status_code,
+    )
+
+
+def _supprimer(request: Request, ev: int, objet: str, ident: int, confirmation: str | None):
+    """
+    Appelée APRÈS la garde, que chaque route porte en propre (le test des
+    gardes la lit dans la fonction de la route).
+    GET (confirmation is None) : la page, rien d'écrit. POST : la suppression,
+    seulement avec `confirmation=oui`. Ni l'un ni le refus ne se journalisent
+    (la suppression ne l'était pas avant ce lot : rien de neuf au journal).
+    """
     conn = get_connection()
     try:
-        services.supprimer_poste(conn, id_poste)
+        evenement = services.get_evenement(conn, ev)
+        if evenement is None:
+            return RedirectResponse("/planning/admin", status_code=303)
+        cible = _objet_a_supprimer(conn, ev, objet, ident)
+        if cible is None:
+            return _retour(ev, ("Poste" if objet == "poste" else "Créneau")
+                           + " introuvable : il a sans doute déjà été supprimé. "
+                             "Rien n'a été modifié.")
+        if confirmation is None:
+            return _page_supprimer(request, conn, evenement, cible)
+        if confirmation != "oui":
+            return _page_supprimer(
+                request, conn, evenement, cible, status_code=400,
+                erreur="Cochez la case pour confirmer : rien n'a été supprimé.")
+        if objet == "poste":
+            services.supprimer_poste(conn, ident)
+        else:
+            services.supprimer_creneau(conn, ident)
     finally:
         conn.close()
-    return _retour(ev)
+    return _retour(ev, f"Supprimé : {cible['nom']}.")
+
+
+@router.get("/planning/admin/{ev:int}/poste/{id_poste:int}/supprimer")
+def admin_poste_suppr_page(request: Request, ev: int, id_poste: int):
+    if (r := _garde(request)) is not None:
+        return r
+    return _supprimer(request, ev, "poste", id_poste, None)
+
+
+@router.post("/planning/admin/{ev:int}/poste/{id_poste:int}/supprimer")
+def admin_poste_suppr(request: Request, ev: int, id_poste: int,
+                      confirmation: str = Form("")):
+    if (r := _garde(request)) is not None:
+        return r
+    return _supprimer(request, ev, "poste", id_poste, confirmation)
 
 
 @router.post("/planning/admin/{ev:int}/creneau")
@@ -482,16 +579,19 @@ def admin_creneau(request: Request, ev: int, libelle_jour: str = Form(""),
     return _retour(ev, msg)
 
 
-@router.post("/planning/admin/{ev:int}/creneau/{id_creneau:int}/supprimer")
-def admin_creneau_suppr(request: Request, ev: int, id_creneau: int):
+@router.get("/planning/admin/{ev:int}/creneau/{id_creneau:int}/supprimer")
+def admin_creneau_suppr_page(request: Request, ev: int, id_creneau: int):
     if (r := _garde(request)) is not None:
         return r
-    conn = get_connection()
-    try:
-        services.supprimer_creneau(conn, id_creneau)
-    finally:
-        conn.close()
-    return _retour(ev)
+    return _supprimer(request, ev, "creneau", id_creneau, None)
+
+
+@router.post("/planning/admin/{ev:int}/creneau/{id_creneau:int}/supprimer")
+def admin_creneau_suppr(request: Request, ev: int, id_creneau: int,
+                        confirmation: str = Form("")):
+    if (r := _garde(request)) is not None:
+        return r
+    return _supprimer(request, ev, "creneau", id_creneau, confirmation)
 
 
 @router.post("/planning/admin/{ev:int}/besoins")
@@ -512,12 +612,29 @@ async def admin_besoins(request: Request, ev: int):
 
 
 @router.post("/planning/admin/{ev:int}/prefiller")
-def admin_prefiller(request: Request, ev: int):
+def admin_prefiller(request: Request, ev: int, confirmation: str = Form("")):
+    """
+    Génère le brouillon. IMMÉDIAT tant qu'aucune affectation non verrouillée
+    n'existe (rien à perdre : c'est la première génération, ou tout est
+    verrouillé). Sinon `confirmation=oui` est exigée — la case est dans le
+    formulaire et dit combien d'affectations seront recalculées : sans elle,
+    la page revient (400), rien n'est recalculé ni journalisé. Le compte se
+    lit AU MOMENT DE L'ENVOI : une affectation posée entre-temps dans un autre
+    onglet fait revenir la case.
+    """
     if (r := _garde(request)) is not None:
         return r
     conn = get_connection()
     try:
         evenement = services.get_evenement(conn, ev)
+        if evenement is None:
+            return RedirectResponse("/planning/admin", status_code=303)
+        libres = services.compter_affectations_libres(conn, ev)
+        if libres and confirmation != "oui":
+            return _page_gerer(
+                request, conn, evenement, status_code=400,
+                erreur_generer=("Cochez la case pour confirmer : rien n'a été recalculé. "
+                                "Pour garder une affectation, verrouillez-la d'abord."))
         bilan = services.prefiller(conn, ev)
     finally:
         conn.close()
@@ -734,11 +851,57 @@ def admin_etat(request: Request, ev: int, etat: str = Form("")):
         journal.journaliser(
             request, "planning", "planning_questionnaire_ferme", objet=nom, ref=str(ev),
         )
-    return _retour(ev, "État mis à jour." if ok else "Transition d'état refusée.")
+    if not ok:
+        return _retour(ev, "Ce changement d'état n'est pas possible depuis l'état actuel : "
+                           "rien n'a été modifié.")
+    return _retour(ev, _MESSAGES_ETAT.get((etat_avant, etat), "État mis à jour."))
+
+
+# Après un changement d'état : ce qui vient de se passer et comment revenir
+# en arrière (chaque transition a sa réciproque, `services.TRANSITIONS`).
+_MESSAGES_ETAT = {
+    ("collecte", "brouillon"): ("Questionnaire fermé : les bénévoles ne peuvent plus "
+                                "répondre. Pour le rouvrir : « ↩ Rouvrir la collecte »."),
+    ("brouillon", "collecte"): "Collecte rouverte : le questionnaire accepte de nouveau les réponses.",
+    ("brouillon", "publie"): ("Planning publié. Pour le retirer de la page publique : "
+                              "« Dépublier (→ brouillon) »."),
+    ("publie", "brouillon"): "Planning dépublié : il est de nouveau en brouillon.",
+}
+
+
+def _page_purger(request: Request, conn, evenement: dict, *, erreur=None, status_code=200):
+    return templates.TemplateResponse(
+        request, "planning_purger.html",
+        {"ev": evenement, "erreur": erreur,
+         "bilan": services.bilan_purge(conn, evenement["id_evenement"])},
+        status_code=status_code,
+    )
+
+
+@router.get("/planning/admin/{ev:int}/purger")
+def admin_purger_page(request: Request, ev: int):
+    """Confirmation de la purge : des nombres, jamais un nom ; rien d'écrit."""
+    if (r := _garde(request)) is not None:
+        return r
+    conn = get_connection()
+    try:
+        evenement = services.get_evenement(conn, ev)
+        if evenement is None:
+            return RedirectResponse(f"/planning/admin?msg={quote(_INTROUVABLE)}",
+                                    status_code=303)
+        return _page_purger(request, conn, evenement)
+    finally:
+        conn.close()
 
 
 @router.post("/planning/admin/{ev:int}/purger")
-def admin_purger(request: Request, ev: int):
+def admin_purger(request: Request, ev: int, confirmation: str = Form("")):
+    """
+    La purge RGPD d'une édition, seulement avec `confirmation=oui` : avant le
+    lot admin-12, un seul envoi sans JavaScript (le `confirm()` ignoré)
+    effaçait tout. Sans la case, la page revient en 400 ; une édition déjà
+    partie ramène à la liste. Ni l'un ni l'autre ne se journalise.
+    """
     if (r := _garde(request)) is not None:
         return r
     conn = get_connection()
@@ -748,14 +911,22 @@ def admin_purger(request: Request, ev: int):
         # précisément celle qui en contient, et une trace ailleurs
         # contournerait la purge RGPD qu'on est en train d'exécuter (§8).
         evenement = services.get_evenement(conn, ev)
-        nom = evenement["nom"] if evenement else None
+        if evenement is None:
+            return RedirectResponse(f"/planning/admin?msg={quote(_INTROUVABLE)}",
+                                    status_code=303)
+        if confirmation != "oui":
+            return _page_purger(
+                request, conn, evenement, status_code=400,
+                erreur="Cochez la case pour confirmer : rien n'a été effacé.")
+        nom = evenement["nom"]
         services.purger_evenement(conn, ev)
     finally:
         conn.close()
     journal.journaliser(
         request, "planning", "planning_purge", objet=nom, ref=str(ev),
     )
-    return RedirectResponse("/planning/admin?msg=Événement+purgé.", status_code=303)
+    return RedirectResponse(
+        f"/planning/admin?msg={quote(f'Planning « {nom} » purgé.')}", status_code=303)
 
 
 @router.get("/planning/admin/{ev:int}/export.xlsx")

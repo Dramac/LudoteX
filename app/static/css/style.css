@@ -1806,7 +1806,8 @@ summary:focus-visible,
    du groupe « Hors événement » (rendez-vous, valises, programme du mois,
    bilan) ; depuis le lot admin-11, « Gagnants des tournois »,
    « Responsables et consignes », la libération des QR éphémères et la
-   connexion. */
+   connexion ; depuis le lot admin-12, les quatre pages du planning
+   bénévole côté bureau (liste, gestion, case, créneau). */
 .adm-page-jeu .bouton-filtrer,
 .adm-page-jeu .champ input:not([type="checkbox"]):not([type="radio"]),
 .adm-page-jeu .champ select,
@@ -2460,6 +2461,56 @@ button.lien {
 .pl-case-lien:hover { outline: 2px solid var(--vert); outline-offset: -2px; }
 .pl-horaire-lien { text-decoration: none; color: var(--gris); white-space: nowrap; }
 .pl-horaire-lien:hover { color: var(--vert); }
+
+/* Série admin, lot 12 — gestion du planning (`.adm-page-jeu`), téléphone
+   d'abord. Les tables de la gestion défilent dans un `.defile-cadre`
+   (composant unique) ; `.pl-scroll` ne sert plus qu'aux pages publiques.
+   Chaque lien de case OCCUPE SA CELLULE (cellule sans remplissage, lien
+   de 44 px au moins, colonnes de 6,5 rem) : une grille plus large qui
+   défile vaut mieux qu'une cible de 24 px. Le focus est rentré dans la
+   case : dehors, le cadre qui défile le couperait. L'état de la case est
+   dit en mots (`.sr-only`) en plus de la couleur et du compte. */
+/* Les cellules sont des blocs conteneurs : sinon le texte `.sr-only` (en
+   position absolue) d'une case lointaine prend la PAGE pour conteneur et
+   l'élargit (814 px mesurés à 375 px), le cadre ne le retenant pas. */
+.pl-grille-gestion th,
+.pl-grille-gestion td { position: relative; }
+.pl-grille-gestion td[class^="pl-etat-"] { padding: 0; min-width: 6.5rem; }
+.pl-grille-gestion .pl-case-lien {
+  min-height: 44px; padding: 5px 7px; border-radius: 0;
+}
+.pl-grille-gestion .pl-case-lien:focus-visible,
+.pl-grille-gestion .pl-horaire-lien:focus-visible { outline-offset: -3px; }
+.pl-grille-gestion th.pl-horaire { padding: 0; }
+.pl-grille-gestion .pl-horaire-lien {
+  display: flex; align-items: center; min-height: 44px; padding: 0 7px;
+}
+.adm-page-jeu .pl-besoin { min-height: 44px; width: 4rem; }
+/* Replis de la gestion (trame, besoins, trous, réponses) : 44 px par le
+   remplissage, comme `.aide-inline` (le triangle natif reste). */
+.adm-page-jeu .carte > details > summary,
+.adm-page-jeu #generer details > summary { padding-block: 10px; }
+.adm-page-jeu .pl-liens { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.adm-page-jeu .pl-liste-ev li { flex-wrap: wrap; }
+.adm-page-jeu .pl-inline-liste li { justify-content: space-between; flex-wrap: wrap; padding: 6px 0; }
+.adm-page-jeu .pl-recherche .champ { margin: 0; }
+.adm-page-jeu .pl-recherche .champ select { max-width: 100%; }
+/* Case : un affecté par bloc — son nom, puis « Remplacer » (liste et
+   bouton), puis « verrouiller » et « Retirer » ; tout passe à la ligne au
+   téléphone au lieu de déborder. */
+.pl-affectes { list-style: none; padding: 0; margin: 6px 0; }
+.pl-affectes > li { padding: 8px 0; border-bottom: 1px solid var(--bord); }
+.pl-affecte-nom { margin: 0 0 6px; }
+.pl-affecte-geste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; }
+.pl-affecte-geste form { margin: 0; }
+/* Boutons de ligne (gestes répétés d'une case, « Ajouter » de la trame) :
+   la forme du bouton, à la taille d'un geste de liste, 44 px de haut. */
+.pl-affecte-geste .bouton,
+.adm-page-jeu .pl-recherche .bouton,
+.adm-page-jeu .pl-actions a.bouton {
+  width: auto; margin: 0; padding: 8px 16px; min-height: 44px; font-size: 1rem;
+}
+.pl-affecte-geste select { min-height: 44px; max-width: 100%; border: 1px solid var(--bord-champ); border-radius: 8px; }
 
 /* --- Round robin : tableau des confrontations --- */
 .rr-scroll { overflow-x: auto; }                 /* défilement horizontal si beaucoup de joueurs */

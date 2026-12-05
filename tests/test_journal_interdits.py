@@ -270,7 +270,7 @@ def scenario(client, bases, _journal_isole):
                 data={"annonce": TEXTE_ANNONCE, "annonce_duree": "20"})
     client.post("/admin/ecran-salle/annonce/effacer",
                 data={"annonce_id": _id_annonce(db)})
-    client.post(f"/planning/admin/{ev}/purger")
+    client.post(f"/planning/admin/{ev}/purger", data=CONFIRMER_ENVOI)
 
     from app import sauvegarde
 

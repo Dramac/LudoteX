@@ -1,5 +1,10 @@
 {% extends "base.html" %}
+{#- Modifier un créneau (administrateur seul). Série admin, lot 12 :
+    « Enregistrer » principal ; la suppression (cascade sur besoins,
+    disponibilités et affectations) passe en zone « Actions définitives », en
+    dernier, par la page de confirmation commune aux postes et aux créneaux. -#}
 {% block titre %}Modifier le créneau — Planning — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
@@ -30,12 +35,14 @@
     <button type="submit" class="bouton bouton-principal">Enregistrer</button>
   </form>
 
-  <h2>Supprimer</h2>
-  <form method="post" action="/planning/admin/{{ ev.id_evenement }}/creneau/{{ creneau.id_creneau }}/supprimer"
-        onsubmit="return confirm('Supprimer ce créneau et ses affectations ?');">
-    <button class="bouton bouton-secondaire">🗑️ Supprimer ce créneau</button>
-  </form>
+  <p><a class="lien lien-cible" href="/planning/admin/{{ ev.id_evenement }}#grille">← Retour à la grille</a></p>
+</section>
 
-  <p><a class="lien" href="/planning/admin/{{ ev.id_evenement }}">← Retour à la grille</a></p>
+<section class="carte adm-sensible" id="actions-definitives" aria-labelledby="adm-definitif">
+  <h2 id="adm-definitif">Actions définitives</h2>
+  <p class="stats-note">Supprimer le créneau efface aussi ses besoins, les
+    disponibilités déclarées pour lui et ses affectations. Une page de
+    confirmation redit combien.</p>
+  <p><a class="adm-bouton-danger" href="/planning/admin/{{ ev.id_evenement }}/creneau/{{ creneau.id_creneau }}/supprimer">🗑️ Supprimer ce créneau…</a></p>
 </section>
 {% endblock %}

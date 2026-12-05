@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{#- Confirmation sans JavaScript de la purge d'une édition du planning (série
+    admin, lot 12). Des NOMBRES, jamais un nom de bénévole. Arriver ici
+    n'écrit rien et ne se journalise pas ; le POST exige `confirmation=oui`,
+    sans quoi cette page revient (400) avec un message. Même motif
+    qu'admin_palmares_purger.html. -#}
+{% block titre %}Purger « {{ ev.nom }} » — Planning — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Purger « {{ ev.nom }} »</h1>
+  <div class="resultat resultat-attention">
+    <p>Seront effacés de l'application :</p>
+    <ul>
+      <li><strong>{{ bilan.reponses }} {{ pluriel(bilan.reponses, "réponse", "réponses") }} de bénévoles</strong> (noms, contacts, plafonds d'heures, notes) ;</li>
+      <li>{{ bilan.souhaits }} {{ pluriel(bilan.souhaits, "souhait déclaré", "souhaits déclarés") }} (disponibilités et préférences) ;</li>
+      <li>{{ bilan.affectations }} {{ pluriel(bilan.affectations, "affectation", "affectations") }} ;</li>
+      <li>la trame : {{ bilan.postes }} {{ pluriel(bilan.postes, "poste", "postes") }} et {{ bilan.creneaux }} {{ pluriel(bilan.creneaux, "créneau", "créneaux") }}.</li>
+    </ul>
+    <p><strong>C'est définitif</strong> : l'édition disparaît de la liste des
+      plannings. La purge ne touche pas les archives déjà produites : celles du
+      serveur disparaissent d'elles-mêmes en {{ duree_archives_jours }}&nbsp;jours
+      environ ; une sauvegarde que vous avez téléchargée reste à supprimer
+      vous-même.</p>
+  </div>
+  <form method="post" action="/planning/admin/{{ ev.id_evenement }}/purger" class="edition-supprimer">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      Je confirme vouloir purger cette édition.
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-danger">Purger définitivement</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/planning/admin/{{ ev.id_evenement }}">Annuler</a></p>
+</section>
+{% endblock %}

@@ -175,10 +175,15 @@ def test_confirmation_d_archivage_en_rouge():
 # (programme_gestion, programme_supprimer), tournois (tournoi_liste,
 # tournoi_supprimer), et base.html. Elles ne commencent pas par « admin_ ».
 def test_aucun_confirm_dans_les_gabarits_de_l_administration():
-    fautifs = [g.name for g in sorted(GABARITS.glob("admin_*.html"))
+    # Lot admin-12 : la garde s'étend aux gabarits du planning bénévole
+    # (gestion côté bureau et pages publiques, qui n'en ont jamais eu).
+    # Programme et tournois (pages partagées) : lot admin-13.
+    gabarits = sorted(GABARITS.glob("admin_*.html")) + sorted(GABARITS.glob("planning_*.html"))
+    fautifs = [g.name for g in gabarits
                if "confirm(" in _sans_commentaires(g.read_text(encoding="utf-8"))]
     assert fautifs == []
     assert len(list(GABARITS.glob("admin_*.html"))) > 40     # le motif voit bien les pages
+    assert len(list(GABARITS.glob("planning_*.html"))) >= 10
 
 
 # ---------------------------------------------------------------------------

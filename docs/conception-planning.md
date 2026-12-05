@@ -107,7 +107,12 @@ Approche minimale retenue :
 pré-production) :
 
 - la purge est un **geste du bureau** (`POST /planning/admin/{ev}/purger`,
-  `services.purger_evenement`), jamais un automatisme ; elle efface sous
+  `services.purger_evenement`), jamais un automatisme, **confirmé côté
+  serveur** depuis le lot admin-12 : une page de confirmation (`GET`, des
+  nombres, jamais un nom) et un `POST` qui n'efface rien sans
+  `confirmation=oui` (avant, un seul envoi sans JavaScript purgeait
+  l'édition) ; la suppression d'un poste ou d'un créneau (cascade) suit le
+  même motif ; elle efface sous
   `PRAGMA secure_delete`, pour que les noms ne restent pas lisibles dans les
   pages libres du fichier ;
 - elle **ne touche pas les archives déjà produites** : toutes contiennent
@@ -239,6 +244,9 @@ et sur-affectations** à corriger.
 - Voir qui a répondu, le **taux de couverture prévisible** par créneau.
 - **Fermer le questionnaire** (bouton dédié) puis **Générer le planning** (autre
   bouton) → brouillon. Les deux gestes sont manuels (pas de date limite).
+  Fermer est immédiat (« Rouvrir la collecte » le défait) ; générer l'est
+  aussi tant qu'aucune affectation non verrouillée n'existe, sinon une case
+  du formulaire dit combien seront recalculées (lot admin-12).
 - **Éditer la grille** (cible) : on **clique sur une case** → une **boîte de
   dialogue** permet de changer le bénévole (remplacer une personne par une
   autre), retirer/ajouter, modifier la **durée** du créneau, verrouiller. Le

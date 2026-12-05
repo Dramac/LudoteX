@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{#- Confirmation sans JavaScript de la suppression d'un poste ou d'un créneau
+    du planning (série admin, lot 12) : une seule page pour les deux, `cible`
+    étant fourni par la route. Des nombres, jamais un nom de bénévole.
+    Arriver ici n'écrit rien et ne se journalise pas ; le POST exige
+    `confirmation=oui`, sinon cette page revient (400). Motif
+    d'admin_supprimer_entree.html. -#}
+{% block titre %}{{ cible.titre }} — Planning — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>{{ cible.titre }}</h1>
+  <div class="resultat resultat-attention">
+    <p>{{ cible.nom[0] | upper }}{{ cible.nom[1:] }} disparaîtra de « {{ ev.nom }} », avec :</p>
+    <ul>
+      <li>{{ bilan.besoins }} {{ pluriel(bilan.besoins, "case à besoin", "cases à besoin") }} de la grille ;</li>
+      <li>{{ bilan.affectations }} {{ pluriel(bilan.affectations, "affectation", "affectations") }} ;</li>
+      <li>{{ bilan.souhaits }} {{ pluriel(bilan.souhaits, "souhait déclaré", "souhaits déclarés") }} par les bénévoles
+        ({{ "préférences pour ce poste" if cible.objet == "poste" else "disponibilités sur ce créneau" }}).</li>
+    </ul>
+    <p><strong>C'est définitif.</strong> Les bénévoles et leurs autres réponses restent.</p>
+  </div>
+  <form method="post" action="/planning/admin/{{ ev.id_evenement }}/{{ cible.objet }}/{{ cible.id }}/supprimer" class="edition-supprimer">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      Je confirme vouloir supprimer {{ cible.nom }}.
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-danger">Supprimer définitivement</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/planning/admin/{{ ev.id_evenement }}#trame">Annuler</a></p>
+</section>
+{% endblock %}

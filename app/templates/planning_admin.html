@@ -1,13 +1,18 @@
 {% extends "base.html" %}
-{% block titre %}Planning — Administration — {{ nom_association }}{% endblock %}
+{#- Liste des plannings (administrateur seul). Série admin, lot 12 : titre lu
+    dans admin_menu.ENTREES (`titre_page`), plus de « ← Retour à
+    l'administration » (le fil y mène), règle de 44 px de la page ; le
+    planning de démonstration se crée sans confirm() (rien d'effacé). -#}
+{% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {% block contenu %}
 <section class="carte">
-  <h1>Planning bénévole — administration</h1>
-  {% if message %}<p class="resultat resultat-ok">{{ message }}</p>{% endif %}
+  <h1>{{ titre_page }}</h1>
+  {% if message %}<p class="resultat resultat-ok" role="status">{{ message }}</p>{% endif %}
 
   <h2>Créer un planning</h2>
-  <form method="post" action="/planning/admin/creer" class="pl-recherche">
+  <form method="post" action="/planning/admin/creer">
     <label class="champ">
       Nom
       <input type="text" name="nom" placeholder="ex. Festival 2026" required>
@@ -32,12 +37,13 @@
     <button type="submit" class="bouton bouton-principal">Créer</button>
   </form>
 
-  <form method="post" action="/planning/admin/demo"
-        onsubmit="return confirm('Créer un planning de démonstration (données fictives) ?');">
+  <form method="post" action="/planning/admin/demo">
     <button type="submit" class="bouton bouton-secondaire">
       🎬 Créer un planning de démonstration
     </button>
   </form>
+  <p class="stats-note">Un planning complet aux noms fictifs, pour essayer
+    chaque geste sans rien risquer.</p>
 </section>
 
 <section class="carte">
@@ -46,7 +52,7 @@
     <ul class="pl-liste-ev">
       {% for e in evenements %}
         <li>
-          <a class="lien" href="/planning/admin/{{ e.id_evenement }}">{{ e.nom }}</a>
+          <a class="lien lien-cible" href="/planning/admin/{{ e.id_evenement }}">{{ e.nom }}</a>
           <span class="pl-tag">{{ e.etat }}</span>
           <span class="stats-note">{{ e.nb_reponses }} {{ pluriel(e.nb_reponses, 'réponse', 'réponses') }}</span>
         </li>
@@ -68,7 +74,6 @@
     <p><a class="lien" href="/admin/aide#avant-planning">Voir l'aide complète — préparer le planning</a></p>
   </details>
 
-  <p><a class="lien" href="/admin">← Retour à l'administration</a>
-    &nbsp;·&nbsp; <a class="lien" href="/planning/aide">❓ Aide</a></p>
+  <p><a class="lien lien-cible" href="/planning/aide">❓ Aide</a></p>
 </section>
 {% endblock %}

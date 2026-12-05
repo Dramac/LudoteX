@@ -549,7 +549,7 @@ def test_planning_purge_journalise_le_nom_de_l_edition(client, bases, _journal_i
         conn.close()
 
     _connexion(client)
-    client.post(f"/planning/admin/{ev}/purger")
+    client.post(f"/planning/admin/{ev}/purger", data=CONFIRMER_ENVOI)
 
     ligne = _derniere(_journal_isole, "planning_purge")
     assert ligne["module"] == "planning"

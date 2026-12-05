@@ -1,5 +1,12 @@
 {% extends "base.html" %}
+{#- Une case poste × créneau (administrateur seul). Série admin, lot 12 :
+    chaque geste (Remplacer, verrouiller, Retirer) est nommé par le bénévole
+    pour un lecteur d'écran (.sr-only : le nom est déjà affiché sur la page,
+    jamais dans une adresse) ; cibles de 44 px par la règle de page. Retirer
+    une affectation reste immédiat : il n'efface pas le bénévole, et
+    « Ajouter » le remet en un tap. -#}
 {% block titre %}Modifier une case — {{ poste.nom }} — Planning — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {% set retour = "/planning/admin/" ~ ev.id_evenement ~ "/case/" ~ creneau.id_creneau ~ "/" ~ poste.id_poste %}
 
@@ -20,7 +27,7 @@
 {% block contenu %}
 <section class="carte">
   <h1>{{ poste.nom }}</h1>
-  {% if message %}<p class="resultat resultat-attention">{{ message }}</p>{% endif %}
+  {% if message %}<p class="resultat resultat-attention" role="status">{{ message }}</p>{% endif %}
   <p class="stats-note">
     {{ creneau.libelle_jour }} · {{ creneau.debut | heure_local }}–{{ creneau.fin | heure_local }}
     · besoin : {{ affectes | length }}/{{ besoin }}
@@ -29,32 +36,35 @@
 
   <h2>{{ pluriel(affectes | length, 'Affecté', 'Affectés') }}</h2>
   {% if affectes %}
-    <ul class="pl-inline-liste">
+    <ul class="pl-affectes">
       {% for a in affectes %}
         <li>
-          <span class="pl-nom {{ 'pl-verrou' if a.verrouille }}">{{ a.nom_benevole }}</span>
+          <p class="pl-affecte-nom"><span class="pl-nom {{ 'pl-verrou' if a.verrouille }}">{{ a.nom_benevole }}{% if a.verrouille %} <span aria-hidden="true">🔒</span><span class="sr-only"> (verrouillé)</span>{% endif %}</span></p>
 
           {# Remplacer cette personne par une autre (Jeanne -> Juliette). #}
-          <form method="post" class="pl-inline-form"
+          <form method="post" class="pl-affecte-geste"
                 action="/planning/admin/{{ ev.id_evenement }}/affectation/{{ a.id_affectation }}/remplacer">
             <input type="hidden" name="retour" value="{{ retour }}">
-            <select name="nouveau" required>
+            <label class="sr-only" for="remplacer-{{ a.id_affectation }}">Remplacer {{ a.nom_benevole }} par</label>
+            <select id="remplacer-{{ a.id_affectation }}" name="nouveau" required>
               <option value="" disabled selected>Remplacer par…</option>
               {{ options_benevoles(groupes, autres) }}
             </select>
-            <button class="bouton bouton-secondaire">Remplacer</button>
+            <button class="bouton bouton-secondaire">Remplacer<span class="sr-only"> {{ a.nom_benevole }}</span></button>
           </form>
 
-          <form method="post" class="pl-inline-form"
-                action="/planning/admin/{{ ev.id_evenement }}/affectation/{{ a.id_affectation }}/verrou">
-            <input type="hidden" name="retour" value="{{ retour }}">
-            <button class="bouton bouton-secondaire">{{ '🔒 déverrouiller' if a.verrouille else '🔓 verrouiller' }}</button>
-          </form>
-          <form method="post" class="pl-inline-form"
-                action="/planning/admin/{{ ev.id_evenement }}/affectation/{{ a.id_affectation }}/retirer">
-            <input type="hidden" name="retour" value="{{ retour }}">
-            <button class="bouton bouton-secondaire">Retirer</button>
-          </form>
+          <div class="pl-affecte-geste">
+            <form method="post"
+                  action="/planning/admin/{{ ev.id_evenement }}/affectation/{{ a.id_affectation }}/verrou">
+              <input type="hidden" name="retour" value="{{ retour }}">
+              <button class="bouton bouton-secondaire">{% if a.verrouille %}<span aria-hidden="true">🔒</span> déverrouiller{% else %}<span aria-hidden="true">🔓</span> verrouiller{% endif %}<span class="sr-only"> {{ a.nom_benevole }}</span></button>
+            </form>
+            <form method="post"
+                  action="/planning/admin/{{ ev.id_evenement }}/affectation/{{ a.id_affectation }}/retirer">
+              <input type="hidden" name="retour" value="{{ retour }}">
+              <button class="bouton bouton-secondaire">Retirer<span class="sr-only"> {{ a.nom_benevole }} de cette case</span></button>
+            </form>
+          </div>
         </li>
       {% endfor %}
     </ul>
@@ -68,16 +78,19 @@
     <input type="hidden" name="id_creneau" value="{{ creneau.id_creneau }}">
     <input type="hidden" name="id_poste" value="{{ poste.id_poste }}">
     <input type="hidden" name="retour" value="{{ retour }}">
-    <select name="id_benevole" required>
-      <option value="" disabled selected>Choisir un bénévole…</option>
-      {{ options_benevoles(groupes, autres) }}
-    </select>
+    <label class="champ">
+      Bénévole à ajouter
+      <select name="id_benevole" required>
+        <option value="" disabled selected>Choisir un bénévole…</option>
+        {{ options_benevoles(groupes, autres) }}
+      </select>
+    </label>
     <button class="bouton bouton-principal">Ajouter</button>
   </form>
   <p class="stats-note">Les bénévoles sont classés par préférence déclarée pour ce
     poste (Préféré → OK → Sans préférence → Si nécessaire). En bas : ceux non
     disponibles sur ce créneau ou ayant coché « surtout pas ».</p>
 
-  <p><a class="lien" href="/planning/admin/{{ ev.id_evenement }}">← Retour à la grille</a></p>
+  <p><a class="lien lien-cible" href="/planning/admin/{{ ev.id_evenement }}#grille">← Retour à la grille</a></p>
 </section>
 {% endblock %}

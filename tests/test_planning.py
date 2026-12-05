@@ -563,10 +563,11 @@ def test_confirmation_purge_reformulee_m9(client):
     _login_admin(client)
     r = client.post("/planning/admin/demo", follow_redirects=False)
     ev = int(r.headers["location"].rsplit("/", 1)[-1])
-    page = client.get(f"/planning/admin/{ev}").text
-    assert ("Purger définitivement cet événement et toutes ses données ? "
-            "Cette action est irréversible.") in page
-    assert "(RGPD)" not in page
+    # Lot admin-12 : le confirm() est devenu une page de confirmation ; elle
+    # garde l'idiome sans jargon.
+    page = client.get(f"/planning/admin/{ev}/purger").text
+    assert "<strong>C'est définitif</strong>" in page
+    assert "(RGPD)" not in page and "DÉFINITIVEMENT" not in page
 
 
 def test_aide_inline_grille_s4(client):
@@ -836,7 +837,7 @@ def test_route_collecte_ordre_jours_chronologique(client):
     # Excel/PDF). On isole cette section : les sections 1/2 au-dessus listent
     # encore les créneaux à plat (pas un groupement par jour, hors scope M2).
     grille_page = client.get(f"/planning/admin/{ev}")
-    section_grille = grille_page.text.split(">4. Grille<", 1)[1]
+    section_grille = grille_page.text.split("<h2>4. Grille</h2>", 1)[1]
     assert section_grille.index("Samedi") < section_grille.index("Dimanche")
 
 
