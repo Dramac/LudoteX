@@ -155,6 +155,12 @@ le bureau prépare, puis ouvre la page au public.
   jeux d'abord (les gestes du soir), puis emplacements, valises, publication,
   « Déplacer ou modifier », « Annuler », et le définitif.
 - **Ajouter un rendez-vous** : le même formulaire, pour un ponctuel.
+- **Valises** et **Bilan des rendez-vous** sont deux entrées du même groupe
+  (§ 11 et § 9.3) ; le **Programme du mois** (§ 12) n'a pas d'entrée de
+  menu, il s'atteint depuis Nos rendez-vous et la fiche d'un rendez-vous.
+  Ces trois pages gardent un lien **← Nos rendez-vous** (une fois chacune) :
+  le fil mène à l'administration et le bandeau latéral n'existe que sur un
+  grand écran (série admin, lot 10).
 
 **Ne jamais bloquer.** Date illisible, heure vide ou impossible, lieu archivé
 entre-temps, régulier sans lieu actif : une phrase par champ (`role="alert"`)
@@ -291,8 +297,10 @@ avec lui.
 
 ### 9.3 Le bilan
 
-`/admin/rendez-vous/bilan`, **séparé de `/stats`** (qui reste celui de
-l'événement et ne change pas). Période : deux dates, ou un raccourci —
+`/admin/rendez-vous/bilan`, titre **Bilan des rendez-vous** (celui de son
+entrée de menu), **séparé de `/stats`** (qui reste celui de l'événement et
+ne change pas). Page d'ordinateur, lisible sans casse au téléphone : ses
+tableaux et son graphique défilent dans leur cadre, la page ne déborde pas. Période : deux dates, ou un raccourci —
 **12 derniers mois** (le mois en cours et les onze d'avant, entiers, par
 défaut), **Année** en cours et précédente (les dossiers de subvention),
 **Saison** en cours et précédente, de septembre à août. Une date illisible
@@ -485,7 +493,14 @@ liste**.
   phrase le signale. `prets` est seulement lue, pour le dire.
 - **Corriger** : la date et les rendez-vous. **Jamais de « refigeage »** du
   contenu : s'il faut le reprendre, **Annuler la sortie** (permis tant
-  qu'aucun jeu n'a été contrôlé) et la refaire.
+  qu'aucun jeu n'a été contrôlé) et la refaire. C'est une **suppression**
+  (la sortie, son contenu figé et ses rattachements partent, CASCADE) :
+  en dernier sur la fiche, dans « Actions définitives », case dans le
+  formulaire et bouton rouge ; sans case, la fiche revient avec le message
+  sous la case, rien n'est supprimé ni journalisé ; une sortie déjà
+  contrôlée dit son refus dans la même zone (série admin, lot 10).
+  Ordre de la fiche : en-tête, Manquants, Contenu au départ, Corriger,
+  Rouvrir le contrôle, Actions définitives.
 
 La **liste imprimable** (`exports.valise_pdf`, sur le patron de
 `signalements_pdf`) : valise, dates, rendez-vous, puis une ligne par jeu

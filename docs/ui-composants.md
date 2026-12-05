@@ -123,7 +123,7 @@ purger les gagnants ou les consignes ; clôturer les prêts ; réinitialiser la
 formation ; rattacher les boîtes d'un jeu à un autre (le jeu vidé est
 supprimé) ; effacer les lettres de classement d'un jeu (lot admin-5) ;
 archiver un rendez-vous régulier (lot admin-9 : « Réactiver » recrée les
-dates, pas les emplacements ajoutés ni les valises de ces soirs). Et « Restaurer » une sauvegarde complète, qui se confirme par une case **dans son formulaire** d'envoi de fichier (§ 28, lot admin-8), ainsi que « Supprimer le rendez-vous », dont la case est dans son formulaire depuis la série soirees (lot admin-9). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
+dates, pas les emplacements ajoutés ni les valises de ces soirs). Et « Restaurer » une sauvegarde complète, qui se confirme par une case **dans son formulaire** d'envoi de fichier (§ 28, lot admin-8), ainsi que « Supprimer le rendez-vous », dont la case est dans son formulaire depuis la série soirees (lot admin-9). De même « Annuler la sortie » d'une valise, qui supprime la sortie et son contenu figé (lot admin-10). Tranché par Simon le 2026-12-04 (série admin). Jamais ailleurs :
 le geste qui **mène** à la confirmation est un lien (`.adm-bouton-danger`,
 « Supprimer… » dans `.adm-plus`) — sauf « Supprimer… » d'un jeu demandé, un
 bouton de formulaire de même habit (`.bouton-lien`), parce que la clé du
@@ -1353,4 +1353,33 @@ refusée qui rouvre le repli de **sa** ligne), mais **pas** la macro
 `_liste_reglable.html` : un lieu a trois champs, dont un emplacement relié
 (menu, emplacement archivé gardé), et ni suppression ni compteur d'usage.
 Sous 640 px, le repli prend la largeur de la carte (`.rdv-admin .adm-plus`).
+
+### Valises, programme du mois, bilan des rendez-vous (lot admin-10)
+
+Les six gabarits de la fin du groupe « Hors événement »
+(`admin_valises.html`, `admin_valise.html`, `admin_valise_retour.html`,
+`admin_rendez_vous_publier.html`, `admin_rendez_vous_bilan.html` avec
+`contenu-large`) prennent `.adm-page-jeu`. Titres : « Valises » et « Bilan
+des rendez-vous » lus dans `admin_menu.ENTREES` (le bilan s'appelait
+« Bilan de fréquentation » ; les liens de l'agenda et de la fiche suivent).
+**« ← Nos rendez-vous » est gardé**, une fois par page, sur la liste des
+valises, le programme du mois et le bilan (son doublon de pied de page est
+retiré) : il mène à une page sœur, pas à `/admin` où mène le fil, et le
+bandeau latéral n'existe qu'à partir de 1024 px (même raisonnement
+qu'admin-9).
+
+| Geste | Où | Règle |
+| --- | --- | --- |
+| « Faire partir une valise », « Enregistrer » de « Corriger » | Liste, fiche d'une sortie | Bouton principal (`.bouton.bouton-principal`) : ils créent ou enregistrent l'objet de la page. |
+| « Retrouvé », « Signaler », « Rouvrir le contrôle » | Fiche d'une sortie | `.bouton-filtrer` à 44 px, un tap, nommés par leur jeu (`.sr-only`). « Rouvrir » défait « Terminer » : réversible, hors zone, couleur ordinaire. |
+| « Annuler la sortie » | Fiche, zone « Actions définitives » (`#actions-definitives`, `#annuler` gardée) en dernier | Une **suppression** : case `confirmation=oui` dans le formulaire (`required`), bouton rouge ; sans case, 400, message `role="alert"` sous la case, `aria-invalid` et `autofocus`. Une sortie déjà contrôlée (autre onglet) revient avec son refus dans la zone. |
+| « Terminer le retour » | Écran de retour, après « Pas encore revenus » | Réversible (« Rouvrir ») : `.bouton-filtrer`, ni case ni rouge. La liste de ce qui reste le sépare de la saisie de secours. |
+| Scan, « Noter revenu », « La ranger dans la valise » | Écran de retour | Un tap. Rien entre le titre, l'avancée (`role="status"`) et la caméra. Le lien « clavier complet » de la saisie de secours est à 44 px **par la règle de page** (`.adm-page-jeu .saisie-clavier a`) : `_saisie_manuelle.html` et le scanner bénévole ne changent pas. |
+
+**Bilan** : page d'ordinateur (arbitrage 5), non réorganisée. Ses tableaux
+restent des tableaux dans `.rdv-tableau-defile` et le graphique dans
+`.graph-defile`, tous deux `tabindex="0"`, `role="region"` et nommés : le
+« débordement » que relève une mesure naïve (élément le plus à droite) est
+celui des cadres ; la page, elle, tient (`innerWidth` = 375). Replis du
+bilan (`.rdv-repli`) à 44 px par le remplissage.
 

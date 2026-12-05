@@ -1802,7 +1802,9 @@ summary:focus-visible,
    `admin_donnees`, `admin_import_programme`, `admin_import_apercu`,
    `admin_aide`) : un nom historique, une seule règle. Le champ fichier est
    un `.champ input` ; le sélecteur de couleur et son champ texte, une
-   `.champ-couleur`. */
+   `.champ-couleur`. Depuis les lots admin-9 et admin-10, aussi les pages
+   du groupe « Hors événement » (rendez-vous, valises, programme du mois,
+   bilan). */
 .adm-page-jeu .bouton-filtrer,
 .adm-page-jeu .champ input:not([type="checkbox"]):not([type="radio"]),
 .adm-page-jeu .champ select,
@@ -2762,6 +2764,13 @@ body.mode-formation::after {
   background: var(--primaire-fond-leger); overflow: hidden; margin: 0 0 12px; max-width: 30rem;
 }
 .valise-barre span { display: block; height: 100%; background: var(--vert); }
+/* Série admin, lot 10 : sur l'écran de retour (`.adm-page-jeu`), le lien
+   « clavier complet » de la saisie de secours à 44 px. Règle à portée de
+   page : le fragment `_saisie_manuelle.html` et le scanner bénévole ne
+   changent pas. Replis du bilan (`.rdv-repli`) : 44 px par le remplissage,
+   comme `.recherche > summary` (le triangle natif reste). */
+.adm-page-jeu .saisie-clavier a { display: inline-flex; align-items: center; min-height: 44px; }
+.adm-page-jeu .rdv-repli > summary { padding-block: 10px; }
 
 /* ===== Kit de publication des rendez-vous (série soirees, lot 5) =====
    Aucune couleur en dur : choix de format en --primaire-fond porté par

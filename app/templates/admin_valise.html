@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% block titre %}Sortie de {{ s.valise }} — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}adm-page-jeu{% endblock %}
 
 {#- La fiche d'une sortie de valise (série soirees, lot 4 ; app/valises.py) :
     le contenu FIGÉ au départ, l'état de chaque jeu DIT EN MOTS (jamais
     seulement par la couleur de sa pastille), les manquants et leurs issues,
-    les corrections. -#}
+    les corrections. Ordre (série admin, lot 10) : en-tête, Manquants (le
+    travail qui reste), Contenu au départ, Corriger, Rouvrir, puis la zone
+    « Actions définitives » en dernier. -#}
 {% macro message(ici, cible) -%}
   {% if phrase and cible == ici %}<p class="resultat {% if refus %}resultat-attention" role="alert{% else %}resultat-ok" role="status{% endif %}">{{ phrase }}</p>{% endif %}
 {%- endmacro %}
@@ -15,10 +18,10 @@
 {% block contenu %}
 {#- Les sections affichées : une phrase dont la section n'est pas à l'écran
     (un manquant signalé depuis un autre onglet…) revient en tête. -#}
-{% set presentes = ["corriger"]
+{% set peut_annuler = s.en_cours and not s.controle_commence %}
+{% set presentes = ["corriger", "annuler"]
      + (["manquants"] if manquants else [])
-     + (["rouvrir"] if not s.en_cours else [])
-     + (["annuler"] if s.en_cours and not s.controle_commence else []) %}
+     + (["rouvrir"] if not s.en_cours else []) %}
 {% set cible = section if section in presentes else None %}
 <section class="carte">
   <h1>Sortie de « {{ s.valise }} »</h1>
@@ -90,21 +93,6 @@
   </ul>
 </section>
 
-{% if not s.en_cours %}
-<section class="carte rdv-ancre" id="rouvrir">
-  <h2>{{ v.LIBELLE_ROUVRIR }}</h2>
-  {{ message('rouvrir', cible) }}
-  {% if s.nb_signales %}
-    <p>Un manquant a été signalé au carnet : ce contrôle ne se rouvre plus. Un jeu revenu depuis se note « {{ v.LIBELLE_RETROUVE }} ».</p>
-  {% else %}
-    <p class="stats-note">Retour terminé par erreur ? Les manquants redeviennent « pas encore revenus », et le contrôle reprend.</p>
-    <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/rouvrir" class="rdv-formulaire">
-      <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">{{ v.LIBELLE_ROUVRIR }}</button>
-    </form>
-  {% endif %}
-</section>
-{% endif %}
-
 <section class="carte rdv-ancre" id="corriger">
   <h2>Corriger</h2>
   {{ message('corriger', cible) }}
@@ -125,22 +113,48 @@
       {% endfor %}
       <small class="stats-note">Décocher un rendez-vous ne retire pas la valise de ses jeux disponibles : retirez-la sur sa fiche si besoin.</small>
     </fieldset>
-    <div class="recherche-actions"><button type="submit" class="bouton-filtrer">Enregistrer</button></div>
+    <div class="recherche-actions"><button type="submit" class="bouton bouton-principal">Enregistrer<span class="sr-only"> la sortie</span></button></div>
   </form>
 </section>
 
-{% if s.en_cours and not s.controle_commence %}
-<section class="carte rdv-ancre" id="annuler">
-  <h2>{{ v.LIBELLE_ANNULER }}</h2>
+{% if not s.en_cours %}
+<section class="carte rdv-ancre" id="rouvrir">
+  <h2>{{ v.LIBELLE_ROUVRIR }}</h2>
+  {{ message('rouvrir', cible) }}
+  {% if s.nb_signales %}
+    <p>Un manquant a été signalé au carnet : ce contrôle ne se rouvre plus. Un jeu revenu depuis se note « {{ v.LIBELLE_RETROUVE }} ».</p>
+  {% else %}
+    <p class="stats-note">Retour terminé par erreur ? Les manquants redeviennent « pas encore revenus », et le contrôle reprend.</p>
+    <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/rouvrir" class="rdv-formulaire">
+      <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">{{ v.LIBELLE_ROUVRIR }}</button>
+    </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{#- Actions définitives (série admin, lot 10 ; ui-composants.md § 2 quinquies) :
+    « Annuler la sortie » SUPPRIME la sortie, son contenu figé et ses
+    rattachements (CASCADE) ; la valise peut repartir, la sortie ne revient
+    pas. En dernier, case DANS le formulaire, bouton rouge. La zone reste
+    affichée pour dire un refus (« contrôle commencé », case oubliée). -#}
+{% if peut_annuler or cible == 'annuler' or erreur_annulation %}
+<section class="carte adm-sensible rdv-ancre" id="actions-definitives" aria-labelledby="titre-definitives">
+  <h2 id="titre-definitives">Actions définitives</h2>
+  <h3 id="annuler" class="rdv-ancre">{{ v.LIBELLE_ANNULER }}</h3>
   {{ message('annuler', cible) }}
-  <p class="stats-note">Partie par erreur, ou contenu à reprendre ? La sortie disparaît, la valise peut repartir.
-    Possible tant qu'aucun jeu n'a été contrôlé.</p>
+  {% if peut_annuler %}
+  <p class="stats-note" id="annuler-aide">Partie par erreur, ou contenu à reprendre ? La sortie disparaît
+    avec son contenu figé ; la valise peut repartir. Possible tant qu'aucun jeu n'a été contrôlé.</p>
   <form method="post" action="/admin/rendez-vous/valises/{{ s.id_sortie }}/annuler" class="recherche-form rdv-formulaire">
-    <label class="case"><input type="checkbox" name="confirmation" value="oui" required> Je confirme l'annulation de cette sortie</label>
+    <label class="case" for="annuler-confirmation"><input type="checkbox" id="annuler-confirmation" name="confirmation" value="oui" required
+      aria-describedby="annuler-aide{% if erreur_annulation %} annuler-erreur{% endif %}"
+      {%- if erreur_annulation %} aria-invalid="true" autofocus{% endif %}> Je confirme l'annulation de cette sortie</label>
+    {% if erreur_annulation %}<p class="resultat resultat-attention" role="alert" id="annuler-erreur">{{ erreur_annulation }}</p>{% endif %}
     <div class="recherche-actions">
-      <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">{{ v.LIBELLE_ANNULER }}</button>
+      <button type="submit" class="bouton bouton-danger">{{ v.LIBELLE_ANNULER }}</button>
     </div>
   </form>
+  {% endif %}
 </section>
 {% endif %}
 {% endblock %}

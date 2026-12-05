@@ -68,7 +68,7 @@ from urllib.parse import quote, urlencode
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app import (admin_auth, exports, frequentation, jeux_rendez_vous, journal,
+from app import (admin_auth, admin_menu, exports, frequentation, jeux_rendez_vous, journal,
                  kit_publication, logo, rendez_vous, services, valises)
 from app.db import get_connection
 from app.modules import lire_etat_module
@@ -816,7 +816,8 @@ def admin_rdv_frequentation(request: Request, id_rendez_vous: int,
 # ---------------------------------------------------------------------------
 # Bureau — le bilan de fréquentation
 # ---------------------------------------------------------------------------
-TITRE_BILAN = "Bilan de fréquentation"
+# Le titre de la page est celui de son entrée de menu (série admin, lot 10).
+TITRE_BILAN = admin_menu.ENTREES["bilan"].libelle
 
 
 def _bilan(request: Request, raccourci, du, au) -> dict:
@@ -1099,7 +1100,7 @@ SECTION_VALISE = {"retrouve": "manquants", "deja_retrouve": "manquants",
                   "pas_manquant": "manquants", "signalement": "manquants",
                   "deja_signale": "manquants", "categorie": "manquants",
                   "modifiee": "corriger", "rien": "corriger",
-                  "confirmer": "annuler",
+                  "confirmer": "annuler", "controle": "annuler",
                   "signale": "rouvrir", "repartie": "rouvrir"}
 # Les codes qui disent qu'un geste n'a rien fait parce qu'il ne le pouvait pas.
 REFUS_VALISE = {"inconnue", "date", "vide", "controle", "confirmer", "disparue", "signale",
@@ -1195,7 +1196,8 @@ async def admin_valise_partir(request: Request):
     return _vers_sortie(r["id_sortie"], "partie", en_pret=len(r["en_pret"]))
 
 
-def _page_sortie(request: Request, id_sortie: int, *, status_code: int = 200):
+def _page_sortie(request: Request, id_sortie: int, *, status_code: int = 200,
+                 erreur_annulation: str | None = None):
     jour = _jour()
     conn = get_connection()
     try:
@@ -1218,6 +1220,7 @@ def _page_sortie(request: Request, id_sortie: int, *, status_code: int = 200):
          "rattaches": {r["id_rendez_vous"] for r in sortie["rendez_vous"]},
          "categories": categories, "phrase": phrase, "refus": refus,
          "section": SECTION_VALISE.get(request.query_params.get("ok", "")),
+         "erreur_annulation": erreur_annulation,
          "manquants": [j for j in liste if j["etat"] in (valises.MANQUANT, valises.RETROUVE)]},
         status_code=status_code)
 
@@ -1278,7 +1281,20 @@ def admin_valise_annuler(request: Request, id_sortie: int, confirmation: str = F
     if (garde := _garde(request)):
         return garde
     if confirmation != "oui":
-        return _vers_sortie(id_sortie, "confirmer", "annuler")
+        # Case oubliée (série admin, lot 10) : la fiche revient en 400, le
+        # message sous la case, en focus ; rien d'écrit ni de journalisé.
+        # Une sortie déjà contrôlée garde le refus d'avant, dans la zone.
+        conn = get_connection()
+        try:
+            sortie = valises.lire(conn, id_sortie)
+        finally:
+            conn.close()
+        if sortie is None:
+            return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
+        if not sortie["en_cours"] or sortie["controle_commence"]:
+            return _vers_sortie(id_sortie, "controle", "actions-definitives")
+        return _page_sortie(request, id_sortie, status_code=400,
+                            erreur_annulation=PHRASES_VALISE["confirmer"])
     conn = get_connection()
     try:
         code = valises.annuler(conn, id_sortie)
@@ -1289,7 +1305,7 @@ def admin_valise_annuler(request: Request, id_sortie: int, confirmation: str = F
         return RedirectResponse(f"{VALISES}?ok=annulee", status_code=303)
     if code == "disparue":
         return RedirectResponse(f"{VALISES}?ok=disparue", status_code=303)
-    return _vers_sortie(id_sortie, code)   # « controle » : la section Annuler n'est plus là
+    return _vers_sortie(id_sortie, code, "actions-definitives")   # « controle » : refus dans la zone
 
 
 # --- Le contrôle du retour ---------------------------------------------------

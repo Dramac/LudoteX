@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}{{ titre }} — Administration — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large{% endblock %}
+{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
 
 {#- Le bilan de fréquentation des rendez-vous (série soirees, lot 2 ;
     app/frequentation.py). Écran du BUREAU, séparé de /stats qui reste celui
@@ -103,7 +103,7 @@
     <p class="stats-note">{{ s.a_venir }} {{ pluriel(s.a_venir, "rendez-vous de la période est", "rendez-vous de la période sont") }} encore à venir.</p>
   {% endif %}
   {% if bilan.annules %}
-    <details>
+    <details class="rdv-repli">
       <summary>{{ bilan.annules | length }} {{ pluriel(bilan.annules | length, "rendez-vous annulé", "rendez-vous annulés") }}, hors bilan</summary>
       <ul class="rdv-liste">
         {% for r in bilan.annules %}
@@ -147,7 +147,7 @@
         {% for z in geo.survols %}<rect class="graph-survol" x="{{ z.x }}" y="{{ z.y }}" width="{{ z.largeur }}" height="{{ z.hauteur }}"><title>{{ z.titre }}</title></rect>{% endfor %}
       </svg>
     </div>
-    <details>
+    <details class="rdv-repli">
       <summary>{{ f.TITRE_TABLEAU_MOIS }}</summary>
       {{ tableau("Mois", bilan.par_mois, f.TITRE_TABLEAU_MOIS) }}
     </details>
@@ -242,5 +242,4 @@
   <p><a class="lien rdv-cible" href="/admin/rendez-vous/valises">{{ v.TITRE }}</a></p>
 </section>
 
-<p class="lien-fiche"><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
 {% endblock %}
