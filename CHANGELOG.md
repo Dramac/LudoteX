@@ -6,6 +6,20 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.2.0 — 2026-12-06
+
+- Administration : sur ordinateur, un bandeau à gauche rangé par thème ; sur téléphone, **← Administration** en tête de chaque page. Le menu du haut n'apparaît plus qu'à partir de 1024 px de large ; en dessous, la barre du bas.
+- Tableau de bord refait : **À traiter** en tête, les outils par thème, l'état du serveur en résumé.
+- Plus aucune fenêtre de confirmation du navigateur : supprimer, purger, restaurer une sauvegarde, réinitialiser le jeton, clôturer l'événement… passent par une page qui dit ce qui va partir, avec un bouton rouge. Ces gestes sont rangés tout en bas des pages, dans un cadre **Actions définitives**.
+- Sur téléphone, les listes (types de séance, publics, lieux, catégories, appareils, programme…) s'affichent en cartes : un geste visible, les autres sous **Autres actions**.
+- Boutons, champs et liens plus grands sur téléphone dans l'administration et sur les pages de gestion du programme, des tournois, du planning et de la tombola.
+- Les pages portent le nom de leur entrée du menu (**Nom, date, éditions**, **Catalogue et sauvegardes**, **Gagnants des tournois**, **Bilan des rendez-vous**…) ; les pages faites pour un grand écran le disent sur téléphone.
+- Fiche d'un jeu, fiche d'un rendez-vous, aide de l'administration et gestion du planning : un sommaire **Sur cette page** en tête.
+- Écran de salle : les annonces en tête ; les réglages sont repliés sous **Réglages de l'écran**, chacun disant son état.
+- Planning bénévole : sans la case cochée, rien n'est purgé ni supprimé, même sans JavaScript ; la grille défile de côté sur téléphone et un lecteur d'écran annonce l'état de chaque case.
+- Programme et tournois : **Ouvrir tous les tournois du jour** montre d'abord la liste des tournois qui vont s'ouvrir ; **Annuler** un élément dit comment le rétablir.
+- Tombola : la saisie des tirages a son entrée dans l'administration (thème « L'événement ») ; quand un module est désactivé, sa page propose à l'administrateur le lien **Fonctionnalités**.
+
 ## 2.1.0 — 2026-12-04
 
 - Sur téléphone, le menu passe en bas de l'écran : les trois gestes les plus fréquents et **Plus**, qui ouvre les autres pages rangées par thème en grandes tuiles.
