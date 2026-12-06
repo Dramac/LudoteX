@@ -106,7 +106,12 @@ FORMATS = {
     "ordinateur": {"viewport": {"width": 1200, "height": 900},
                    "device_scale_factor": 1, "is_mobile": False, "has_touch": False},
 }
-PROFILS = ("visiteur", "benevole", "admin")
+# « nouvel_appareil » : un téléphone vierge, comme « visiteur », mais dans un
+# contexte À PART. La capture du lien d'activation ouvre `/acces?jeton=…`, qui
+# pose le cookie bénévole : faite dans le contexte « visiteur », elle donnait
+# l'accès bénévole à toutes les captures visiteur prises ensuite sur téléphone
+# (onglet Scanner, bouton « Prêter / rendre ce jeu » sur la fiche publique).
+PROFILS = ("visiteur", "nouvel_appareil", "benevole", "admin")
 
 # Clés retirées de l'environnement hérité avant de lancer un sous-processus :
 # toutes celles du modèle `.env.example` (actives ou commentées, la clé
@@ -141,7 +146,8 @@ class Capture:
     nom          : nom du fichier, `<page>-<sujet>.png` (minuscules, sans accent).
     page         : page wiki cible (fichier `wiki/<page>.md`).
     format       : "telephone" ou "ordinateur".
-    profil       : "visiteur", "benevole" ou "admin".
+    profil       : "visiteur", "nouvel_appareil" (visiteur dans un contexte à
+                   part, voir `PROFILS`), "benevole" ou "admin".
     url          : adresse à ouvrir, avec des champs `{…}` tirés de l'état de
                    l'instance ; None quand la préparation laisse elle-même la
                    page à photographier (réponse d'un bouton).
@@ -249,13 +255,15 @@ def prep_fiche_visiteur(session, onglet):
 # Champs `{…}` : `session.etat`, rempli par `preparer_instance`. Les numéros
 # de tournoi et d'événement de planning suivent l'ordre de création
 # d'`app.formation` sur une base neuve (tournoi 2 : inscriptions ouvertes ;
-# 4 : high score lancé, scores saisis ; planning 1 : publié, 2 : en collecte).
-# Si ce peuplement change, le contrôle des images le verra.
+# 6 : high score lancé, scores saisis ; planning 1 : publié, 2 : en collecte).
+# Si ce peuplement change, le contrôle des images le verra : l'ajout d'un
+# tournoi annoncé (3) et d'un annulé (4) a ainsi décalé le high score de 4 à
+# 6, et la capture du classement a montré un tournoi annulé jusqu'en 2.2.0.
 CAPTURES: list[Capture] = [
     # ---------------- Guide bénévole — téléphone ----------------
     Capture(
         nom="guide-benevole-activation-lien",
-        page="Guide-Benevole", format="telephone", profil="visiteur",
+        page="Guide-Benevole", format="telephone", profil="nouvel_appareil",
         url="/acces?jeton={jeton}", priorite="rouge", masques=("#video",),
         alt="Écran Scanner un jeu, ouvert juste après le lien d'activation, avec le cadre de la caméra",
     ),
@@ -409,7 +417,7 @@ CAPTURES: list[Capture] = [
     Capture(
         nom="module-tournois-public-classement",
         page="Module-Tournois", format="ordinateur", profil="visiteur",
-        url="/tournoi/4", priorite="orange",
+        url="/tournoi/6", priorite="orange",
         alt="Page publique d'un tournoi en cours, avec son classement",
     ),
     # ---------------- Planning ----------------
