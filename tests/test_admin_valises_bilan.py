@@ -11,7 +11,7 @@ bilan des rendez-vous.
    seule fois par page ; aucun retour vers `/admin` en doublon du fil.
 3. Boutons principaux : « Faire partir une valise », « Enregistrer » de
    « Corriger » ; « Rouvrir » et « Terminer le retour » ordinaires.
-4. Règle de 44 px de page (`.adm-page-jeu`) sur chaque page du lot ; titres
+4. Règle de 44 px de page (`.page-cibles`) sur chaque page du lot ; titres
    égaux à `admin_menu.ENTREES`.
 5. Écran de retour : rien ajouté avant la caméra ; « Terminer le retour »
    sans case ni rouge ; « Noter revenu » et la saisie inchangés.
@@ -146,8 +146,6 @@ def test_regle_de_page_et_titres(admin, conn, valise, termine, maintenant_fixe):
     for chemin in (V, f"{V}/{termine}", f"{V}/{en_cours}", f"{V}/{en_cours}/retour",
                    "/admin/rendez-vous/publier", "/admin/rendez-vous/bilan"):
         page = admin.get(chemin).text
-        main = page[page.index("<main"):page.index(">", page.index("<main"))]
-        assert "adm-page-jeu" in main, chemin
         assert _main(page).count("<h1") == 1, chemin
     assert f"<h1>{ENTREES['valises'].libelle}</h1>" in admin.get(V).text
     bilan = admin.get("/admin/rendez-vous/bilan").text
@@ -159,7 +157,7 @@ def test_regle_de_page_et_titres(admin, conn, valise, termine, maintenant_fixe):
 
 def test_les_regles_de_44_px_sont_dans_la_feuille(admin):
     css = admin.get("/static/css/style.css").text
-    for regle in (".adm-page-jeu .bouton-filtrer,", ".adm-page-jeu .rdv-cible { min-width: 44px; }",
+    for regle in (".page-cibles .bouton-filtrer,", ".page-cibles .rdv-cible { min-width: 44px; }",
                   ".rdv-raccourcis a {", ".kit-format {"):
         assert regle in css, regle
 

@@ -137,7 +137,7 @@ def test_liste_en_cartes_et_titre_du_menu(benevole, client, conn):  # noqa: F811
         titre = ENTREES["programme"].libelle
         assert f"<h1>{titre}</h1>" in page and page.count("<h1") == 1
         assert f"<title>{titre} — " in r.text
-        assert "admin-table admin-table--cartes" in page and "adm-page-jeu" in r.text
+        assert "admin-table admin-table--cartes" in page
         assert 'class="cartes-libelle">État</span>' in page
         assert 'href="/tournois"' in page                   # le titre dit vrai
     # Le bénévole n'a pas le cadre d'administration ; l'administrateur, si.
@@ -258,7 +258,7 @@ def test_zone_definitive_en_dernier_et_annuler_hors_zone(benevole, client, conn)
     t = _tournoi(conn, "Coupe fictive", "inscriptions")
     for qui in (benevole, client):
         page = _main(qui.get(f"/tournoi/{t}/gerer").text)
-        assert "Zone de danger" not in page and "adm-page-jeu" in qui.get(f"/tournoi/{t}/gerer").text
+        assert "Zone de danger" not in page
         zone = page[page.index('<section class="carte adm-sensible" id="actions-definitives"'):]
         assert 'aria-labelledby="actions-definitives-titre"' in zone
         assert '<h2 id="actions-definitives-titre">Actions définitives</h2>' in zone
@@ -325,21 +325,5 @@ def test_suppression_toujours_confirmee_par_le_serveur(benevole, conn):  # noqa:
 # ---------------------------------------------------------------------------
 # 7. Pages voisines : règle de 44 px à portée de page
 # ---------------------------------------------------------------------------
-VOISINES = ["programme_en_lot", "creneaux_publier", "tournoi_annuler", "tournoi_inscrits",
-            "tournoi_inscrit_corriger", "tournoi_inscrit_retirer", "tournoi_rondes",
-            "tournoi_scores", "creneau_dupliquer", "programme_jeux", "creneau_fiche",
-            "programme_supprimer", "tournoi_supprimer", "programme_gestion", "tournoi_gerer",
-            "tournoi_ouvrir_jour"]
-
-
-@pytest.mark.parametrize("nom", VOISINES)
-def test_regle_de_page_posee(nom):
-    texte = (GABARITS / f"{nom}.html").read_text(encoding="utf-8")
-    bloc = re.search(r"\{% block conteneur_extra %\}(.*?)\{% endblock %\}", texte)
-    assert bloc and "adm-page-jeu" in bloc[1].split()
-
-
-def test_pages_publiques_sans_la_regle_de_page():
-    for nom in ("programme_public", "programme_detail", "tournoi_detail", "tournoi_liste",
-                "palmares", "grille"):
-        assert "adm-page-jeu" not in (GABARITS / f"{nom}.html").read_text(encoding="utf-8"), nom
+# La règle de page (`page-cibles`) sur les pages voisines, et jamais sur une
+# page publique : tests/test_page_cibles.py, seul domicile depuis admin-14.

@@ -319,7 +319,7 @@ def test_page_publique_lien_de_gestion_pour_les_benevoles(visiteur, benevole):
 
 def test_page_de_gestion_mene_a_la_page_publique(benevole, actif):
     page = benevole.get("/tombola/gestion").text
-    assert '<a class="lien" href="/tombola">Voir la page publique</a>' in page
+    assert '<a class="lien lien-cible" href="/tombola">Voir la page publique</a>' in page
 
 
 # ===========================================================================

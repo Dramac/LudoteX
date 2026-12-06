@@ -1,5 +1,7 @@
 {% extends "base.html" %}
-{% block titre %}Tombola — {{ nom_association }}{% endblock %}
+{% block titre %}{{ titre_page }} — {{ nom_association }}{% endblock %}
+{# Règle de 44 px à portée de page (série admin, lot 14). #}
+{% block conteneur_extra %}page-cibles{% endblock %}
 {% from "_tombola_saisie.html" import message_tombola, saisie_tirage %}
 
 {#
@@ -23,12 +25,19 @@
 
   Aucun champ de texte libre : des numéros seulement. On ne note jamais le
   nom d'un gagnant.
+
+  Série admin, lot 14 : titre lu dans `admin_menu.ENTREES["tombola"]` (la
+  page y a son entrée ; cadre d'administration pour l'administrateur seul,
+  posé par base.html). « Tirer 5 numéros » reste un bouton secondaire, sans
+  zone « Actions définitives » : un tirage ne s'efface pas, mais ce n'est
+  pas une suppression ; c'est le secours du tirage à la main, que le texte
+  au-dessus annonce irréversible.
 #}
 
 {% block contenu %}
 <section class="carte tombola-gestion">
-  <h1>Tombola</h1>
-  <p class="stats-note tombola-lien-public"><a class="lien" href="{{ url_publique }}">Voir la page publique</a></p>
+  <h1>{{ titre_page }}</h1>
+  <p class="stats-note tombola-lien-public"><a class="lien lien-cible" href="{{ url_publique }}">Voir la page publique</a></p>
 
   <h2 class="tombola-titre-remise">Remettre un lot</h2>
   <form method="post" action="{{ actions.remettre }}" class="tombola-remise">

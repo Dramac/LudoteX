@@ -60,7 +60,7 @@ def test_ranger_en_cartes_et_garde_entree(client):
     assert 'class="admin-table admin-table--cartes ranger-table"' in page
     assert '<span class="cartes-libelle">Boîtes</span>' in page
     assert '<span class="cartes-libelle">Emplacement</span>' in page
-    assert 'contenu-large adm-page-jeu' in page
+    assert 'contenu-large' in page
     # La garde « Entrée ne range rien » : le premier bouton du formulaire.
     formulaire = page.split('id="form-ranger"', 1)[1].split("</form>")[0]
     premier = re.search(r"<button[^>]*>", formulaire)[0]

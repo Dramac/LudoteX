@@ -15,7 +15,8 @@ Le cadre est posé par `base.html` lui-même, sans qu'aucun gabarit
 `admin_*.html` ait à le demander (arbitrage de Simon, 2026-12-04) : il
 apparaît quand un administrateur est connecté ET que la page appartient à une
 entrée d'ici. Une page partagée avec les bénévoles (`/programme/gestion`,
-`/planning/admin`) ne le prend donc que pour l'administrateur.
+`/planning/admin`, `/tombola/gestion`) ne le prend donc que pour
+l'administrateur.
 
 RÈGLES
 ------
@@ -93,6 +94,11 @@ ENTREES: dict[str, EntreeAdmin] = {
     "publics": EntreeAdmin("Publics", "👪", "/admin/programme-publics"),
     "lieux": EntreeAdmin("Lieux et tables", "📍", "/admin/programme-lieux"),
     "ecran": EntreeAdmin("Écran de salle", "📺", "/admin/ecran-salle"),
+    # Page bénévole (jeton), sous la garde du module : module désactivé, elle
+    # répond « Module indisponible », qui mène l'administrateur à
+    # « Fonctionnalités » (lot admin-14). La page publique `/tombola` n'en
+    # relève pas (règle du plus long début : `/tombola` ≠ `/tombola/gestion`).
+    "tombola": EntreeAdmin("Tombola", "🎟️", "/tombola/gestion"),
     "planning": EntreeAdmin("Planning bénévole", "👥", "/planning/admin"),
     # --- Hors événement -----------------------------------------------------
     # Toujours proposé au bureau, même module désactivé : il prépare avant
@@ -125,7 +131,7 @@ GROUPES: list[tuple[str, list[str]]] = [
     ("Jeux et boîtes", ["jeux", "jeu_nouveau", "etiquettes", "rangement",
                         "carnet", "categories", "demandes"]),
     ("L'événement", ["evenement", "programme", "importer", "types", "publics",
-                     "lieux", "ecran", "planning"]),
+                     "lieux", "ecran", "tombola", "planning"]),
     ("Hors événement", ["rdv", "valises", "bilan"]),
     ("Accès et sécurité", ["jeton", "motdepasse", "journal", "supervision"]),
     ("Données", ["donnees", "palmares", "interne"]),

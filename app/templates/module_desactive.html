@@ -5,6 +5,14 @@
 <section class="carte">
   <h1>Module indisponible</h1>
   <p>Ce module est actuellement désactivé.</p>
+  {# Administrateur connecté (lot admin-14) : une entrée de l'administration
+     (Programme et tournois, Tombola, Planning bénévole) peut mener ici quand
+     le module est désactivé ; le chemin pour l'ouvrir, en un tap. Un
+     visiteur ou un bénévole ne voit que le retour à l'accueil. #}
+  {% if est_admin(request) %}
+    <p>Pour l'ouvrir, réglez sa visibilité dans
+      <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a>.</p>
+  {% endif %}
   <p><a class="lien" href="/">Retour à l'accueil</a></p>
 </section>
 {% endblock %}

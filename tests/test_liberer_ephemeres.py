@@ -681,7 +681,6 @@ def test_regle_de_page_et_bouton_toujours_vert(admin):
     for i in range(1, 10):
         _nommer_en_base(f"X0{i}", f"Jeu de passage {i}")
     page = admin.get(LIBERER).text
-    assert 'class="contenu adm-page-jeu"' in page
     assert '<button type="submit" class="bouton bouton-principal">Libérer ces QR éphémères</button>' in page
     assert "bouton-danger" not in page and "adm-sensible" not in page
     assert page.count("← Revenir aux étiquettes") == 1

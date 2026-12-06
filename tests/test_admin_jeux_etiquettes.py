@@ -11,7 +11,7 @@ Ce que ce fichier vérifie, et pourquoi :
    « Filtrer » l'envoie ; une clé filtre comme avant, une clé inconnue ne
    filtre rien (c'est une lecture).
 3. **Les cibles de 44 px** : les trois pages prennent la règle à portée de
-   page d'admin-5 (`adm-page-jeu`), qui couvre aussi les champs de mise en
+   page d'admin-5 (`page-cibles`), qui couvre aussi les champs de mise en
    page, le filtre et « Tout cocher » / « Tout décocher » des étiquettes ;
    `.bouton-filtrer` et `.lien-bouton` généraux restent intouchés
    (catalogue public, rangement).
@@ -122,20 +122,16 @@ def test_la_page_reste_dans_son_ordre(client):
 # ===========================================================================
 # 3. CIBLES DE 44 PX
 # ===========================================================================
-@pytest.mark.parametrize("chemin, _cle, _gabarit", PAGES)
-def test_la_regle_de_page_est_posee(client, chemin, _cle, _gabarit):
-    assert re.search(r'<main class="[^"]*\badm-page-jeu\b', client.get(chemin).text)
-
-
+# La règle de page sur ces trois pages : tests/test_page_cibles.py.
 def test_la_regle_couvre_les_boutons_des_etiquettes():
     css = CSS.read_text(encoding="utf-8")
-    debut = css.index(".adm-page-jeu .bouton-filtrer,")
+    debut = css.index(".page-cibles .bouton-filtrer,")
     regle = css[debut:css.index("}", debut)]
     assert "min-height: 44px" in regle
-    for selecteur in (".adm-page-jeu .grille-params input",
-                      ".adm-page-jeu .filtre-cat select",
-                      ".adm-page-jeu .select-actions .lien-bouton",
-                      ".adm-page-jeu .champ input"):
+    for selecteur in (".page-cibles .grille-params input",
+                      ".page-cibles .filtre-cat select",
+                      ".page-cibles .select-actions .lien-bouton",
+                      ".page-cibles .champ input"):
         assert selecteur in regle, selecteur
     # Les composants partagés gardent leur règle générale.
     assert ".lien-bouton { background: none; border: none; color: var(--bleu); " \

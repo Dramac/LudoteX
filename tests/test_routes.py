@@ -142,7 +142,7 @@ def test_ecrans_larges_declarent_contenu_large():
         "admin_evenement.html",  # exception assumée (formulaire court)
         "aide.html",             # exception assumée (page de lecture)
     ]
-    # Une page peut ajouter une classe à côté (`adm-page-jeu`, série admin).
+    # Une page peut ajouter une classe à côté (`page-cibles`, série admin).
     manquants = [
         nom for nom in attendus
         if not re.search(r"\{% block conteneur_extra %\}[^{]*\bcontenu-large\b[^{]*\{% endblock %\}",

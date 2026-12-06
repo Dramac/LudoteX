@@ -1149,7 +1149,7 @@ fiche » ; « Prêts et rendez-vous » ; « Lettres de classement » ; la zone
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
 | `.adm-sommaire` (`<nav aria-label="Sur cette page">` et sa `<ul>`) | Sommaire d'une page longue : des liens d'ancre, sous le `<h1>`. | **Ne liste que les sections rendues** sur la page (un jeu relié à BGG n'a pas « BoardGameGeek », un jeu sans lettres pas « Lettres », un jeu sans boîte ni lettre pas « Actions définitives »). Pastilles de 44 px, texte `--texte` sur blanc (16,1:1), contour `--bord-champ` (3,05:1), survol `--primaire-fond-leger` souligné ; focus de la règle globale. Aucun JavaScript. |
-| `.adm-page-jeu` (sur `<main>`, par `conteneur_extra`) | **Règle de 44 px à portée de page** : boutons `.bouton-filtrer`, champs `.champ` (hors cases à cocher), champs et listes du rangement, résumé « Catégories » ; sur les étiquettes, champs de mise en page (`.grille-params`), liste du filtre et « Tout cocher » / « Tout décocher » (`.select-actions .lien-bouton`). | Posée par les quatre gabarits ci-dessus et, depuis le lot admin-6, par la liste des jeux, la création d'un jeu et les étiquettes, depuis le lot admin-7 par « Ranger les jeux », le carnet du bureau et les deux pages des jeux demandés (famille « Jeux et boîtes »), seulement. Couvre aussi les résumés « Rechercher / filtrer » (`.recherche`) et « ❓ … » (`.aide-inline`), à 44 px par leur remplissage (`display: flex` ôterait le triangle natif). `.bouton-filtrer` et `.champ input` gardent leur hauteur ailleurs (catalogue, pages bénévoles) ; une page qui en veut autant prend la classe plutôt qu'une règle de plus par bloc. Donne aussi aux sections à ancre la marge de la barre collante (`scroll-margin-top: 9rem`). |
+| `.page-cibles` (sur `<main>`, par `conteneur_extra`) | **Règle de 44 px à portée de page** : boutons `.bouton-filtrer`, champs `.champ` (hors cases à cocher), champs et listes du rangement, résumé « Catégories » ; sur les étiquettes, champs de mise en page (`.grille-params`), liste du filtre et « Tout cocher » / « Tout décocher » (`.select-actions .lien-bouton`). | Posée sur `<main>` par chaque page d'administration de la série et par les pages bénévoles de gestion (programme, tournois, tombola), jamais par une page publique ; la liste des gabarits qui la portent est tenue par `tests/test_page_cibles.py`. Nom fixé au lot admin-14. Couvre aussi les résumés « Rechercher / filtrer » (`.recherche`) et « ❓ … » (`.aide-inline`), à 44 px par leur remplissage (`display: flex` ôterait le triangle natif). `.bouton-filtrer` et `.champ input` gardent leur hauteur ailleurs (catalogue, pages bénévoles) ; une page qui en veut autant prend la classe plutôt qu'une règle de plus par bloc. Donne aussi aux sections à ancre la marge de la barre collante (`scroll-margin-top: 9rem`). |
 
 **Piège de `.lien-cible`** : un lien dont le texte visible **reprend après**
 un nom masqué (`Ouvrir<span class="sr-only"> nom</span> sur
@@ -1199,7 +1199,7 @@ le geste se défait par « Remettre en service ». Sur les deux pages, le retour
 
 ### Liste des jeux, création, étiquettes (lot admin-6)
 
-Les trois pages prennent `.adm-page-jeu` et leur titre dans
+Les trois pages prennent `.page-cibles` et leur titre dans
 `admin_menu.ENTREES` (« Rechercher un jeu », « Créer un jeu »,
 « Étiquettes ») ; le champ de recherche s'intitule « Nom du jeu ». La liste
 des jeux reste **entière** (composant du catalogue, une tuile par jeu) :
@@ -1217,7 +1217,7 @@ boutons JavaScript : sans lui, on coche case par case.
 ### Ranger les jeux, carnet de maintenance, jeux demandés (lot admin-7)
 
 Les trois pages qui terminent le groupe « Jeux et boîtes » prennent
-`.adm-page-jeu` et perdent leurs liens de retour en doublon du fil
+`.page-cibles` et perdent leurs liens de retour en doublon du fil
 (« ← Tableau de bord », « ← Retour à l'administration »). « ← Retour au
 rangement » reste sur « Ranger les jeux » (`.lien-cible`) : le fil mène à
 `/admin`, pas à `/admin/rangement`.
@@ -1226,7 +1226,7 @@ rangement » reste sur « Ranger les jeux » (`.lien-cible`) : le fil mène à
 | --- | --- | --- |
 | `.ranger-table` (avec `.admin-table--cartes`) | La liste à cocher de « Ranger les jeux ». | **Chaque case est nommée par son jeu** : un `<label for>` sur le nom (aucune case n'avait de nom avant ce lot). Sur ordinateur, le tableau ; sous 640 px, une carte compacte par jeu — la case à gauche, le nom en première ligne, « Boîtes » et « Emplacement » côte à côte en seconde — dont **toute la surface est la cible de l'étiquette** (`label::after` étalé sur la carte, `position: relative`). Carte cochée : fond `--primaire-fond`, filet `--primaire-lisible` ; case au clavier : contour de 3 px `--primaire-lisible` sur **la carte** (la case seule est trop petite pour qu'on voie le sien). La garde « Entrée ne range rien » (premier bouton invisible du formulaire) ne change pas. |
 | `.ranger-pages` | « ← Précédent » / « Suivant → » de « Ranger les jeux ». | Liens `.lien-cible` (44 px). |
-| `.carnet-filtres` | Sur le repli « Filtrer » et sur les puces de filtres actifs du fragment **partagé** `_carnet_filtres.html`. | Pas de `.adm-page-jeu` sur `/maintenance` : la règle de 44 px vit sur les classes du fragment et vaut **sur les deux pages** (le carnet est aussi un geste du jour J pour les bénévoles). Résumé à 44 px par le remplissage ; listes, « Filtrer » et puces (`.chip-filtre`, padding 0 14 px) à 44 px ; « Réinitialiser » et « Tout effacer » en `.lien-cible`. `.chip-filtre` du catalogue public n'est pas touchée. |
+| `.carnet-filtres` | Sur le repli « Filtrer » et sur les puces de filtres actifs du fragment **partagé** `_carnet_filtres.html`. | Pas de `.page-cibles` sur `/maintenance` : la règle de 44 px vit sur les classes du fragment et vaut **sur les deux pages** (le carnet est aussi un geste du jour J pour les bénévoles). Résumé à 44 px par le remplissage ; listes, « Filtrer » et puces (`.chip-filtre`, padding 0 14 px) à 44 px ; « Réinitialiser » et « Tout effacer » en `.lien-cible`. `.chip-filtre` du catalogue public n'est pas touchée. |
 | `.carnet-liste` | Sur le tableau du fragment partagé `_carnet_liste.html`. | « Marquer traité » à 44 px sur les deux pages. Le geste reste **immédiat** : c'est le geste du jour ; il est sans retour (aucune route ne rouvre un signalement), la ligne reste lisible avec le filtre « déjà traités ». |
 | `.carnet-exports` | Les deux exports du carnet du bureau. | **En bas de page**, sous un `<h2>` « Exporter », après la liste et l'aide repliée : ce sont des gestes d'après l'événement. Ordre de `/admin/signalements` : le compte et les filtres, la liste, l'aide, les exports. |
 
@@ -1248,8 +1248,7 @@ Cinq pages : « Nom, date, éditions », « Identité », « Catalogue et
 sauvegardes », « Importer le programme » (et son aperçu), « Aide ». Toutes
 prennent leur titre dans `admin_menu.ENTREES` (passé par la route en
 `titre_page`, sauf « Importer le programme », déjà égal) et la règle de 44 px
-à portée de page `.adm-page-jeu` (nom historique : une seule règle pour la
-série), qui couvre aussi le champ fichier (un `.champ input`) et le
+à portée de page `.page-cibles` (une seule règle pour la série), qui couvre aussi le champ fichier (un `.champ input`) et le
 sélecteur de couleur avec son champ texte (`.champ-couleur input`). Les liens
 de retour en doublon du fil sont retirés. Les liens seuls sur leur ligne
 (« Corriger », « Supprimer » d'une édition, téléchargements, « Annuler »)
@@ -1303,7 +1302,7 @@ il n'est pas rouge.
 Les quatre écrans du groupe « Hors événement » (`admin_rendez_vous.html`,
 `admin_rendez_vous_fiche.html`, `admin_rendez_vous_regulier.html`,
 `admin_rendez_vous_lieux.html`) et la confirmation neuve
-(`admin_rendez_vous_regulier_archiver.html`) prennent `.adm-page-jeu`.
+(`admin_rendez_vous_regulier_archiver.html`) prennent `.page-cibles`.
 « ← Retour à l'administration » (agenda) est retiré ; « ← Nos rendez-vous »
 reste sur la fiche et les lieux : le fil mène à `/admin`, et le bandeau
 latéral n'existe qu'à partir de 1024 px (patron de « ← Liste »).
@@ -1359,7 +1358,7 @@ Sous 640 px, le repli prend la largeur de la carte (`.rdv-admin .adm-plus`).
 Les six gabarits de la fin du groupe « Hors événement »
 (`admin_valises.html`, `admin_valise.html`, `admin_valise_retour.html`,
 `admin_rendez_vous_publier.html`, `admin_rendez_vous_bilan.html` avec
-`contenu-large`) prennent `.adm-page-jeu`. Titres : « Valises » et « Bilan
+`contenu-large`) prennent `.page-cibles`. Titres : « Valises » et « Bilan
 des rendez-vous » lus dans `admin_menu.ENTREES` (le bilan s'appelait
 « Bilan de fréquentation » ; les liens de l'agenda et de la fiche suivent).
 **« ← Nos rendez-vous » est gardé**, une fois par page, sur la liste des
@@ -1374,7 +1373,7 @@ qu'admin-9).
 | « Retrouvé », « Signaler », « Rouvrir le contrôle » | Fiche d'une sortie | `.bouton-filtrer` à 44 px, un tap, nommés par leur jeu (`.sr-only`). « Rouvrir » défait « Terminer » : réversible, hors zone, couleur ordinaire. |
 | « Annuler la sortie » | Fiche, zone « Actions définitives » (`#actions-definitives`, `#annuler` gardée) en dernier | Une **suppression** : case `confirmation=oui` dans le formulaire (`required`), bouton rouge ; sans case, 400, message `role="alert"` sous la case, `aria-invalid` et `autofocus`. Une sortie déjà contrôlée (autre onglet) revient avec son refus dans la zone. |
 | « Terminer le retour » | Écran de retour, après « Pas encore revenus » | Réversible (« Rouvrir ») : `.bouton-filtrer`, ni case ni rouge. La liste de ce qui reste le sépare de la saisie de secours. |
-| Scan, « Noter revenu », « La ranger dans la valise » | Écran de retour | Un tap. Rien entre le titre, l'avancée (`role="status"`) et la caméra. Le lien « clavier complet » de la saisie de secours est à 44 px **par la règle de page** (`.adm-page-jeu .saisie-clavier a`) : `_saisie_manuelle.html` et le scanner bénévole ne changent pas. |
+| Scan, « Noter revenu », « La ranger dans la valise » | Écran de retour | Un tap. Rien entre le titre, l'avancée (`role="status"`) et la caméra. Le lien « clavier complet » de la saisie de secours est à 44 px **par la règle de page** (`.page-cibles .saisie-clavier a`) : `_saisie_manuelle.html` et le scanner bénévole ne changent pas. |
 
 **Bilan** : page d'ordinateur (arbitrage 5), non réorganisée. Ses tableaux
 restent des tableaux dans `.rdv-tableau-defile` et le graphique dans
@@ -1388,7 +1387,7 @@ bilan (`.rdv-repli`) à 44 px par le remplissage.
 Les quatre derniers gabarits que la série n'avait pas touchés
 (`admin_palmares.html`, `admin_interne.html`,
 `admin_liberer_ephemeres.html`, `admin_login.html`) prennent
-`.adm-page-jeu` ; plus aucun gabarit `admin*.html` n'est hors série.
+`.page-cibles` ; plus aucun gabarit `admin*.html` n'est hors série.
 
 | Page | Règle |
 | --- | --- |
@@ -1400,7 +1399,7 @@ Les quatre derniers gabarits que la série n'avait pas touchés
 ### Planning bénévole côté bureau — liste, gestion, case, créneau (lot admin-12)
 
 Les quatre pages `/planning/admin*` (administrateur seul) prennent
-`.adm-page-jeu` ; la gestion garde `contenu-large`. La liste prend son titre
+`.page-cibles` ; la gestion garde `contenu-large`. La liste prend son titre
 dans `admin_menu.ENTREES["planning"]` (« Planning bénévole ») et perd
 « ← Retour à l'administration » ; « ← Tous les plannings » (gestion) et
 « ← Retour à la grille » (case, créneau) restent : pages sœurs. Plus aucun
@@ -1454,11 +1453,10 @@ de `base.html` qui cite `onsubmit="return confirm(...)"` décrit le script
 anti double-appui et reste vrai).
 
 **Composants `adm-` sur une page bénévole.** Ils sont réutilisés tels quels
-(`.adm-page-jeu`, `.adm-actions`, `.adm-plus`, `.carte.adm-sensible`,
-`.adm-bouton-danger`) : un seul composant par rôle, quel que soit le public.
+(`.adm-actions`, `.adm-plus`, `.carte.adm-sensible`, `.adm-bouton-danger`) : un seul composant par rôle, quel que soit le public.
 Le préfixe dit « composant de la série admin », pas « réservé à
-l'administrateur ». `.adm-page-jeu` (règle de 44 px à portée de page, nom
-historique) est posée sur les seize gabarits du lot ; jamais sur une page
+l'administrateur ». `.page-cibles` (règle de 44 px à portée de page, sans
+préfixe : elle n'est pas un composant d'administration) est posée sur les seize gabarits du lot ; jamais sur une page
 publique (`tournoi_liste.html` est aussi la liste publique : ses gestes
 bénévoles prennent `.lien-cible` un par un).
 
@@ -1471,3 +1469,32 @@ bénévoles prennent `.lien-cible` un par un).
 | Pages de suppression (élément, tournoi) | La page et sa case `required` suffisent : le `confirm()` du bouton (troisième confirmation) est retiré ; bouton rouge gardé. |
 | Rondes, scores | Listes et champs numériques de saisie à 44 px (`.saisie-resultats`). Les tables tiennent à 375 px : pas de cadre qui défile. |
 
+
+### Tombola, nom de la règle de page, couleurs du planning (lot admin-14)
+
+**Tombola** (`/tombola/gestion`, page bénévole) : entrée « Tombola » du
+groupe « L'événement » dans `admin_menu.ENTREES`, comme les deux autres pages
+partagées ; cadre et fil pour l'administrateur seul (`base.html`), jamais
+pour un bénévole ni sur la page publique `/tombola` (règle du plus long
+début). Titre lu dans l'entrée. La garde du module reste seule juge : module
+désactivé, l'entrée mène à « Module indisponible », qui donne à
+l'administrateur (à lui seul) le lien « Fonctionnalités ». L'ordre de la page
+ne change pas ; elle prend `.page-cibles` (champs à 44 px) et « Voir la page
+publique » devient un `.lien-cible`. « Lot remis » reste un seul envoi, au
+premier écran à 375 × 667.
+
+| Geste | Règle |
+| --- | --- |
+| « Tirer 5 numéros » | Bouton **secondaire**, hors zone « Actions définitives », sans page : un tirage ne s'efface pas, mais ce n'est pas une suppression ; c'est le secours du tirage à la main, et le texte au-dessus le dit irréversible. |
+
+**`.page-cibles`** : nom fixé à ce lot. La classe n'a pas de préfixe `adm-`
+parce qu'elle sert aussi des pages bénévoles sans cadre ; la liste des
+gabarits qui la portent vit dans `tests/test_page_cibles.py`.
+
+**Couleurs du planning** : plus aucune couleur littérale dans les règles
+`.pl-*` (test de garde). Colonne horaire et case sans besoin sur
+`--primaire-fond-leger` / `--primaire-fond` (fonds pâles de l'identité,
+L 97 % et 94 % quel que soit le thème) ; étiquette d'état `.pl-tag` en
+`--primaire-lisible` sur `--primaire-fond` ; case « trop de monde » sur
+`--bleu-clair` (variable sémantique neuve, `#e8f0fe`, la teinte de
+`.resultat-info` : bleu des liens, jamais thématisé).

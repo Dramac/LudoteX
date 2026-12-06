@@ -9,7 +9,7 @@
     verrouillées à recalculer ; fermer le questionnaire est immédiat
     (« ↩ Rouvrir la collecte » le défait). Tout marche sans JavaScript. -#}
 {% block titre %}{{ ev.nom }} — Gestion — Planning — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
+{% block conteneur_extra %}contenu-large page-cibles{% endblock %}
 
 {% set mots_etat = {"trou": "en manque", "partiel": "incomplet", "complet": "complet", "surcharge": "trop de monde"} %}
 {% set trame_vide = not postes or not creneaux_service %}

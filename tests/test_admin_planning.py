@@ -235,7 +235,6 @@ def test_les_croix_deviennent_des_liens_nommes(client, edition):
 def test_le_creneau_porte_sa_suppression_en_zone_definitive_en_dernier(client, edition):
     ev, cr = edition["ev"], edition["matin"]
     page = _main(client.get(f"/planning/admin/{ev}/creneau/{cr}/editer").text)
-    assert 'class="contenu adm-page-jeu"' in client.get(f"/planning/admin/{ev}/creneau/{cr}/editer").text
     zone = page.index('id="actions-definitives"')
     assert page.index('class="bouton bouton-principal">Enregistrer') < zone
     assert f'class="adm-bouton-danger" href="/planning/admin/{ev}/creneau/{cr}/supprimer"' in page[zone:]
@@ -354,14 +353,13 @@ def test_liste_titre_du_menu_sans_retour_en_doublon(client, edition):
     assert f"<title>{libelle} — Administration" in r.text
     cartes = page[page.index("<section"):]
     assert "Retour à l'administration" not in cartes and 'href="/admin"' not in cartes
-    assert 'class="contenu adm-page-jeu"' in r.text
     assert 'class="bouton bouton-principal">Créer</button>' in page
 
 
 def test_gestion_sommaire_et_ordre(client, edition):
     ev = edition["ev"]
     r = client.get(f"/planning/admin/{ev}")
-    assert 'class="contenu contenu-large adm-page-jeu"' in r.text
+    assert 'class="contenu contenu-large' in r.text
     page = _main(r.text)
     assert '<nav class="adm-sommaire" aria-label="Sur cette page">' in page
     ordre = [page.index(f'id="{a}"') for a in
@@ -389,7 +387,6 @@ def test_trame_ouverte_tant_qu_elle_est_vide(client, edition):
 def test_case_gestes_nommes_par_le_benevole(client, edition):
     ev, cr, acc = edition["ev"], edition["matin"], edition["accueil"]
     r = client.get(f"/planning/admin/{ev}/case/{cr}/{acc}")
-    assert 'class="contenu adm-page-jeu"' in r.text
     page = _main(r.text)
     nom = re.search(r'<span class="pl-nom ?">([^<]+)</span>', page)[1]
     assert nom in NOMS

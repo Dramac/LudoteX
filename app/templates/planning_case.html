@@ -6,7 +6,7 @@
     une affectation reste immédiat : il n'efface pas le bénévole, et
     « Ajouter » le remet en un tap. -#}
 {% block titre %}Modifier une case — {{ poste.nom }} — Planning — {{ nom_association }}{% endblock %}
-{% block conteneur_extra %}adm-page-jeu{% endblock %}
+{% block conteneur_extra %}page-cibles{% endblock %}
 
 {% set retour = "/planning/admin/" ~ ev.id_evenement ~ "/case/" ~ creneau.id_creneau ~ "/" ~ poste.id_poste %}
 

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{#- Série admin, lot 13 : règle de 44 px à portée de page (`.adm-page-jeu`, nom historique). -#}
-{% block conteneur_extra %}adm-page-jeu{% endblock %}
+{#- Série admin, lot 13 : règle de 44 px à portée de page (`.page-cibles`). -#}
+{% block conteneur_extra %}page-cibles{% endblock %}
 {% block titre %}Corriger une inscription — {{ t.nom }} — Tournois — {{ nom_association }}{% endblock %}
 {% set action = "/tournoi/" ~ t.id_tournoi ~ "/inscrits" %}
 {% block contenu %}

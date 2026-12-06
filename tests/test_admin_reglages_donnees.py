@@ -212,12 +212,8 @@ def test_aucun_retour_en_doublon(client, url):
 
 
 def test_regle_de_page_sur_les_cinq_pages_et_l_apercu():
-    for nom in ("admin_evenement.html", "admin_identite.html", "admin_donnees.html",
-                "admin_import_programme.html", "admin_import_apercu.html",
-                "admin_aide.html"):
-        texte = (GABARITS / nom).read_text(encoding="utf-8")
-        assert re.search(r"\{% block conteneur_extra %\}[^{]*\badm-page-jeu\b", texte), nom
-    assert ".adm-page-jeu .champ-couleur input { min-height: 44px; }" in CSS
+    # Les gabarits qui la portent : tests/test_page_cibles.py.
+    assert ".page-cibles .champ-couleur input { min-height: 44px; }" in CSS
     # La règle générale de `.bouton-filtrer` ne prend pas les 44 px.
     generale = re.search(r"^\.bouton-filtrer \{([^}]*)\}", CSS, re.M)
     assert generale and "min-height: 44px" not in generale[1]
@@ -242,4 +238,4 @@ def test_evenement_renvois_aux_libelles_du_menu(client):
     for cle in ("ecran", "types", "publics", "planning"):
         e = admin_menu.ENTREES[cle]
         assert f'href="{e.url}"><span class="admin-icone">{e.icone}</span>{e.libelle}</a>' in m, cle
-    assert ".adm-page-jeu .admin-menu li a { min-height: 44px; }" in CSS
+    assert ".page-cibles .admin-menu li a { min-height: 44px; }" in CSS

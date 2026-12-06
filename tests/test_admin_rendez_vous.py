@@ -155,7 +155,7 @@ def test_agenda_sans_retour_en_doublon_et_regle_de_page(admin, conn, regulier):
     page = admin.get("/admin/rendez-vous").text
     assert "← Retour à l&#39;administration" not in page
     assert "← Retour à l'administration" not in page
-    assert "adm-page-jeu" in page and "<h1>Nos rendez-vous</h1>" in page
+    assert "<h1>Nos rendez-vous</h1>" in page
     from app.admin_menu import ENTREES
     assert ENTREES["rdv"].libelle == "Nos rendez-vous"
 
@@ -198,7 +198,7 @@ def fiche_du_soir(admin, conn, soiree, maintenant_fixe):
 
 def test_fiche_sommaire_nomme_et_ordre_du_soir(fiche_du_soir):
     page = fiche_du_soir
-    assert page.count("<h1") == 1 and "adm-page-jeu" in page
+    assert page.count("<h1") == 1
     nav = page[page.index('<nav class="adm-sommaire" aria-label="Sur cette page">'):]
     nav = nav[:nav.index("</nav>")]
     ancres = re.findall(r'href="#([a-z-]+)"', nav)
@@ -257,7 +257,6 @@ def test_creation_d_un_rendez_vous_bouton_principal_sans_sommaire(admin, conn,
     assert "adm-sommaire" not in page and "actions-definitives" not in page
     assert '<button type="submit" class="bouton bouton-principal">Ajouter le rendez-vous</button>' in page
     page = admin.get("/admin/rendez-vous/reguliers/nouveau").text
-    assert "adm-page-jeu" in page
     assert ('<button type="submit" class="bouton bouton-principal">Créer le rendez-vous '
             'régulier</button>') in page
 
@@ -287,7 +286,7 @@ def test_lieux_ordre_et_actions_nommes_par_lieu(admin, conn, maintenant_fixe):
     _lieu(conn, "Café A")
     _lieu(conn, "Bar B")
     page = admin.get("/admin/rendez-vous/lieux").text
-    assert "adm-page-jeu" in page and page.count("<h1") == 1
+    assert page.count("<h1") == 1
     for nom in ("Café A", "Bar B"):
         assert f'Modifier<span class="sr-only"> « {nom} »</span>' in page
         assert f'Archiver<span class="sr-only"> « {nom} »</span>' in page

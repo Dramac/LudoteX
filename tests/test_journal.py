@@ -438,16 +438,16 @@ def test_admin_journal_filtre_module_et_action(client, conn, _journal_isole):
     _poser_jeton(conn)
     requete = _FauxRequest({"jeton_pret": "jeton-de-test"})
     journal.journaliser(requete, "pret", "pret", objet="Catan")
-    journal.journaliser(requete, "live", "annonce_posee", objet="Tombola")
+    journal.journaliser(requete, "live", "annonce_posee", objet="Annonce-fictive-du-test")  # pas « Tombola » : entrée du bandeau (admin-14)
     _connexion_admin(client)
 
     r = client.get("/admin/journal", params={"module": "live"})
-    assert "Tombola" in r.text
+    assert "Annonce-fictive-du-test" in r.text
     assert "Catan" not in r.text
 
     r2 = client.get("/admin/journal", params={"action": "pret"})
     assert "Catan" in r2.text
-    assert "Tombola" not in r2.text
+    assert "Annonce-fictive-du-test" not in r2.text
 
 
 def test_admin_journal_recherche_texte_dans_objet(client, conn, _journal_isole):

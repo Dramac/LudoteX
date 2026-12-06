@@ -29,6 +29,10 @@
      4,82:1 sur le gris de la page. L'ancien #1a73e8 n'atteignait 4,5:1 que
      sur blanc pur (4,05:1 dans le pied de page, 3,93:1 sur #e8f0fe). */
   --bleu: #1967d2;
+  /* Fond pâle du bleu (bloc d'information, case « trop de monde » du
+     planning) : --bleu y fait 4,68:1, --texte plus de 14:1. Signification,
+     pas identité : jamais thématisé (lot admin-14). */
+  --bleu-clair: #e8f0fe;
   --gris: #5f6368;
   /* Deux bordures : --bord sépare (cartes, lignes de tableau) et reste
      décoratif ; --bord-champ DÉLIMITE un élément qu'on doit trouver pour s'en
@@ -991,7 +995,7 @@ summary:focus-visible,
   text-align: center;
 }
 .resultat-ok { background: var(--vert-clair); border: 2px solid var(--vert); }
-.resultat-info { background: #e8f0fe; border: 2px solid var(--bleu); }
+.resultat-info { background: var(--bleu-clair); border: 2px solid var(--bleu); }
 .resultat-attention { background: var(--orange-clair); border: 2px solid var(--orange); color: var(--orange); }
 .resultat-libelle { margin: 0; font-size: 1.1rem; color: var(--vert); }
 .pochette-num {
@@ -1786,50 +1790,40 @@ summary:focus-visible,
    hauteur ailleurs (composant commun). */
 .annonce-ajout .champ input,
 .adm-reglage .champ input { min-height: 44px; }
-/* Pages de la famille « Jeux et boîtes » (série admin, lots 5 à 7).
-   `.adm-page-jeu` est posée sur <main> par ces seuls gabarits
-   (`admin_fiche`, `admin_retirer`, `admin_rattacher`,
-   `admin_lettres_effacer`, `admin_jeux`, `admin_jeu_nouveau`,
-   `admin_etiquettes`, `admin_rangement_ranger`, `admin_signalements`,
-   `admin_jeux_demandes`, `admin_jeux_demandes_confirmer`) : UNE règle de 44 px à portée de page, plutôt
-   qu'une règle par bloc ; `.bouton-filtrer` et `.champ input` gardent leur
-   hauteur ailleurs (catalogue, pages bénévoles). Les cases à cocher n'en
-   sont pas : leur libellé englobant fait la cible. Les trois dernières
-   lignes ne servent qu'aux étiquettes (champs de mise en page, filtre,
-   « Tout cocher » / « Tout décocher », partagés avec le rangement, qui
-   n'a pas la classe). Le lot admin-8 la pose aussi sur les pages de
-   réglages et de données (`admin_evenement`, `admin_identite`,
-   `admin_donnees`, `admin_import_programme`, `admin_import_apercu`,
-   `admin_aide`) : un nom historique, une seule règle. Le champ fichier est
-   un `.champ input` ; le sélecteur de couleur et son champ texte, une
-   `.champ-couleur`. Depuis les lots admin-9 et admin-10, aussi les pages
-   du groupe « Hors événement » (rendez-vous, valises, programme du mois,
-   bilan) ; depuis le lot admin-11, « Gagnants des tournois »,
-   « Responsables et consignes », la libération des QR éphémères et la
-   connexion ; depuis le lot admin-12, les quatre pages du planning
-   bénévole côté bureau (liste, gestion, case, créneau). */
-.adm-page-jeu .bouton-filtrer,
-.adm-page-jeu .champ input:not([type="checkbox"]):not([type="radio"]),
-.adm-page-jeu .champ select,
-.adm-page-jeu .rangement-edition input,
-.adm-page-jeu .rangement-edition select,
-.adm-page-jeu .bloc-categories > summary,
-.adm-page-jeu .grille-params input,
-.adm-page-jeu .filtre-cat select,
-.adm-page-jeu .select-actions .lien-bouton,
-.adm-page-jeu .champ-couleur input { min-height: 44px; }
+/* Règle de 44 px À PORTÉE DE PAGE (série admin ; docs/ui-composants.md
+   § 28). Une page qui veut des cibles au doigt pose `.page-cibles` sur son
+   <main> (bloc `conteneur_extra` de son gabarit) : ses boutons de filtre
+   (`.bouton-filtrer`), ses champs `.champ` (hors cases à cocher et boutons
+   radio, dont le libellé englobant fait la cible), ses listes déroulantes et
+   ses résumés de repli passent à 44 px de haut, sans toucher aux mêmes
+   composants ailleurs (catalogue public, pages qui ne la portent pas). Elle
+   sert des pages d'administration et des pages bénévoles de gestion, jamais
+   une page publique. La liste des gabarits qui la portent est tenue par
+   `tests/test_page_cibles.py`, pas ici. Les sélecteurs propres à une page
+   (champs de mise en page des étiquettes, rangement, champ couleur…) sont
+   nommés ci-dessous ; ceux qui suivent plus loin la reprennent. */
+.page-cibles .bouton-filtrer,
+.page-cibles .champ input:not([type="checkbox"]):not([type="radio"]),
+.page-cibles .champ select,
+.page-cibles .rangement-edition input,
+.page-cibles .rangement-edition select,
+.page-cibles .bloc-categories > summary,
+.page-cibles .grille-params input,
+.page-cibles .filtre-cat select,
+.page-cibles .select-actions .lien-bouton,
+.page-cibles .champ-couleur input { min-height: 44px; }
 /* Résumés « Rechercher / filtrer » et « ❓ … » (lot admin-7) : 44 px par
    le remplissage, pas par `display: flex`, qui ôterait le triangle natif
    du repli. */
-.adm-page-jeu .recherche > summary,
-.adm-page-jeu .aide-inline > summary { padding-block: 10px; }
-.adm-page-jeu .select-actions .lien-bouton { display: inline-flex; align-items: center; padding: 0 4px; }
-.adm-page-jeu .bloc-categories > summary { display: flex; align-items: center; }
+.page-cibles .recherche > summary,
+.page-cibles .aide-inline > summary { padding-block: 10px; }
+.page-cibles .select-actions .lien-bouton { display: inline-flex; align-items: center; padding: 0 4px; }
+.page-cibles .bloc-categories > summary { display: flex; align-items: center; }
 /* Les ancres de la fiche (sommaire, #boite-<code>, #relier-bgg…) : la barre
    du haut, collante, ne cache pas le titre de la section atteinte. */
-.adm-page-jeu section[id],
-.adm-page-jeu #rattacher,
-.adm-page-jeu #effacer-lettres { scroll-margin-top: 9rem; }
+.page-cibles section[id],
+.page-cibles #rattacher,
+.page-cibles #effacer-lettres { scroll-margin-top: 9rem; }
 /* Sommaire d'une page longue : des liens d'ancre en pastilles de 44 px,
    texte `--texte` sur blanc (16,1:1), contour `--bord-champ` (3,05:1).
    Une liste dans un <nav> nommé « Sur cette page ». Sans JS. */
@@ -1846,33 +1840,33 @@ summary:focus-visible,
 /* « Ouvrir … sur BoardGameGeek » d'un candidat : 44 px de haut par son
    remplissage, pas par `.lien-cible` (inline-flex avalait l'espace entre le
    nom masqué `.sr-only` et « sur »). */
-.adm-page-jeu .candidat-bgg .actions-bgg a { display: inline-block; line-height: 20px; padding: 12px 0; }
+.page-cibles .candidat-bgg .actions-bgg a { display: inline-block; line-height: 20px; padding: 12px 0; }
 .fiche-liens { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
 /* Rangement d'une boîte : sur téléphone, l'étiquette, puis le champ, puis
    le bouton ; à partir de 640 px, le champ et son bouton côte à côte. */
-.adm-page-jeu .rangement-edition .rangement-form-inline {
+.page-cibles .rangement-edition .rangement-form-inline {
   display: grid; grid-template-columns: 1fr; gap: 4px; margin: 0;
 }
-.adm-page-jeu .rangement-edition input[type="text"],
-.adm-page-jeu .rangement-edition select {
+.page-cibles .rangement-edition input[type="text"],
+.page-cibles .rangement-edition select {
   width: 100%; box-sizing: border-box; font-size: 1rem; padding: 6px 10px;
 }
-.adm-page-jeu .rangement-edition .bouton-filtrer { justify-self: start; }
+.page-cibles .rangement-edition .bouton-filtrer { justify-self: start; }
 /* Sur ordinateur, la grille des boîtes a des cartes sans marge (3e) : un
    écart avant la carte qui la suit. */
 @media (min-width: 900px) {
-  .adm-page-jeu .exemplaires-grille { margin-bottom: 16px; }
+  .page-cibles .exemplaires-grille { margin-bottom: 16px; }
 }
 @media (min-width: 640px) {
-  .adm-page-jeu .rangement-edition .rangement-form-inline {
+  .page-cibles .rangement-edition .rangement-form-inline {
     grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   }
-  .adm-page-jeu .rangement-edition label { grid-column: 1 / -1; }
+  .page-cibles .rangement-edition label { grid-column: 1 / -1; }
 }
 /* Ranger les jeux, carnet de maintenance, jeux demandés (série admin,
    lot 7 ; docs/ui-composants.md § 28). */
 /* Carnet : les fragments `_carnet_filtres.html` et `_carnet_liste.html`
-   sont PARTAGÉS avec la page bénévole `/maintenance`, sans `.adm-page-jeu` :
+   sont PARTAGÉS avec la page bénévole `/maintenance`, sans `.page-cibles` :
    leurs règles de 44 px valent donc sur les deux pages (le carnet est un
    geste du jour J pour les bénévoles aussi). « Filtrer » (résumé et
    bouton), les listes, les puces de filtre, « Réinitialiser » /
@@ -1885,12 +1879,12 @@ summary:focus-visible,
 .carnet-filtres > summary { padding-block: 10px; }
 .carnet-filtres .chip-filtre { padding: 0 14px; font-size: .9rem; }
 .carnet-exports { display: flex; flex-wrap: wrap; gap: 8px; }
-.adm-page-jeu .carnet-exports .bouton-filtrer { display: inline-flex; align-items: center; text-decoration: none; }
+.page-cibles .carnet-exports .bouton-filtrer { display: inline-flex; align-items: center; text-decoration: none; }
 /* Liens de téléchargement de « Catalogue et sauvegardes » (lot admin-8) :
    des `.lien-cible` côte à côte, qui passent à la ligne sur téléphone. */
-.adm-page-jeu .stats-export { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.page-cibles .stats-export { display: flex; flex-wrap: wrap; gap: 0 16px; }
 /* Renvois « Autres réglages de l'événement » de « Nom, date, éditions ». */
-.adm-page-jeu .admin-menu li a { min-height: 44px; }
+.page-cibles .admin-menu li a { min-height: 44px; }
 /* Ranger les jeux : une liste d'objets à cocher. Sur ordinateur, le
    tableau ; sous 640 px, une carte par jeu (`.admin-table--cartes`), la
    case à gauche, et TOUTE la carte cible de l'étiquette (`::after` étalé
@@ -2126,7 +2120,7 @@ summary:focus-visible,
    Plus compact que .resultat (pas son padding 20px) : pensé pour rester
    affiché en permanence au-dessus de la caméra, pas pour un message ponctuel. */
 .rangement-bandeau {
-  background: #e8f0fe; border: 2px solid var(--bleu); color: var(--bleu);
+  background: var(--bleu-clair); border: 2px solid var(--bleu); color: var(--bleu);
   border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
   font-weight: 600;
@@ -2396,8 +2390,13 @@ button.lien {
   border: 1px solid var(--bord); padding: 5px 7px; vertical-align: top; text-align: left;
 }
 .pl-grille thead th { background: var(--vert-clair); color: var(--vert); white-space: nowrap; }
-.pl-horaire { white-space: nowrap; background: #fafafa; color: var(--gris); font-weight: 700; }
-.pl-grise { background: repeating-linear-gradient(45deg,#eee,#eee 6px,#e3e3e3 6px,#e3e3e3 12px); }
+/* Aucune couleur littérale dans les règles `.pl-*` (lot admin-14 ; gardé par
+   tests/test_page_cibles.py) : colonne horaire et case sans besoin sur les
+   fonds pâles de l'identité (L 97 % et 94 %, quel que soit le thème :
+   --gris y reste au-dessus de 5:1) ; états de case sur les couleurs
+   sémantiques ; « trop de monde » sur le bleu pâle. */
+.pl-horaire { white-space: nowrap; background: var(--primaire-fond-leger); color: var(--gris); font-weight: 700; }
+.pl-grise { background: repeating-linear-gradient(45deg, var(--primaire-fond-leger) 0 6px, var(--primaire-fond) 6px 12px); }
 .pl-nom {
   display: inline-flex; align-items: center; gap: 3px;
   background: var(--vert-clair); color: var(--vert);
@@ -2432,7 +2431,7 @@ button.lien {
 
 /* Tag d'état + code de modification + cases de disponibilité. */
 .pl-tag {
-  display: inline-block; background: #eef; color: #334; border-radius: 10px;
+  display: inline-block; background: var(--primaire-fond); color: var(--primaire-lisible); border-radius: 10px;
   padding: 1px 8px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .03em;
 }
 .pl-cases { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
@@ -2448,11 +2447,11 @@ button.lien {
 .pl-mon-liste li { padding: 6px 0; border-bottom: 1px solid var(--bord); }
 
 /* Planning — couleurs par ÉTAT de case (grille de gestion) + cases cliquables. */
-.pl-etat-grise     { background: repeating-linear-gradient(45deg,#eee,#eee 6px,#e3e3e3 6px,#e3e3e3 12px); }
+.pl-etat-grise     { background: repeating-linear-gradient(45deg, var(--primaire-fond-leger) 0 6px, var(--primaire-fond) 6px 12px); }
 .pl-etat-trou      { background: var(--rouge-clair); }
 .pl-etat-partiel   { background: var(--orange-clair); }
 .pl-etat-complet   { background: var(--vert-clair); }
-.pl-etat-surcharge { background: #e8eefc; }            /* trop de monde : bleu doux */
+.pl-etat-surcharge { background: var(--bleu-clair); }  /* trop de monde : bleu doux */
 
 .pl-case-lien {
   display: block; text-decoration: none; color: inherit; min-height: 1.6rem;
@@ -2462,7 +2461,7 @@ button.lien {
 .pl-horaire-lien { text-decoration: none; color: var(--gris); white-space: nowrap; }
 .pl-horaire-lien:hover { color: var(--vert); }
 
-/* Série admin, lot 12 — gestion du planning (`.adm-page-jeu`), téléphone
+/* Série admin, lot 12 — gestion du planning (`.page-cibles`), téléphone
    d'abord. Les tables de la gestion défilent dans un `.defile-cadre`
    (composant unique) ; `.pl-scroll` ne sert plus qu'aux pages publiques.
    Chaque lien de case OCCUPE SA CELLULE (cellule sans remplissage, lien
@@ -2485,16 +2484,16 @@ button.lien {
 .pl-grille-gestion .pl-horaire-lien {
   display: flex; align-items: center; min-height: 44px; padding: 0 7px;
 }
-.adm-page-jeu .pl-besoin { min-height: 44px; width: 4rem; }
+.page-cibles .pl-besoin { min-height: 44px; width: 4rem; }
 /* Replis de la gestion (trame, besoins, trous, réponses) : 44 px par le
    remplissage, comme `.aide-inline` (le triangle natif reste). */
-.adm-page-jeu .carte > details > summary,
-.adm-page-jeu #generer details > summary { padding-block: 10px; }
-.adm-page-jeu .pl-liens { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.adm-page-jeu .pl-liste-ev li { flex-wrap: wrap; }
-.adm-page-jeu .pl-inline-liste li { justify-content: space-between; flex-wrap: wrap; padding: 6px 0; }
-.adm-page-jeu .pl-recherche .champ { margin: 0; }
-.adm-page-jeu .pl-recherche .champ select { max-width: 100%; }
+.page-cibles .carte > details > summary,
+.page-cibles #generer details > summary { padding-block: 10px; }
+.page-cibles .pl-liens { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.page-cibles .pl-liste-ev li { flex-wrap: wrap; }
+.page-cibles .pl-inline-liste li { justify-content: space-between; flex-wrap: wrap; padding: 6px 0; }
+.page-cibles .pl-recherche .champ { margin: 0; }
+.page-cibles .pl-recherche .champ select { max-width: 100%; }
 /* Case : un affecté par bloc — son nom, puis « Remplacer » (liste et
    bouton), puis « verrouiller » et « Retirer » ; tout passe à la ligne au
    téléphone au lieu de déborder. */
@@ -2506,15 +2505,15 @@ button.lien {
 /* Boutons de ligne (gestes répétés d'une case, « Ajouter » de la trame) :
    la forme du bouton, à la taille d'un geste de liste, 44 px de haut. */
 .pl-affecte-geste .bouton,
-.adm-page-jeu .pl-recherche .bouton,
-.adm-page-jeu .pl-actions a.bouton {
+.page-cibles .pl-recherche .bouton,
+.page-cibles .pl-actions a.bouton {
   width: auto; margin: 0; padding: 8px 16px; min-height: 44px; font-size: 1rem;
 }
 .pl-affecte-geste select { min-height: 44px; max-width: 100%; border: 1px solid var(--bord-champ); border-radius: 8px; }
 
 /* Série admin, lot 13 — pages de gestion partagées avec les bénévoles
    (programme, tournois ; docs/ui-composants.md § 28). Elles prennent
-   `.adm-page-jeu` (règle de 44 px de page) et les composants `adm-` de la
+   `.page-cibles` (règle de 44 px de page) et les composants `adm-` de la
    série, sans le cadre d'administration pour un bénévole. Aucune couleur neuve. */
 /* Liens d'en-tête (« Gérer les tournois », « Voir la grille par lieu »,
    « ❓ Aide » ; liens de la gestion d'un tournoi) : une rangée de cibles de
@@ -2542,7 +2541,7 @@ button.lien {
 .rr-table td { font-weight: 700; }
 .rr-v { background: var(--vert-clair); color: var(--vert); }
 .rr-d { background: var(--rouge-clair); color: var(--rouge); }
-.rr-n { background: #e8f0fe; color: var(--bleu); }
+.rr-n { background: var(--bleu-clair); color: var(--bleu); }
 .rr-vide { color: #6b7075; }
 .rr-self { background: #f1f3f4; }
 
@@ -2700,7 +2699,7 @@ body.mode-formation::after {
 .rdv-admin .adm-actions { align-items: flex-start; }
 .rdv-admin .adm-plus-form .bouton-filtrer { min-height: 44px; }
 /* « Gérer », « Lieux » : des mots courts, à 44 px de large au moins. */
-.adm-page-jeu .rdv-cible { min-width: 44px; }
+.page-cibles .rdv-cible { min-width: 44px; }
 @media (max-width: 640px) {
   .rdv-admin .adm-plus { flex: 1 1 100%; }
   .rdv-admin .adm-plus > summary { width: 100%; justify-content: center; }
@@ -2839,13 +2838,13 @@ body.mode-formation::after {
   background: var(--primaire-fond-leger); overflow: hidden; margin: 0 0 12px; max-width: 30rem;
 }
 .valise-barre span { display: block; height: 100%; background: var(--vert); }
-/* Série admin, lot 10 : sur l'écran de retour (`.adm-page-jeu`), le lien
+/* Série admin, lot 10 : sur l'écran de retour (`.page-cibles`), le lien
    « clavier complet » de la saisie de secours à 44 px. Règle à portée de
    page : le fragment `_saisie_manuelle.html` et le scanner bénévole ne
    changent pas. Replis du bilan (`.rdv-repli`) : 44 px par le remplissage,
    comme `.recherche > summary` (le triangle natif reste). */
-.adm-page-jeu .saisie-clavier a { display: inline-flex; align-items: center; min-height: 44px; }
-.adm-page-jeu .rdv-repli > summary { padding-block: 10px; }
+.page-cibles .saisie-clavier a { display: inline-flex; align-items: center; min-height: 44px; }
+.page-cibles .rdv-repli > summary { padding-block: 10px; }
 
 /* ===== Kit de publication des rendez-vous (série soirees, lot 5) =====
    Aucune couleur en dur : choix de format en --primaire-fond porté par

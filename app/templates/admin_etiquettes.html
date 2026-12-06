@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
 {# Page d'ordinateur (arbitrage 5 de la série admin) : seulement lisible
-   sans casse au téléphone, le bandeau vient du cadre. `adm-page-jeu` : la
+   sans casse au téléphone, le bandeau vient du cadre. `page-cibles` : la
    règle de 44 px de la famille « Jeux et boîtes » (lot admin-6). #}
-{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
+{% block conteneur_extra %}contenu-large page-cibles{% endblock %}
 
 {% block contenu %}
 <section class="carte">

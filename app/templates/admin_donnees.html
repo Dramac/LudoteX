@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block titre %}{{ titre_page }} — Administration — {{ nom_association }}{% endblock %}
-{# `adm-page-jeu` : la règle de 44 px à portée de page (série admin, lots 5 à
+{# `page-cibles` : la règle de 44 px à portée de page (série admin, lots 5 à
    8). Titre lu dans le menu. Page d'ordinateur (arbitrage 5) : le bandeau
    du cadre le dit sur téléphone, la page n'est pas réorganisée au-delà de
    l'ordre des gestes (lot admin-8) : les exports et les archives d'abord,
    l'import du catalogue, puis la restauration en « Actions définitives ». #}
-{% block conteneur_extra %}contenu-large adm-page-jeu{% endblock %}
+{% block conteneur_extra %}contenu-large page-cibles{% endblock %}
 
 {% block contenu %}
 {# UNE phrase, deux emplois : le téléchargement direct et les archives du

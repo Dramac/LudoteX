@@ -49,6 +49,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
 from app import journal, tombola
+from app.admin_menu import ENTREES
 from app.auth import exiger_jeton
 from app.db import get_connection
 from app.templating import templates
@@ -97,6 +98,9 @@ def _page(request: Request, message: tombola.Message | None = None, *,
     return templates.TemplateResponse(
         request, "tombola_gestion.html",
         {"message": message,
+         # Titre lu dans l'entrée de l'administration (lot admin-14) : page
+         # et menu disent le même mot.
+         "titre_page": ENTREES["tombola"].libelle,
          "groupes": groupes,
          "nb_en_attente": sum(len(g["numeros"]) for g in groupes),
          "saisies": saisies[:tombola.NUMEROS_PAR_TIRAGE],

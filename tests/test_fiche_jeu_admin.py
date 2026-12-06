@@ -304,23 +304,15 @@ def test_les_ancres_existent_toujours(client):
 def test_aucun_confirm_et_la_portee_de_page(nom):
     texte = (GABARITS / nom).read_text(encoding="utf-8")
     assert "confirm(" not in texte
-    assert re.search(r"{% block conteneur_extra %}[^{]*adm-page-jeu[^{]*{% endblock %}", texte)
-
-
-def test_les_pages_du_lot_portent_la_classe_de_page(client):
-    _poser_lettres()
-    for chemin in ("/admin/jeu/CATANE", "/admin/jeu/CATANE/exemplaire/001/retirer",
-                   "/admin/jeu/DOBBLE/rattacher?cible=CATANE",
-                   "/admin/jeu/CATANE/lettres/effacer"):
-        assert re.search(r'<main class="contenu [^"]*adm-page-jeu', client.get(chemin).text), chemin
+    # La règle de page elle-même : tests/test_page_cibles.py.
 
 
 def test_une_regle_de_44_px_a_portee_de_page():
     css = CSS.read_text(encoding="utf-8")
-    debut = css.index(".adm-page-jeu .bouton-filtrer,")
+    debut = css.index(".page-cibles .bouton-filtrer,")
     regle = css[debut:css.index("}", debut)]
     assert "min-height: 44px" in regle
-    assert ".adm-page-jeu .champ input" in regle
+    assert ".page-cibles .champ input" in regle
     # La règle générale de .bouton-filtrer n'a pas de hauteur minimale.
     generale = re.search(r"^\.bouton-filtrer \{[^}]*\}", css, re.M).group(0)
     assert "min-height" not in generale

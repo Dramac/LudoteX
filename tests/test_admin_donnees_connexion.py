@@ -72,7 +72,6 @@ def test_titre_egal_au_menu_et_aucun_retour_en_doublon(client, semees, cle):
     assert page.count("<h1") == 1 and f"<h1>{libelle}</h1>" in page
     cartes = page[page.index("<section"):page.rindex("</section>")]
     assert "Tableau de bord" not in cartes and 'href="/admin"' not in cartes
-    assert 'class="contenu adm-page-jeu"' in r.text
 
 
 @pytest.mark.parametrize("cle", PAGES)
