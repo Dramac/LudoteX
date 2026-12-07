@@ -2,10 +2,11 @@
    groupes et leurs conditions vivent dans app/menu.py, SEUL domicile ; ces
    macros ne font que parcourir `menu_navigation(request)`, calculé une fois
    par requête. Trois rendus :
-   - `large`  : à plat, groupé par thème, dans le bandeau (>= 1024 px) ;
+   - `large`  : dans le bandeau (>= 1024 px), les entrées fréquentes à plat
+                et un « Plus » déroulant qui range les autres en tuiles ;
    - `barre`  : barre fixe en bas (< 1024 px), dont la case « Plus » ouvre
                 les autres entrées en tuiles ;
-   - `tuiles` : les tuiles par thème du panneau « Plus ».
+   - `tuiles` : les tuiles par thème des deux « Plus ».
    (La carte « Aller aux modules » du tableau de bord admin a disparu au lot
    admin-1 : le tableau de bord porte ses propres tuiles, _admin_menu.html.)
    Les intitulés de groupe ne sont PAS des titres (<h2>) : ils précéderaient
@@ -31,17 +32,27 @@
 {% endmacro %}
 
 {% macro large(m) %}
+{% set reste = m.groupes_hors_large() %}
 <nav class="menu-large" aria-label="Menu principal">
-  {% for titre, entrees in m.groupes %}
-  <div class="menu-large-groupe">
-    <span class="menu-groupe-titre" id="menu-large-g{{ loop.index }}">{{ titre }}</span>
-    <ul aria-labelledby="menu-large-g{{ loop.index }}">
-      {% for cle, e in entrees %}
-      <li><a href="{{ e.url }}"{{ courant(m, cle) }}>{{ e.libelle }}</a></li>
-      {% endfor %}
-    </ul>
-  </div>
-  {% endfor %}
+  <ul class="menu-large-entrees">
+    {% for cle, e in m.large %}
+    <li><a href="{{ e.url }}"{{ courant(m, cle) }}>{{ e.libelle }}</a></li>
+    {% endfor %}
+    {% if reste %}
+    <li>
+      {# « Plus » du bandeau : le même <details> natif que celui de la barre
+         du bas, ouvert sous le bandeau sur toute sa largeur, en tuiles par
+         thème. Les intitulés de groupe n'apparaissent qu'ici, au-dessus de
+         tuiles : on ne les prend plus pour des liens. #}
+      <details class="plus-large">
+        <summary{% if m.courante_dans_plus_large %} class="plus-courant"{% endif %}>Plus<span class="plus-large-fleche" aria-hidden="true"></span></summary>
+        <div class="plus-large-panneau">
+          {{ tuiles(m, reste, "menu-large") }}
+        </div>
+      </details>
+    </li>
+    {% endif %}
+  </ul>
 </nav>
 {% endmacro %}
 

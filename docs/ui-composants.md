@@ -922,10 +922,10 @@ le focus et la saisie : la touche Entrée ne confirme jamais à la place du bén
 | `.preparer-manque` | Ce qui manque (jeu disparu, aucune boîte, pas assez de libres). | Orange sémantique, et le texte le dit : jamais la couleur seule. |
 | `.preparer-quitter` | **Arrêter** du bandeau global. | Habit de `.rangement-quitter`, 44 px de haut. |
 
-## 27. Menu de navigation — barre du bas, « Plus » en tuiles, menu large (lot menu-1)
+## 27. Menu de navigation — barre du bas, « Plus » en tuiles, bandeau (lot menu-1)
 
 Un seul domicile pour les entrées : `app/menu.py` (`ENTREES`, `GROUPES` par
-public, `BARRE`). `menu_navigation(request)` calcule la liste visible **une
+public, `BARRE`, `LARGE`). `menu_navigation(request)` calcule la liste visible **une
 fois par requête** ; `_menu.html` n'a que des macros qui la parcourent. Pour
 ajouter un module au menu : une entrée dans `ENTREES` (libellé, icône, adresse,
 condition), sa clé dans le groupe de chaque public qui le voit ; rien à écrire
@@ -939,7 +939,8 @@ dans un gabarit. `module_visible` reste l'autorité sur la visibilité.
 | `.plus-panneau` | Le panneau ouvert au-dessus de la barre. | Fond blanc, défile s'il dépasse (`max-height` = écran − barre − 52 px de bandeau). Ne répète pas les entrées de la barre ; un groupe vidé disparaît, intitulé compris. À partir de 640 px, ses tuiles passent en colonnes d'au moins 12 rem (trois à 800 px) : en paysage, deux fois moins de rangées à faire défiler. |
 | `.tuiles`, `.tuile` | Les entrées en tuiles par thème (panneau « Plus » ; tuiles du tableau de bord de l'administration, § 28). | Deux colonnes `minmax(0, 1fr)`, ≥ 48 px de haut, contour `--bord-champ` sur **fond blanc** (sur `--primaire-fond` il tomberait à 2,7:1). Page courante : contour de 2 px `--primaire-lisible` **et** fond teinté. Sous 360 px, marges réduites ; un mot trop long se coupe (`hyphens: auto`). |
 | `.menu-groupe-titre` | Intitulé d'un groupe (« Au comptoir », « L'événement »…). | **Pas un titre** `<h2>` : il précéderait le `<h1>` de la page dans la navigation par titres d'un lecteur d'écran. La liste qui suit le prend pour nom (`aria-labelledby`). `--gris` sur blanc (6,05:1). |
-| `.menu-large` (`<nav aria-label="Menu principal">`) | Le menu à plat, groupé par thème, **à partir de 1024 px**. | Hors du bloc collant : il défile avec la page (deux à trois lignes sur ordinateur) ; seul le titre reste en haut. Liens de 36 px de haut. Intitulé de groupe en `--primaire-texte`, distingué par la typographie (petites capitales, graisse normale) — **pas** `--primaire-clair`, qui tombe à 1,05:1 sur un thème clair. Page courante : soulignement de 3 px. Focus en `--primaire-texte`. |
+| `.menu-large` (`<nav aria-label="Menu principal">`) | Le bandeau, **à partir de 1024 px** : les entrées de `LARGE` à plat, puis « Plus ». | Hors du bloc collant : il défile avec la page ; seul le titre reste en haut. Plus d'entrées à plat que la barre (gestes du comptoir pour le bénévole, « Administration » au bureau connecté ; ce que cherche un visiteur en salle), même règle : une entrée non visible disparaît **sans remplaçant**. **Aucun intitulé de groupe à plat** : en petites capitales dans le bandeau, « Au comptoir », « L'événement »… se lisaient comme des liens sans en être. Liens de 36 px de haut, en `--primaire-texte`. Page courante : soulignement de 3 px. Focus en `--primaire-texte`. |
+| `details.plus-large` | Le « Plus » du bandeau : même `<details>` natif que `details.plus`, chevron dessiné en bordure (`currentColor`), qui pivote. | Panneau `.plus-large-panneau` calé sur `.menu-large` (et non sur le « Plus ») : sur toute la largeur du bandeau, il ne déborde jamais de l'écran. Tuiles par thème (`.tuiles`, colonnes d'au moins 12 rem) ; les groupes et leurs intitulés ne vivent qu'ici. `.plus-courant` sur le `<summary>` quand la page courante est dedans (soulignement). Un clic ailleurs ou Échap le referment (script de `base.html`, Échap rend le focus au « Plus ») ; sans JavaScript, il se replie en recliquant sur « Plus ». |
 
 Règle de la page courante (`menu._page_courante`) : l'adresse de l'entrée
 égale le chemin, ou en est un début suivi de « / » ; l'entrée peut déclarer

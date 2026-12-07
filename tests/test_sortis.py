@@ -135,8 +135,8 @@ def test_le_menu_benevole_pointe_vers_la_nouvelle_page(client):
     from tests.outils_menu import menu
     m = menu(html)
     assert {"href": "/sortis", "texte": "Jeux sortis", "courant": False,
-            "rendu": "plus"} in m.liens["plus"]
-    assert "/sortis" in m.hrefs("large")
+            "rendu": "plus", "replie": False} in m.liens["plus"]
+    assert "/sortis" in m.a_plat()
     assert "/stats#sortis" not in html
 
 

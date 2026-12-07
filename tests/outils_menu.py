@@ -1,9 +1,10 @@
 """
 Lecture des rendus du menu de navigation dans une page (série menu, lot 1).
 
-Le menu a trois rendus (app/templates/_menu.html) : `large` (à plat, groupé,
->= 1024 px), `barre` (cases de la barre du bas) et `plus` (tuiles du panneau
-« Plus »). La carte « Aller aux modules » du tableau de bord admin a disparu
+Le menu a trois rendus (app/templates/_menu.html) : `large` (bandeau,
+>= 1024 px : entrées à plat et tuiles de son « Plus » déroulant), `barre`
+(cases de la barre du bas) et `plus` (tuiles du panneau « Plus » de la barre).
+Un lien du bandeau porte `replie` : vrai s'il est dans son « Plus ». La carte « Aller aux modules » du tableau de bord admin a disparu
 au lot admin-1.
 `menu(html)` les lit avec l'analyseur HTML de la bibliothèque standard, plutôt
 qu'en découpant des chaînes : un attribut ajouté ne casse pas les tests.
@@ -34,6 +35,7 @@ class _Lecteur(HTMLParser):
         self.liens = {r: [] for r in ("large", "barre", "plus")}
         self.groupes = {r: [] for r in ("large", "plus")}
         self.summary = None     # texte et classes du <summary> « Plus »
+        self.summary_large = None   # idem, pour le « Plus » du bandeau
         self._lien = None
         self._titre = None
         self._summary = None
@@ -44,12 +46,13 @@ class _Lecteur(HTMLParser):
         cache = a.get("aria-hidden") == "true" or any(h for _, _, h in self.pile)
         rendu = _rendu(self.pile + [(tag, classes, cache)])
         if tag == "a" and rendu:
-            self._lien = {"href": a.get("href"), "texte": "",
+            replie = any("plus-large-panneau" in cl for _, cl, _ in self.pile)
+            self._lien = {"href": a.get("href"), "texte": "", "replie": replie,
                           "courant": a.get("aria-current") == "page", "rendu": rendu}
         if "menu-groupe-titre" in classes and rendu in self.groupes:
             self._titre = [rendu, ""]
-        if tag == "summary" and rendu == "barre":
-            self._summary = {"classes": classes, "texte": ""}
+        if tag == "summary" and rendu in ("barre", "large"):
+            self._summary = {"classes": classes, "texte": "", "rendu": rendu}
         if tag not in VIDES:
             self.pile.append((tag, classes, cache))
 
@@ -62,7 +65,10 @@ class _Lecteur(HTMLParser):
             self.groupes[self._titre[0]].append(" ".join(self._titre[1].split()))
             self._titre = None
         if tag == "summary" and self._summary:
-            self.summary = self._summary
+            if self._summary.pop("rendu") == "large":
+                self.summary_large = self._summary
+            else:
+                self.summary = self._summary
             self._summary = None
         for i in range(len(self.pile) - 1, -1, -1):
             if self.pile[i][0] == tag:
@@ -88,6 +94,7 @@ class Rendus:
         self.liens = lecteur.liens
         self.groupes = lecteur.groupes
         self.summary = lecteur.summary
+        self.summary_large = lecteur.summary_large
 
     def hrefs(self, rendu):
         return [lien["href"] for lien in self.liens[rendu]]
@@ -97,6 +104,10 @@ class Rendus:
 
     def courants(self, rendu):
         return [lien["href"] for lien in self.liens[rendu] if lien["courant"]]
+
+    def a_plat(self):
+        """Les entrées à plat du bandeau, hors de son « Plus »."""
+        return [lien["href"] for lien in self.liens["large"] if not lien["replie"]]
 
     def mobile(self):
         """Ce que voit un téléphone : la barre, puis le panneau « Plus »."""

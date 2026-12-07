@@ -249,28 +249,23 @@ body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-
   .barre { display: none; }
   body.avec-barre { padding-bottom: 0; }
   body.avec-barre .bouton-haut { bottom: 16px; }
-  /* Menu à plat dans le bandeau, groupé par thème. */
+  /* Bandeau : les entrées fréquentes à plat, puis « Plus », qui ouvre les
+     autres en tuiles par thème sous le bandeau, sur toute sa largeur (le
+     panneau se cale sur .menu-large, pas sur le « Plus » : il ne déborde
+     jamais de l'écran, où que tombe le « Plus »). */
   .menu-large {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 24px;
+    display: block;
+    position: relative;
+    z-index: 150;
     padding: 0 16px 8px;
     background: var(--primaire);
   }
-  .menu-large-groupe { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
-  /* Intitulé de groupe en --primaire-texte, distingué des liens par la
-     typographie (petites capitales, graisse normale) et non par la couleur :
-     --primaire-clair, prévu par la maquette, fait 5,73:1 sur le thème par
-     défaut mais tombe à 1,05:1 sur un thème clair (#f0e68c) et 1,7:1 sur un
-     bleu moyen (#1967d2) — mesuré. --primaire-texte est garantie à 4,5:1. */
-  .menu-large .menu-groupe-titre {
-    color: var(--primaire-texte);
-    font-weight: 400;
-    font-size: 0.75rem;
-    margin: 0;
+  .menu-large-entrees {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px;
   }
-  .menu-large ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 12px; }
-  .menu-large a {
+  .menu-large a,
+  .plus-large > summary {
     color: var(--primaire-texte);
     text-decoration: none;
     font-weight: 600;
@@ -278,13 +273,41 @@ body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-
     align-items: center;
     min-height: 36px;
   }
-  .menu-large a:hover { text-decoration: underline; }
-  .menu-large a[aria-current="page"] {
+  .menu-large-entrees a:hover,
+  .plus-large > summary:hover { text-decoration: underline; }
+  .menu-large-entrees a[aria-current="page"],
+  .plus-large > summary.plus-courant {
     text-decoration: underline;
     text-decoration-thickness: 3px;
     text-underline-offset: 6px;
   }
   .menu-large :focus-visible { outline-color: var(--primaire-texte); }
+  .plus-large > summary { cursor: pointer; list-style: none; gap: 6px; }
+  .plus-large > summary::-webkit-details-marker { display: none; }
+  /* Chevron dessiné en bordure : il suit la couleur du texte, et pivote. */
+  .plus-large-fleche {
+    width: .45em; height: .45em;
+    border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+    transform: translateY(-25%) rotate(45deg);
+  }
+  .plus-large[open] .plus-large-fleche { transform: translateY(25%) rotate(225deg); }
+  .plus-large-panneau {
+    position: absolute;
+    left: 16px; right: 16px; top: 100%;
+    max-height: calc(100vh - 160px);
+    overflow: auto;
+    background: #fff;
+    padding: 14px 14px 2px;
+    border: 1px solid var(--bord-champ);
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, .25);
+  }
+  .plus-large-panneau .tuiles { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+  /* Les tuiles reprennent leur couleur de texte, pas celle du bandeau. */
+  .menu-large .plus-large-panneau a.tuile { display: flex; color: var(--texte); min-height: 48px; }
+  .menu-large .plus-large-panneau a.tuile:hover { text-decoration: none; }
+  .menu-large .plus-large-panneau :focus-visible { outline-color: var(--primaire-lisible); }
+  .plus-large-fleche { transition: transform .15s; }
 }
 
 .contenu {
@@ -977,6 +1000,7 @@ summary:focus-visible,
   .recherche[open] > *:not(summary),
   .aide-inline[open] > *:not(summary) { animation: none; }
   .recherche > summary, .aide-inline > summary { transition: none; }
+  .plus-large-fleche { transition: none; }
 }
 
 /* Page d'accueil */

@@ -150,6 +150,22 @@
         });
       }, 0);
     });
+    // « Plus » du bandeau (ordinateur) : un <details> ne se referme pas seul.
+    // Un clic ailleurs ou Échap le referment, comme tout menu déroulant ;
+    // Échap rend le focus au « Plus ». Sans JavaScript, il se referme en
+    // recliquant sur « Plus » : rien ne bloque.
+    document.addEventListener("click", function (e) {
+      document.querySelectorAll("details.plus-large[open]").forEach(function (d) {
+        if (!d.contains(e.target)) d.open = false;
+      });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      document.querySelectorAll("details.plus-large[open]").forEach(function (d) {
+        d.open = false;
+        d.querySelector("summary").focus();
+      });
+    });
     // Restaure les boutons si la page est servie depuis le cache (bouton
     // « page précédente » du navigateur), qui garderait sinon des boutons
     // désactivés avec « Un instant… » figé.

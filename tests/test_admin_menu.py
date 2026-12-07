@@ -277,7 +277,7 @@ def test_seuil_du_menu_egal_au_seuil_du_bandeau_lateral():
     # La bascule du menu large est dans le même bloc que la barre.
     corps_menu = next(corps for c, corps in _blocs_media(CSS)
                       if re.search(r"\.barre\s*\{\s*display:\s*none;", corps))
-    assert re.search(r"\.menu-large\s*\{\s*display:\s*flex;", corps_menu)
+    assert re.search(r"\.menu-large\s*\{\s*display:\s*block;", corps_menu)
 
 
 def test_bandeau_lateral_defile_avec_la_page():

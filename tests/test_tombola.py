@@ -35,7 +35,7 @@ from app.modules import MODULES, etat_defaut_module, lire_etat_module
 
 JETON = "jeton-test-secret-32-caracteres"
 MOT_DE_PASSE = "secret-admin-123"
-LIEN_MENU = '<a href="/tombola/gestion">Tombola</a>'
+LIEN_MENU = 'href="/tombola/gestion"'
 T0 = datetime(2026, 11, 14, 14, 0, tzinfo=timezone.utc)
 
 

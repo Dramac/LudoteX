@@ -4,7 +4,8 @@ Le menu de navigation : UN SEUL DOMICILE pour ses entrées (série menu, lot 1).
 POURQUOI UNE STRUCTURE PYTHON ET NON UNE MACRO JINJA
 ----------------------------------------------------
 Le menu a trois rendus, tous dans `base.html` : la barre fixe du bas et le
-panneau « Plus » sous 1024 px, le menu à plat groupé au-delà (seuil relevé
+panneau « Plus » sous 1024 px, le bandeau au-delà — entrées à plat et son
+propre « Plus » déroulant (seuil relevé
 de 640 à 1024 px au lot admin-1, qui a aussi retiré la carte « Aller aux
 modules » du tableau de bord admin). Chaque entrée est
 décrite ICI une seule fois (libellé, icône, adresse, condition), et
@@ -23,7 +24,9 @@ Ce que l'on décrit :
 - `GROUPES` : pour chaque public (visiteur / bénévole), les groupes par thème
   et leurs entrées, dans l'ordre d'affichage ;
 - `BARRE` : les entrées de la barre du bas (trois, la quatrième case est
-  « Plus »).
+  « Plus ») ;
+- `LARGE` : les entrées à plat du bandeau sur ordinateur ; les autres sont
+  dans son propre « Plus », en tuiles par thème comme sur téléphone.
 
 Aucune donnée saisie n'entre dans le menu : libellés fixes.
 """
@@ -113,6 +116,19 @@ BARRE: dict[str, list[str]] = {
     "visiteur": ["catalogue", "programme", "grille"],
 }
 
+# Le bandeau sur ordinateur (>= 1024 px) : les entrées à plat, le reste dans un
+# « Plus » déroulant, comme sur téléphone. Il remplace le menu à plat groupé,
+# dont les intitulés de groupe (« Au comptoir »…) se lisaient comme des liens
+# sans en être. Plus de place que la barre du bas, donc plus d'entrées : les
+# gestes du comptoir pour le bénévole, ce que cherche un visiteur dans la
+# salle. Une entrée non visible disparaît sans remplaçant, comme dans la barre.
+# « Administration » n'apparaît qu'au bureau connecté.
+LARGE: dict[str, list[str]] = {
+    "benevole": ["scanner", "catalogue", "sortis", "carnet", "tournois",
+                 "annonce", "admin"],
+    "visiteur": ["catalogue", "programme", "tournois", "tombola"],
+}
+
 
 def _page_courante(chemin: str, entrees: list[tuple[str, Entree]]) -> str | None:
     """
@@ -145,21 +161,37 @@ class Menu:
     groupes: list[tuple[str, list[tuple[str, Entree]]]]
     barre: list[tuple[str, Entree]]
     courante: str | None
+    large: list[tuple[str, Entree]] = field(default_factory=list)
 
-    def groupes_hors_barre(self):
-        """Les groupes du panneau « Plus » : sans les entrées de la barre ;
-        un groupe vidé disparaît, intitulé compris."""
-        dans_barre = {cle for cle, _ in self.barre}
+    def _groupes_hors(self, a_plat):
+        """Les groupes d'un « Plus » : sans les entrées montrées à plat ; un
+        groupe vidé disparaît, intitulé compris."""
+        dehors = {cle for cle, _ in a_plat}
         out = []
         for titre, entrees in self.groupes:
-            reste = [(c, e) for c, e in entrees if c not in dans_barre]
+            reste = [(c, e) for c, e in entrees if c not in dehors]
             if reste:
                 out.append((titre, reste))
         return out
 
+    def groupes_hors_barre(self):
+        """Le panneau « Plus » de la barre du bas."""
+        return self._groupes_hors(self.barre)
+
+    def groupes_hors_large(self):
+        """Le « Plus » déroulant du bandeau sur ordinateur."""
+        return self._groupes_hors(self.large)
+
+    def _dans_plus(self, a_plat) -> bool:
+        return self.courante is not None and all(c != self.courante for c, _ in a_plat)
+
     @property
     def courante_dans_plus(self) -> bool:
-        return self.courante is not None and all(c != self.courante for c, _ in self.barre)
+        return self._dans_plus(self.barre)
+
+    @property
+    def courante_dans_plus_large(self) -> bool:
+        return self._dans_plus(self.large)
 
 
 def menu_navigation(request: Request) -> Menu:
@@ -203,7 +235,8 @@ def menu_navigation(request: Request) -> Menu:
     montrees = [ce for _, entrees in groupes for ce in entrees]
     cles_montrees = {cle for cle, _ in montrees}
     barre = [(cle, ENTREES[cle]) for cle in BARRE[public] if cle in cles_montrees]
+    large = [(cle, ENTREES[cle]) for cle in LARGE[public] if cle in cles_montrees]
 
-    menu = Menu(public, groupes, barre, _page_courante(request.url.path, montrees))
+    menu = Menu(public, groupes, barre, _page_courante(request.url.path, montrees), large)
     request.state._menu_navigation = menu
     return menu

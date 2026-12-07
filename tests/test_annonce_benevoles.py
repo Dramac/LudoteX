@@ -252,9 +252,11 @@ def test_lien_place_juste_apres_ecran_salle(benevole):
     page = benevole.get("/catalogue").text
     from tests.outils_menu import menu
     m = menu(page)
-    for rendu in ("plus", "large"):
-        liens = m.hrefs(rendu)
-        assert liens[liens.index("/live") + 1] == "/live/annonce"
+    liens = m.hrefs("plus")
+    assert liens[liens.index("/live") + 1] == "/live/annonce"
+    # Sur ordinateur, l'annonce est un geste du comptoir : à plat dans le
+    # bandeau, l'écran de salle dans son « Plus ».
+    assert "/live/annonce" in m.a_plat() and "/live" not in m.a_plat()
 
 
 def test_admin_connecte_voit_le_lien_quand_c_est_ouvert(admin):

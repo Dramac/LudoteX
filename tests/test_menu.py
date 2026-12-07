@@ -17,6 +17,8 @@ Ce que ce fichier verrouille :
 5. un GROUPE VIDE n'apparaît pas, intitulé compris ;
 6. « À propos » au pied de page seulement, et seul lien de ce pied de page,
    qui ne répète pas le menu ; « Tombola » publique au menu visiteur ;
+   le BANDEAU sur ordinateur : entrées à plat par public, le reste dans son
+   « Plus », aucun intitulé de groupe hors de ce « Plus » ;
 7. les LECTURES de visibilité bornées : une par module distinct et par
    requête, quel que soit le nombre de rendus.
 """
@@ -294,14 +296,18 @@ def test_groupe_vide_absent_intitule_compris(visiteur, benevole):
     _etat("stats", "desactive")
     mb = menu(benevole.get("/catalogue").text)
     assert "L'équipe" not in mb.groupes["plus"] + mb.groupes["large"]
-    assert "Au comptoir" in mb.groupes["large"]
+    assert "Infos" in mb.groupes["large"]
+    # Tout « Au comptoir » est à plat dans le bandeau : le groupe n'est pas
+    # dans son « Plus ».
+    assert "Au comptoir" not in mb.groupes["large"]
 
 
 def test_groupe_de_la_barre_seule_absent_de_plus(visiteur):
-    """« Les jeux » du visiteur ne contient que Catalogue, déjà dans la barre."""
+    """« Les jeux » du visiteur ne contient que Catalogue, déjà dans la barre
+    et à plat dans le bandeau : il n'est dans aucun des deux « Plus »."""
     m = menu(visiteur.get("/catalogue").text)
     assert "Les jeux" not in m.groupes["plus"]
-    assert "Les jeux" in m.groupes["large"]
+    assert "Les jeux" not in m.groupes["large"]
 
 
 # ---------------------------------------------------------------------------
@@ -348,12 +354,73 @@ def test_tombola_publique_au_menu_visiteur(visiteur, etat, attendu):
     assert ("/tombola" in m.hrefs("large")) is attendu
 
 
-def test_tombola_publique_rangee_dans_l_evenement(visiteur):
+def test_tombola_publique_a_plat_dans_le_bandeau(visiteur):
     _etat("tombola", "tous")
-    html = visiteur.get("/catalogue").text
+    assert "/tombola" in menu(visiteur.get("/catalogue").text).a_plat()
+
+
+# ---------------------------------------------------------------------------
+# 6 bis. Le bandeau sur ordinateur : entrées à plat et « Plus » déroulant
+# ---------------------------------------------------------------------------
+def test_bandeau_a_plat_selon_le_public(visiteur, benevole, admin):
+    _tous()
+    services_annonce(True)
+    assert menu(visiteur.get("/catalogue").text).a_plat() == [
+        "/catalogue", "/programme", "/tournois", "/tombola"]
+    assert menu(benevole.get("/catalogue").text).a_plat() == [
+        "/scanner", "/catalogue", "/sortis", "/maintenance", "/tournois", "/live/annonce"]
+    # « Administration » à plat pour le bureau connecté seulement.
+    assert menu(admin.get("/catalogue").text).a_plat()[-1] == "/admin"
+
+
+def test_bandeau_entree_masquee_sans_remplacant(visiteur, benevole):
+    _tous()
+    _etat("tombola", "desactive")
+    _etat("tournois", "desactive")
+    assert menu(visiteur.get("/catalogue").text).a_plat() == ["/catalogue", "/programme"]
+    assert menu(benevole.get("/catalogue").text).a_plat() == [
+        "/scanner", "/catalogue", "/sortis", "/maintenance"]
+
+
+def test_plus_du_bandeau_range_tout_le_reste(visiteur, benevole):
+    _tous()
+    for client in (visiteur, benevole):
+        m = menu(client.get("/catalogue").text)
+        replies = [l["href"] for l in m.liens["large"] if l["replie"]]
+        assert replies and not set(replies) & set(m.a_plat())
+        # Bandeau et « Plus » du bandeau montrent ce que montre le téléphone.
+        assert sorted(m.a_plat() + replies) == sorted(m.mobile())
+        assert m.summary_large is not None and m.summary_large["texte"] == "Plus"
+
+
+def test_aucun_intitule_de_groupe_hors_du_plus_du_bandeau(benevole):
+    """Les intitulés (« Au comptoir »…) se lisaient comme des liens : dans le
+    bandeau, ils ne vivent plus qu'au-dessus des tuiles de son « Plus »."""
+    _tous()
+    html = benevole.get("/catalogue").text
     large = html[html.index('<nav class="menu-large"'):]
-    evenement = large[large.index("L&#39;événement"):large.index("Infos")]
-    assert 'href="/tombola"' in evenement
+    large = large[:large.index("</nav>")]
+    avant_plus = large[:large.index('class="plus-large-panneau"')]
+    assert "menu-groupe-titre" not in avant_plus
+    assert "menu-groupe-titre" in large
+
+
+def test_page_courante_dans_le_plus_du_bandeau(benevole):
+    _tous()
+    m = menu(benevole.get("/stats").text)
+    assert m.courants("large") == ["/stats"]
+    assert "/stats" not in m.a_plat()
+    assert "plus-courant" in m.summary_large["classes"]
+    m = menu(benevole.get("/scanner").text)
+    assert "plus-courant" not in m.summary_large["classes"]
+
+
+def services_annonce(ouverte):
+    conn = _conn()
+    try:
+        services.ecrire_annonce_benevoles(conn, ouverte)
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------------------
