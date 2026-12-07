@@ -2980,12 +2980,32 @@ body.mode-formation::after {
 .lieux-minuit { border-left: 2px solid var(--primaire-lisible); }
 .lieux-trait { grid-column: 1 / -1; border-top: 1px solid var(--bord-champ); z-index: 0; }
 .lieux-nom {
-  grid-column: 1; position: sticky; left: 0; z-index: 2;
+  grid-column: 1; grid-row: var(--titre) / var(--fin);
+  position: sticky; left: 0; z-index: 2;
   background: var(--primaire-fond-leger); min-height: 3rem;
   border-top: 1px solid var(--bord-champ); border-right: 2px solid var(--primaire-lisible);
   padding: 6px; font-size: .8rem; overflow-wrap: anywhere;
 }
 .lieux-nom h3 { margin: 0; font-size: .9rem; line-height: 1.2; }
+.lieux-libre { display: block; font-style: italic; }
+/* Téléphone : la colonne des noms mangeait le quart de l'écran. Le nom passe
+   au-dessus des séances du lieu, dans sa ligne de titre (app/tournoi/vues.py),
+   sur toute la largeur ; son texte reste à gauche quand on fait défiler. */
+@media screen and (max-width: 639px) {
+  .lieux-defile { --lieu: 0px; }
+  .lieux-nom {
+    grid-column: 1 / -1; grid-row: var(--titre);
+    position: relative; min-height: 0;
+    border-right: 0; padding: 4px 8px;
+  }
+  .lieux-nom-texte {
+    /* Plus étroit que la partie visible de la grille (marges de page et de
+       carte ôtées) : collé à gauche en fin de défilement, il n'est pas rogné. */
+    position: sticky; left: 8px; width: fit-content; max-width: calc(100vw - 120px);
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px;
+  }
+  .lieux-libre { display: inline; }
+}
 .lieux-bloc {
   z-index: 1; position: relative; min-width: 0; min-height: 44px;
   margin: 3px 2px; padding: 3px 5px; border-radius: 6px;

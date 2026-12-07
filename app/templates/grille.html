@@ -3,8 +3,8 @@
 {% block conteneur_extra %}contenu-grille{% endblock %}
 
 {# Un bloc entier est un lien. Tout ce qu'il dit est du TEXTE, rien ne vit dans une
-   info-bulle : nature, titre, heures, état. Le lieu, dit par la ligne à l'œil, est
-   répété pour un lecteur d'écran. #}
+   info-bulle : nature, titre, heures, état. Le lieu, dit par la ligne à l'œil (un
+   lieu tapé à la main a la sienne), est répété pour un lecteur d'écran. #}
 {% macro bloc(b) %}
   <a class="lieux-bloc lieux-bloc--{{ b.genre }}{{ ' lieux-bloc--' ~ b.etat if b.etat != 'publie' }}"
      style="grid-column: {{ b.colonnes }}; grid-row: {{ b.ligne }};" href="{{ b.url }}">
@@ -14,8 +14,7 @@
     <span class="lieux-titre">{% if b.etat == "annule" %}<s>{{ b.titre }}</s>{% else %}{{ b.titre }}{% endif %}</span>
     {% if b.jeu %}<span class="lieux-meta">{{ b.jeu }}</span>{% endif %}
     <span class="lieux-heure">{{ "Suite : " if b.suite }}{{ b.heure_txt }}</span>
-    {% if b.id_lieu is none and b.lieu %}<span class="lieux-meta"><span aria-hidden="true">📍</span> {{ b.lieu }}</span>
-    {% else %}<span class="sr-only">, {{ b.lieu or "lieu à préciser" }}</span>{% endif %}
+    <span class="sr-only">, {{ b.lieu or "lieu à préciser" }}</span>
     {% if b.boites %}<span class="lieux-meta">{{ b.boites }} {{ pluriel(b.boites, "boîte", "boîtes") }}</span>{% endif %}</span>
   </a>
 {% endmacro %}
@@ -76,11 +75,17 @@
       <div class="lieux-filet{{ ' lieux-minuit' if h.minuit }}" aria-hidden="true" style="grid-column: {{ h.colonnes }}; grid-row: 2 / {{ j.nb_lignes + 1 }};"></div>
       {% endfor %}
       {% for l in j.lignes %}
-      <div class="lieux-trait" aria-hidden="true" style="grid-row: {{ l.ligne }} / span {{ l.hauteur }};"></div>
-      <div class="lieux-nom" style="grid-row: {{ l.ligne }} / span {{ l.hauteur }};">
+      {# Le nom ouvre le lieu par sa ligne de titre : à gauche sur toute la
+         hauteur du lieu sur grand écran, au-dessus de ses séances sur
+         téléphone (style.css, `.lieux-nom`). #}
+      <div class="lieux-trait" aria-hidden="true" style="grid-row: {{ l.ligne_titre }} / span {{ l.hauteur + 1 }};"></div>
+      <div class="lieux-nom" style="--titre: {{ l.ligne_titre }}; --fin: {{ l.ligne + l.hauteur }};">
+        <div class="lieux-nom-texte">
         <h3>{{ l.nom }}</h3>
+        {% if l.libre and benevole %}<span class="lieux-libre">hors de la liste des lieux</span>{% endif %}
         {% if l.tables %}<span>{{ l.tables }} {{ pluriel(l.tables, "table", "tables") }}</span>{% endif %}
         {% if not l.blocs %}<span class="sr-only">rien ce jour-là</span>{% endif %}
+        </div>
       </div>
       {% for b in l.blocs %}{{ bloc(b) }}{% endfor %}
       {% for o in l.occupation %}

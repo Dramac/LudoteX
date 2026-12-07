@@ -762,7 +762,14 @@ Contrepartie : les heures n'ont pas toutes la même largeur. Le calcul se fait e
 elle continue sur le jour suivant (« Suite : »).
 
 **Ordre des lignes** : lieux actifs, lieux archivés encore utilisés ce jour-là,
-« Autre lieu », « Lieu à préciser ». Arrivée sur un jour par ancre
+une ligne par lieu tapé à la main (hors de la liste, par ordre alphabétique,
+casse et espaces ignorés ; « hors de la liste des lieux » sous son nom, pour un
+bénévole seulement), « Lieu à préciser ». Une ligne fourre-tout « Autre lieu »
+empilait des lieux différents sur autant de sous-lignes, sous un nom qui ne
+disait rien. **Chaque lieu ouvre par une ligne de titre** : vide sur grand
+écran, où le nom tient la colonne de gauche sur toute la hauteur du lieu ; sous
+640 px, la colonne des noms (un quart de l'écran) disparaît et le nom passe
+dans cette ligne, au-dessus des séances, son texte collé à gauche au défilement. Arrivée sur un jour par ancre
 (`#jour-AAAA-MM-JJ`). Entrée de menu « Grille par lieu » depuis le lot menu-1 (barre du
 bas pour le visiteur ; `app/menu.py`), en plus des liens depuis `/programme`,
 `/tournois`, l'accueil et la gestion.

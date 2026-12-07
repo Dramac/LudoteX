@@ -315,8 +315,33 @@ def test_lignes_dans_l_ordre(conn):
     j = jour(calcul(conn), SAMEDI)
     assert [(l["nom"], titres(l["blocs"])) for l in j["lignes"]] == [
         ("Zone C", []), ("Zone A", ["1"]), ("Ancien (archivé)", ["2"]),
-        (vues.AUTRE_LIEU, ["3"]), (vues.LIEU_A_PRECISER, ["4"])]
-    assert c and [l["ligne"] for l in j["lignes"]] == [2, 3, 4, 5, 6]
+        ("Couloir", ["3"]), (vues.LIEU_A_PRECISER, ["4"])]
+    # Chaque lieu ouvre par sa ligne de titre, puis ses séances.
+    assert c and [(l["ligne_titre"], l["ligne"]) for l in j["lignes"]] == [
+        (2, 3), (4, 5), (6, 7), (8, 9), (10, 11)]
+    assert [l["libre"] for l in j["lignes"]] == [False, False, False, True, False]
+
+
+def test_une_ligne_par_lieu_tape_a_la_main(conn):
+    """Plus de ligne fourre-tout « Autre lieu » : chaque texte a la sienne, par
+    ordre alphabétique ; casse et espaces ne font pas deux lignes."""
+    lieu(conn, "Zone A")
+    for titre, texte in (("1", "Scène"), ("2", "Loges"), ("3", "scène "),
+                         ("4", "En face  de la ludothèque")):
+        poser(conn, titre, utc(SAMEDI, "16:00"), lieu_libre=texte)
+    j = jour(calcul(conn), SAMEDI)
+    assert [(l["nom"], titres(l["blocs"])) for l in j["lignes"]] == [
+        ("Zone A", []), ("En face de la ludothèque", ["4"]), ("Loges", ["2"]),
+        ("Scène", ["1", "3"])]
+    _verifier(j)
+
+
+def test_lieu_tape_a_la_main_dit_aux_benevoles_seulement(conn, visiteur, benevole):
+    poser(conn, "Quiz", utc(SAMEDI, "16:00"), lieu_libre="Scène")
+    assert "hors de la liste des lieux" in lire(benevole)
+    page = lire(visiteur)
+    assert "hors de la liste des lieux" not in page
+    assert "Autre lieu" not in page and "<h3>Scène</h3>" in page
 
 
 # ===========================================================================

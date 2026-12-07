@@ -29,6 +29,7 @@ from app.tournoi.creneaux import (
     ELEMENTS_SQL,
     TOURNOI_PUBLIC_SQL,
     TOURNOIS_SQL,
+    cle_nom_lieu,
 )
 from app.tournoi.grille import (
     _JOURS_FR,
@@ -56,7 +57,6 @@ LARGEUR_MIN = 50
 ICONE_DEFAUT = "🎲"
 NATURE_TOURNOI = "Tournoi"
 NATURE_DEFAUT = "Animation"
-AUTRE_LIEU = "Autre lieu"
 LIEU_A_PRECISER = "Lieu à préciser"
 
 
@@ -339,8 +339,13 @@ def _jour_grille(j: date, datees: list[dict], lieux: list[dict], occupations: di
         # La colonne 1 porte le nom du lieu.
         return f"{rang[a] + 2} / {rang[b] + 2}"
 
+    # Chaque lieu ouvre par une ligne de titre, vide sur grand écran (le nom y
+    # est à gauche, sur toute la hauteur du lieu) : sur téléphone, le nom y
+    # passe AU-DESSUS de ses séances, et la colonne des noms disparaît
+    # (grille.html, style.css).
     ligne, lignes = 2, []
-    for nom, lieu, dedans in _par_lieu(blocs, lieux):
+    for nom, lieu, dedans, libre in _par_lieu(blocs, lieux):
+        ligne_titre, ligne = ligne, ligne + 1
         voies = _voies(dedans)
         for b in dedans:
             b["colonnes"] = colonnes(b["a"], b["b"])
@@ -351,6 +356,8 @@ def _jour_grille(j: date, datees: list[dict], lieux: list[dict], occupations: di
                for a, b, n in bandes.get(lieu["id_lieu"], [])] if tables else []
         hauteur = voies + bool(occ)
         lignes.append({"nom": nom, "tables": tables, "blocs": dedans, "occupation": occ,
+                       "ligne_titre": ligne_titre,
+                       "libre": libre,   # tapé à la main, hors de la liste
                        "ligne": ligne, "hauteur": hauteur, "ligne_occ": ligne + voies})
         ligne += hauteur
     fins_heures = [*heures[1:], h1]
@@ -371,23 +378,37 @@ def _label_heure(instant: datetime) -> str:
 
 def _par_lieu(blocs: list[dict], lieux: list[dict]):
     """
-    `(nom, lieu ou None, blocs)`, dans l'ordre des lignes : lieux actifs, lieux
-    archivés encore utilisés, « Autre lieu », « Lieu à préciser ».
+    `(nom, lieu ou None, blocs, libre)`, dans l'ordre des lignes : lieux actifs, lieux
+    archivés encore utilisés, une ligne par lieu tapé à la main (hors de la
+    liste), par ordre alphabétique, puis « Lieu à préciser ».
+
+    Un lieu tapé à la main a SA ligne, à son nom : une ligne fourre-tout
+    (« Autre lieu ») empilait des séances de lieux différents sur autant de
+    sous-lignes, et son nom ne disait rien que chaque bloc ne répète. Deux
+    textes de même clé (`cle_nom_lieu` : casse et espaces ignorés) partagent
+    une ligne, au nom du premier rencontré.
     """
     par_id: dict[int | None, list] = {}
     for b in blocs:
         par_id.setdefault(b["id_lieu"], []).append(b)
     for l in lieux:
         if l["actif"]:
-            yield l["nom"], l, par_id.get(l["id_lieu"], [])
+            yield l["nom"], l, par_id.get(l["id_lieu"], []), False
     for l in lieux:
         if not l["actif"] and l["id_lieu"] in par_id:
-            yield f"{l['nom']} (archivé)", l, par_id[l["id_lieu"]]
-    sans = par_id.get(None, [])
-    for nom, dedans in ((AUTRE_LIEU, [b for b in sans if b["lieu"]]),
-                        (LIEU_A_PRECISER, [b for b in sans if not b["lieu"]])):
-        if dedans:
-            yield nom, None, dedans
+            yield f"{l['nom']} (archivé)", l, par_id[l["id_lieu"]], False
+    libres: dict[str, tuple[str, list]] = {}
+    a_preciser = []
+    for b in par_id.get(None, []):
+        cle = cle_nom_lieu(b["lieu"])
+        if not cle:
+            a_preciser.append(b)
+            continue
+        libres.setdefault(cle, (" ".join(b["lieu"].split()), []))[1].append(b)
+    for cle in sorted(libres):
+        yield libres[cle][0], None, libres[cle][1], True
+    if a_preciser:
+        yield LIEU_A_PRECISER, None, a_preciser, False
 
 
 def _voies(blocs: list[dict]) -> int:
