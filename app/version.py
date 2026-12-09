@@ -25,7 +25,7 @@ from pathlib import Path
 
 from markupsafe import Markup, escape
 
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.2.1"
 
 # Racine du dépôt (deux niveaux au-dessus de ce fichier : app/version.py -> /).
 _RACINE = Path(__file__).resolve().parent.parent

@@ -6,6 +6,12 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.2.1 — 2026-12-09
+
+- Sur ordinateur, le menu du haut montre les entrées les plus utiles (au comptoir : **Scanner**, **Catalogue**, **Jeux sortis**, **Carnet**, **Tournois**, **Annonce en salle** ; pour le public : **Catalogue**, **Programme**, **Tournois**, **Tombola**) et **Plus**, qui ouvre les autres rangées par thème, comme sur téléphone. Les intitulés de thème, qu'on prenait pour des liens, ne sont plus dans le bandeau.
+- Grille par lieu : un lieu tapé à la main (« Scène », « Loges »…) a désormais sa propre ligne, à son nom, au lieu d'être rangé sous « Autre lieu ».
+- Grille par lieu sur téléphone : le nom du lieu s'écrit au-dessus de ses séances, ce qui rend à la grille la largeur de la colonne des noms.
+
 ## 2.2.0 — 2026-12-06
 
 - Administration : sur ordinateur, un bandeau à gauche rangé par thème ; sur téléphone, **← Administration** en tête de chaque page. Le menu du haut n'apparaît plus qu'à partir de 1024 px de large ; en dessous, la barre du bas.
