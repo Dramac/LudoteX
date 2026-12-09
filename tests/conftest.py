@@ -55,11 +55,28 @@ import sqlite3
 import sys
 import urllib.error
 import urllib.request
+import tempfile
 from datetime import datetime, timedelta
 
 import pytest
 
-from app import auth
+# Chemins de l'instance pendant la COLLECTE, posés avant tout import de `app`.
+# Constat du 2026-12-09 : `test_envois_bornes.py` importe `app.main` au niveau
+# du module (pour paramétrer ses tests), donc avant toute fixture. Cet import
+# lance `init_db` : sans ce bloc, il migrait les vraies bases de `data/`, et le
+# journal s'ouvrait sur `data/journal.log`. `setdefault` laisse gagner une
+# suite redirigée par l'appelant ; le `.env` de la racine, chargé ensuite par
+# `app.environnement`, n'écrase jamais une variable déjà posée. Pendant les
+# tests, `_donnees_du_depot_intouchables` et `_journal_isole` prennent le relais
+# avec un dossier par test.
+_DOSSIER_COLLECTE = tempfile.mkdtemp(prefix="ludotex-tests-")
+for _variable, _fichier in (("DATABASE_PATH", "pret.db"),
+                            ("TOURNOI_DATABASE_PATH", "tournoi.db"),
+                            ("PLANNING_DATABASE_PATH", "planning.db"),
+                            ("JOURNAL_PATH", "journal.log")):
+    os.environ.setdefault(_variable, os.path.join(_DOSSIER_COLLECTE, _fichier))
+
+from app import auth  # noqa: E402  (après les chemins ci-dessus, à dessein)
 
 
 class ConnexionReseauInterdite(RuntimeError):
@@ -281,11 +298,22 @@ def _donnees_du_depot_intouchables(tmp_path, monkeypatch):
     - `FORMATION_SOURCE_DB` vise un fichier absent : le peuplement de formation
       retombe sur ses noms de secours. Un test qui veut une source la pose
       lui-même (son `setenv` passe après celui-ci).
+    - Les trois chemins de base visent par défaut des fichiers du dossier
+      temporaire du test. Constat du 2026-12-09 : une douzaine de tests
+      d'export et d'import ne préparent aucune base, mais l'export lit le nom
+      de l'association (`services.nom_association`). Sous une suite redirigée
+      par l'environnement, ils lisaient la base redirigée ; sous un simple
+      `pytest -q`, le vrai `data/pret-jeux.db`, et le crochet ci-dessous les
+      arrêtait. Un test qui prépare sa base la pose lui-même, après ceci.
     - Le crochet d'audit fait échouer le test qui ouvrirait malgré tout une
       base sous `data/`, dans ce processus (un sous-processus lancé par un test
       lui échappe : à lui de recevoir des chemins redirigés).
     """
     monkeypatch.setenv("FORMATION_SOURCE_DB", str(tmp_path / "catalogue-source-absent.db"))
+    for variable, fichier in (("DATABASE_PATH", "defaut-pret.db"),
+                              ("TOURNOI_DATABASE_PATH", "defaut-tournoi.db"),
+                              ("PLANNING_DATABASE_PATH", "defaut-planning.db")):
+        monkeypatch.setenv(variable, str(tmp_path / fichier))
     _acces_donnees_du_depot.clear()
     yield
     if _acces_donnees_du_depot:
