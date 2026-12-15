@@ -52,6 +52,25 @@ def jour_de_programme(local: datetime) -> date:
     return local.date() - timedelta(days=1) if local.time() < FIN_DE_NUIT else local.date()
 
 
+def jours_de_l_evenement(valeur: str | None) -> list[date]:
+    """
+    Les jours de programme d'une édition : la date d'événement réglée
+    (`parametres.evenement_date` de la base de PRÊT, 'AAAA-MM-JJ') et son
+    lendemain. Liste vide sans date ou si elle ne se lit pas (jamais bloquant).
+
+    SEUL domicile de la règle « deux jours » : `/programme`, `/grille` et le
+    menu (lot agenda-3) la lisent ici. La valeur est lue par l'appelant, qui
+    seul ouvre la base de prêt.
+    """
+    if not valeur:
+        return []
+    try:
+        jour1 = datetime.strptime(valeur, "%Y-%m-%d").date()
+    except ValueError:
+        return []
+    return [jour1, jour1 + timedelta(days=1)]
+
+
 def heures_bloc(date_heure_iso: str, duree_min: int | None) -> str:
     """« 23:30–01:00 » : début et fin RÉELS (durée écoulée, changement d'heure compris)."""
     debut = datetime.fromisoformat(date_heure_iso).astimezone(FUSEAU_UTC)

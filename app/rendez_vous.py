@@ -630,6 +630,33 @@ def preparer(conn: sqlite3.Connection, jour: date | None = None) -> int:
     return apres - avant
 
 
+def annonce_a_venir(conn: sqlite3.Connection, jour: date) -> bool:
+    """
+    Y a-t-il quelque chose à montrer au public sur `/rendez-vous` à partir de
+    `jour` (lot agenda-3 : l'entrée « Nos rendez-vous » du menu du visiteur) ?
+
+    EN LECTURE SEULE : le menu est rendu sur toutes les pages, il n'appelle
+    jamais `preparer` (qui écrit). D'où deux cas, en UNE instruction :
+    - un rendez-vous annoncé publiquement, non annulé, daté de `jour` ou
+      après (la page liste à partir du même jour) ;
+    - ou un régulier actif et annoncé, tant que `preparer` a encore des jours
+      à créer (marque `CLE_HORIZON` absente ou en deçà de `horizon(jour)`) :
+      le prochain affichage de la page créera ses rendez-vous. Une fois
+      l'horizon couvert, ses rendez-vous existent ou ont été retirés à la
+      main ; il ne compte plus pour lui-même, et un régulier dont tous les
+      rendez-vous à venir ont été supprimés ou annulés ne fait pas paraître
+      l'entrée.
+    """
+    (oui,) = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM rendez_vous WHERE annonce_publique = 1"
+        "               AND annule = 0 AND date >= ?)"
+        " OR (EXISTS (SELECT 1 FROM rendez_vous_reguliers"
+        "             WHERE actif = 1 AND annonce_publique = 1)"
+        "     AND COALESCE((SELECT valeur FROM parametres WHERE cle = ?), '') < ?)",
+        (jour.isoformat(), CLE_HORIZON, horizon(jour).isoformat())).fetchone()
+    return bool(oui)
+
+
 # ---------------------------------------------------------------------------
 # Rendez-vous (occurrences)
 # ---------------------------------------------------------------------------

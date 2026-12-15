@@ -54,7 +54,7 @@ PUBLIQUE de LECTURE par élément (`/programme/{id}`, ci-dessus) — patron
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from urllib.parse import parse_qs, urlencode
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -63,6 +63,7 @@ from fastapi.responses import RedirectResponse, Response
 from app import auth, journal
 from app.admin_menu import ENTREES
 from app.auth import exiger_jeton
+from app.menu import menu_navigation
 from app.db import get_connection as get_pret_connection
 from app.modules import module_visible
 from app.services import (
@@ -77,7 +78,7 @@ from app.services import (
 from app.templating import templates
 from app.services import FUSEAU_LOCAL
 from app.tournoi import creneaux, fiche, interne, programme, routes_creneaux, trame, vues
-from app.tournoi.grille import jour_de_programme
+from app.tournoi.grille import jour_de_programme, jours_de_l_evenement
 from app.tournoi.db import get_connection
 from app.tournoi.models import ETATS_PROGRAMME
 
@@ -168,13 +169,7 @@ def _reglages_evenement() -> tuple[list, str | None]:
         nom = lire_nom_evenement(conn)
     finally:
         conn.close()
-    if not valeur:
-        return [], nom
-    try:
-        jour1 = datetime.strptime(valeur, "%Y-%m-%d").date()
-    except ValueError:
-        return [], nom
-    return [jour1, jour1 + timedelta(days=1)], nom
+    return jours_de_l_evenement(valeur), nom
 
 
 def _jours_evenement() -> list:
@@ -224,9 +219,14 @@ def grille_publique(request: Request, jour: str = "", type: str = "", public: st
             id_type=filtre_type["id_type"] if filtre_type else None,
             id_public=filtre_public["id_public"] if filtre_public else None,
         ) if jours else []
+        instant = datetime.now(FUSEAU_UTC)
         moment = vues.maintenant(
             vues.seances(conn, modules={"programme"} | ({"tournois"} if voir_tournois else set())),
-            datetime.now(FUSEAU_UTC))
+            instant)
+        # Même question que le menu du visiteur (lot agenda-3) : sans rien à
+        # venir, la page le dit en tête et garde l'édition dessous.
+        rien_a_venir = bool(jours_evenement) and not vues.seance_publique_a_venir(
+            conn, jours_evenement, instant, programme=True, tournois=voir_tournois)
     finally:
         conn.close()
 
@@ -239,8 +239,30 @@ def grille_publique(request: Request, jour: str = "", type: str = "", public: st
         {"grille": donnees_grille, "jours_evenement": jours_evenement, "jours_options": jours_options,
          "types": types, "publics": publics, "jour": jour_choisi, "filtre_type": filtre_type,
          "filtre_public": filtre_public, "chips": chips, "filtres_actifs": bool(chips),
-         "voir_tournois": voir_tournois, "moment": moment},
+         "voir_tournois": voir_tournois, "moment": moment,
+         "rien_a_venir": _rien_a_venir(jours_evenement, instant) if rien_a_venir else None,
+         # Le lien suit l'entrée du menu : pour un visiteur, module visible ET
+         # rendez-vous annoncé à venir ; pour un bénévole, le module seul.
+         "lien_rendez_vous": menu_navigation(request).montre("rendez_vous")},
     )
+
+
+# Le message en tête de `/programme` quand plus rien n'est à venir (lot
+# agenda-3), selon où l'on est par rapport aux jours de l'édition. Fixé une
+# fois ; le wiki le cite.
+MESSAGE_EDITION_TERMINEE = "Cette édition est terminée."
+MESSAGE_RIEN_A_VENIR = "Plus rien n'est à venir au programme de cette édition."
+MESSAGE_PAS_ENCORE_PUBLIE = "Le programme de cette édition n'est pas encore publié."
+
+
+def _rien_a_venir(jours: list, instant: datetime) -> str:
+    """La phrase qui dit pourquoi rien n'est à venir : avant, pendant ou après l'édition."""
+    debut, fin = vues.fenetre_edition(jours)
+    if instant >= fin:
+        return MESSAGE_EDITION_TERMINEE
+    if instant < debut:
+        return MESSAGE_PAS_ENCORE_PUBLIE
+    return MESSAGE_RIEN_A_VENIR
 
 
 def _puces_filtres(jour_choisi, filtre_type, filtre_public=None) -> list[dict]:

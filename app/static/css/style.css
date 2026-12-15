@@ -168,7 +168,8 @@ body {
   padding: 0;
   display: grid;
   /* Une case masquée (module non visible) disparaît : les autres
-     s'élargissent, sans remplaçant. */
+     s'élargissent, sans remplaçant — sauf « Nos rendez-vous » chez le
+     visiteur (`REMPLACANT`, app/menu.py). */
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
 }

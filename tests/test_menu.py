@@ -11,7 +11,8 @@ Ce que ce fichier verrouille :
    (barre, « Plus », menu large ; la carte « Aller aux modules » du tableau
    de bord admin a disparu au lot admin-1) ;
 3. la BARRE : quatre cases au plus, entrées attendues, aucun doublon dans
-   « Plus », case retirée sans remplaçant ;
+   « Plus », case retirée sans remplaçant — sauf « Nos rendez-vous » pour le
+   visiteur (lot agenda-3, `tests/test_menu_a_venir.py`) ;
 4. la PAGE COURANTE : `aria-current="page"` sur la bonne entrée, une seule
    par rendu ;
 5. un GROUPE VIDE n'apparaît pas, intitulé compris ;
@@ -29,7 +30,7 @@ import pytest
 
 from app import menu as menu_mod
 from app import modules, services
-from tests.outils_menu import menu
+from tests.outils_menu import menu, rendez_vous_annonce, seance_a_venir
 from tests.test_tombola import (  # noqa: F401 — fixtures partagées
     _conn, admin, bases, benevole, visiteur,
 )
@@ -81,11 +82,26 @@ def test_les_entrees_de_la_barre_sont_dans_les_groupes_de_leur_public():
 
 
 def test_les_conditions_nomment_des_modules_connus():
-    speciales = {"admin", "annonce"}
+    speciales = {"admin", "annonce", "programme_a_venir", "grille_a_venir",
+                 "rendez_vous_a_venir"}
+    assert set(menu_mod.CONDITIONS_SPECIALES) == speciales
     for cle, e in menu_mod.ENTREES.items():
         noms = e.condition if isinstance(e.condition, tuple) else (e.condition,)
         for nom in noms:
             assert nom is None or nom in modules.MODULES or nom in speciales, cle
+    # Les modules qu'une condition spéciale consulte existent.
+    for nom, consultes in menu_mod.CONDITIONS_SPECIALES.items():
+        assert set(consultes) <= set(modules.MODULES), nom
+
+
+def test_un_seul_remplacant_dans_la_barre():
+    """L'exception à « sans remplaçant » (lot agenda-3) est unique : le
+    visiteur, et « Nos rendez-vous », hors de sa propre barre."""
+    assert menu_mod.REMPLACANT == {"visiteur": "rendez_vous"}
+    assert menu_mod.CASES_BARRE == 3
+    for public, cle in menu_mod.REMPLACANT.items():
+        groupees = {c for _, entrees in menu_mod.GROUPES[public] for c in entrees}
+        assert cle in groupees and cle not in menu_mod.BARRE[public]
 
 
 def test_a_propos_n_est_plus_une_entree():
@@ -124,6 +140,10 @@ def test_entree_selon_etat_dans_les_trois_rendus(visiteur, benevole, admin,
     if etat not in modules.etats_valides_module(module):
         pytest.skip("état refusé pour ce module")
     _tous()
+    # « Programme » et « Nos rendez-vous » ne s'offrent au visiteur que s'il y
+    # a quelque chose à venir (lot agenda-3) : ce test regarde la visibilité.
+    seance_a_venir()
+    rendez_vous_annonce()
     _etat(module, etat)
     mv = menu(visiteur.get("/catalogue").text)
     mb = menu(benevole.get("/catalogue").text)
@@ -153,6 +173,7 @@ def test_entree_selon_etat_dans_les_trois_rendus(visiteur, benevole, admin,
 def test_grille_par_lieu_suit_ses_deux_modules(visiteur, benevole, programme, tournois,
                                                attendu_v, attendu_b):
     _tous()
+    seance_a_venir()        # une animation et un tournoi à venir
     _etat("programme", programme)
     _etat("tournois", tournois)
     mv = menu(visiteur.get("/catalogue").text)
@@ -200,6 +221,7 @@ def test_annonce_en_salle_selon_l_interrupteur(benevole, visiteur):
 # ---------------------------------------------------------------------------
 def test_barre_visiteur_et_benevole(visiteur, benevole):
     _tous()
+    seance_a_venir()
     mv = menu(visiteur.get("/catalogue").text)
     mb = menu(benevole.get("/catalogue").text)
     assert mv.hrefs("barre") == ["/catalogue", "/programme", "/grille"]
@@ -213,10 +235,18 @@ def test_barre_visiteur_et_benevole(visiteur, benevole):
         assert sorted(m.mobile()) == sorted(m.hrefs("large"))
 
 
-def test_une_case_masquee_disparait_sans_remplacant(visiteur, benevole):
+def test_une_case_masquee_disparait_seuls_les_rendez_vous_remplacent(visiteur, benevole):
+    """Règle du lot menu-1, et sa seule exception (lot agenda-3, décision de
+    Simon du 2026-12-15) : sans rendez-vous annoncé, rien ne remplace la case ;
+    avec, « Nos rendez-vous » la prend chez le visiteur, après les autres."""
     _tous()
+    seance_a_venir()
     _etat("programme", "desactive")
     assert menu(visiteur.get("/catalogue").text).hrefs("barre") == ["/catalogue", "/grille"]
+    assert menu(benevole.get("/catalogue").text).hrefs("barre") == ["/scanner", "/catalogue"]
+    rendez_vous_annonce()
+    assert menu(visiteur.get("/catalogue").text).hrefs("barre") == [
+        "/catalogue", "/grille", "/rendez-vous"]
     assert menu(benevole.get("/catalogue").text).hrefs("barre") == ["/scanner", "/catalogue"]
 
 
@@ -364,6 +394,7 @@ def test_tombola_publique_a_plat_dans_le_bandeau(visiteur):
 # ---------------------------------------------------------------------------
 def test_bandeau_a_plat_selon_le_public(visiteur, benevole, admin):
     _tous()
+    seance_a_venir()
     services_annonce(True)
     assert menu(visiteur.get("/catalogue").text).a_plat() == [
         "/catalogue", "/programme", "/tournois", "/tombola"]
@@ -375,6 +406,7 @@ def test_bandeau_a_plat_selon_le_public(visiteur, benevole, admin):
 
 def test_bandeau_entree_masquee_sans_remplacant(visiteur, benevole):
     _tous()
+    seance_a_venir()
     _etat("tombola", "desactive")
     _etat("tournois", "desactive")
     assert menu(visiteur.get("/catalogue").text).a_plat() == ["/catalogue", "/programme"]
@@ -450,7 +482,7 @@ def test_une_lecture_par_module_et_par_requete(admin, monkeypatch):
     distincts = set()
     for e in menu_mod.ENTREES.values():
         c = e.condition
-        distincts.update(c if isinstance(c, tuple) else
-                         (() if c in (None, "admin") else ("live",) if c == "annonce" else (c,)))
+        distincts.update(c if isinstance(c, tuple) else () if c is None else
+                         menu_mod.CONDITIONS_SPECIALES.get(c, (c,)))
     assert len(menu_appels) <= len(distincts)
     assert len(ann) <= 1

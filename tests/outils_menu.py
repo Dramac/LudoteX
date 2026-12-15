@@ -8,8 +8,16 @@ Un lien du bandeau porte `replie` : vrai s'il est dans son « Plus ». La carte 
 au lot admin-1.
 `menu(html)` les lit avec l'analyseur HTML de la bibliothèque standard, plutôt
 qu'en découpant des chaînes : un attribut ajouté ne casse pas les tests.
+
+Mise en place partagée (lot agenda-3) : le menu du VISITEUR ne montre
+« Programme » et « Grille par lieu » que s'il reste une séance publique à
+venir, et « Nos rendez-vous » que si un rendez-vous annoncé est à venir.
+`seance_a_venir()` et `rendez_vous_annonce()` posent le cas ordinaire ;
+`regler_date_evenement`, `poser_seance` et `poser_rendez_vous` les cas
+limites. À appeler sous les fixtures `bases` (bases jetables).
 """
 
+from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
 
 VIDES = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
@@ -116,3 +124,84 @@ class Rendus:
 
 def menu(html):
     return Rendus(html)
+
+
+# ---------------------------------------------------------------------------
+# Mise en place partagée (lot agenda-3)
+# ---------------------------------------------------------------------------
+def regler_date_evenement(jour: date | None) -> None:
+    from app import db, services
+    conn = db.get_connection()
+    try:
+        services.ecrire_parametre(conn, "evenement_date", jour.isoformat() if jour else None)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def utc_local(jour: date, heure: int, minute: int = 0) -> str:
+    """L'heure locale `jour` `heure`:`minute`, en ISO UTC comme en base."""
+    from app.services import FUSEAU_LOCAL, FUSEAU_UTC
+    local = datetime(jour.year, jour.month, jour.day, heure, minute, tzinfo=FUSEAU_LOCAL)
+    return local.astimezone(FUSEAU_UTC).isoformat(timespec="seconds")
+
+
+def poser_seance(date_heure: str | None, *, duree: int | None = 60, tournoi: bool = False,
+                 etat: str = "publie", **champs) -> int:
+    """Une séance (créneau) dans la base des tournois ; tournoi « prévu » par défaut."""
+    from app.tournoi import db as tdb
+    valeurs = {"intitule": "Séance", "date_heure": date_heure, "duree_min": duree,
+               "est_tournoi": int(tournoi), "etat": etat,
+               "etat_tournoi": "prevu" if tournoi else None,
+               "date_creation": "2026-11-01T10:00:00+00:00", **champs}
+    conn = tdb.get_connection()
+    try:
+        cur = conn.execute(f"INSERT INTO creneaux ({', '.join(valeurs)}) "
+                           f"VALUES ({', '.join('?' * len(valeurs))})", list(valeurs.values()))
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def seance_a_venir() -> date:
+    """
+    Une édition qui approche : la date d'événement est le PROCHAIN jour de
+    programme ; une animation publiée y commence à 14 h et un tournoi annoncé
+    à 16 h (chacun des deux modules a donc quelque chose à venir). Vrai
+    quelle que soit l'heure du passage (règle de la nuit comprise). Rend la
+    date.
+    """
+    from app.services import FUSEAU_LOCAL
+    from app.tournoi.grille import jour_de_programme
+    jour = jour_de_programme(datetime.now(FUSEAU_LOCAL).replace(tzinfo=None)) + timedelta(days=1)
+    regler_date_evenement(jour)
+    poser_seance(utc_local(jour, 14))
+    poser_seance(utc_local(jour, 16), tournoi=True)
+    return jour
+
+
+def poser_rendez_vous(jour: date, *, annonce: int = 1, annule: int = 0) -> int:
+    """Un rendez-vous ponctuel à `jour`, dans un lieu créé au besoin."""
+    from app import db
+    conn = db.get_connection()
+    try:
+        ligne = conn.execute("SELECT id_lieu FROM lieux_rendez_vous ORDER BY id_lieu").fetchone()
+        id_lieu = ligne[0] if ligne else conn.execute(
+            "INSERT INTO lieux_rendez_vous (nom) VALUES ('Lieu fictif')").lastrowid
+        cur = conn.execute(
+            "INSERT INTO rendez_vous (date, heure_debut, heure_fin, id_lieu, type, "
+            "annonce_publique, annule) VALUES (?, '20:00', '23:00', ?, 'soiree', ?, ?)",
+            (jour.isoformat(), id_lieu, annonce, annule))
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def rendez_vous_annonce() -> date:
+    """Un rendez-vous annoncé publiquement dans une semaine. Rend sa date."""
+    from app import rendez_vous
+    jour = rendez_vous.aujourd_hui() + timedelta(days=7)
+    poser_rendez_vous(jour)
+    return jour

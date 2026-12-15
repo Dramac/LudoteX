@@ -145,6 +145,62 @@ def _heures(debut: datetime, fin: datetime) -> str:
 
 
 # ===========================================================================
+# Reste-t-il quelque chose à venir ? (lot agenda-3, menu du visiteur)
+# ===========================================================================
+# Fin d'une séance en SQL : la même règle que `_seance` (durée absente ou nulle =
+# DUREE_DEFAUT_MIN, bornée à [1, DUREE_MAX_MIN]). `datetime()` de SQLite lit le
+# suffixe « +00:00 » des dates enregistrées et rend l'UTC « AAAA-MM-JJ HH:MM:SS » ;
+# une date illisible y donne NULL, et la séance ne compte pas (comme dans `_utc`).
+_DEBUT_SQL = "datetime({a}.date_heure)"
+_FIN_SQL = ("datetime({a}.date_heure, '+' || MAX(1, MIN(COALESCE(NULLIF({a}.duree_min, 0), "
+            f"{DUREE_DEFAUT_MIN}), {DUREE_MAX_MIN})) || ' minutes')")
+_FORMAT_SQL = "%Y-%m-%d %H:%M:%S"
+
+
+def fenetre_edition(jours: list[date]) -> tuple[datetime, datetime]:
+    """
+    Les bornes UTC des jours de programme `jours` (non vide) : de 6 h le premier
+    jour à 6 h le lendemain du dernier (règle de la nuit). Une séance appartient
+    aux jours que montre `/programme` si son début tombe dedans.
+    """
+    return _six_heures(min(jours)), _six_heures(max(jours) + timedelta(days=1))
+
+
+def seance_publique_a_venir(conn: sqlite3.Connection, jours: list[date], instant: datetime,
+                            *, programme: bool, tournois: bool) -> bool:
+    """
+    Reste-t-il, dans les jours que montre `/programme`, une séance PUBLIQUE dont la
+    fin n'est pas passée à `instant` (une séance commencée compte) ?
+
+    « Publique » : exactement ce que listent `/programme` et sa frise
+    (`ELEMENT_PUBLIC_SQL`, et `TOURNOI_PUBLIC_SQL` si `tournois` : le visiteur voit
+    les tournois). Une séance sans date, annulée ou en brouillon ne compte pas ; un
+    tournoi annoncé sans inscription en ligne compte. Sans jour (aucune date
+    d'événement réglée) ou sans module, rien n'est à venir, sans requête.
+
+    UNE instruction, deux `EXISTS` : le menu la pose à chaque page d'un visiteur,
+    jamais `seances`, qui charge et enrichit tout le programme. Ne lit que la base
+    tournois : la route (ou le menu) lit la date d'événement et transmet `jours`.
+    """
+    if not jours or not (programme or tournois):
+        return False
+    debut, fin = fenetre_edition(jours)
+    bornes = (debut.strftime(_FORMAT_SQL), fin.strftime(_FORMAT_SQL),
+              instant.astimezone(FUSEAU_UTC).strftime(_FORMAT_SQL))
+    conditions, params = [], []
+    for montre, table, alias, public in ((programme, ELEMENTS_SQL, "p", ELEMENT_PUBLIC_SQL),
+                                         (tournois, TOURNOIS_SQL, "t", TOURNOI_PUBLIC_SQL)):
+        if montre:
+            conditions.append(
+                f"EXISTS (SELECT 1 FROM {table} {alias} WHERE {public}"
+                f" AND {_DEBUT_SQL.format(a=alias)} >= ? AND {_DEBUT_SQL.format(a=alias)} < ?"
+                f" AND {_FIN_SQL.format(a=alias)} > ?)")
+            params += bornes
+    (reste,) = conn.execute("SELECT " + " OR ".join(conditions), params).fetchone()
+    return bool(reste)
+
+
+# ===========================================================================
 # « En ce moment » / « Ensuite »
 # ===========================================================================
 def maintenant(liste: list[dict], instant: datetime) -> dict[str, list[dict]]:
