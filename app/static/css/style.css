@@ -1280,6 +1280,26 @@ summary:focus-visible,
 .chip-filtre:hover { filter: brightness(.95); }
 .chip-filtre .croix { font-weight: 700; opacity: .7; }
 
+/* Filtre « lieu » du catalogue (lot agenda-1) : une ligne de liens hors du
+   panneau replié, un tap par lieu. Cibles de 44 px (`.lien-cible`), sans
+   « · » entre elles (patron de `.prog-liens`) ; un nom long passe à la ligne
+   sans faire déborder la page. Lieu choisi : `aria-current`, coche et
+   graisse, pas la couleur seule. Au-delà du seuil, `.catalogue-lieux-form`
+   (liste et « Afficher »). Aucune couleur neuve. */
+.catalogue-lieux { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 4px 0 8px; }
+.catalogue-lieux-titre { color: var(--gris); font-size: .9rem; }
+.catalogue-lieux-liens { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 18px; min-width: 0; }
+.catalogue-lieux-liens li { max-width: 100%; min-width: 0; }
+.catalogue-lieux-liens a { overflow-wrap: anywhere; }
+.catalogue-lieux-liens a[aria-current="true"] { font-weight: 700; text-decoration-thickness: 2px; }
+.catalogue-lieux-coche { margin-right: .3em; }
+.catalogue-lieux-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.catalogue-lieux-form select { min-height: 44px; max-width: 100%; }
+/* Liste « Lieu » du panneau : un nom de lieu va jusqu'à 80 caractères, la
+   liste ne doit pas élargir la grille du formulaire (débordement à 375 px). */
+.catalogue-lieu-champ select { width: 100%; min-width: 0; }
+.catalogue-lieux-form .bouton-filtrer { min-height: 44px; }
+
 /* Statistiques */
 .stats-chiffres { display: flex; flex-wrap: wrap; gap: 16px; }
 .chiffre { flex: 1; min-width: 120px; text-align: center; background: var(--primaire-fond-leger); border-radius: 10px; padding: 14px; }

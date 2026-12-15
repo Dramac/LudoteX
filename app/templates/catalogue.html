@@ -8,7 +8,40 @@
        alt="{{ nom_association }}">
   <h1>Catalogue des jeux</h1>
 
-  <details class="recherche" {% if filtres_actifs %}open{% endif %}>
+  {# Filtre « lieu » (lot agenda-1) : HORS du panneau replié, un tap par lieu.
+     N'existe que si le module « Nos rendez-vous » est visible pour ce
+     visiteur ; seuls les lieux actifs reliés à un emplacement y figurent, et
+     jamais le nom de l'emplacement (réglage de rangement). Au-delà de
+     SEUIL_LIENS_LIEUX (routes/catalogue.py), une liste et « Afficher »,
+     sans JavaScript ; les champs cachés gardent les autres filtres. #}
+  {% if liens_lieux %}
+  {% if not lieux_en_liste %}
+  <nav class="catalogue-lieux" aria-labelledby="catalogue-lieux-titre">
+    <span class="catalogue-lieux-titre" id="catalogue-lieux-titre">Jeux rangés à :</span>
+    <ul class="catalogue-lieux-liens">
+      {% for l in liens_lieux %}
+      <li><a class="lien lien-cible" href="{{ l.url }}"{% if l.choisi %} aria-current="true"{% endif %}>{% if l.choisi %}<span class="catalogue-lieux-coche" aria-hidden="true">✓</span>{% endif %}{{ l.nom }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% else %}
+  <form method="get" action="/catalogue" class="catalogue-lieux-form">
+    {% for nom, valeur in champs_hors_lieu %}
+    <input type="hidden" name="{{ nom }}" value="{{ valeur }}">
+    {% endfor %}
+    <label for="lieu-rapide">Jeux rangés à :</label>
+    <select id="lieu-rapide" name="lieu">
+      <option value="">Tous les lieux</option>
+      {% for l in liens_lieux %}
+      <option value="{{ l.id_lieu }}" {% if l.choisi %}selected{% endif %}>{{ l.nom }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="bouton-filtrer">Afficher</button>
+  </form>
+  {% endif %}
+  {% endif %}
+
+  <details class="recherche" {% if panneau_ouvert %}open{% endif %}>
     <summary>Rechercher / filtrer</summary>
     <form method="get" action="/catalogue" class="recherche-form">
       <div class="champ">
@@ -40,6 +73,18 @@
           {% endfor %}
         </select>
       </div>
+
+      {% if liens_lieux %}
+      <div class="champ catalogue-lieu-champ">
+        <label for="lieu">Lieu</label>
+        <select id="lieu" name="lieu">
+          <option value="">Tous les lieux</option>
+          {% for l in liens_lieux %}
+            <option value="{{ l.id_lieu }}" {% if l.choisi %}selected{% endif %}>{{ l.nom }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
 
       <label class="case">
         <input type="checkbox" name="dispo" value="1" {% if dispo %}checked{% endif %}>
@@ -97,12 +142,15 @@
       {% endif %}
     </li>
   {% else %}
-    {# Liste vide avec au moins une catégorie cochée : le filtre en ET est
+    {# Liste vide avec le lieu seul posé : le lieu n'a (encore) rien.
+       Liste vide avec au moins une catégorie cochée : le filtre en ET est
        le suspect le plus probable, on le dit et on offre de le retirer en
        un tap, les autres filtres gardés. Si d'autres filtres sont posés,
        on ne peut pas accuser les catégories seules : message général. #}
     <li class="jeu jeu-vide">
-      {% if nb_categories and not autres_filtres %}
+      {% if vide_lieu_seul %}
+        <em>Aucun jeu n'est rangé à ce lieu pour l'instant.</em>
+      {% elif nb_categories and not autres_filtres %}
         <em>{{ "Aucun jeu ne porte cette catégorie." if nb_categories == 1
                else "Aucun jeu ne porte toutes ces catégories." }}</em>
       {% else %}
@@ -121,7 +169,9 @@
    la recherche. Un FORMULAIRE et non un lien : le nom voyage dans le corps
    du POST, jamais dans une adresse (journal d'accès de nginx). Rien n'est
    noté à ce tap : la page attend « Noter la demande ». #}
-{% if q and est_benevole(request) and not (jeux | selectattr("disponible", "gt", 0) | list) %}
+{# Pas sous le filtre « lieu » : la liste ne dit alors rien du parc entier,
+   un jeu absent d'ici peut attendre au local (lot agenda-1). #}
+{% if q and not lieu_choisi and est_benevole(request) and not (jeux | selectattr("disponible", "gt", 0) | list) %}
 <form method="post" action="/jeux-demandes/preparer" class="catalogue-demande">
   <input type="hidden" name="nom" value="{{ q }}">
   <button type="submit" class="lien lien-cible">Noter ce jeu comme demandé</button>

@@ -1499,3 +1499,20 @@ L 97 % et 94 % quel que soit le thème) ; étiquette d'état `.pl-tag` en
 `--primaire-lisible` sur `--primaire-fond` ; case « trop de monde » sur
 `--bleu-clair` (variable sémantique neuve, `#e8f0fe`, la teinte de
 `.resultat-info` : bleu des liens, jamais thématisé).
+
+## 29. Filtre « lieu » du catalogue — `.catalogue-lieux` (lot agenda-1)
+
+Le filtre du catalogue par lieu de rendez-vous, **hors** du panneau replié
+« Rechercher / filtrer » : un tap par lieu. N'existe que si le module « Nos
+rendez-vous » est visible pour le visiteur ; ne montre que les lieux actifs
+reliés à un emplacement, et **jamais** le nom de l'emplacement (réglage de
+rangement). Libellé unique, cité par le wiki : « Jeux rangés à : ».
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.catalogue-lieux` (`<nav aria-labelledby>`), `.catalogue-lieux-titre`, `.catalogue-lieux-liens` | La ligne de liens sous le `<h1>`. | Chaque lien est un `.lien .lien-cible` (44 px, texte `--bleu` sur blanc : 5,37:1), sans « · » entre eux (patron `.prog-liens`) ; un nom long passe à la ligne (`overflow-wrap: anywhere`), la page ne déborde jamais à 375 px. Chaque lien garde les autres filtres. |
+| `a[aria-current="true"]`, `.catalogue-lieux-coche` | Le lieu choisi. | `aria-current`, coche « ✓ » (`aria-hidden`) et graisse 700 : jamais la couleur seule. La coche porte sa marge : en `inline-flex`, l'espace serait avalé. |
+| `.catalogue-lieux-form` | Au-delà de `SEUIL_LIENS_LIEUX` (8, `routes/catalogue.py`). | Liste et « Afficher » (44 px), sans JavaScript ; les autres filtres voyagent en champs cachés. |
+| `.catalogue-lieu-champ` | La liste « Lieu » du panneau. | Pour que « Filtrer » garde le lieu. `width: 100%` : un nom de 80 caractères n'élargit pas la grille du formulaire. |
+
+La puce du filtre actif est la `.chip-filtre` commune, au nom du **lieu**.

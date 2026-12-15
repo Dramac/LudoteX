@@ -18,8 +18,8 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Query, Request
 
-from app import (admin_auth, auth, bgg, bgg_api, categories_jeu, jeux_rendez_vous, services,
-                 vignettes)
+from app import (admin_auth, auth, bgg, bgg_api, categories_jeu, jeux_rendez_vous,
+                 rendez_vous, services, vignettes)
 from app.db import get_connection
 from app.modules import module_visible
 from app.templating import templates
@@ -35,6 +35,13 @@ router = APIRouter(tags=["catalogue"])
 # loin, de passage, tandis qu'on consulte l'accueil pour savoir quoi faire tout
 # de suite.
 FENETRE_IMMINENTS_MIN = 60
+
+# Filtre « lieu » du catalogue (lot agenda-1) : au-delà de ce nombre de lieux,
+# la ligne de liens sous le titre cède la place à une liste déroulante. Huit
+# liens de 44 px, un par ligne quand les noms sont longs, occupent déjà
+# l'écran d'un téléphone avant le premier jeu ; une association en compte
+# ordinairement deux ou trois.
+SEUIL_LIENS_LIEUX = 8
 
 
 @router.get("/")
@@ -304,10 +311,37 @@ def _entier_ou_none(valeur: str | None) -> int | None:
         return None
 
 
+def lieux_du_catalogue(conn) -> list[dict]:
+    """
+    Les lieux que le filtre « lieu » du catalogue propose : ACTIFS et reliés
+    à un emplacement, dans l'ordre de `rendez_vous.lister_lieux`. Seuls
+    l'identifiant, le nom du lieu et son emplacement sortent d'ici : le NOM
+    de l'emplacement (« Valise 2 ») reste soumis au réglage de rangement et
+    ne doit jamais atteindre le gabarit public.
+    """
+    return [{"id_lieu": l["id_lieu"], "nom": l["nom"],
+             "id_emplacement": l["id_emplacement"]}
+            for l in rendez_vous.lister_lieux(conn, actifs_seulement=True)
+            if l["id_emplacement"] is not None]
+
+
+def url_catalogue_lieu(id_lieu: int) -> str:
+    """
+    L'adresse du catalogue filtré sur un lieu de rendez-vous :
+    `/catalogue?lieu=<id_lieu>`. Domicile UNIQUE de cette adresse, que la
+    page publique des rendez-vous appellera (lot agenda-2) : elle se
+    construit ici, à côté de la route qui la lit, par le même
+    `_url_catalogue` que tous les filtres. Un lieu archivé ou sans
+    emplacement ne casse rien : la route ignore alors le filtre.
+    """
+    return _url_catalogue({"lieu": id_lieu})
+
+
 @router.get("/catalogue")
 def catalogue(request: Request, categorie: list[str] = Query(default=[]),
               q: str | None = None, age: str | None = None,
-              joueurs: str | None = None, dispo: str | None = None):
+              joueurs: str | None = None, dispo: str | None = None,
+              lieu: str | None = None):
     """
     Liste publique des jeux, avec recherche et filtres combinés.
 
@@ -328,6 +362,12 @@ def catalogue(request: Request, categorie: list[str] = Query(default=[]),
     Args:
         request: requête (nécessaire à Jinja2).
         categorie, q, age, joueurs, dispo: paramètres de requête bruts (chaînes).
+        lieu: identifiant d'un lieu de rendez-vous (lot agenda-1). Le filtre
+            n'existe que si le module « Nos rendez-vous » est visible pour ce
+            visiteur (`module_visible`, désactivé par défaut) ; un lieu
+            invalide, inconnu, archivé ou sans emplacement est IGNORÉ sans
+            erreur (une vieille adresse partagée ne donne jamais une page
+            d'erreur), et sans puce.
 
     Returns:
         La page catalogue.html, avec la liste filtrée, les valeurs possibles des
@@ -339,27 +379,48 @@ def catalogue(request: Request, categorie: list[str] = Query(default=[]),
     joueurs_i = _entier_ou_none(joueurs)
     dispo_seulement = dispo == "1"
 
+    # Filtre « lieu » : rien n'est lu (ni lieux ni paramètre) si le module
+    # des rendez-vous n'est pas visible pour ce visiteur.
+    avec_lieux = module_visible(request, "rendez_vous")
+    lieu_i = _entier_ou_none(lieu) if avec_lieux else None
+
     conn = get_connection()
     try:
         vocabulaire = {c["cle"]: c["nom"] for c in services.lister_categories_jeu(conn)}
         cles = categories_jeu.cles_du_filtre(categorie, vocabulaire)
+        lieux = lieux_du_catalogue(conn) if avec_lieux else []
+        lieu_choisi = next((l for l in lieux if l["id_lieu"] == lieu_i), None)
         ages = services.ages_disponibles(conn)
         max_j = services.max_joueurs(conn)
-        jeux = services.lister_catalogue(conn, cles, q, age_i, joueurs_i,
-                                          dispo_seulement)
+        jeux = services.lister_catalogue(
+            conn, cles, q, age_i, joueurs_i, dispo_seulement,
+            id_emplacement=lieu_choisi["id_emplacement"] if lieu_choisi else None)
         derniers = services.derniers_achats(conn, 10)
     finally:
         conn.close()
 
     filtres = {"q": q, "cles": cles, "age": age_i, "joueurs": joueurs_i,
-               "dispo": dispo_seulement}
-    # `filtres_actifs` : sert au gabarit à ouvrir le panneau et afficher
-    # « Réinitialiser » uniquement quand au moins un filtre est posé.
-    actifs = bool(q or cles or age_i is not None or joueurs_i is not None
-                  or dispo_seulement)
-    chips = _puces_filtres(filtres, vocabulaire)
-    autres_filtres = bool(q or age_i is not None or joueurs_i is not None
-                          or dispo_seulement)
+               "dispo": dispo_seulement,
+               "lieu": lieu_choisi["id_lieu"] if lieu_choisi else None}
+    noms_lieux = {lieu_choisi["id_lieu"]: lieu_choisi["nom"]} if lieu_choisi else {}
+    # Filtres du PANNEAU (le lieu a sa propre ligne hors du panneau) : ils
+    # l'ouvrent. `filtres_actifs` affiche « Réinitialiser » dès qu'un filtre,
+    # lieu compris, est posé.
+    panneau = bool(q or cles or age_i is not None or joueurs_i is not None
+                   or dispo_seulement)
+    actifs = panneau or lieu_choisi is not None
+    chips = _puces_filtres(filtres, vocabulaire, noms_lieux)
+    # Hors catégories : le lieu en est un, le message « aucun jeu ne porte
+    # cette catégorie » ne peut plus accuser les catégories seules.
+    hors_lieu = bool(q or age_i is not None or joueurs_i is not None
+                     or dispo_seulement)
+    autres_filtres = hors_lieu or lieu_choisi is not None
+    # Ligne de liens hors du panneau : chaque lien garde les autres filtres.
+    liens_lieux = [
+        {"nom": l["nom"], "url": _url_catalogue({**filtres, "lieu": l["id_lieu"]}),
+         "id_lieu": l["id_lieu"],
+         "choisi": lieu_choisi is not None and l["id_lieu"] == lieu_choisi["id_lieu"]}
+        for l in lieux]
     return templates.TemplateResponse(
         request,
         "catalogue.html",
@@ -373,15 +434,32 @@ def catalogue(request: Request, categorie: list[str] = Query(default=[]),
          "ages": ages, "max_joueurs": max_j,
          "q": q, "age": age_i, "joueurs": joueurs_i,
          "dispo": dispo_seulement,
-         "filtres_actifs": actifs, "chips": chips, "derniers_achats": derniers},
+         "filtres_actifs": actifs, "panneau_ouvert": panneau,
+         "chips": chips, "derniers_achats": derniers,
+         "liens_lieux": liens_lieux,
+         "lieux_en_liste": len(liens_lieux) > SEUIL_LIENS_LIEUX,
+         "lieu_choisi": lieu_choisi["nom"] if lieu_choisi else None,
+         "lieu_id": lieu_choisi["id_lieu"] if lieu_choisi else None,
+         # Liste vide avec le lieu seul posé : « aucun jeu rangé à ce lieu ».
+         "vide_lieu_seul": lieu_choisi is not None and not cles and not hors_lieu,
+         # Champs cachés de la liste déroulante des lieux (au-delà du seuil) :
+         # les autres filtres, pour qu'« Afficher » les garde.
+         "champs_hors_lieu": [(k, v) for k, v in _params_catalogue(filtres)
+                              if k != "lieu"]},
     )
 
 
 def _url_catalogue(filtres: dict) -> str:
     """
     L'adresse du catalogue pour ces filtres (`q`, `cles`, `age`, `joueurs`,
-    `dispo`) : `categorie` y est RÉPÉTÉ, une fois par clé.
+    `dispo`, `lieu`) : `categorie` y est RÉPÉTÉ, une fois par clé.
     """
+    requete = urlencode(_params_catalogue(filtres))
+    return "/catalogue?" + requete if requete else "/catalogue"
+
+
+def _params_catalogue(filtres: dict) -> list[tuple[str, object]]:
+    """Les paramètres de requête de ces filtres, dans l'ordre de l'adresse."""
     params: list[tuple[str, object]] = []
     if filtres.get("q"):
         params.append(("q", filtres["q"]))
@@ -392,11 +470,13 @@ def _url_catalogue(filtres: dict) -> str:
         params.append(("joueurs", filtres["joueurs"]))
     if filtres.get("dispo"):
         params.append(("dispo", "1"))
-    requete = urlencode(params)
-    return "/catalogue?" + requete if requete else "/catalogue"
+    if filtres.get("lieu") is not None:
+        params.append(("lieu", filtres["lieu"]))
+    return params
 
 
-def _puces_filtres(filtres: dict, vocabulaire: dict[str, str]) -> list[dict]:
+def _puces_filtres(filtres: dict, vocabulaire: dict[str, str],
+                   noms_lieux: dict[int, str] | None = None) -> list[dict]:
     """
     Construit la liste des « puces » de filtres actifs, chacune avec le lien qui
     RETIRE ce seul filtre (en conservant les autres). Une puce PAR CATÉGORIE
@@ -404,8 +484,11 @@ def _puces_filtres(filtres: dict, vocabulaire: dict[str, str]) -> list[dict]:
 
     Args:
         filtres: filtres normalisés en cours (`q`, `cles`, `age`, `joueurs`,
-            `dispo`), comme pour `_url_catalogue`.
+            `dispo`, `lieu`), comme pour `_url_catalogue`.
         vocabulaire: clé -> graphie, pour le libellé des puces de catégorie.
+        noms_lieux: id du lieu -> nom du LIEU (jamais celui de son
+            emplacement), pour la puce du filtre « lieu ». Un lieu absent de
+            ce dictionnaire ne donne pas de puce.
 
     Returns:
         Liste de dicts ``{"label": str, "url": str}``, dans l'ordre d'affichage.
@@ -415,6 +498,9 @@ def _puces_filtres(filtres: dict, vocabulaire: dict[str, str]) -> list[dict]:
         return _url_catalogue({**filtres, **retrait})
 
     puces = []
+    lieu = filtres.get("lieu")
+    if lieu is not None and lieu in (noms_lieux or {}):
+        puces.append({"label": noms_lieux[lieu], "url": _url_sans(lieu=None)})
     q, cles = filtres.get("q"), filtres.get("cles") or []
     age, joueurs = filtres.get("age"), filtres.get("joueurs")
     if q:

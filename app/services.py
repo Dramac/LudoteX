@@ -761,7 +761,8 @@ def lister_catalogue(conn: sqlite3.Connection, categories: Sequence[str] = (),
                      dispo_seulement: bool = False,
                      sans_bgg: bool = False,
                      pas_sur_bgg: bool = False,
-                     avec_tout_retires: bool = False) -> list[dict]:
+                     avec_tout_retires: bool = False,
+                     id_emplacement: int | None = None) -> list[dict]:
     """
     Construit le catalogue AU NIVEAU TITRE, avec disponibilité et filtres.
 
@@ -805,6 +806,19 @@ def lister_catalogue(conn: sqlite3.Connection, categories: Sequence[str] = (),
         sans_bgg: si True, ne garde que les titres à relier à BoardGameGeek.
         pas_sur_bgg: si True, ne garde que les titres marqués « pas sur BGG ».
 
+    `id_emplacement` (lot agenda-1, filtre « lieu » du catalogue) : seules
+    comptent les boîtes rangées à cet emplacement LOCAL
+    (`e.emplacement_local_id`), quel que soit le contexte de rangement actif
+    — c'est l'emplacement local qui dit où vit la boîte hors événement
+    (docs/conception-rangement.md §2). La condition est posée dans la
+    JOINTURE, pas en `EXISTS` : `total`, `disponible` et `id_repr` se
+    rapportent alors aux seules boîtes de cet emplacement (« 1 / 1 dispo » =
+    une boîte ici, disponible ; le lien mène à une boîte d'ici), et un titre
+    sans boîte ici disparaît de lui-même. Le service ne connaît pas les lieux
+    de rendez-vous : la route traduit lieu → emplacement. La disponibilité
+    se lit toujours dans `prets` ; « Joué ce soir » d'un rendez-vous n'y
+    écrit pas et ne la change donc pas.
+
     Seules les boîtes AU PARC comptent (`condition_au_parc`) : un jeu dont
     toutes les boîtes sont retirées n'y figure plus. `avec_tout_retires=True`
     (la liste « Rechercher un jeu » de l'administration, et elle seule) le
@@ -825,13 +839,15 @@ def lister_catalogue(conn: sqlite3.Connection, categories: Sequence[str] = (),
         FROM titres t
         JOIN exemplaires e ON e.reference_titre = t.reference_titre
                           {"" if avec_tout_retires else "AND " + au_parc}
+                          {"" if id_emplacement is None else "AND e.emplacement_local_id = ?"}
         LEFT JOIN prets p
                ON p.id_exemplaire = e.id_exemplaire AND p.date_retour IS NULL
     """
     # On accumule les conditions et leurs paramètres pour un WHERE paramétré
-    # (jamais de concaténation de valeurs → pas d'injection SQL).
+    # (jamais de concaténation de valeurs → pas d'injection SQL). Le
+    # paramètre de la jointure vient en premier : il précède le WHERE.
     conditions: list[str] = []
-    params: list = []
+    params: list = [] if id_emplacement is None else [id_emplacement]
     for cle_categorie in categories:
         conditions.append(CONDITION_PORTE_CATEGORIE)
         params.append(cle_categorie)
