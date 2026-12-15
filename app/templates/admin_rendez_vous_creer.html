@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{#- Créer des rendez-vous (lot agenda-4) : CRÉER. De haut en bas, ce qu'on
+    vient y faire le plus souvent : les réguliers, leur bouton de création
+    EN TÊTE (il était tout en bas de l'ancienne page, sous des mois de
+    rendez-vous), puis l'ajout d'un ponctuel, puis les lieux. Consulter et
+    retoucher les rendez-vous datés : le calendrier. Titre lu dans le menu. -#}
+{% block titre %}{{ titre }} — Administration — {{ nom_association }}{% endblock %}
+{% block conteneur_extra %}contenu-large page-cibles{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>{{ titre }}</h1>
+  {% if message %}
+    <p class="resultat resultat-ok" role="status">{{ message }}</p>
+  {% endif %}
+  <p class="stats-note">
+    Chaque rendez-vous régulier crée ses dates tout seul, trois mois à
+    l'avance. Pour retoucher un rendez-vous (déplacer, annuler), ouvrez-le
+    depuis le <a class="lien" href="{{ url_calendrier }}">{{ titre_calendrier }}</a>.
+  </p>
+  {% if nb_lieux == 0 %}
+    <p class="resultat resultat-info">
+      Ajoutez d'abord un lieu : un rendez-vous régulier se tient quelque part.
+      <a class="lien rdv-cible" href="/admin/rendez-vous/lieux">Lieux</a>
+    </p>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>Rendez-vous réguliers</h2>
+  {% if nb_lieux %}
+  <p class="rdv-actions"><a class="bouton-filtrer" href="/admin/rendez-vous/reguliers/nouveau">Créer un rendez-vous régulier</a></p>
+  {% endif %}
+  {% if reguliers %}
+  <ul class="rdv-liste">
+    {% for g in reguliers %}
+    <li class="rdv rdv-admin">
+      <p><strong>{{ g.nom }}</strong>{% if not g.actif %} <span class="badge-attention">Archivé</span>{% endif %}</p>
+      <p>{{ g.regle_txt }}, {{ g.heures_txt }} · {{ g.type_txt }} · {{ g.lieu_nom }}
+         {%- if not g.lieu_actif %} <span class="badge-attention">Lieu archivé : choisissez-en un autre</span>{% endif %}
+         {%- if not g.annonce_publique %} · non annoncé{% endif %}</p>
+      {#- Une action visible (« Modifier », ou « Réactiver » d'un archivé) ;
+          « Archiver… » replié dans « Autres actions », en dernier et en rouge
+          (décision 4 de la maquette) : il mène à une page de confirmation
+          (série admin, lot 9, à la place du dernier confirm() de
+          l'administration). Réactiver reste immédiat : il ne retire rien. -#}
+      <div class="rdv-boutons adm-actions">
+        <a class="lien rdv-cible" href="/admin/rendez-vous/reguliers/{{ g.id_regulier }}">Modifier<span class="sr-only"> « {{ g.nom }} »</span></a>
+        {% if g.actif %}
+        <details class="adm-plus">
+          <summary>Autres actions<span class="sr-only"> pour « {{ g.nom }} »</span></summary>
+          <ul>
+            <li class="adm-plus-danger">
+              <a class="bouton-lien" href="/admin/rendez-vous/reguliers/{{ g.id_regulier }}/archiver">Archiver<span class="sr-only"> « {{ g.nom }} »</span>…</a>
+            </li>
+          </ul>
+        </details>
+        {% else %}
+        <form method="post" action="/admin/rendez-vous/reguliers/{{ g.id_regulier }}/reactiver" class="rdv-formulaire">
+          <button type="submit" class="bouton-filtrer bouton-filtrer--secondaire">Réactiver<span class="sr-only"> « {{ g.nom }} »</span></button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Aucun rendez-vous régulier pour l'instant.</p>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>Ajouter un rendez-vous</h2>
+  <p class="stats-note">Un rendez-vous ponctuel, hors rendez-vous régulier : une intervention,
+     un événement extérieur, une soirée en plus.</p>
+  <p class="rdv-actions"><a class="bouton-filtrer" href="/admin/rendez-vous/nouveau">Ajouter un rendez-vous</a></p>
+</section>
+
+<section class="carte">
+  <h2>Lieux</h2>
+  <p class="stats-note">Le nom et l'adresse d'un lieu sont publiés ; son emplacement dit où
+     sont rangés ses jeux.</p>
+  <p class="rdv-actions"><a class="lien rdv-cible" href="/admin/rendez-vous/lieux">Gérer les lieux</a></p>
+</section>
+{% endblock %}

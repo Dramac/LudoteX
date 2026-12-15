@@ -246,6 +246,30 @@ def lire_heure(valeur: str | None) -> str | None:
     return f"{int(hh):02d}:{mm}"
 
 
+# Le choix d'une heure des formulaires du bureau (lot agenda-4) : un quart
+# d'heure. Safari sur iPhone ignore `step` dans son sélecteur d'heure : seule
+# une liste de quarts d'heure (`_rdv_heure.html`) fait gagner du temps au
+# téléphone. Le SERVEUR, lui, accepte toujours toute heure valide
+# (`lire_heure`) : une heure d'avant le lot reste lisible et enregistrable.
+PAS_HEURE_MINUTES = 15
+
+
+def heures_proposees(valeur: str | None) -> list[dict]:
+    """
+    Les heures d'une liste de choix : les 96 quarts d'heure de 00:00 à 23:45,
+    [{"valeur": "20:30", "choisie": bool}]. `valeur` (la saisie, ou la valeur
+    en base) est choisie ; si elle n'est pas un quart d'heure (20:10, saisie
+    avant le lot), elle est AJOUTÉE à sa place et choisie : elle reste
+    proposée et s'enregistre telle quelle (ne jamais bloquer). Valeur vide
+    ou illisible : aucune n'est choisie (le gabarit ouvre alors sur « — »).
+    """
+    choisie = lire_heure(valeur)
+    heures = [f"{m // 60:02d}:{m % 60:02d}" for m in range(0, 24 * 60, PAS_HEURE_MINUTES)]
+    if choisie and choisie not in heures:
+        heures = sorted([*heures, choisie])
+    return [{"valeur": h, "choisie": h == choisie} for h in heures]
+
+
 def lire_date(valeur: str | None) -> str | None:
     """'AAAA-MM-JJ' (champ `type=date`) → la même chaîne ; None si illisible."""
     try:

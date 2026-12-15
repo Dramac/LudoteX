@@ -9,8 +9,12 @@ RENDEZ-VOUS hors événement — page publique, calendrier et écrans du bureau
   jeux : « Voir les jeux » (catalogue filtré) et liste repliée (lot agenda-2).
 - `/rendez-vous/agenda.ics` (abonnement) et `/rendez-vous/{id}/agenda.ics`
   (« Ajouter à mon agenda »).
-- `/admin/rendez-vous/*` (bureau) : lieux, rendez-vous réguliers, prochains
-  rendez-vous (déplacer, annuler, rétablir, ajouter, supprimer), passés.
+- `/admin/rendez-vous/*` (bureau), deux entrées de menu (lot agenda-4) :
+  le CALENDRIER (`/admin/rendez-vous`, « En ce moment » en tête, puis les
+  rendez-vous repliés par lieu, période « À venir » / « Passés », filtres
+  et recherche) et CRÉER (`/admin/rendez-vous/creer` : réguliers, ajout
+  d'un ponctuel, lieux). La fiche d'un rendez-vous (déplacer, annuler,
+  rétablir, supprimer) relève du calendrier.
 - Fréquentation (lot 2, `app/frequentation.py`) : le compteur sur la fiche
   d'un rendez-vous et, en tête de l'accueil, sur le rendez-vous en cours ;
   le total saisi sur la fiche ; le bilan `/admin/rendez-vous/bilan` et ses
@@ -72,6 +76,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from app import (admin_auth, admin_menu, exports, frequentation, jeux_rendez_vous, journal,
                  kit_publication, logo, rendez_vous, services, valises)
+from app.categories_jeu import cle
 from app.db import get_connection
 from app.modules import lire_etat_module, module_visible
 from app.routes.catalogue import lieux_du_catalogue, url_catalogue_lieu
@@ -81,7 +86,12 @@ router = APIRouter(tags=["rendez-vous"])
 router_admin = APIRouter(prefix="/admin/rendez-vous", tags=["admin"])
 
 MODULE = "rendez_vous"
+# Le calendrier (consulter) garde l'adresse d'avant le lot agenda-4 : les
+# liens « ← », les favoris du bureau et le retour du compteur la visent.
 ACCUEIL = "/admin/rendez-vous"
+# La page de création (lot agenda-4) : réguliers, ajout d'un ponctuel, lieux.
+# Tout geste sur un régulier y revient.
+CREER = f"{ACCUEIL}/creer"
 
 
 # ---------------------------------------------------------------------------
@@ -170,6 +180,23 @@ def _entier(valeur: str | None) -> int | None:
     return int(v) if v.isdigit() else None
 
 
+def _valeurs_presentes(liste: list[dict], ordre_lieux: list[dict]):
+    """
+    Les lieux (lignes de `lister_lieux`, dans l'ordre du bureau) et les types
+    ((code, libellé), dans l'ordre de `TYPES`) PRÉSENTS parmi `liste`. Une
+    ligne de filtre n'existe, et le paramètre ne s'applique, qu'à partir de
+    DEUX valeurs : un filtre à une valeur est du bruit (liste vide sinon).
+    Un lieu archivé qui porte encore un rendez-vous de la liste y figure :
+    la page l'affiche sous son nom, le filtre doit pouvoir le retrouver.
+    Partagée par la page publique (agenda-2) et le calendrier du bureau
+    (agenda-4).
+    """
+    ids = {r["id_lieu"] for r in liste}
+    lieux = [l for l in ordre_lieux if l["id_lieu"] in ids]
+    types = [(k, v) for k, v in rendez_vous.TYPES.items() if k in {r["type"] for r in liste}]
+    return (lieux if len(lieux) >= 2 else []), (types if len(types) >= 2 else [])
+
+
 def _jeux_affiches(rdv: dict, jeux: dict | None, lieux_du_catalogue: set[int]) -> dict | None:
     """
     Ce que la carte d'un rendez-vous montre de ses jeux, ou None (rien).
@@ -230,16 +257,10 @@ def page_publique(request: Request, lieu: str | None = None,
     finally:
         conn.close()
 
-    # Filtres : les valeurs PRÉSENTES parmi les rendez-vous affichables. Un
-    # lieu archivé qui porte encore un rendez-vous à venir y figure : la page
-    # l'affiche sous son nom, le filtre doit pouvoir le retrouver.
-    ids_presents = {r["id_lieu"] for r in liste}
-    lieux = [(l["id_lieu"], l["nom"]) for l in ordre_lieux if l["id_lieu"] in ids_presents]
-    types = [(k, v) for k, v in rendez_vous.TYPES.items() if k in {r["type"] for r in liste}]
-    if len(lieux) < 2:
-        lieux = []
-    if len(types) < 2:
-        types = []
+    # Filtres : les valeurs PRÉSENTES parmi les rendez-vous affichables
+    # (`_valeurs_presentes`, partagée avec le calendrier du bureau).
+    presents, types = _valeurs_presentes(liste, ordre_lieux)
+    lieux = [(l["id_lieu"], l["nom"]) for l in presents]
     lieu_i = _entier(lieu)
     lieu_choisi = next((l for l in lieux if l[0] == lieu_i), None)
     type_choisi = next((t for t in types if t[0] == (type_ or "").strip()), None)
@@ -305,32 +326,148 @@ def rendez_vous_ics(request: Request, id_rendez_vous: int):
 
 
 # ---------------------------------------------------------------------------
-# Bureau — accueil du module
+# Bureau — calendrier et création (lot agenda-4)
 # ---------------------------------------------------------------------------
+# Deux entrées de menu (arbitrage 3 de la série agenda) ; le titre de chaque
+# page est le libellé de son entrée, lu dans le menu et jamais recopié.
+TITRE_CALENDRIER = admin_menu.ENTREES["rdv"].libelle
+TITRE_CREER = admin_menu.ENTREES["rdv_creer"].libelle
+
+# La période du calendrier. « Passés » remplace l'ancienne page
+# `/admin/rendez-vous/passes`, qui y redirige ; « À venir », la valeur par
+# défaut, n'est pas écrite dans l'adresse.
+PERIODE_PASSES = "passes"
+PERIODES = {"a_venir": "À venir", PERIODE_PASSES: "Passés"}
+LIBELLE_FILTRE_PERIODE = "Période :"
+LIBELLE_RECHERCHE = "Rechercher un rendez-vous"
+LONGUEUR_RECHERCHE = 100
+
+
+def _url_calendrier(periode: str | None = None, lieu: int | None = None,
+                    type_: str | None = None, q: str | None = None) -> str:
+    """L'adresse du calendrier filtré ; une valeur par défaut n'y paraît pas."""
+    params = [(k, v) for k, v in (("periode", periode if periode == PERIODE_PASSES else None),
+                                   ("lieu", lieu), ("type", type_), ("q", q or None))
+              if v is not None]
+    return ACCUEIL + ("?" + urlencode(params) if params else "")
+
+
+def _par_lieu(affiches: list[dict], ordre_lieux: list[dict]) -> list[dict]:
+    """
+    Les rendez-vous regroupés par lieu, dans l'ordre des lieux du bureau, en
+    Python (pas une requête par lieu) ; dans chaque lieu, par mois. `repere` :
+    le premier de la liste — le prochain (à venir), le dernier (passés,
+    triés du plus récent).
+    """
+    par_id: dict[int, list[dict]] = {}
+    for r in affiches:
+        par_id.setdefault(r["id_lieu"], []).append(r)
+    connus = {l["id_lieu"]: l for l in ordre_lieux}
+    ordre = [i for i in connus if i in par_id] + [i for i in par_id if i not in connus]
+    groupes = []
+    for i in ordre:
+        rdvs = par_id[i]
+        lieu = connus.get(i) or {"nom": rdvs[0]["lieu_nom"], "actif": rdvs[0]["lieu_actif"]}
+        groupes.append({"id_lieu": i, "nom": lieu["nom"], "actif": lieu["actif"],
+                        "nb": len(rdvs), "repere": rdvs[0]["date_txt"],
+                        "mois": rendez_vous.par_mois(rdvs)})
+    return groupes
+
+
 @router_admin.get("")
-def admin_accueil(request: Request):
-    """Prochains rendez-vous (trois mois), rendez-vous réguliers, liens."""
+def admin_accueil(request: Request, periode: str | None = None, lieu: str | None = None,
+                  type_: str | None = Query(default=None, alias="type"),
+                  q: str | None = None):
+    """
+    Le calendrier des rendez-vous : « En ce moment » (le compteur) en tête,
+    puis les rendez-vous de la période, repliés par lieu, avec les filtres
+    période / lieu / type et la recherche, en GET, sans JavaScript.
+
+    - Un paramètre illisible ou inconnu est ignoré, sans erreur ni puce (ne
+      jamais bloquer) ; un filtre de lieu ou de type n'existe qu'à partir de
+      deux valeurs dans la période (`_valeurs_presentes`).
+    - La recherche (`q`) : sous-chaîne du titre affiché (intitulé, nom du
+      régulier ou type, `_enrichir`) ou du nom du lieu, sans casse ni
+      accents (`categories_jeu.cle`, le pliage de `/sortis`). Filtrée en
+      Python : le titre se calcule en Python, `LIKE` ne plie pas les accents,
+      et la saisie n'atteint donc jamais le SQL. Des données éditoriales que
+      le bureau publie : ni conservée, ni journalisée.
+    - Repli par lieu : fermé dès deux lieux, ouvert d'office pour un seul
+      lieu, un filtre de lieu ou une recherche (on vient voir ce qu'on a
+      cherché).
+    """
     if (garde := _garde(request)):
         return garde
     instant = frequentation.maintenant()
     jour = instant.date()
+    passes = (periode or "").strip() == PERIODE_PASSES
     conn = get_connection()
     try:
         rendez_vous.preparer(conn, jour)
         en_cours = frequentation.rendez_vous_en_cours(conn, instant)
-        prochains = rendez_vous.lister(conn, depuis=jour,
-                                       jusqu_au=rendez_vous.horizon(jour))
-        reguliers = rendez_vous.lister_reguliers(conn)
-        nb_lieux = len(rendez_vous.lister_lieux(conn, actifs_seulement=True))
+        # À venir : tous, pas seulement les trois mois des réguliers (un
+        # ponctuel lointain se retrouve aussi) ; passés : du plus récent.
+        liste = (rendez_vous.lister(conn, avant=jour) if passes
+                 else rendez_vous.lister(conn, depuis=jour))
+        ordre_lieux = rendez_vous.lister_lieux(conn)
         etat_module = _etat_module(conn)
     finally:
         conn.close()
+
+    lieux, types = _valeurs_presentes(liste, ordre_lieux)
+    lieu_i = _entier(lieu)
+    lieu_choisi = next((l for l in lieux if l["id_lieu"] == lieu_i), None)
+    type_choisi = next((t for t in types if t[0] == (type_ or "").strip()), None)
+    recherche = " ".join((q or "").split())[:LONGUEUR_RECHERCHE]
+    aiguille = cle(recherche)
+    per = PERIODE_PASSES if passes else None
+    id_l = lieu_choisi["id_lieu"] if lieu_choisi else None
+    id_t = type_choisi[0] if type_choisi else None
+    q_url = recherche if aiguille else None
+
+    affiches = [r for r in liste
+                if (id_l is None or r["id_lieu"] == id_l)
+                and (id_t is None or r["type"] == id_t)
+                and (not aiguille or aiguille in cle(r["titre"])
+                     or aiguille in cle(r["lieu_nom"]))]
+    groupes = _par_lieu(affiches, ordre_lieux)
+
+    liens_periodes = [{"nom": nom, "url": _url_calendrier(k, id_l, id_t, q_url),
+                       "choisi": (k == PERIODE_PASSES) == passes}
+                      for k, nom in PERIODES.items()]
+    liens_lieux = [{"nom": l["nom"] + ("" if l["actif"] else " (archivé)"),
+                    "url": _url_calendrier(per, l["id_lieu"], id_t, q_url),
+                    "choisi": l["id_lieu"] == id_l} for l in lieux]
+    liens_types = [{"nom": nom, "url": _url_calendrier(per, id_l, k, q_url),
+                    "choisi": k == id_t} for k, nom in types]
+    # Puces : chaque filtre posé, sauf la période « À venir » (la valeur par
+    # défaut). `retraits` : celles qu'on propose de retirer quand rien ne
+    # correspond — pas la période, qui ne vide jamais seule la page.
+    retraits = []
+    if lieu_choisi:
+        retraits.append({"label": lieu_choisi["nom"], "url": _url_calendrier(per, None, id_t, q_url)})
+    if type_choisi:
+        retraits.append({"label": type_choisi[1], "url": _url_calendrier(per, id_l, None, q_url)})
+    if aiguille:
+        retraits.append({"label": f"« {recherche} »", "url": _url_calendrier(per, id_l, id_t, None)})
+    chips = ([{"label": PERIODES[PERIODE_PASSES], "url": _url_calendrier(None, id_l, id_t, q_url)}]
+             if passes else []) + retraits
+    champs_caches = [(k, v) for k, v in (("periode", per), ("lieu", id_l), ("type", id_t))
+                     if v is not None]
     return templates.TemplateResponse(
         request, "admin_rendez_vous.html",
-        {"mois": rendez_vous.par_mois(prochains), "reguliers": reguliers,
-         "nb_lieux": nb_lieux, "message": _message(request), "passes": False,
+        {"titre": TITRE_CALENDRIER, "titre_creer": TITRE_CREER, "url_creer": CREER,
+         "url_calendrier": ACCUEIL, "message": _message(request), "passes": passes,
          "module_desactive": etat_module == "desactive", "en_cours": en_cours,
-         "en_cours_aujourd_hui": jour.isoformat(), **_contexte_compteur(request)})
+         "en_cours_aujourd_hui": jour.isoformat(),
+         "groupes": groupes, "ouvrir": len(groupes) == 1 or id_l is not None or bool(aiguille),
+         "rien_dans_la_periode": not liste,
+         "liens_periodes": liens_periodes, "liens_lieux": liens_lieux, "liens_types": liens_types,
+         "libelle_periode": LIBELLE_FILTRE_PERIODE, "libelle_lieu": LIBELLE_FILTRE_LIEU,
+         "libelle_type": LIBELLE_FILTRE_TYPE, "libelle_recherche": LIBELLE_RECHERCHE,
+         "longueur_recherche": LONGUEUR_RECHERCHE, "q": recherche,
+         "champs_caches": champs_caches, "chips": chips, "retraits": retraits,
+         **_contexte_compteur(request)})
 
 
 def _etat_module(conn) -> str:
@@ -339,18 +476,34 @@ def _etat_module(conn) -> str:
 
 @router_admin.get("/passes")
 def admin_passes(request: Request):
-    """Les rendez-vous passés, du plus récent : ils porteront la fréquentation (lot 2)."""
+    """
+    Ancienne page des rendez-vous passés (avant le lot agenda-4) : devenue
+    la période « Passés » du calendrier, elle y redirige (303) — un favori
+    ne casse pas.
+    """
+    if (garde := _garde(request)):
+        return garde
+    return RedirectResponse(_url_calendrier(PERIODE_PASSES), status_code=303)
+
+
+@router_admin.get("/creer")
+def admin_creer(request: Request):
+    """
+    Créer des rendez-vous (lot agenda-4) : les réguliers, leur bouton de
+    création EN TÊTE, puis l'ajout d'un ponctuel, puis les lieux.
+    """
     if (garde := _garde(request)):
         return garde
     conn = get_connection()
     try:
-        passes = rendez_vous.lister(conn, avant=_jour())
+        reguliers = rendez_vous.lister_reguliers(conn)
+        nb_lieux = len(rendez_vous.lister_lieux(conn, actifs_seulement=True))
     finally:
         conn.close()
     return templates.TemplateResponse(
-        request, "admin_rendez_vous.html",
-        {"mois": rendez_vous.par_mois(passes), "reguliers": [], "nb_lieux": None,
-         "message": None, "passes": True, "module_desactive": False, "en_cours": []})
+        request, "admin_rendez_vous_creer.html",
+        {"titre": TITRE_CREER, "titre_calendrier": TITRE_CALENDRIER, "url_calendrier": ACCUEIL,
+         "reguliers": reguliers, "nb_lieux": nb_lieux, "message": _message(request)})
 
 
 # ---------------------------------------------------------------------------
@@ -497,8 +650,14 @@ def _page_regulier(request: Request, *, regulier=None, saisie=None, erreurs=None
          else None,
          "types": rendez_vous.TYPES, "regles": rendez_vous.REGLES,
          "jours": rendez_vous.JOURS, "rangs": rendez_vous.RANGS,
-         "longueur_nom": rendez_vous.LONGUEUR_NOM},
+         "longueur_nom": rendez_vous.LONGUEUR_NOM, "heures": _heures(saisie),
+         "url_creer": CREER},
         status_code=status_code)
+
+
+def _heures(saisie) -> dict:
+    """Les listes de quarts d'heure des deux champs d'heure (lot agenda-4)."""
+    return {c: rendez_vous.heures_proposees(saisie.get(c)) for c in ("heure_debut", "heure_fin")}
 
 
 def _saisie(champs, valeurs) -> dict:
@@ -531,7 +690,7 @@ def admin_regulier_creer(request: Request, nom: str = Form(""), id_lieu: str = F
         conn.close()
     journal.journaliser(request, MODULE, "regulier_cree", ref=str(ident),
                         objet=f"{crees} rendez-vous {services.pluriel(crees, 'créé', 'créés')}")
-    return _vers(ACCUEIL, "regulier_cree")
+    return _vers(CREER, "regulier_cree")
 
 
 @router_admin.get("/reguliers/{id_regulier:int}")
@@ -544,7 +703,7 @@ def admin_regulier(request: Request, id_regulier: int):
     finally:
         conn.close()
     if regulier is None:
-        return _vers(ACCUEIL, "disparu")
+        return _vers(CREER, "disparu")
     return _page_regulier(request, regulier=regulier)
 
 
@@ -568,11 +727,11 @@ def admin_regulier_modifier(request: Request, id_regulier: int, nom: str = Form(
     finally:
         conn.close()
     if bilan is None:
-        return _vers(ACCUEIL, "disparu")
+        return _vers(CREER, "disparu")
     if not bilan["change"]:
-        return _vers(ACCUEIL, "rien")
+        return _vers(CREER, "rien")
     journal.journaliser(request, MODULE, "regulier_modifie", ref=str(id_regulier))
-    return _vers(ACCUEIL, "regulier_recree" if bilan["retires"] or bilan["crees"]
+    return _vers(CREER, "regulier_recree" if bilan["retires"] or bilan["crees"]
                  else "regulier_modifie")
 
 
@@ -583,13 +742,13 @@ def _regulier_actif(request: Request, id_regulier: int, actif: bool):
     finally:
         conn.close()
     if n is None:
-        return _vers(ACCUEIL, "rien")
+        return _vers(CREER, "rien")
     journal.journaliser(
         request, MODULE, "regulier_reactive" if actif else "regulier_archive",
         ref=str(id_regulier),
         objet=f"{n} rendez-vous "
               f"{services.pluriel(n, 'créé', 'créés') if actif else services.pluriel(n, 'retiré', 'retirés')}")
-    return _vers(ACCUEIL, "regulier_reactive" if actif else "regulier_archive")
+    return _vers(CREER, "regulier_reactive" if actif else "regulier_archive")
 
 
 def _page_archiver(request: Request, id_regulier: int, *, erreur: str | None = None,
@@ -599,7 +758,7 @@ def _page_archiver(request: Request, id_regulier: int, *, erreur: str | None = N
     lot 9 ; arbitrage 6 : une page plutôt qu'un confirm()). L'afficher prépare
     les rendez-vous comme l'accueil (même compte que le geste), n'archive
     rien et ne se journalise pas. Régulier disparu ou déjà archivé : retour à
-    l'accueil avec une phrase, rien d'écrit.
+    la page de création (`CREER`) avec une phrase, rien d'écrit.
     """
     conn = get_connection()
     try:
@@ -611,12 +770,13 @@ def _page_archiver(request: Request, id_regulier: int, *, erreur: str | None = N
     finally:
         conn.close()
     if regulier is None:
-        return _vers(ACCUEIL, "disparu")
+        return _vers(CREER, "disparu")
     if not regulier["actif"]:
-        return _vers(ACCUEIL, "rien")
+        return _vers(CREER, "rien")
     return templates.TemplateResponse(
         request, "admin_rendez_vous_regulier_archiver.html",
-        {"regulier": regulier, "bilan": bilan, "erreur": erreur},
+        {"regulier": regulier, "bilan": bilan, "erreur": erreur, "url_creer": CREER,
+         "titre_creer": TITRE_CREER},
         status_code=status_code)
 
 
@@ -684,6 +844,8 @@ def _page_rdv(request: Request, *, rdv=None, saisie=None, erreurs=None,
              if rdv is not None else {}),
          "erreurs_frequentation": erreurs_frequentation or {},
          "kit": _contexte_kit_rdv(request, rdv) if rdv is not None else None,
+         "heures": _heures(saisie), "url_creer": CREER, "url_calendrier": ACCUEIL,
+         "titre_creer": TITRE_CREER, "titre_calendrier": TITRE_CALENDRIER,
          **jeux, **_contexte_compteur(request)},
         status_code=status_code)
 

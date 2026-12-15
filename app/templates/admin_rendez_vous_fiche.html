@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_rdv_heure.html" import choix_heure %}
 {% from "_rdv_compteur.html" import compteur %}
 {% from "_rdv_joue.html" import confirmation_joue as confirmation_joue_macro %}
 {% import "_kit_publication.html" as kitp %}
@@ -26,9 +27,15 @@
   {% else %}
     <p class="stats-note">Un rendez-vous ponctuel, hors rendez-vous régulier : une intervention, un événement extérieur, une soirée en plus.</p>
   {% endif %}
-  {#- « ← Nos rendez-vous » gardé : le fil mène à /admin, et le bandeau
-      latéral n'existe qu'à partir de 1024 px (patron de « ← Liste »). -#}
-  <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+  {#- Retour gardé : le fil mène à /admin, et le bandeau latéral n'existe
+      qu'à partir de 1024 px (patron de « ← Liste »). Il mène à la page de
+      l'entrée dont relève l'écran (lot agenda-4) : le calendrier pour la
+      fiche d'un rendez-vous, la création pour l'ajout d'un ponctuel. -#}
+  {% if rdv %}
+  <p><a class="lien rdv-cible" href="{{ url_calendrier }}">← {{ titre_calendrier }}</a></p>
+  {% else %}
+  <p><a class="lien rdv-cible" href="{{ url_creer }}">← {{ titre_creer }}</a></p>
+  {% endif %}
   {% if rdv %}
   {#- Sommaire (patron de la fiche d'un jeu, lot admin-5) : seulement les
       sections rendues. Ordre du soir (série admin, lot 9) : le compteur et
@@ -261,20 +268,10 @@
       <input type="date" id="date" name="date" required value="{{ saisie.date or '' }}"{{ invalide('date', 'date') }}>
       {{ erreur('date', 'date') }}
     </div>
-    <div class="champ">
-      <label for="heure_debut">Heure de début</label>
-      <input type="time" id="heure_debut" name="heure_debut" required
-             value="{{ saisie.heure_debut or '' }}"{{ invalide('heure_debut', 'heure_debut') }}>
-      {{ erreur('heure_debut', 'heure_debut') }}
-    </div>
-    <div class="champ">
-      <label for="heure_fin">Heure de fin</label>
-      <input type="time" id="heure_fin" name="heure_fin" required
-             value="{{ saisie.heure_fin or '' }}" aria-describedby="heure_fin-aide{% if erreurs.heure_fin %} heure_fin-erreur{% endif %}"
-             {%- if erreurs.heure_fin %} aria-invalid="true"{% endif %}>
-      <small class="stats-note" id="heure_fin-aide">Plus tôt que le début : le lendemain.</small>
-      {{ erreur('heure_fin', 'heure_fin') }}
-    </div>
+    {#- Heures au quart d'heure (lot agenda-4) : macro partagée `_rdv_heure.html`. -#}
+    {{ choix_heure("heure_debut", "Heure de début", heures.heure_debut, erreurs.heure_debut) }}
+    {{ choix_heure("heure_fin", "Heure de fin", heures.heure_fin, erreurs.heure_fin,
+                    aide="Plus tôt que le début : le lendemain.") }}
     <div class="champ">
       <label for="id_lieu">Lieu</label>
       <select id="id_lieu" name="id_lieu"{{ invalide('id_lieu', 'id_lieu') }}>

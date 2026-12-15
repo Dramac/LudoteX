@@ -6,7 +6,7 @@
     cette page revient avec un message. Bouton rouge : « Réactiver » recrée
     les dates, mais ni les emplacements ajoutés à ces rendez-vous ni leurs
     sorties de valise, partis avec eux (§ 2 quinquies de ui-composants.md). -#}
-{% block titre %}Archiver « {{ regulier.nom }} » — Nos rendez-vous — Administration — {{ nom_association }}{% endblock %}
+{% block titre %}Archiver « {{ regulier.nom }} » — {{ titre_creer }} — Administration — {{ nom_association }}{% endblock %}
 {% block conteneur_extra %}page-cibles{% endblock %}
 
 {% block contenu %}
@@ -40,6 +40,6 @@
     {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
     <button type="submit" class="bouton bouton-danger">Archiver le rendez-vous régulier</button>
   </form>
-  <p class="lien-fiche"><a class="lien lien-cible" href="/admin/rendez-vous">Annuler</a></p>
+  <p class="lien-fiche"><a class="lien lien-cible" href="{{ url_creer }}">Annuler</a></p>
 </section>
 {% endblock %}

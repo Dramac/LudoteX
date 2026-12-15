@@ -21,6 +21,8 @@ from pathlib import Path
 import pytest
 
 from app import jeux_rendez_vous as jeux, rendez_vous
+from app.admin_menu import ENTREES
+from app.routes.rendez_vous import ACCUEIL, CREER
 from tests.test_jeux_rendez_vous import (  # noqa: F401 — fixtures partagées
     LUNDI, _jeu, _notes, maintenant_fixe, soiree)
 from tests.test_rendez_vous import _lieu, _regulier, admin, bases, conn  # noqa: F401
@@ -96,7 +98,8 @@ def test_post_avec_case_archive_comme_avant(_journal_isole, admin, conn, regulie
     assert "1 rendez-vous que vous avez retouché reste" in page
     r = admin.post(f"/admin/rendez-vous/reguliers/{regulier}/archiver",
                    data={"confirmation": "oui"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].startswith("/admin/rendez-vous?ok=")
+    # Un geste sur un régulier revient à la page de création (lot agenda-4).
+    assert r.status_code == 303 and r.headers["location"].startswith(f"{CREER}?ok=")
     assert _actif(conn, regulier) == 0
     assert _futurs(conn, regulier) == 1 and rendez_vous.lire(conn, garde) is not None
     assert "regulier_archive" in _journal_isole.read_text(encoding="utf-8")
@@ -133,7 +136,7 @@ def test_regulier_disparu_ramene_a_l_accueil(admin, conn, maintenant_fixe):
 
 def test_ligne_d_un_regulier_une_action_visible_archiver_replie_en_dernier(admin, conn,
                                                                            regulier):
-    page = _contenu(admin.get("/admin/rendez-vous").text)
+    page = _contenu(admin.get(CREER).text)
     bloc = page[page.index("<h2>Rendez-vous réguliers</h2>"):]
     assert "confirm(" not in page and "onsubmit" not in bloc
     modifier = bloc.index(f'href="/admin/rendez-vous/reguliers/{regulier}"')
@@ -145,19 +148,19 @@ def test_ligne_d_un_regulier_une_action_visible_archiver_replie_en_dernier(admin
     assert 'Archiver<span class="sr-only"> « Soirées au Bar du Coin »</span>…</a>' in bloc
     # Archivé : « Réactiver » visible, immédiat, sans repli.
     admin.post(f"/admin/rendez-vous/reguliers/{regulier}/archiver", data={"confirmation": "oui"})
-    bloc = admin.get("/admin/rendez-vous").text
+    bloc = admin.get(CREER).text
     bloc = bloc[bloc.index("<h2>Rendez-vous réguliers</h2>"):]
     assert f'action="/admin/rendez-vous/reguliers/{regulier}/reactiver"' in bloc
     assert '<details class="adm-plus">' not in bloc
 
 
 def test_agenda_sans_retour_en_doublon_et_regle_de_page(admin, conn, regulier):
-    page = admin.get("/admin/rendez-vous").text
-    assert "← Retour à l&#39;administration" not in page
-    assert "← Retour à l'administration" not in page
-    assert "<h1>Nos rendez-vous</h1>" in page
-    from app.admin_menu import ENTREES
-    assert ENTREES["rdv"].libelle == "Nos rendez-vous"
+    # Lot agenda-4 : deux pages (calendrier, création), titres lus dans le menu.
+    for url, cle in ((ACCUEIL, "rdv"), (CREER, "rdv_creer")):
+        page = admin.get(url).text
+        assert "← Retour à l&#39;administration" not in page
+        assert "← Retour à l'administration" not in page
+        assert f"<h1>{ENTREES[cle].libelle}</h1>" in page
 
 
 def test_confirmation_d_archivage_en_rouge():

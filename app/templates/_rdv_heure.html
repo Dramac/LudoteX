@@ -1,0 +1,36 @@
+{#- Le choix d'une heure des formulaires des rendez-vous (lot agenda-4) :
+    DOMICILE UNIQUE, partagé par la fiche d'un rendez-vous (ajout, « Déplacer
+    ou modifier ») et le formulaire d'un rendez-vous régulier.
+
+    Un `<select>` de quarts d'heure (`rendez_vous.heures_proposees`), et non
+    `<input type="time" step="900">` : Safari sur iPhone ignore `step` dans
+    son sélecteur, qui garde ses 60 minutes. Même nom de champ, même valeur
+    `HH:MM` qu'avant : le serveur (`rendez_vous.lire_heure`) ne change pas et
+    accepte toujours n'importe quelle heure valide.
+
+    Une heure déjà en base hors quart d'heure (20:10, saisie avant ce lot)
+    est dans `options`, à sa place, et choisie : elle s'enregistre telle
+    quelle (ne jamais bloquer). Valeur vide ou illisible (formulaire refusé) :
+    une première ligne « — » choisie, et la phrase d'erreur sous le champ.
+
+    Accessibilité : `<label>` lié ; aide et erreur reliées par
+    `aria-describedby` ; l'heure se lit en chiffres, aucune valeur seulement
+    visuelle. -#}
+{% macro choix_heure(ident, libelle, options, erreur=None, aide=None) -%}
+<div class="champ">
+  <label for="{{ ident }}">{{ libelle }}</label>
+  {%- set decrit = ([ident ~ '-aide'] if aide else []) + ([ident ~ '-erreur'] if erreur else []) %}
+  <select id="{{ ident }}" name="{{ ident }}" required class="rdv-heure"
+          {%- if decrit %} aria-describedby="{{ decrit | join(' ') }}"{% endif %}
+          {%- if erreur %} aria-invalid="true"{% endif %}>
+    {%- if not options | selectattr("choisie") | list %}
+    <option value="" selected>—</option>
+    {%- endif %}
+    {%- for h in options %}
+    <option value="{{ h.valeur }}"{% if h.choisie %} selected{% endif %}>{{ h.valeur }}</option>
+    {%- endfor %}
+  </select>
+  {% if aide %}<small class="stats-note" id="{{ ident }}-aide">{{ aide }}</small>{% endif %}
+  {% if erreur %}<p class="resultat resultat-attention" role="alert" id="{{ ident }}-erreur">{{ erreur }}</p>{% endif %}
+</div>
+{%- endmacro %}

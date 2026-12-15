@@ -133,16 +133,44 @@ l'être si la règle du régulier change ensuite. Pour prévenir le public, on
 
 ## 5. Les écrans du bureau
 
-Tableau de bord de l'administration, groupe « Hors événement », lien
-**Nos rendez-vous** (`/admin/rendez-vous`). Proposé même module désactivé :
-le bureau prépare, puis ouvre la page au public.
+Tableau de bord de l'administration, groupe « Hors événement », **deux
+entrées** depuis le lot agenda-4 (arbitrage 3 de la série agenda) :
+**Calendrier des rendez-vous** (`/admin/rendez-vous`, consulter) puis
+**Créer des rendez-vous** (`/admin/rendez-vous/creer`, créer), avant
+**Valises** et **Bilan des rendez-vous**. Proposées même module désactivé :
+le bureau prépare, puis ouvre la page au public. Le titre de chaque page est
+le libellé de son entrée (`admin_menu.ENTREES`).
 
-- **Nos rendez-vous** : les prochains rendez-vous (trois mois) par mois, avec
-  leurs étiquettes (Annulé, Non annoncé, Déplacé, Ponctuel) et un lien
-  **Gérer** ; la liste des rendez-vous réguliers (**Modifier** ; sous
+- **Calendrier des rendez-vous** : **En ce moment** (le compteur du
+  rendez-vous en cours) en tête, quelle que soit la période ; puis les
+  filtres **Période :** (**À venir**, par défaut, ou **Passés** — l'ancienne
+  page `/admin/rendez-vous/passes` y redirige), **Lieu :** et **Type :**
+  (une ligne à partir de deux valeurs dans la période, composant
+  `_liens_filtre.html`), la recherche **Rechercher un rendez-vous** (titre
+  affiché ou nom du lieu, sans casse ni accents, filtrée en Python : la
+  saisie n'atteint pas le SQL, n'est ni conservée ni journalisée) ; puis un
+  repli par lieu (`<details>`, nom du lieu en `<h2>`, nombre de rendez-vous
+  et prochain — dernier pour les passés), **fermé dès deux lieux**, ouvert
+  d'office pour un seul lieu, un filtre de lieu ou une recherche ; dans
+  chaque lieu, les rendez-vous par mois (`<h3>`) avec le pavé de date
+  d'agenda-2, leurs étiquettes (Annulé, Non annoncé, Déplacé, Ponctuel ; la
+  fréquentation pour les passés) et **Gérer**. « À venir » montre TOUS les
+  rendez-vous à venir (un ponctuel au-delà des trois mois des réguliers
+  compris). Un paramètre illisible est ignoré ; une combinaison qui ne
+  laisse rien dit quels filtres sont posés, avec **Retirer le filtre …**
+  pour chacun. Coût fixe : une lecture des rendez-vous de la période, une
+  des lieux, regroupement en Python (61 instructions SQL pour 20
+  rendez-vous sur trois lieux, mesuré au lot).
+- **Créer des rendez-vous** : **Rendez-vous réguliers**, le bouton **Créer
+  un rendez-vous régulier** EN TÊTE puis leur liste (**Modifier** ; sous
   **Autres actions**, **Archiver…**, qui mène à une page de confirmation ;
-  **Réactiver** pour un régulier archivé) ; **Ajouter un rendez-vous**, **Lieux**, **Rendez-vous
-  passés**, **Voir la page publique**.
+  **Réactiver** pour un régulier archivé) ; **Ajouter un rendez-vous**
+  (ponctuel) ; **Gérer les lieux**. Tout geste sur un régulier (créer,
+  modifier, archiver, réactiver, régulier disparu) revient ici avec sa
+  phrase ; un geste sur un rendez-vous daté (supprimer, rendez-vous
+  disparu) et le compteur reviennent au calendrier. Les formulaires d'un
+  régulier, d'un ponctuel et la page des lieux relèvent de cette entrée
+  (`aussi`), la fiche d'un rendez-vous relève du calendrier.
 - **Lieux** : nom, adresse, emplacement des jeux sur place (menu des
   emplacements actifs, ou « Aucun ») ; ▲ ▼ pour l'ordre ; sous
   **Modifier**, **Enregistrer** puis **Archiver** ou **Réactiver**
@@ -155,18 +183,32 @@ le bureau prépare, puis ouvre la page au public.
   jeux d'abord (les gestes du soir), puis emplacements, valises, publication,
   « Déplacer ou modifier », « Annuler », et le définitif.
 - **Ajouter un rendez-vous** : le même formulaire, pour un ponctuel.
+- **Heures au quart d'heure** (lot agenda-4) : dans ces deux formulaires,
+  **Heure de début** et **Heure de fin** sont des listes des 96 quarts
+  d'heure (`_rdv_heure.html`, `rendez_vous.heures_proposees`), pas
+  `<input type="time" step="900">`, que Safari sur iPhone ignore. Même nom
+  de champ, même valeur `HH:MM` : `lire_heure` accepte toujours toute heure
+  valide. Une heure en base hors quart d'heure (20:10) est ajoutée à sa
+  place dans la liste, choisie, et s'enregistre telle quelle. Valeurs
+  proposées d'office inchangées : 20:00 – 23:00 pour un régulier, 14:00 –
+  17:00 pour un ponctuel. Le formulaire des séances de l'événement
+  (`creneau_fiche.html`) reste à la minute.
 - **Valises** et **Bilan des rendez-vous** sont deux entrées du même groupe
   (§ 11 et § 9.3) ; le **Programme du mois** (§ 12) n'a pas d'entrée de
-  menu, il s'atteint depuis Nos rendez-vous et la fiche d'un rendez-vous.
-  Ces trois pages gardent un lien **← Nos rendez-vous** (une fois chacune) :
-  le fil mène à l'administration et le bandeau latéral n'existe que sur un
-  grand écran (série admin, lot 10).
+  menu, il s'atteint depuis le calendrier et la fiche d'un rendez-vous.
+  Ces trois pages, et la fiche d'un rendez-vous, gardent un lien
+  **← Calendrier des rendez-vous** (une fois chacune) ; la page des lieux et
+  le formulaire d'ajout, **← Créer des rendez-vous** : le fil mène à
+  l'administration et le bandeau latéral n'existe que sur un grand écran
+  (série admin, lot 10). Libellé et adresse lus dans `entrees_admin`
+  (globale des gabarits), jamais recopiés.
 
 **Ne jamais bloquer.** Date illisible, heure vide ou impossible, lieu archivé
 entre-temps, régulier sans lieu actif : une phrase par champ (`role="alert"`)
 et le formulaire revient **rempli**. Un lieu archivé reste affiché, marqué,
 sur les rendez-vous qui le portent, et reste choisissable pour eux. Un
-rendez-vous disparu entre-temps ramène à l'accueil du module avec une phrase.
+rendez-vous disparu entre-temps ramène au calendrier avec une phrase ; un
+régulier disparu, à la page de création.
 
 ## 6. Accès : la garde unique
 

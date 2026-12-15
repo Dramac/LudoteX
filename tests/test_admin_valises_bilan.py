@@ -7,7 +7,7 @@ bilan des rendez-vous.
    formulaire ; sans case, la fiche revient (400) avec le message sous la
    case, rien de supprimé ni de journalisé ; « Rouvrir » hors de la zone ;
    le refus « contrôle commencé » dans la même zone.
-2. Retours : « ← Nos rendez-vous » gardé (page sœur, pas `/admin`), une
+2. Retours : « ← Calendrier des rendez-vous » gardé (page sœur, pas `/admin`), une
    seule fois par page ; aucun retour vers `/admin` en doublon du fil.
 3. Boutons principaux : « Faire partir une valise », « Enregistrer » de
    « Corriger » ; « Rouvrir » et « Terminer le retour » ordinaires.
@@ -124,7 +124,7 @@ def test_retours_et_boutons_principaux(admin, conn, valise, maintenant_fixe):
     ident = _partir(conn, valise)
     for chemin in (V, "/admin/rendez-vous/publier", "/admin/rendez-vous/bilan"):
         page = _main(admin.get(chemin).text)
-        assert page.count("← Nos rendez-vous") == 1, chemin
+        assert page.count(f"← {ENTREES['rdv'].libelle}") == 1, chemin
         assert "Retour à l" not in page, chemin
     liste = _main(admin.get(V).text)
     assert f'<button type="submit" class="bouton bouton-principal">{valises.LIBELLE_PARTIR}</button>' in liste

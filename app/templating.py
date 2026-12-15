@@ -120,6 +120,10 @@ def cadre_admin(request: Request):
 
 
 templates.env.globals["cadre_admin"] = cadre_admin
+# Les entrées elles-mêmes (lot agenda-4) : un lien « ← » vers la page d'une
+# entrée en lit le libellé et l'adresse ici, au lieu de les recopier
+# (`entrees_admin.rdv.libelle`, « Calendrier des rendez-vous »).
+templates.env.globals["entrees_admin"] = admin_menu.ENTREES
 
 # Le bureau a-t-il ouvert l'annonce de l'écran de salle aux bénévoles
 # (interrupteur de /admin/ecran-salle, fermé par défaut) ? Lu par le menu

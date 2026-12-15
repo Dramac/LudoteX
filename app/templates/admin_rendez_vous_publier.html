@@ -19,7 +19,7 @@
        {% if m.iso == mois_iso %}aria-current="true"{% endif %}>{{ m.txt }}</a>
     {% endfor %}
   </nav>
-  <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+  <p><a class="lien rdv-cible" href="{{ entrees_admin.rdv.url }}">← {{ entrees_admin.rdv.libelle }}</a></p>
 </section>
 
 <section class="carte rdv-ancre" id="programme">
@@ -27,7 +27,7 @@
   {% if not retenus %}
     <p>Aucun rendez-vous annoncé publiquement en {{ mois_txt | lower }} (à partir d'aujourd'hui) :
        rien à publier. Pour en annoncer un, ouvrez-le depuis
-       <a class="lien rdv-cible" href="/admin/rendez-vous">Nos rendez-vous</a> et cochez
+       le <a class="lien rdv-cible" href="{{ entrees_admin.rdv.url }}">{{ entrees_admin.rdv.libelle }}</a> et cochez
        « Annoncer publiquement ».</p>
   {% else %}
     <p>{{ retenus | length }} {{ pluriel(retenus | length, 'rendez-vous annoncé', 'rendez-vous annoncés') }}

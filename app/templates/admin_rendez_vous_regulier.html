@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_rdv_heure.html" import choix_heure %}
 {% block titre %}Rendez-vous régulier — Administration — {{ nom_association }}{% endblock %}
 
 {% macro erreur(cle, ident) %}
@@ -55,20 +56,10 @@
       </select>
       {{ erreur('type', 'type') }}
     </div>
-    <div class="champ">
-      <label for="heure_debut">Heure de début</label>
-      <input type="time" id="heure_debut" name="heure_debut" required
-             value="{{ saisie.heure_debut or '' }}"{{ invalide('heure_debut', 'heure_debut') }}>
-      {{ erreur('heure_debut', 'heure_debut') }}
-    </div>
-    <div class="champ">
-      <label for="heure_fin">Heure de fin</label>
-      <input type="time" id="heure_fin" name="heure_fin" required
-             value="{{ saisie.heure_fin or '' }}" aria-describedby="heure_fin-aide{% if erreurs.heure_fin %} heure_fin-erreur{% endif %}"
-             {%- if erreurs.heure_fin %} aria-invalid="true"{% endif %}>
-      <small class="stats-note" id="heure_fin-aide">Plus tôt que le début : le lendemain (une soirée qui finit à 1 h).</small>
-      {{ erreur('heure_fin', 'heure_fin') }}
-    </div>
+    {#- Heures au quart d'heure (lot agenda-4) : macro partagée `_rdv_heure.html`. -#}
+    {{ choix_heure("heure_debut", "Heure de début", heures.heure_debut, erreurs.heure_debut) }}
+    {{ choix_heure("heure_fin", "Heure de fin", heures.heure_fin, erreurs.heure_fin,
+                    aide="Plus tôt que le début : le lendemain (une soirée qui finit à 1 h).") }}
     <fieldset class="champ">
       <legend>Quand</legend>
       {% for code, libelle in regles.items() %}
@@ -99,7 +90,7 @@
       Annoncer publiquement (page « Nos rendez-vous » et agenda)</label>
     <div class="recherche-actions">
       <button type="submit" class="bouton bouton-principal">{% if regulier %}Enregistrer{% else %}Créer le rendez-vous régulier{% endif %}</button>
-      <a class="lien rdv-cible" href="/admin/rendez-vous">Annuler</a>
+      <a class="lien rdv-cible" href="{{ url_creer }}">Annuler</a>
     </div>
   </form>
 </section>

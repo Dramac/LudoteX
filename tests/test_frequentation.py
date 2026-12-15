@@ -467,7 +467,8 @@ def test_accueil_montre_le_rendez_vous_en_cours_et_compte(admin, conn, maintenan
     ident = _ponctuel(conn, LUNDI)
     page = admin.get("/admin/rendez-vous").text
     assert "En ce moment" in page and f'id="compteur-{ident}"' in page
-    assert page.index("En ce moment") < page.index("Prochains rendez-vous")
+    # Lot agenda-4 : la page est devenue le calendrier, le compteur reste en tête.
+    assert page.index("En ce moment") < page.index('<details class="rdv-lieu"')
     for _ in range(5):
         r = admin.post(f"/admin/rendez-vous/{ident}/compter",
                        data={"geste": "plus", "retour": "accueil"}, follow_redirects=False)

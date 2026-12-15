@@ -2776,10 +2776,34 @@ body.mode-formation::after {
 /* Téléphone : la carte du mois et celle du rendez-vous se resserrent, le
    corps passe de 184 à plus de 230 px à 375 px de large. */
 @media (max-width: 479px) {
-  .rdv-mois.carte { padding: 16px 10px; }
+  .rdv-mois.carte, .rdv-lieu-carte.carte { padding: 16px 10px; }
   .rdv-grille .rdv { padding: 10px; gap: 10px; }
   .rdv-pave { width: 3.5rem; }
 }
+/* Calendrier des rendez-vous du bureau (lot agenda-4) : un repli par lieu.
+   Le résumé porte le nom du lieu en <h2> (patron de `.org-volet`), le
+   nombre de rendez-vous et le prochain ; 44 px de haut au moins, marque
+   ▾ / ▴ décorative de `.adm-reglage` (la flèche native disparaît avec
+   `display: flex`). Aucune couleur neuve : --texte, --gris, --bord. */
+.rdv-lieu > summary {
+  list-style: none; cursor: pointer;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+  min-height: 44px; padding-block: 6px;
+}
+.rdv-lieu > summary::-webkit-details-marker { display: none; }
+/* La marque reste en bout de PREMIÈRE ligne (`order`), le résumé du nombre
+   passe dessous : sans `order`, la marque prenait une troisième ligne. */
+.rdv-lieu > summary::after { content: "▾"; order: 1; margin-left: auto; font-size: 1.2rem; }
+.rdv-lieu[open] > summary::after { content: "▴"; }
+.rdv-lieu-nom { display: inline; margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; min-width: 0; }
+.rdv-lieu-resume { order: 2; flex-basis: 100%; color: var(--gris); }
+.rdv-lieu[open] > summary { margin-bottom: 8px; border-bottom: 1px solid var(--bord); }
+.rdv-lieu h3 { margin: 16px 0 4px; }
+.rdv-recherche { margin-top: 8px; }
+.rdv-recherche .champ input { max-width: 30rem; }
+/* Choix d'une heure en liste de quarts d'heure (`_rdv_heure.html`) : la
+   largeur de « 23:45 », pas celle de la carte. */
+.rdv-heure { max-width: 10rem; }
 .rdv-jeux-liste > summary { padding-block: 10px; font-weight: 600; cursor: pointer; }
 .rdv-jeux-liste ul { list-style: none; margin: 0; padding: 0 0 0 4px; }
 .rdv-jeux-liste a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }

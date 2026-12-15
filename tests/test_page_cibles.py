@@ -44,6 +44,8 @@ GABARITS_PAGE_CIBLES = {
     "admin_rendez_vous_regulier_archiver", "admin_rendez_vous_lieux",
     "admin_rendez_vous_publier", "admin_rendez_vous_bilan", "admin_valises",
     "admin_valise", "admin_valise_retour",
+    # Création des rendez-vous, page neuve (lot agenda-4)
+    "admin_rendez_vous_creer",
     # Données et restes (lot 11)
     "admin_palmares", "admin_interne", "admin_liberer_ephemeres", "admin_login",
     # Planning bénévole côté bureau (lot 12)

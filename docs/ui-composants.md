@@ -1324,7 +1324,11 @@ Les quatre écrans du groupe « Hors événement » (`admin_rendez_vous.html`,
 (`admin_rendez_vous_regulier_archiver.html`) prennent `.page-cibles`.
 « ← Retour à l'administration » (agenda) est retiré ; « ← Nos rendez-vous »
 reste sur la fiche et les lieux : le fil mène à `/admin`, et le bandeau
-latéral n'existe qu'à partir de 1024 px (patron de « ← Liste »).
+latéral n'existe qu'à partir de 1024 px (patron de « ← Liste »). Depuis le
+lot agenda-4 (§ 31), ces liens portent le libellé de l'entrée dont relève
+l'écran : « ← Calendrier des rendez-vous » (fiche), « ← Créer des
+rendez-vous » (lieux, ajout d'un ponctuel) ; la liste des réguliers vit sur
+la page de création.
 
 **Ligne d'un régulier** : une action visible, « Modifier » (lien), puis
 « Autres actions » (`.adm-plus`) qui ne contient que « Archiver… »
@@ -1380,7 +1384,8 @@ Les six gabarits de la fin du groupe « Hors événement »
 `contenu-large`) prennent `.page-cibles`. Titres : « Valises » et « Bilan
 des rendez-vous » lus dans `admin_menu.ENTREES` (le bilan s'appelait
 « Bilan de fréquentation » ; les liens de l'agenda et de la fiche suivent).
-**« ← Nos rendez-vous » est gardé**, une fois par page, sur la liste des
+**« ← Nos rendez-vous » est gardé** (« ← Calendrier des rendez-vous »
+depuis le lot agenda-4), une fois par page, sur la liste des
 valises, le programme du mois et le bilan (son doublon de pied de page est
 retiré) : il mène à une page sœur, pas à `/admin` où mène le fil, et le
 bandeau latéral n'existe qu'à partir de 1024 px (même raisonnement
@@ -1527,7 +1532,10 @@ lot agenda-1 : n'existe que si le module « Nos rendez-vous » est visible pour
 le visiteur, ne montre que les lieux actifs reliés à un emplacement, et
 **jamais** le nom de l'emplacement) et par la page publique `/rendez-vous`
 (« Lieu : » et « Type : », lot agenda-2 : une ligne n'existe que si elle
-offre au moins deux valeurs). Les libellés sont cités par le wiki.
+offre au moins deux valeurs), puis par le calendrier du bureau
+`/admin/rendez-vous` (« Période : », « Lieu : », « Type : », lot agenda-4 ;
+même règle des deux valeurs pour lieu et type, lieu archivé dit
+« (archivé) »). Les libellés sont cités par le wiki.
 
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
@@ -1553,3 +1561,17 @@ La page publique `/rendez-vous`, élargie (`contenu-large`) : un `.carte
 | `.rdv-pave` (`aria-hidden`), `.rdv-pave-jour`, `-numero`, `-mois` | Le pavé de date : « jeu. / 17 / déc. » (`rendez_vous.pave_date`). | Masqué aux lecteurs d'écran : la date est dite une fois, en toutes lettres, dans `.rdv-quand`. Contour 2 px `--primaire-lisible` sur `--primaire-fond` : il suit le thème, ≥ 3:1 contre la carte, numéro ≥ 4,5:1 (mesures du lot : 5,06:1 à 15,88:1 selon le thème). Un annulé a son pavé barré, et la mention « Annulé » en mots. |
 | `.rdv-corps` | Titre, type, date, lieu, liens. | `min-width: 0` : un titre ou un nom de lieu long passe à la ligne. Sous 480 px, marges resserrées (corps ≥ 218 px à 375 px). |
 | `.rdv-jeux`, `.rdv-jeux-liste` | Les jeux d'un rendez-vous. | « Voir les jeux » (`url_catalogue_lieu`, nom accessible « Voir les jeux : <titre>, <date> ») ; `<details>` replié « Les N jeux sur place » jusqu'à `SEUIL_JEUX_REPLIES` (20, `routes/rendez_vous.py`) titres ; `<summary>` et liens de jeux de 44 px. Jamais un nom d'emplacement. |
+
+## 31. Calendrier du bureau — `.rdv-lieu` ; choix d'heure — `_rdv_heure.html` (lot agenda-4)
+
+`/admin/rendez-vous` (« Calendrier des rendez-vous », `contenu-large
+page-cibles`) : « En ce moment » en tête, les filtres (§ 29) et la
+recherche, puis **un repli par lieu**. Les rendez-vous d'un lieu reprennent
+la grille et le pavé de date du § 30 (`.rdv-grille`, `.rdv-pave`).
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.rdv-lieu-carte` (`.carte`), `details.rdv-lieu` | Un lieu et ses rendez-vous. | Fermé dès deux lieux ; `open` d'office pour un seul lieu, un filtre de lieu ou une recherche. `<details>` natif, sans JavaScript : l'état ouvert / fermé est celui du navigateur. Sous 480 px, carte resserrée comme `.rdv-mois`. |
+| `.rdv-lieu > summary`, `.rdv-lieu-nom` (`<h2>`), `.rdv-lieu-resume` | Le résumé : nom du lieu, « Lieu archivé » (`.rdv-etiquette`), « N rendez-vous · prochain : … ». | Nom en `<h2>` dans le résumé (patron `.org-volet`), puis `<h3>` par mois : hiérarchie sans saut. 44 px de haut au moins (75 px mesurés) ; marque ▾ / ▴ décorative de `.adm-reglage` en bout de première ligne (`order`). Texte `--texte` (16,1:1), résumé `--gris` (6,05:1). Un nom de 80 caractères passe à la ligne, la page ne déborde pas à 375 px. |
+| `.rdv-recherche` | « Rechercher un rendez-vous », formulaire GET. | `role="search"`, champ `.champ` de 44 px (`.page-cibles`), aide « Ni la casse ni les accents ne comptent. » reliée par `aria-describedby` ; les autres filtres voyagent en champs cachés. Puce « « … » » et « Tout effacer » comme sur `/rendez-vous`. |
+| `choix_heure(ident, libelle, options, erreur, aide)` (`_rdv_heure.html`), `.rdv-heure` | **Heure de début**, **Heure de fin** des formulaires des rendez-vous. | Un `<select>` des 96 quarts d'heure (`rendez_vous.heures_proposees`), jamais `type="time"` : Safari iOS ignore `step`. Une heure en base hors quart d'heure est ajoutée et choisie ; valeur vide ou illisible : « — » en tête. `<label>` lié ; aide puis erreur dans `aria-describedby`, `aria-invalid` en cas d'erreur. Largeur 10rem. |

@@ -50,8 +50,9 @@
     L'emplacement dit où sont rangés les jeux de ce lieu (voir
     <a class="lien rdv-cible" href="/admin/rangement">Rangement</a>).
   </p>
-  {#- Gardé : le fil mène à /admin, pas à la page du groupe. -#}
-  <p><a class="lien rdv-cible" href="/admin/rendez-vous">← Nos rendez-vous</a></p>
+  {#- Gardé : le fil mène à /admin, pas à la page du groupe. Les lieux
+      relèvent de la création (lot agenda-4). -#}
+  <p><a class="lien rdv-cible" href="{{ entrees_admin.rdv_creer.url }}">← {{ entrees_admin.rdv_creer.libelle }}</a></p>
 </section>
 
 <section class="carte">

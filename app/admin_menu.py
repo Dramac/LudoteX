@@ -103,7 +103,15 @@ ENTREES: dict[str, EntreeAdmin] = {
     # --- Hors événement -----------------------------------------------------
     # Toujours proposé au bureau, même module désactivé : il prépare avant
     # d'ouvrir la page.
-    "rdv": EntreeAdmin("Nos rendez-vous", "📍", "/admin/rendez-vous"),
+    # Deux entrées (lot agenda-4, arbitrage 3 de la série agenda) : CONSULTER
+    # à l'adresse d'avant (liens « ← », favoris, retour du compteur ; la
+    # fiche d'un rendez-vous daté en relève), et CRÉER, avec ce qui ne sert
+    # qu'à créer : réguliers, ajout d'un ponctuel, lieux.
+    "rdv": EntreeAdmin("Calendrier des rendez-vous", "📆", "/admin/rendez-vous"),
+    "rdv_creer": EntreeAdmin("Créer des rendez-vous", "✏️", "/admin/rendez-vous/creer",
+                             aussi=("/admin/rendez-vous/reguliers/",
+                                    "/admin/rendez-vous/nouveau",
+                                    "/admin/rendez-vous/lieux")),
     "valises": EntreeAdmin("Valises", "🧳", "/admin/rendez-vous/valises"),
     "bilan": EntreeAdmin("Bilan des rendez-vous", "📈", "/admin/rendez-vous/bilan",
                          ordinateur=True),
@@ -132,7 +140,7 @@ GROUPES: list[tuple[str, list[str]]] = [
                         "carnet", "categories", "demandes"]),
     ("L'événement", ["evenement", "programme", "importer", "types", "publics",
                      "lieux", "ecran", "tombola", "planning"]),
-    ("Hors événement", ["rdv", "valises", "bilan"]),
+    ("Hors événement", ["rdv", "rdv_creer", "valises", "bilan"]),
     ("Accès et sécurité", ["jeton", "motdepasse", "journal", "supervision"]),
     ("Données", ["donnees", "palmares", "interne"]),
     ("Réglages", ["identite", "fonctionnalites", "aide", "formation"]),
