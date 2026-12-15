@@ -6,6 +6,19 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.3.0 — 2026-12-15
+
+- Catalogue : une ligne **Jeux rangés à :** sous le titre propose un lien par lieu de rendez-vous, pour voir d'un tap les jeux rangés là où se tient la soirée ; la disponibilité ne compte alors que les boîtes de ce lieu, et un lieu sans jeu le dit (« Aucun jeu n'est rangé à ce lieu pour l'instant. »). Elle n'apparaît que si **Nos rendez-vous** est activé.
+- **Nos rendez-vous** se lit comme un agenda : une carte par rendez-vous avec sa date d'un coup d'œil, côte à côte sur ordinateur, l'une sous l'autre sur téléphone. On choisit un **lieu** ou un **type** de rendez-vous en un tap, et l'adresse de la page filtrée se partage.
+- Sous chaque rendez-vous qui a des jeux, **Voir les jeux** mène au catalogue des jeux rangés à ce lieu, et la liste des jeux sur place est repliée sous le rendez-vous quand il y en a 20 au plus (valise comprise).
+- L'entrée **Programme** du menu ouvre la grille par lieu ; en tête de la grille, **Programme en liste** mène à la liste. L'entrée **Grille par lieu** disparaît du menu, et le bouton **Programme** de l'accueil mène lui aussi à la grille.
+- Entre deux éditions, **Programme** quitte le menu du public quand plus rien n'est à venir ; la grille et la liste restent ouvertes et disent que l'édition est terminée, avec **Voir nos rendez-vous**.
+- **Rendez-vous** est dans la barre du bas du public dès que **Nos rendez-vous** est visible, rendez-vous annoncés ou non (**Nos rendez-vous** sur ordinateur).
+- Quand le menu **Plus** ne contiendrait qu'une entrée, cette entrée prend directement sa place.
+- L'administration des rendez-vous a deux entrées : **Calendrier des rendez-vous**, pour retrouver un rendez-vous, et **Créer des rendez-vous**, pour les réguliers, les rendez-vous ponctuels et les lieux ; **Créer un rendez-vous régulier** est en tête de la liste des réguliers.
+- Le calendrier range les rendez-vous par lieu, repliés quand il y en a plusieurs, avec des filtres par période, lieu et type et une recherche qui ignore majuscules et accents. Les rendez-vous passés s'y trouvent par **Période : Passés**.
+- Les heures des rendez-vous se choisissent au quart d'heure dans une liste ; une heure déjà saisie à la minute reste proposée et conservée.
+
 ## 2.2.1 — 2026-12-09
 
 - Sur ordinateur, le menu du haut montre les entrées les plus utiles (au comptoir : **Scanner**, **Catalogue**, **Jeux sortis**, **Carnet**, **Tournois**, **Annonce en salle** ; pour le public : **Catalogue**, **Programme**, **Tournois**, **Tombola**) et **Plus**, qui ouvre les autres rangées par thème, comme sur téléphone. Les intitulés de thème, qu'on prenait pour des liens, ne sont plus dans le bandeau.
