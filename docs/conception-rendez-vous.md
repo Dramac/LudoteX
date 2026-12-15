@@ -199,6 +199,30 @@ d'administration gardent leur `_garde` d'avant, qui ramène au tableau de bord.
   affiché jusqu'à sa date : la mention « **Annulé** » et son motif en toutes
   lettres, le reste barré **sans être pâli** (le public venu pour rien est le
   pire cas). Un rendez-vous déplacé dit sa date d'origine.
+- **Calendrier-liste** (lot agenda-2) : page élargie, une carte par mois et
+  les rendez-vous en grille de cartes (une colonne au téléphone), chacun avec
+  un **pavé de date** (« jeu. 17 déc. ») masqué aux lecteurs d'écran, qui
+  lisent la date en toutes lettres.
+- **Filtres** `?lieu=<id_lieu>` et `?type=<type>` : les valeurs présentes
+  parmi les rendez-vous affichables (un lieu archivé qui porte encore un
+  rendez-vous à venir compris) ; une ligne n'existe, et un paramètre ne
+  s'applique, qu'à partir de **deux** valeurs. Paramètre illisible ou
+  inconnu : ignoré, sans puce. Une combinaison qui ne laisse rien le dit et
+  offre de retirer chaque filtre. Les `.ics` ignorent ces filtres.
+- **Les jeux d'un rendez-vous** (`jeux_rendez_vous.jeux_publics`, trois
+  requêtes quel que soit le nombre de rendez-vous) : des **titres** au parc,
+  rangés à ses emplacements, séparés entre ceux du **lieu** et ceux
+  **apportés** (emplacements ajoutés). Pour un rendez-vous non annulé qui en
+  a : le lien **« Voir les jeux »** vers `url_catalogue_lieu` (domicile dans
+  `routes/catalogue.py`) quand le catalogue appliquera ce filtre (lieu actif
+  relié à un emplacement qui porte au moins un jeu, module visible pour ce
+  visiteur) ; la phrase « plus N jeux apportés pour ce rendez-vous » quand
+  des jeux apportés n'y sont pas ; la liste repliée « Les N jeux sur place »
+  (tous, apportés compris) jusqu'à `SEUIL_JEUX_REPLIES` (20) titres ; sans
+  lien ni liste, le nombre seul. Module en **« discret »** : un visiteur n'a
+  pas le lien (le catalogue ignorerait `?lieu=` pour lui, arbitrage
+  d'agenda-1) mais garde la liste. Jamais le nom d'un emplacement, ni « Joué
+  ce soir », ni la fréquentation.
 - **`/rendez-vous/agenda.ics`** : l'**abonnement** à tous les rendez-vous
   publics à venir. Les annulés y partent en `STATUS:CANCELLED`, pour qu'un
   agenda abonné les retire.

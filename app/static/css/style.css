@@ -1280,19 +1280,21 @@ summary:focus-visible,
 .chip-filtre:hover { filter: brightness(.95); }
 .chip-filtre .croix { font-weight: 700; opacity: .7; }
 
-/* Filtre « lieu » du catalogue (lot agenda-1) : une ligne de liens hors du
-   panneau replié, un tap par lieu. Cibles de 44 px (`.lien-cible`), sans
-   « · » entre elles (patron de `.prog-liens`) ; un nom long passe à la ligne
-   sans faire déborder la page. Lieu choisi : `aria-current`, coche et
-   graisse, pas la couleur seule. Au-delà du seuil, `.catalogue-lieux-form`
-   (liste et « Afficher »). Aucune couleur neuve. */
-.catalogue-lieux { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 4px 0 8px; }
-.catalogue-lieux-titre { color: var(--gris); font-size: .9rem; }
-.catalogue-lieux-liens { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 18px; min-width: 0; }
-.catalogue-lieux-liens li { max-width: 100%; min-width: 0; }
-.catalogue-lieux-liens a { overflow-wrap: anywhere; }
-.catalogue-lieux-liens a[aria-current="true"] { font-weight: 700; text-decoration-thickness: 2px; }
-.catalogue-lieux-coche { margin-right: .3em; }
+/* Ligne de liens d'un filtre, un tap par valeur (`_liens_filtre.html`,
+   docs/ui-composants.md § 29) : « Jeux rangés à : » du catalogue (lot
+   agenda-1), « Lieu : » et « Type : » de /rendez-vous (lot agenda-2). Cibles
+   de 44 px (`.lien-cible`), sans « · » entre elles (patron de `.prog-liens`) ;
+   un nom long passe à la ligne sans faire déborder la page. Valeur choisie :
+   `aria-current`, coche et graisse, pas la couleur seule. Au-delà du seuil du
+   catalogue, `.catalogue-lieux-form` (liste et « Afficher »). Aucune couleur
+   neuve. */
+.liens-filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 4px 0 8px; }
+.liens-filtre-titre { color: var(--gris); font-size: .9rem; }
+.liens-filtre-liens { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 18px; min-width: 0; }
+.liens-filtre-liens li { max-width: 100%; min-width: 0; }
+.liens-filtre-liens a { overflow-wrap: anywhere; }
+.liens-filtre-liens a[aria-current="true"] { font-weight: 700; text-decoration-thickness: 2px; }
+.liens-filtre-coche { margin-right: .3em; }
 .catalogue-lieux-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
 .catalogue-lieux-form select { min-height: 44px; max-width: 100%; }
 /* Liste « Lieu » du panneau : un nom de lieu va jusqu'à 80 caractères, la
@@ -2732,6 +2734,55 @@ body.mode-formation::after {
   display: inline-flex; align-items: center; min-height: 44px;
 }
 .rdv-formulaire .case, .rdv-formulaire button { min-height: 44px; }
+/* Page publique en calendrier-liste (lot agenda-2). Page élargie
+   (`.contenu-large`) ; les rendez-vous d'un mois en grille de cartes qui
+   retombe d'elle-même en une colonne au téléphone (`min(100%, …)`), sans
+   requête média. Chaque carte : un pavé de date (masqué aux lecteurs
+   d'écran, la date est dite en toutes lettres) et le corps. Le pavé est
+   délimité par --primaire-lisible (≥ 4,5:1 sur les fonds clairs, donc
+   ≥ 3:1 contre la carte) sur --primaire-fond : il suit le thème sans couleur
+   neuve. */
+.rdv-grille {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+.rdv-grille .rdv {
+  display: flex; align-items: flex-start; gap: 12px; min-width: 0;
+  padding: 12px; border: 1px solid var(--bord); border-radius: 10px;
+}
+.rdv-grille .rdv:last-child { border-bottom: 1px solid var(--bord); }
+.rdv-corps { flex: 1 1 auto; min-width: 0; }
+.rdv-corps > :first-child { margin-top: 0; }
+.rdv-pave {
+  flex: none; width: 4rem; padding: 6px 2px;
+  display: flex; flex-direction: column; align-items: center;
+  border: 2px solid var(--primaire-lisible); border-radius: 8px;
+  background: var(--primaire-fond); color: var(--texte);
+  line-height: 1.15; text-align: center;
+}
+.rdv-pave-jour, .rdv-pave-mois { font-size: .85rem; font-weight: 600; }
+.rdv-pave-numero { font-size: 1.6rem; font-weight: 800; color: var(--primaire-lisible); }
+.rdv-annule .rdv-pave span { text-decoration: line-through; text-decoration-thickness: 2px; }
+/* Page élargie : le gros bouton d'abonnement garde la largeur d'un
+   téléphone au lieu de barrer l'écran. Le texte d'en-tête aussi : 70
+   caractères par ligne au plus. */
+.rdv-entete .bouton { max-width: 30rem; }
+.rdv-entete .stats-note { max-width: 70ch; }
+.rdv-filtres { margin-top: 8px; }
+.rdv-filtres .chip-filtre { min-height: 44px; padding: 0 14px; }
+.rdv-retraits { list-style: none; margin: 4px 0 0; padding: 0; }
+.rdv-jeux { margin-top: 4px; }
+/* Téléphone : la carte du mois et celle du rendez-vous se resserrent, le
+   corps passe de 184 à plus de 230 px à 375 px de large. */
+@media (max-width: 479px) {
+  .rdv-mois.carte { padding: 16px 10px; }
+  .rdv-grille .rdv { padding: 10px; gap: 10px; }
+  .rdv-pave { width: 3.5rem; }
+}
+.rdv-jeux-liste > summary { padding-block: 10px; font-weight: 600; cursor: pointer; }
+.rdv-jeux-liste ul { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.rdv-jeux-liste a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+
 .rdv-formulaire fieldset { border: none; padding: 0; margin: 0 0 12px; }
 .rdv-formulaire legend { font-weight: 600; margin-bottom: 4px; }
 /* Écrans du bureau (série admin, lot 9) : un régulier, un lieu portent la

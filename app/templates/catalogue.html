@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_cases_categories.html" import cases_categories as bloc_categories %}
+{% from "_liens_filtre.html" import liens_filtre %}
 {% block titre %}Catalogue — {{ nom_association }}{% endblock %}
 
 {% block contenu %}
@@ -16,14 +17,7 @@
      sans JavaScript ; les champs cachés gardent les autres filtres. #}
   {% if liens_lieux %}
   {% if not lieux_en_liste %}
-  <nav class="catalogue-lieux" aria-labelledby="catalogue-lieux-titre">
-    <span class="catalogue-lieux-titre" id="catalogue-lieux-titre">Jeux rangés à :</span>
-    <ul class="catalogue-lieux-liens">
-      {% for l in liens_lieux %}
-      <li><a class="lien lien-cible" href="{{ l.url }}"{% if l.choisi %} aria-current="true"{% endif %}>{% if l.choisi %}<span class="catalogue-lieux-coche" aria-hidden="true">✓</span>{% endif %}{{ l.nom }}</a></li>
-      {% endfor %}
-    </ul>
-  </nav>
+  {{ liens_filtre("catalogue-lieux-titre", "Jeux rangés à :", liens_lieux) }}
   {% else %}
   <form method="get" action="/catalogue" class="catalogue-lieux-form">
     {% for nom, valeur in champs_hors_lieu %}

@@ -106,7 +106,7 @@ def _noms(reponse) -> list[str]:
 
 
 def _ligne_lieux(reponse) -> str:
-    m = re.search(r'<nav class="catalogue-lieux".*?</nav>', reponse.text, re.S)
+    m = re.search(r'<nav class="liens-filtre".*?</nav>', reponse.text, re.S)
     return m.group(0) if m else ""
 
 
@@ -262,7 +262,7 @@ def test_module_desactive_par_defaut_rien_ne_change(parc):
     sans = c.get("/catalogue")
     avec = c.get(f"/catalogue?lieu={parc['bar']}")
     assert avec.status_code == 200
-    assert "catalogue-lieux" not in sans.text
+    assert "liens-filtre" not in sans.text
     assert LIBELLE not in html.unescape(sans.text)
     assert 'name="lieu"' not in sans.text
     assert avec.text == sans.text
@@ -272,7 +272,7 @@ def test_module_desactive_par_defaut_rien_ne_change(parc):
 def test_module_reserve_visiteur_ignore_benevole_applique(parc, benevole, etat):
     _activer_module(etat)
     visiteur = _client().get(f"/catalogue?lieu={parc['bar']}")
-    assert "catalogue-lieux" not in visiteur.text
+    assert "liens-filtre" not in visiteur.text
     assert "Carcassonne" in _noms(visiteur)
     r = benevole.get(f"/catalogue?lieu={parc['bar']}")
     assert _noms(r) == ["Azul", "Catan", "Dixit"]
@@ -331,7 +331,7 @@ def test_au_dela_du_seuil_liste_deroulante(conn, parc):
     r = _client().get("/catalogue", params={"q": "a", "lieu": parc["bar"]})
     texte = r.text
     assert 'id="lieu-rapide"' in texte
-    assert 'class="catalogue-lieux-liens"' not in texte
+    assert 'class="liens-filtre-liens"' not in texte
     # « Afficher » garde la recherche (champ caché) et sélectionne le lieu.
     bloc = re.search(r'<form[^>]*class="catalogue-lieux-form".*?</form>', texte, re.S).group(0)
     assert '<input type="hidden" name="q" value="a">' in bloc
@@ -344,5 +344,5 @@ def test_au_seuil_encore_des_liens(conn, parc):
     for i in range(SEUIL_LIENS_LIEUX - 2):
         _lieu(conn, f"Lieu Fictif Numéro {i}", id_emplacement=str(parc["etagere"]))
     r = _client().get("/catalogue")
-    assert 'class="catalogue-lieux-liens"' in r.text
+    assert 'class="liens-filtre-liens"' in r.text
     assert 'id="lieu-rapide"' not in r.text

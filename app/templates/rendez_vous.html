@@ -1,8 +1,13 @@
 {% extends "base.html" %}
+{% from "_liens_filtre.html" import liens_filtre %}
 {% block titre %}Nos rendez-vous — {{ nom_association }}{% endblock %}
+{# Page élargie (lot agenda-2) : sur ordinateur, les rendez-vous d'un mois en
+   grille de cartes (`.rdv-grille`, auto-fill) au lieu d'une longue colonne
+   étroite ; au téléphone, la grille retombe d'elle-même en une colonne. #}
+{% block conteneur_extra %}contenu-large{% endblock %}
 
 {% block contenu %}
-<section class="carte">
+<section class="carte rdv-entete">
   <h1>Nos rendez-vous</h1>
   <p class="stats-note">
     Les soirées et rendez-vous de {{ nom_association }} en dehors de
@@ -13,23 +18,62 @@
     L'abonnement se met à jour tout seul : un rendez-vous déplacé ou annulé
     change aussi dans votre agenda.
   </p>
+  {# Filtres en GET, sans JavaScript : un tap par valeur (composant partagé
+     avec le catalogue). Une ligne n'existe que si elle offre au moins deux
+     valeurs (routes/rendez_vous.py::page_publique). L'abonnement ci-dessus
+     reste complet : les `.ics` ne lisent pas ces filtres. #}
+  {% if liens_lieux or liens_types %}
+  <div class="rdv-filtres">
+    {% if liens_lieux %}{{ liens_filtre("rdv-filtre-lieu", libelle_lieu, liens_lieux) }}{% endif %}
+    {% if liens_types %}{{ liens_filtre("rdv-filtre-type", libelle_type, liens_types) }}{% endif %}
+    {% if chips %}
+    <div class="filtres-actifs">
+      <span class="fa-label">Filtres actifs :</span>
+      {% for c in chips %}
+        <a class="chip-filtre" href="{{ c.url }}" title="Retirer ce filtre"><span class="sr-only">Retirer le filtre </span>{{ c.label }} <span class="croix" aria-hidden="true">✕</span></a>
+      {% endfor %}
+      <a class="lien lien-cible" href="/rendez-vous">Tout effacer</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
 </section>
 
-{% if not mois %}
+{% if rien_d_annonce %}
 <section class="carte">
   <p>Aucun rendez-vous n'est annoncé pour le moment : revenez bientôt.</p>
+</section>
+{% elif not mois %}
+{# Seule une combinaison de filtres peut ne rien laisser (chaque valeur
+   proposée porte au moins un rendez-vous) : on le dit, et chaque filtre se
+   retire d'un tap. Jamais « aucun rendez-vous n'est annoncé », qui serait faux. #}
+<section class="carte">
+  <p>Aucun rendez-vous à venir ne correspond à ces filtres.</p>
+  <ul class="rdv-retraits">
+    {% for c in chips %}
+    <li><a class="lien lien-cible" href="{{ c.url }}">Retirer le filtre {{ c.label }}</a></li>
+    {% endfor %}
+  </ul>
 </section>
 {% endif %}
 
 {% for libelle, liste in mois %}
-<section class="carte">
+<section class="carte rdv-mois">
   <h2>{{ libelle }}</h2>
-  <ul class="rdv-liste">
+  <ul class="rdv-liste rdv-grille">
     {% for r in liste %}
     {# Un rendez-vous ANNULÉ reste affiché jusqu'à sa date (le public venu
        pour rien est le pire cas) : barré, ET dit en mots, avec son motif.
        Le barré ne pâlit pas le texte : même couleur, même contraste. #}
     <li class="rdv{% if r.annule %} rdv-annule{% endif %}">
+      {# Le pavé de date se lit d'un coup d'œil ; il est masqué aux lecteurs
+         d'écran, qui lisent la date en toutes lettres dans `.rdv-quand`. #}
+      <div class="rdv-pave" aria-hidden="true">
+        <span class="rdv-pave-jour">{{ r.pave.jour }}</span>
+        <span class="rdv-pave-numero">{{ r.pave.numero }}</span>
+        <span class="rdv-pave-mois">{{ r.pave.mois }}</span>
+      </div>
+      <div class="rdv-corps">
       {% if r.annule %}
         <p class="rdv-mention-annule"><strong>Annulé</strong>{% if r.motif_annulation %} : {{ r.motif_annulation }}{% endif %}</p>
       {% endif %}
@@ -48,6 +92,32 @@
         <p><a class="lien rdv-cible" href="/rendez-vous/{{ r.id_rendez_vous }}/agenda.ics"
               aria-label="Ajouter à mon agenda : {{ r.titre }}, {{ r.date_txt }}">Ajouter à mon agenda</a></p>
       {% endif %}
+      {# Les jeux (lot agenda-2) : des noms de jeux seulement, jamais le nom
+         d'un emplacement (réglage de rangement), ni « Joué ce soir », ni la
+         fréquentation. Règles : routes/rendez_vous.py::_jeux_affiches. #}
+      {% if r.jeux %}
+      {% set j = r.jeux %}
+      <div class="rdv-jeux">
+        {% if j.lien %}
+        <p><a class="lien rdv-cible" href="{{ j.lien }}"
+              aria-label="{{ libelle_voir_jeux }} : {{ r.titre }}, {{ r.date_txt }}">{{ libelle_voir_jeux }}</a>
+          {% if j.nb_apportes %}<span class="rdv-note">(plus {{ j.nb_apportes }} {{ pluriel(j.nb_apportes, 'jeu apporté', 'jeux apportés') }} pour ce rendez-vous)</span>{% endif %}</p>
+        {% endif %}
+        {% if j.liste %}
+        <details class="rdv-jeux-liste">
+          <summary>{% if j.nb == 1 %}Le jeu sur place{% else %}Les {{ j.nb }} jeux sur place{% endif %}</summary>
+          <ul>
+            {% for t in j.liste %}
+            <li><a class="lien" href="/jeu/{{ t.id_exemplaire }}">{{ t.nom }}</a></li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% elif not j.lien %}
+        <p>{{ j.nb }} {{ pluriel(j.nb, 'jeu', 'jeux') }} sur place.</p>
+        {% endif %}
+      </div>
+      {% endif %}
+      </div>
     </li>
     {% endfor %}
   </ul>

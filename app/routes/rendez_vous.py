@@ -5,6 +5,8 @@ RENDEZ-VOUS hors événement — page publique, calendrier et écrans du bureau
 - `/rendez-vous` (public, module de visibilité « rendez_vous », désactivé par
   défaut) : les rendez-vous à venir annoncés publiquement, par mois ; un
   annulé reste affiché, barré et dit « Annulé », jusqu'à sa date.
+  Calendrier-liste, filtres « Lieu » et « Type », et par rendez-vous ses
+  jeux : « Voir les jeux » (catalogue filtré) et liste repliée (lot agenda-2).
 - `/rendez-vous/agenda.ics` (abonnement) et `/rendez-vous/{id}/agenda.ics`
   (« Ajouter à mon agenda »).
 - `/admin/rendez-vous/*` (bureau) : lieux, rendez-vous réguliers, prochains
@@ -65,13 +67,14 @@ from __future__ import annotations
 from datetime import date, timedelta
 from urllib.parse import quote, urlencode
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app import (admin_auth, admin_menu, exports, frequentation, jeux_rendez_vous, journal,
                  kit_publication, logo, rendez_vous, services, valises)
 from app.db import get_connection
-from app.modules import lire_etat_module
+from app.modules import lire_etat_module, module_visible
+from app.routes.catalogue import lieux_du_catalogue, url_catalogue_lieu
 from app.templating import templates
 
 router = APIRouter(tags=["rendez-vous"])
@@ -147,19 +150,122 @@ def _jour() -> date:
 # ---------------------------------------------------------------------------
 # Public
 # ---------------------------------------------------------------------------
+# La liste des jeux d'un rendez-vous paraît, repliée, sous son lien « Voir les
+# jeux » tant qu'elle compte au plus ce nombre de TITRES (arbitrage 4 de la
+# série agenda, tranché par Simon) ; au-delà, le lien seul.
+SEUIL_JEUX_REPLIES = 20
+LIBELLE_VOIR_JEUX = "Voir les jeux"
+LIBELLE_FILTRE_LIEU = "Lieu :"
+LIBELLE_FILTRE_TYPE = "Type :"
+
+
+def _url_publique(lieu: int | None = None, type_: str | None = None) -> str:
+    """L'adresse de la page publique filtrée : `/rendez-vous?lieu=…&type=…`."""
+    params = [(k, v) for k, v in (("lieu", lieu), ("type", type_)) if v is not None]
+    return "/rendez-vous" + ("?" + urlencode(params) if params else "")
+
+
+def _entier(valeur: str | None) -> int | None:
+    v = (valeur or "").strip()
+    return int(v) if v.isdigit() else None
+
+
+def _jeux_affiches(rdv: dict, jeux: dict | None, lieux_du_catalogue: set[int]) -> dict | None:
+    """
+    Ce que la carte d'un rendez-vous montre de ses jeux, ou None (rien).
+
+    - Un annulé, ou un rendez-vous sans aucun jeu : rien (aucun lien vers une
+      liste vide).
+    - Le lien « Voir les jeux » (`url_catalogue_lieu`) n'existe que si le
+      catalogue appliquera le filtre : lieu dans `lieux_du_catalogue` (actif,
+      relié à un emplacement, module visible pour CE visiteur — vide en
+      « discret ») ET au moins un jeu rangé au lieu.
+    - Les jeux APPORTÉS (emplacements ajoutés) ne sont pas dans le catalogue
+      filtré : le lien le dit (« plus N jeux apportés… »), la liste repliée
+      les comprend.
+    - Liste repliée si `SEUIL_JEUX_REPLIES` titres au plus ; au-delà, et sans
+      lien, le nombre seul (« 34 jeux sur place. »).
+    """
+    if rdv["annule"] or not jeux:
+        return None
+    tous = sorted(jeux["du_lieu"] + jeux["apportes"],
+                  key=lambda t: (t["nom"].casefold(), t["reference_titre"]))
+    if not tous:
+        return None
+    lien = None
+    if jeux["du_lieu"] and rdv["id_lieu"] in lieux_du_catalogue:
+        lien = url_catalogue_lieu(rdv["id_lieu"])
+    return {"lien": lien, "nb": len(tous), "nb_apportes": len(jeux["apportes"]),
+            "liste": tous if len(tous) <= SEUIL_JEUX_REPLIES else None}
+
+
 @router.get("/rendez-vous")
-def page_publique(request: Request):
-    """Les rendez-vous à venir annoncés publiquement, regroupés par mois."""
+def page_publique(request: Request, lieu: str | None = None,
+                  type_: str | None = Query(default=None, alias="type")):
+    """
+    Les rendez-vous à venir annoncés publiquement, regroupés par mois, en
+    calendrier-liste (lot agenda-2) : filtres « lieu » et « type » en GET,
+    sans JavaScript, et, par rendez-vous, ses jeux.
+
+    Un filtre n'est proposé (et appliqué) que s'il a au moins deux valeurs
+    parmi les rendez-vous à venir : un filtre à une valeur est du bruit. Un
+    paramètre illisible ou inconnu est ignoré, sans erreur ni puce (ne
+    jamais bloquer). Les `.ics` ne lisent pas ces filtres (abonnement
+    complet).
+    """
     jour = _jour()
+    # La visibilité du module pour CE visiteur décide du lien « Voir les
+    # jeux » : en « discret », la page est ouverte mais le catalogue ignore
+    # `?lieu=` pour un visiteur (agenda-1) ; un lien y mènerait à un
+    # catalogue non filtré.
+    avec_lien = module_visible(request, MODULE)
     conn = get_connection()
     try:
         rendez_vous.preparer(conn, jour)
         liste = rendez_vous.lister(conn, depuis=jour, publics_seulement=True)
+        ordre_lieux = rendez_vous.lister_lieux(conn)
+        jeux = jeux_rendez_vous.jeux_publics(
+            conn, [r["id_rendez_vous"] for r in liste if not r["annule"]])
+        lieux_cat = ({l["id_lieu"] for l in lieux_du_catalogue(conn)} if avec_lien else set())
     finally:
         conn.close()
+
+    # Filtres : les valeurs PRÉSENTES parmi les rendez-vous affichables. Un
+    # lieu archivé qui porte encore un rendez-vous à venir y figure : la page
+    # l'affiche sous son nom, le filtre doit pouvoir le retrouver.
+    ids_presents = {r["id_lieu"] for r in liste}
+    lieux = [(l["id_lieu"], l["nom"]) for l in ordre_lieux if l["id_lieu"] in ids_presents]
+    types = [(k, v) for k, v in rendez_vous.TYPES.items() if k in {r["type"] for r in liste}]
+    if len(lieux) < 2:
+        lieux = []
+    if len(types) < 2:
+        types = []
+    lieu_i = _entier(lieu)
+    lieu_choisi = next((l for l in lieux if l[0] == lieu_i), None)
+    type_choisi = next((t for t in types if t[0] == (type_ or "").strip()), None)
+    id_l = lieu_choisi[0] if lieu_choisi else None
+    id_t = type_choisi[0] if type_choisi else None
+
+    affiches = [r for r in liste
+                if (id_l is None or r["id_lieu"] == id_l) and (id_t is None or r["type"] == id_t)]
+    for r in affiches:
+        r["jeux"] = _jeux_affiches(r, jeux.get(r["id_rendez_vous"]), lieux_cat)
+
+    liens_lieux = [{"nom": nom, "url": _url_publique(i, id_t), "choisi": i == id_l}
+                   for i, nom in lieux]
+    liens_types = [{"nom": nom, "url": _url_publique(id_l, k), "choisi": k == id_t}
+                   for k, nom in types]
+    chips = []
+    if lieu_choisi:
+        chips.append({"label": lieu_choisi[1], "url": _url_publique(None, id_t)})
+    if type_choisi:
+        chips.append({"label": type_choisi[1], "url": _url_publique(id_l, None)})
     return templates.TemplateResponse(
         request, "rendez_vous.html",
-        {"mois": rendez_vous.par_mois(liste), "aujourd_hui": jour.isoformat()})
+        {"mois": rendez_vous.par_mois(affiches), "aujourd_hui": jour.isoformat(),
+         "rien_d_annonce": not liste, "liens_lieux": liens_lieux, "liens_types": liens_types,
+         "libelle_lieu": LIBELLE_FILTRE_LIEU, "libelle_type": LIBELLE_FILTRE_TYPE,
+         "libelle_voir_jeux": LIBELLE_VOIR_JEUX, "chips": chips})
 
 
 def _reponse_ics(contenu: str, nom_fichier: str) -> Response:

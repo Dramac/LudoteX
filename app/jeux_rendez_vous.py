@@ -17,7 +17,8 @@ SON LIEU, lu à chaque fois, plus ceux que le bureau AJOUTE (une valise) :
 table `rendez_vous_emplacements`, qui ne porte que les ajouts. Relier un lieu
 à un autre emplacement suit donc pour tous ses rendez-vous, passés compris.
 Une seule fonction dit « les emplacements de ce rendez-vous » :
-`emplacements` ; tout le reste l'appelle.
+`emplacements_de` (pour plusieurs à la fois), dont `emplacements` est le cas
+d'un seul ; tout le reste appelle l'une ou l'autre.
 
 Les jeux disponibles sont les boîtes AU PARC rangées à l'un de ces
 emplacements, dans le contexte local (`exemplaires.emplacement_local_id`).
@@ -102,20 +103,44 @@ def emplacements(conn: sqlite3.Connection, id_rendez_vous: int) -> list[dict]:
         rendez-vous n'existe pas, ou si son lieu n'a pas d'emplacement et
         qu'aucun n'a été ajouté.
     """
-    du_lieu = conn.execute(
-        "SELECT e.id_emplacement, e.nom, e.actif FROM rendez_vous v "
-        "JOIN lieux_rendez_vous l ON l.id_lieu = v.id_lieu "
-        "JOIN emplacements_rangement e ON e.id_emplacement = l.id_emplacement "
-        "WHERE v.id_rendez_vous = ?", (id_rendez_vous,)).fetchone()
-    liste = [{**dict(du_lieu), "du_lieu": True}] if du_lieu else []
-    ajouts = conn.execute(
-        "SELECT e.id_emplacement, e.nom, e.actif FROM rendez_vous_emplacements a "
-        "JOIN emplacements_rangement e ON e.id_emplacement = a.id_emplacement "
-        "WHERE a.id_rendez_vous = ? ORDER BY e.ordre, e.nom COLLATE NOCASE",
-        (id_rendez_vous,)).fetchall()
-    deja = {e["id_emplacement"] for e in liste}
-    liste += [{**dict(a), "du_lieu": False} for a in ajouts if a["id_emplacement"] not in deja]
-    return liste
+    return emplacements_de(conn, [id_rendez_vous]).get(id_rendez_vous, [])
+
+
+def emplacements_de(conn: sqlite3.Connection, ids_rendez_vous) -> dict[int, list[dict]]:
+    """
+    `emplacements` pour PLUSIEURS rendez-vous, en deux requêtes quel que soit
+    leur nombre (la page publique en liste trois mois, lot agenda-2). C'est
+    ici que vit la règle ; `emplacements` n'en est que le cas d'un seul.
+
+    Returns:
+        {id_rendez_vous: [{"id_emplacement", "nom", "actif", "du_lieu"}]} ;
+        un rendez-vous sans emplacement (ou inconnu) est absent du dict.
+    """
+    ids = sorted({int(i) for i in ids_rendez_vous})
+    if not ids:
+        return {}
+    marques = ", ".join("?" * len(ids))
+    resultat: dict[int, list[dict]] = {}
+    for l in conn.execute(
+            "SELECT v.id_rendez_vous, e.id_emplacement, e.nom, e.actif FROM rendez_vous v "
+            "JOIN lieux_rendez_vous l ON l.id_lieu = v.id_lieu "
+            "JOIN emplacements_rangement e ON e.id_emplacement = l.id_emplacement "
+            f"WHERE v.id_rendez_vous IN ({marques})", ids):
+        resultat[l["id_rendez_vous"]] = [
+            {"id_emplacement": l["id_emplacement"], "nom": l["nom"], "actif": l["actif"],
+             "du_lieu": True}]
+    for a in conn.execute(
+            "SELECT a.id_rendez_vous, e.id_emplacement, e.nom, e.actif "
+            "FROM rendez_vous_emplacements a "
+            "JOIN emplacements_rangement e ON e.id_emplacement = a.id_emplacement "
+            f"WHERE a.id_rendez_vous IN ({marques}) "
+            "ORDER BY a.id_rendez_vous, e.ordre, e.nom COLLATE NOCASE", ids):
+        liste = resultat.setdefault(a["id_rendez_vous"], [])
+        if any(e["id_emplacement"] == a["id_emplacement"] for e in liste):
+            continue
+        liste.append({"id_emplacement": a["id_emplacement"], "nom": a["nom"],
+                      "actif": a["actif"], "du_lieu": False})
+    return resultat
 
 
 def ids_emplacements(conn: sqlite3.Connection, id_rendez_vous: int) -> list[int]:
@@ -380,6 +405,62 @@ def liste_de_fin(conn: sqlite3.Connection, id_rendez_vous: int) -> dict:
             "ORDER BY t.nom COLLATE NOCASE, x.id_exemplaire", (id_rendez_vous,))
         if l["id_exemplaire"] not in vus]
     return {"groupes": groupes, "hors": hors, "nb_notes": len(notes)}
+
+
+def jeux_publics(conn: sqlite3.Connection, ids_rendez_vous) -> dict[int, dict]:
+    """
+    Les jeux qu'un rendez-vous propose, pour la page PUBLIQUE `/rendez-vous`
+    (lot agenda-2) : des TITRES (deux boîtes du même jeu font une ligne), au
+    parc, rangés à l'un de ses emplacements (`emplacements_de`).
+
+    Séparés en deux : ceux de l'emplacement du LIEU (ce que le catalogue
+    filtré sur ce lieu montre, `routes/catalogue.py::url_catalogue_lieu`) et
+    ceux APPORTÉS pour ce rendez-vous (emplacements ajoutés, une valise),
+    sans ceux déjà rangés au lieu. Rien d'autre ne sort d'ici : ni le NOM
+    d'un emplacement (réglage de rangement, `services.rangement_visible`),
+    ni « Joué ce soir », ni la fréquentation.
+
+    Coût : trois requêtes quel que soit le nombre de rendez-vous (deux pour
+    les emplacements, une pour les boîtes de tous les emplacements à la
+    fois) ; des rendez-vous au même lieu partagent la même lecture.
+
+    Returns:
+        {id_rendez_vous: {"du_lieu": [titre…], "apportes": [titre…]}}, chaque
+        titre {"reference_titre", "nom", "id_exemplaire"} trié par nom ;
+        `id_exemplaire` (la plus petite boîte, celle du lieu d'abord) mène à
+        la fiche publique `/jeu/<id>`. Un rendez-vous sans emplacement est
+        absent du dict.
+    """
+    par_rdv = emplacements_de(conn, ids_rendez_vous)
+    ids_emp = sorted({e["id_emplacement"] for liste in par_rdv.values() for e in liste})
+    titres_par_emp: dict[int, list[dict]] = {}
+    if ids_emp:
+        marques = ", ".join("?" * len(ids_emp))
+        for l in conn.execute(
+                "SELECT x.emplacement_local_id AS id_emplacement, x.reference_titre, t.nom, "
+                "MIN(x.id_exemplaire) AS id_exemplaire FROM exemplaires x "
+                "JOIN titres t ON t.reference_titre = x.reference_titre "
+                f"WHERE x.emplacement_local_id IN ({marques}) "
+                f"AND {services.condition_au_parc('x')} "
+                "GROUP BY x.emplacement_local_id, x.reference_titre", ids_emp):
+            titres_par_emp.setdefault(l["id_emplacement"], []).append(
+                {"reference_titre": l["reference_titre"], "nom": l["nom"],
+                 "id_exemplaire": l["id_exemplaire"]})
+
+    def tri(titres):
+        return sorted(titres, key=lambda t: (t["nom"].casefold(), t["reference_titre"]))
+
+    resultat = {}
+    for ident, liste in par_rdv.items():
+        du_lieu, apportes, vus = [], [], set()
+        for e in liste:   # celui du lieu d'abord (`emplacements_de`)
+            for t in titres_par_emp.get(e["id_emplacement"], []):
+                if t["reference_titre"] in vus:
+                    continue
+                vus.add(t["reference_titre"])
+                (du_lieu if e["du_lieu"] else apportes).append(t)
+        resultat[ident] = {"du_lieu": tri(du_lieu), "apportes": tri(apportes)}
+    return resultat
 
 
 def enregistrer_liste(conn: sqlite3.Connection, id_rendez_vous: int, coches, avant, *,

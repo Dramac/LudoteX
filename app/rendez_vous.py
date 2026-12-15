@@ -76,6 +76,12 @@ REGLES = {
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MOIS = ("", "janvier", "février", "mars", "avril", "mai", "juin", "juillet",
         "août", "septembre", "octobre", "novembre", "décembre")
+# Abréviations du pavé de date de la page publique (lot agenda-2), d'après
+# l'usage typographique français. Le pavé est masqué aux lecteurs d'écran :
+# la date y est déjà dite en toutes lettres (`libelle_date`).
+JOURS_ABREGES = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+MOIS_ABREGES = ("", "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.",
+                "août", "sept.", "oct.", "nov.", "déc.")
 
 # Rang dans le mois. « 5e » n'existe pas tous les mois : seul « dernier » est
 # proposé au-delà du 4e.
@@ -168,6 +174,13 @@ def libelle_date(iso: str) -> str:
     d = date.fromisoformat(iso)
     jour = "1er" if d.day == 1 else str(d.day)
     return f"{JOURS[d.weekday()]} {jour} {MOIS[d.month]} {d.year}"
+
+
+def pave_date(iso: str) -> dict:
+    """'2026-12-15' → {"jour": "mar.", "numero": "15", "mois": "déc."} (pavé de date)."""
+    d = date.fromisoformat(iso)
+    return {"jour": JOURS_ABREGES[d.weekday()], "numero": str(d.day),
+            "mois": MOIS_ABREGES[d.month]}
 
 
 def libelle_mois(iso: str) -> str:
@@ -632,6 +645,7 @@ def _enrichir(ligne) -> dict:
     d["type_txt"] = TYPES[d["type"]]
     d["titre"] = d["intitule"] or d["regulier_nom"] or d["type_txt"]
     d["date_txt"] = libelle_date(d["date"])
+    d["pave"] = pave_date(d["date"])
     d["heures_txt"] = libelle_heures(d["heure_debut"], d["heure_fin"])
     d["deplace"] = bool(d["date_prevue"] and d["date_prevue"] != d["date"])
     d["date_prevue_txt"] = libelle_date(d["date_prevue"]) if d["deplace"] else None
