@@ -374,7 +374,7 @@ def test_la_nuit_est_sous_la_veille(conn):
     assert titres(blocs(jour(d, DIMANCHE))) == ["Matin"]
     assert [h["label"] for h in samedi["heures"]] == ["22h", "23h", "minuit", "1h"]
     assert [h["minuit"] for h in samedi["heures"]] == [False, False, True, False]
-    assert blocs(samedi)[1]["heure_txt"] == "00:30–01:30"
+    assert blocs(samedi)[1]["heure_txt"] == "0h30 – 1h30"
 
 
 @pytest.mark.parametrize("a, duree_a, b, bout_a_bout", [
@@ -404,7 +404,7 @@ def test_le_court_elargit_l_axe_de_toutes_les_lignes(conn):
 def test_sans_duree(conn):
     for duree in (None, 0):
         poser(conn, "X", utc(SAMEDI, "14:00"), duree)
-    assert {b["heure_txt"] for b in blocs(jour(calcul(conn), SAMEDI))} == {"14:00–15:00"}
+    assert {b["heure_txt"] for b in blocs(jour(calcul(conn), SAMEDI))} == {"14h – 15h"}
 
 
 def test_secondes_et_duree_absurde(conn):
@@ -426,7 +426,7 @@ def test_heure_d_hiver(conn):
     assert [h["label"] for h in d["heures"]] == [
         "22h", "23h", "minuit", "1h", "2h", "2h", "3h"]
     par = {b["titre"]: b for b in blocs(d)}
-    assert par["Nuit blanche"]["heure_txt"] == "22:00–04:00"
+    assert par["Nuit blanche"]["heure_txt"] == "22h – 4h"
     assert (par["Avant"]["voie"], par["Après"]["voie"]) == (0, 0)
     assert _position(par["Avant"])[1] == _position(par["Après"])[0]
     _verifier(d)
@@ -444,7 +444,7 @@ def test_plus_de_vingt_quatre_heures(conn):
     assert [s["heures"][0]["label"], s["heures"][-1]["label"]] == ["10h", "20h"]
     assert expo_s["continue"] and not expo_s["suite"]
     assert expo_d["suite"] and not expo_d["continue"]
-    assert expo_s["heure_txt"] == "samedi 14 10:00 – dimanche 15 18:00"
+    assert expo_s["heure_txt"] == "samedi 14 10h – dimanche 15 18h"
     assert [dim["heures"][0]["label"], dim["heures"][-1]["label"]] == ["14h", "17h"]
     for x in (s, dim):
         _verifier(x)
@@ -464,7 +464,7 @@ def test_occupation_et_alerte(conn):
     poser(conn, "C", utc(SAMEDI, "15:00"), 60, id_lieu=l, boites=9, etat="annule")
     j = jour(calcul(conn), SAMEDI)
     assert [(o["prises"], o["trop"], o["heure_txt"]) for o in j["lignes"][0]["occupation"]] == [
-        (1, False, "14:00–15:00"), (3, True, "15:00–16:00"), (2, False, "16:00–17:00")]
+        (1, False, "14h – 15h"), (3, True, "15h – 16h"), (2, False, "16h – 17h")]
     assert j["alertes"] == ["Scène, samedi 14 novembre de 15h à 16h : "
                             "3 tables occupées pour 2"]
     assert jour(calcul(conn, benevole=False), SAMEDI)["alertes"] == []
@@ -551,7 +551,7 @@ def test_structure_accessible(conn, visiteur):
     assert 'role="region"' in corps and 'tabindex="0"' in corps and "aria-label=\"Grille du" in corps
     bloc = re.search(r'<a class="lieux-bloc lieux-bloc--tournoi".*?</a>', corps, re.S).group()
     texte = " ".join(re.sub(r"<[^>]+>", " ", bloc).split())
-    assert texte == "🏆 Tournoi Tard 16:00–17:00 , Scène"
+    assert texte == "🏆 Tournoi Tard 16h – 17h , Scène"
     assert "title=" not in bloc
     assert "<script" not in corps[:corps.index("<footer")]
 
@@ -619,13 +619,13 @@ def test_frise_range_la_nuit_sous_la_veille(conn, tournoi, heure, attendu):
 def test_frise_ne_coupe_plus_a_minuit(conn, tournoi):
     poser(conn, "X", utc(SAMEDI, "23:00"), 150, tournoi=tournoi)
     b = programme.planning_fusionne(conn, [SAMEDI])[0]["blocs"][0]
-    assert b["heure_txt"] == "23:00–01:30" and b["row_span"] == 5
+    assert b["heure_txt"] == "23h – 1h30" and b["row_span"] == 5
 
 
 def test_frise_bornee_a_six_heures_mais_l_heure_dite_est_vraie(conn):
     poser(conn, "X", utc(SAMEDI, "22:00"), 600)
     j = programme.planning_fusionne(conn, [SAMEDI])[0]
-    assert j["blocs"][0]["heure_txt"] == "22:00–08:00" and j["nb_slots"] == 16
+    assert j["blocs"][0]["heure_txt"] == "22h – 8h" and j["nb_slots"] == 16
 
 
 def test_frise_une_seance_courte_n_en_cache_pas_une_autre(conn):
@@ -640,7 +640,7 @@ def test_frise_une_seance_courte_n_en_cache_pas_une_autre(conn):
 def test_frise_heure_d_hiver(conn):
     poser(conn, "X", "2026-10-24T23:30:00+00:00", 120)     # 1h30, heure d'été
     b = programme.planning_fusionne(conn, [date(2026, 10, 24)])[0]["blocs"][0]
-    assert b["heure_txt"] == "01:30–02:30"
+    assert b["heure_txt"] == "1h30 – 2h30"
 
 
 # ===========================================================================

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from io import BytesIO
 
-# `format_local` et les trois noms d'identité ci-dessous sont des calculs purs
+# `plage_locale` et les trois noms d'identité ci-dessous sont des calculs purs
 # (aucun accès disque) : les importer ici n'ouvre PAS la base de prêt — ça ne
 # romprait pas l'indépendance des trois bases. La couleur elle-même, en
 # revanche, N'EST PAS LUE ICI : `construire_pdf` la reçoit en PARAMÈTRE, lue et
@@ -24,22 +24,18 @@ from io import BytesIO
 # pas un confort mais un invariant, aucun service du planning n'ouvre la base
 # de prêt (voir CLAUDE.md, section « Ouverture publique de LudoteX »).
 from app.services import (COULEUR_ASSOCIATION_DEFAUT, couleur_texte_sur,
-                          format_local, nuances_theme)
+                          nuances_theme, plage_locale)
 # Neutralisation des formules (SEC-06) : calcul pur, même remarque. Les noms
 # viennent du questionnaire PUBLIC — c'est l'export où le risque est le plus
 # direct.
 from app.exports import ecrire_cellule
 
 
-def _heure(iso_utc: str | None) -> str:
-    """Affiche un créneau en heure locale courte 'HH:MM' (depuis l'ISO UTC)."""
-    txt = format_local(iso_utc)            # 'JJ/MM/AAAA HH:MM'
-    return txt.split(" ")[-1] if txt else ""
-
-
 def _plage(creneau: dict) -> str:
-    """Libellé 'HH:MM–HH:MM' d'un créneau."""
-    return f"{_heure(creneau['debut'])}–{_heure(creneau['fin'])}"
+    """Libellé « 18h – 20h » d'un créneau. Un libellé de ligne lu par des gens
+    (PDF, et en `.xlsx` un texte qu'aucun tableur ne trie) : écriture des
+    heures de la spécification § 5, pas « HH:MM »."""
+    return plage_locale(creneau["debut"], creneau["fin"])
 
 
 def _noms(affectations: list[dict]) -> str:

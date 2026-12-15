@@ -259,14 +259,9 @@ def annonces_affichees(conn) -> list[dict]:
 
 
 def _heure_locale(date_heure_utc: str | None) -> str:
-    """Horodatage UTC ISO -> 'HH:MM' en heure locale (chaîne vide si invalide)."""
-    if not date_heure_utc:
-        return ""
-    try:
-        dt = datetime.fromisoformat(date_heure_utc)
-    except (ValueError, TypeError):
-        return ""
-    return dt.astimezone(FUSEAU_LOCAL).strftime("%H:%M")
+    """Horodatage UTC ISO -> « 19h17 » en heure locale (chaîne vide si invalide) :
+    `services.heure_locale`, écriture des heures de la spécification § 5."""
+    return services.heure_locale(date_heure_utc)
 
 
 def _minutes_avant(date_heure_utc: str | None) -> int | None:
@@ -346,7 +341,7 @@ def alerte_tournoi_detaillee(conn, conn_tournoi) -> tuple[str, str] | None:
     c'est la contrepartie explicite de D8.
 
     Returns:
-        `(texte de l'alerte, heure de reprise "HH:MM")`, ou None.
+        `(texte de l'alerte, heure de reprise « 19h17 »)`, ou None.
     """
     modele = services.lire_parametre(conn, CLE_ALERTE_MESSAGE, None)
     if not modele:
@@ -427,7 +422,7 @@ MESSAGE_PLUS_AFFICHEE = "Cette annonce n'était plus affichée."
 class AnnonceEnregistree(NamedTuple):
     """
     Ce qu'un ajout a fait, SANS le texte : l'issue (`AJOUT_POSEE`,
-    `AJOUT_VIDE`, `AJOUT_PLAFOND`), l'heure locale de fin « HH:MM » et la
+    `AJOUT_VIDE`, `AJOUT_PLAFOND`), l'heure locale de fin « 19h30 » et la
     phrase de correction de durée (`services.duree_annonce`), None quand la
     saisie a été prise telle quelle.
     """
@@ -561,7 +556,7 @@ def annonces_pour_liste(annonces: list[dict]) -> list[dict]:
     """
     Les annonces affichées telles que les LISTENT les deux pages de saisie :
     la plus récente d'abord, avec l'heure de pose et l'heure de fin en heure
-    locale. Le temps restant se dit « jusqu'à HH:MM », jamais « encore
+    locale. Le temps restant se dit « jusqu'à 19h30 », jamais « encore
     25 min » : sur une page sans JS restée ouverte, une durée vieillit et
     ment, une heure de fin reste vraie.
     """
@@ -706,6 +701,8 @@ def _collecter_donnees() -> dict:
     resultat = {
         "titre": titre,
         "panneaux": panneaux,
+        # Donnée brute de /live/data (« HH:MM »), jamais affichée : l'horloge
+        # de l'écran tique en JavaScript (`tiquerHorloge`, live.html).
         "horodatage": datetime.now(FUSEAU_LOCAL).strftime("%H:%M"),
     }
     if jeux is not None:
@@ -820,7 +817,9 @@ DUREES_ANNONCE_BENEVOLE = ((15, "15 min"), (30, "30 min"), (60, "1h"), (120, "2h
 # ou tronqué.
 CORRECTION_BENEVOLE = ("La durée reçue n'a pas été reconnue : l'heure de fin "
                        "a été corrigée.")
-_MOTIF_HEURE = re.compile(r"^\d{2}:\d{2}$")
+# L'heure de fin voyage écrite comme on la montre (« 19h30 », « 20h ») ;
+# « 19:30 » reste lu (adresse produite avant le lot agenda-7b) et réécrit.
+_MOTIF_HEURE = re.compile(r"^(?:\d{1,2}h(?:\d{2})?|\d{2}:\d{2})$")
 URL_ANNONCE_BENEVOLE = "/live/annonce"
 URL_EFFACER_BENEVOLE = "/live/annonce/effacer"
 URL_TOMBOLA_BENEVOLE = "/live/annonce/tombola"
@@ -835,7 +834,7 @@ def _vers_annonce(resultat: AnnonceEnregistree | None = None) -> RedirectRespons
     Redirection 303 après un ajout : un rechargement du navigateur ne
     repostera pas l'annonce. Le message voyage en CODES dans l'adresse
     (patron de `routes/admin.py::_vers_fiche`) : `ok`, l'heure de fin
-    « HH:MM » et un drapeau de correction. JAMAIS le texte de l'annonce, ni la
+    « 19h30 » et un drapeau de correction. JAMAIS le texte de l'annonce, ni la
     saisie de durée reçue. Le garde-fou atteint ne passe PAS par ici : la
     saisie, qu'une adresse ne peut pas porter, serait perdue.
     """
@@ -858,6 +857,8 @@ def _message_depuis_adresse(ok: str, fin: str, corrigee: str) -> tuple[str, str]
     if ok == "vide":
         return message_annonce(AnnonceEnregistree(AJOUT_VIDE))
     if ok == "posee" and _MOTIF_HEURE.match(fin or ""):
+        if ":" in fin:
+            fin = services.format_heure(fin)
         return message_annonce(AnnonceEnregistree(
             AJOUT_POSEE, fin, CORRECTION_BENEVOLE if corrigee else None))
     return None

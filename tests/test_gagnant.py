@@ -744,7 +744,7 @@ def test_palmares_ordre_nuit_jeu_titre(visiteur, conn):
     c.commit()
     c.close()
     page = visiteur.get("/palmares").text
-    assert "00:30" in page and "22:00 · Jeu-Du-Soir" in page
+    assert "0h30" in page and "22h · Jeu-Du-Soir" in page
 
 
 def test_nuit_du_changement_d_heure(conn):
@@ -756,7 +756,7 @@ def test_nuit_du_changement_d_heure(conn):
         gagnant.enregistrer(conn, t, nom="G")
     (jour,) = gagnant.palmares(conn, date(2026, 10, 24))
     assert [t["titre"] for t in jour["tournois"]] == ["Premiere", "Seconde"]
-    assert [t["heure"] for t in jour["tournois"]] == ["02:30", "02:30"]
+    assert [t["heure"] for t in jour["tournois"]] == ["2h30", "2h30"]
 
 
 def _a_la_date(conn, jour, nom):

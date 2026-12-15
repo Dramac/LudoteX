@@ -135,7 +135,7 @@ def page_publique(request: Request):
     """
     from datetime import datetime
 
-    from app.services import FUSEAU_LOCAL
+    from app.services import FUSEAU_LOCAL, format_heure
 
     conn = get_connection()
     try:
@@ -145,7 +145,7 @@ def page_publique(request: Request):
     return templates.TemplateResponse(
         request, "tombola.html",
         {"tirages": tirages,
-         "mis_a_jour": datetime.now(FUSEAU_LOCAL).strftime("%H:%M"),
+         "mis_a_jour": format_heure(datetime.now(FUSEAU_LOCAL)),
          "url_publique": URL_PUBLIQUE, "url_gestion": URL_GESTION},
     )
 

@@ -153,7 +153,7 @@ rattraperait pas.
 | Cas | Message |
 | --- | --- |
 | Numéro en attente remis | « Lot remis : numéro 45. » + **Annuler** |
-| Numéro déjà remis | « Le lot du numéro 45 a déjà été remis à 15:12. » (+ **Annuler** dans la minute) |
+| Numéro déjà remis | « Le lot du numéro 45 a déjà été remis à 15h12. » (+ **Annuler** dans la minute) |
 | Numéro jamais tiré dans l'édition | « Le numéro 45 n'a pas été tiré. » |
 | Numéro retiré pour erreur de saisie | « Le numéro 45 a été retiré : erreur de saisie. » |
 | Saisie illisible ou hors bornes | « Tapez un numéro entre 1 et 9999. » |

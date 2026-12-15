@@ -99,7 +99,7 @@ salle, une phrase que personne n'a relue.
 |---|---|---|
 | `{jeu}` | `tournois.jeu` | l'intitulé `tournois.nom` s'il est vide (tournois créés avant le formulaire à deux champs) |
 | `{minutes}` | minutes entières avant `H`, arrondi supérieur | — (toujours ≥ 1 dans la fenêtre) |
-| `{heure}` | heure de début, **locale**, `HH:MM` | chaîne vide |
+| `{heure}` | heure de début, **locale**, « 14h30 » (`services.format_heure`) | chaîne vide |
 | `{lieu}` | `tournois.emplacement` | chaîne vide |
 
 `date_heure` est stockée en UTC ISO : `{heure}` passe obligatoirement par
@@ -125,7 +125,7 @@ formulaire calcule déjà `annonce_affichee` de cette façon. Quand une alerte
 occupe le bandeau alors qu'une annonce libre est enregistrée, l'écran doit
 l'écrire noir sur blanc, avec l'heure de reprise :
 
-> « Une alerte de tournoi occupe le bandeau jusqu'à 14:30 ; votre annonce
+> « Une alerte de tournoi occupe le bandeau jusqu'à 14h30 ; votre annonce
 > reprendra ensuite. »
 
 C'est la contrepartie de D8 : sans cette phrase, un membre du bureau conclurait
@@ -244,7 +244,7 @@ Section ajoutée après coup ; elle ne réécrit pas D8, qui **tient toujours**.
   (`avancer()` dans `live.html`) : quand l'alerte s'efface, il reprend sur
   l'annonce qui était à l'écran.
 - **§5, au pluriel.** La phrase de l'écran d'administration devient « L'alerte
-  de tournoi occupe le bandeau jusqu'à HH:MM : les N annonces reprendront
+  de tournoi occupe le bandeau jusqu'à 14h30 : les N annonces reprendront
   ensuite, toutes seules. Elles ne sont pas perdues. » (au singulier avec une
   seule annonce). La page bénévole `/live/annonce` dit : « les annonces
   s'afficheront ensuite, toutes seules ».

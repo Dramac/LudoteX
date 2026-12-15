@@ -34,7 +34,7 @@ from datetime import date, datetime, time, timedelta
 # Repli du nom de l'association quand la route ne le transmet pas — même
 # raison que dans `tournoi/services.py` : le réglage vit dans la base de PRÊT.
 from app.config import DOMAINE_UID_ICS, NOM_ASSOCIATION
-from app.services import FUSEAU_LOCAL, FUSEAU_UTC, maintenant, transaction
+from app.services import FUSEAU_LOCAL, FUSEAU_UTC, heure_locale, maintenant, transaction
 from app.tournoi.grille import (
     DUREE_DEFAUT_MIN,
     SLOT_MIN,
@@ -901,17 +901,6 @@ def ical_element(conn: sqlite3.Connection, id_element: int,
 # ===========================================================================
 # Fusion — le cœur du module (conception §5)
 # ===========================================================================
-def _heure_locale(date_heure_utc: str | None) -> str:
-    """Horodatage UTC ISO -> 'HH:MM' en heure locale (chaîne vide si invalide)."""
-    if not date_heure_utc:
-        return ""
-    try:
-        dt = datetime.fromisoformat(date_heure_utc)
-    except (ValueError, TypeError):
-        return ""
-    return dt.astimezone(FUSEAU_LOCAL).strftime("%H:%M")
-
-
 def _minutes_avant(date_heure_utc: str | None, reference: datetime) -> int | None:
     """
     Minutes avant le début (arrondi supérieur, jamais négatif), calculées par
@@ -951,7 +940,7 @@ def imminents(
         etat            état ('publie'/'lance'/'annule'/...), pour le barré
                          « annulé » de l'écran de salle
         date_heure      UTC ISO brut (utile pour un lien .ics)
-        heure_locale    'HH:MM'
+        heure_locale    « 19h17 » (`services.heure_locale`)
         minutes_avant   entier >= 0
 
     Les BROUILLONS de programme sont TOUJOURS exclus (jamais publics, comme
@@ -979,7 +968,7 @@ def imminents(
             "lieu": t["emplacement"],
             "etat": t["etat"],
             "date_heure": t["date_heure"],
-            "heure_locale": _heure_locale(t["date_heure"]),
+            "heure_locale": heure_locale(t["date_heure"]),
             "minutes_avant": _minutes_avant(t["date_heure"], maintenant_dt),
             # Propres au tournoi (l'accueil affiche le remplissage) ; un
             # élément de programme n'a pas d'inscription, il porte au mieux
@@ -1020,7 +1009,7 @@ def imminents(
             "lieu": d["lieu"],
             "etat": d["etat"],
             "date_heure": d["date_heure"],
-            "heure_locale": _heure_locale(d["date_heure"]),
+            "heure_locale": heure_locale(d["date_heure"]),
             "minutes_avant": _minutes_avant(d["date_heure"], maintenant_dt),
             "jauge": d["jauge"],
             "publics": libelle_publics(publics.get(d["id_element"], [])),

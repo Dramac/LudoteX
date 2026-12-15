@@ -303,7 +303,7 @@ def test_page_publique_ordre_et_titres(visiteur):
     _tirer(9999, 1001, instant=T0 + timedelta(minutes=20))
     page = visiteur.get("/tombola").text
     assert page.count("<h1") == 1
-    titres = re.findall(r"<h2 class=\"tombola-public-titre\">Tirage de (\d\d:\d\d)</h2>", page)
+    titres = re.findall(r"<h2 class=\"tombola-public-titre\">Tirage de (\d{1,2}h(?:\d\d)?)</h2>", page)
     assert titres == [tombola.heure_locale((T0 + timedelta(minutes=20)).isoformat()),
                       tombola.heure_locale(T0.isoformat())]
     assert page.index("<li>1001</li>") < page.index("<li>12</li>")

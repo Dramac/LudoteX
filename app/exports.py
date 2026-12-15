@@ -76,15 +76,17 @@ ENTETES_TOMBOLA_EDITION = ["Session ouverte le", "Close le", "Tirages", "Numéro
                            "Remis", "Délai médian"]
 
 
-def tableaux_tombola(t: dict) -> list[tuple[str, list[str], list[list]]]:
+def tableaux_tombola(t: dict, brut: bool = False) -> list[tuple[str, list[str], list[list]]]:
     """
     Les tableaux de la tombola, (titre, en-têtes, lignes) : par tirage, par
     mode, et par session de tombola seulement à partir de deux sessions dans
-    la période.
+    la période. `brut` : les horodatages en « HH:MM » pour les cellules d'un
+    `.xlsx` ; sinon écrits pour les gens (« 19h17 », page et PDF).
     """
+    suffixe = "_brut" if brut else ""
     tableaux = [
         ("Par tirage", ENTETES_TOMBOLA_TIRAGE,
-         [[x["quand"], x["mode"], x["tires"], x["remis"], x["delai_median"]]
+         [[x["quand" + suffixe], x["mode"], x["tires"], x["remis"], x["delai_median"]]
           for x in t["par_tirage"]]),
         ("Par mode de tirage", ENTETES_TOMBOLA_MODE,
          [[x["mode"], x["nb_tirages"], x["tires"], x["remis"], x["delai_median"]]
@@ -92,7 +94,8 @@ def tableaux_tombola(t: dict) -> list[tuple[str, list[str], list[list]]]:
     ]
     if len(t["par_edition"]) > 1:
         tableaux.append((TITRE_TOMBOLA_SESSIONS, ENTETES_TOMBOLA_EDITION,
-                         [[x["ouverte"], x["close"] or "en cours", x["nb_tirages"],
+                         [[x["ouverte" + suffixe], x["close" + suffixe] or "en cours",
+                           x["nb_tirages"],
                            x["tires"], x["remis"], x["delai_median"]]
                           for x in t["par_edition"]]))
     return tableaux
@@ -257,9 +260,17 @@ def _en_tete_feuille(feuille, titre: str, periode_txt: str, gras) -> None:
 
 
 def _date_heure(dt) -> str:
+    """Cellule horaire d'un `.xlsx` : brute, « JJ/MM/AAAA HH:MM » (spécification § 5)."""
     from app.services import FUSEAU_LOCAL
 
     return dt.astimezone(FUSEAU_LOCAL).strftime("%d/%m/%Y %H:%M")
+
+
+def _etabli_le(local) -> str:
+    """« 15/12/2026 à 19h17 » : la date d'un PDF, lu par des gens (spécification § 5)."""
+    from app.services import format_heure
+
+    return f"{local:%d/%m/%Y} à {format_heure(local)}"
 
 
 def feuille_tous_sortis(wb, achats_donnees: dict, periode_txt: str, gras):
@@ -693,7 +704,7 @@ def construire_xlsx(data: dict, periode_txt: str, tombola: dict | None = None,
                 ecrire_cellule(wt, ligne, 1, lib)
                 ecrire_cellule(wt, ligne, 2, val)
                 ligne += 1
-            for titre_tableau, entetes, lignes_tableau in tableaux_tombola(tombola):
+            for titre_tableau, entetes, lignes_tableau in tableaux_tombola(tombola, brut=True):
                 ligne += 1
                 wt.cell(row=ligne, column=1, value=titre_tableau).font = gras
                 ligne += 1
@@ -715,8 +726,9 @@ def construire_xlsx(data: dict, periode_txt: str, tombola: dict | None = None,
             # Nom et code viennent du catalogue importé : texte forcé (SEC-06).
             ecrire_cellule(wd, i, 1, p["nom"])
             ecrire_cellule(wd, i, 2, p["id_exemplaire"])
-            wd.cell(row=i, column=3, value=p["sortie_locale"])
-            wd.cell(row=i, column=4, value=p["retour_local"] or "en cours")
+            # Cellules horaires : brutes (« HH:MM »), spécification § 5.
+            wd.cell(row=i, column=3, value=p["sortie_brute"])
+            wd.cell(row=i, column=4, value=p["retour_brut"] or "en cours")
             wd.cell(row=i, column=5, value=p["duree_txt"])
         largeurs_feuilles.append((wd, [40, 12, 18, 18, 12, 14]))
 
@@ -1050,7 +1062,7 @@ def construire_pdf(data: dict, periode_txt: str,
     elements.append(p(nom_association(), normal))
     elements.append(p(f"Période : {periode_txt}", normal))
     elements.append(p("Document établi le "
-                      f"{datetime.now(FUSEAU_LOCAL):%d/%m/%Y à %H:%M}.", note))
+                      f"{_etabli_le(datetime.now(FUSEAU_LOCAL))}.", note))
     elements.append(Spacer(1, 0.3 * cm))
 
     g = data["globales"]
@@ -1805,7 +1817,7 @@ def frequentation_pdf(b: dict, geo: dict | None, periode_txt: str, nom_asso: str
         p(titre, styles["Title"]),
         p(nom_asso),
         p(f"Période : {periode_txt}"),
-        p(f"Document établi le {datetime.now(FUSEAU_LOCAL):%d/%m/%Y à %H:%M}.", note),
+        p(f"Document établi le {_etabli_le(datetime.now(FUSEAU_LOCAL))}.", note),
         Spacer(1, 0.3 * cm),
         p("Synthèse", titre2),
         p(fq.phrase_synthese(s)),

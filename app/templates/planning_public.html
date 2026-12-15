@@ -36,7 +36,7 @@
             {% for ligne in jour.creneaux %}
               <tr>
                 <th class="pl-horaire">
-                  {{ ligne.creneau.debut | heure_local }}–{{ ligne.creneau.fin | heure_local }}
+                  {{ plage_locale(ligne.creneau.debut, ligne.creneau.fin) }}
                 </th>
                 {% for case in ligne.cases %}
                   <td class="{{ 'pl-grise' if case.nb_requis == 0 }}">
@@ -58,7 +58,7 @@
         {% for t in grille.taches %}
           <li><strong>{{ t.creneau.libelle or "Tâche" }}</strong>
             ({{ t.creneau.libelle_jour }}
-            {{ t.creneau.debut | heure_local }}–{{ t.creneau.fin | heure_local }}) :
+            {{ plage_locale(t.creneau.debut, t.creneau.fin) }}) :
             {{ t.affectations | map(attribute="nom") | join(", ") or "—" }}</li>
         {% endfor %}
       </ul>

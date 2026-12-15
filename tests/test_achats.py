@@ -115,7 +115,7 @@ def test_un_seul_exemplaire_sorti_une_fois(base):
     assert _durees(r) == {"Splendor": (130, 130)}
     ligne = r["tous_sortis"][0]
     assert ligne["total_txt"] == "2h10" and ligne["nb_exemplaires"] == 1
-    assert ligne["plus_long_quand"] == "sam. 10:10 → 12:20"      # heure locale
+    assert ligne["plus_long_quand"] == "sam. 10h10 → 12h20"      # heure locale
 
 
 def test_deux_exemplaires_qui_se_chevauchent_a_moitie(base):
@@ -157,7 +157,7 @@ def test_periode_coupee_par_la_fin_de_journee_puis_reprise(base):
     _ligne("AZU1", _sam("21:10:00"), _sam("21:40:00"))
     r = _calcul()
     assert _durees(r) == {"Splendor": (149, 90)}
-    assert r["tous_sortis"][0]["plus_long_quand"] == "dim. 09:00 → 10:30"
+    assert r["tous_sortis"][0]["plus_long_quand"] == "dim. 9h → 10h30"
 
 
 def test_une_boite_gardee_la_nuit_ne_compte_pas_le_lendemain(base):
@@ -170,7 +170,7 @@ def test_une_boite_gardee_la_nuit_ne_compte_pas_le_lendemain(base):
     _ligne("AZU1", _dim("08:10:00"), _dim("08:40:00"))
     r = _calcul()
     assert _durees(r) == {"Splendor": (90, 90)}
-    assert r["tous_sortis"][0]["plus_long_quand"] == "sam. 21:30 → 23:00"
+    assert r["tous_sortis"][0]["plus_long_quand"] == "sam. 21h30 → 23h"
 
 
 def test_fin_de_journee_a_six_heures_locales():
@@ -192,7 +192,7 @@ def test_soiree_apres_minuit_une_seule_periode(base):
     _ligne("SPL1", _sam("22:30:00"), _dim("00:20:00"))          # 23h30 → 1h20
     r = _calcul()
     assert _durees(r) == {"Splendor": (110, 110)}
-    assert r["tous_sortis"][0]["plus_long_quand"] == "sam. 23:30 → dim. 01:20"
+    assert r["tous_sortis"][0]["plus_long_quand"] == "sam. 23h30 → dim. 1h20"
 
 
 def test_pret_encore_ouvert_borne_par_la_derniere_heure_et_la_periode(base):

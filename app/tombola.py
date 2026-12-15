@@ -108,9 +108,8 @@ def _depuis_iso(iso: str | None) -> datetime | None:
 
 
 def heure_locale(iso: str | None) -> str:
-    """« 15:12 » en heure locale, ou une chaîne vide pour un horodatage illisible."""
-    dt = _depuis_iso(iso)
-    return dt.astimezone(services.FUSEAU_LOCAL).strftime("%H:%M") if dt else ""
+    """« 15h12 » en heure locale, ou une chaîne vide pour un horodatage illisible."""
+    return services.heure_locale(iso)
 
 
 def _ecart_s(depuis_iso: str | None, instant: datetime) -> float | None:
@@ -812,12 +811,15 @@ def statistiques(conn: sqlite3.Connection, debut_utc: str | None = None,
     for l in lignes:
         tirage = par_tirage.setdefault(l["tirage_id"], {
             **compteur(), "quand": services.format_local(l["tire_le"]),
+            "quand_brut": services.format_local_brut(l["tire_le"]),
             "mode": LIBELLES_MODE.get(l["mode"], l["mode"])})
         mode = par_mode.setdefault(l["mode"], {
             **compteur(), "mode": LIBELLES_MODE.get(l["mode"], l["mode"])})
         edition = par_edition.setdefault(l["edition_id"], {
             **compteur(), "ouverte": services.format_local(l["ouverte_le"]),
-            "close": services.format_local(l["close_le"]) if l["close_le"] else ""})
+            "close": services.format_local(l["close_le"]) if l["close_le"] else "",
+            "ouverte_brut": services.format_local_brut(l["ouverte_le"]),
+            "close_brut": services.format_local_brut(l["close_le"])})
         cibles = (total, tirage, mode, edition)
         for c in cibles:
             c["tirages"].add(l["tirage_id"])

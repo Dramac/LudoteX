@@ -205,7 +205,7 @@ def test_apres_enregistrement_la_fiche_dit_ce_qui_est_fait(client):
     tid = _creer(client, jeu="Azul", est_tournoi="1", date_heure="2026-11-28T14:00", fin="15:00")
     page = client.get(f"/creneaux/{tid}/modifier?fait=cree").text
     assert "Tournoi créé." in page
-    assert "Du samedi 28 novembre à 14:00 au samedi 28 novembre à 15:00." in page
+    assert "Du samedi 28 novembre à 14h au samedi 28 novembre à 15h." in page
     assert f'href="/tournoi/{tid}/gerer">Gérer le tournoi' in page
     # Un `fait` inconnu n'affiche rien : le texte ne vient jamais de l'adresse.
     assert "créé." not in client.get(f"/creneaux/{tid}/modifier?fait=pirate").text
@@ -219,7 +219,7 @@ def test_fin_plus_tot_que_le_debut_se_comprend_le_lendemain(client):
                  date_heure="2026-11-28T22:00", fin="01:30")
     assert _creneau(tid)["duree_min"] == 210
     page = client.get(f"/creneaux/{tid}/modifier").text
-    assert "Fin enregistrée : dimanche 29 novembre à 01:30." in page
+    assert "Fin enregistrée : dimanche 29 novembre à 1h30." in page
 
 
 def test_fin_la_nuit_du_passage_a_l_heure_d_hiver(client):

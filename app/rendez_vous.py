@@ -215,7 +215,7 @@ def url_carte(nom: str | None, adresse: str | None) -> str | None:
 def libelle_heures(debut: str, fin: str) -> str:
     """« 20h – 23h30 », et « (le lendemain) » quand la fin passe minuit."""
     suite = " (le lendemain)" if fin <= debut else ""
-    return f"{services.format_heure(debut)} – {services.format_heure(fin)}{suite}"
+    return f"{services.format_plage(debut, fin)}{suite}"
 
 
 def libelle_frequentation(presents: int | None, premieres: int | None) -> str:
@@ -301,9 +301,9 @@ def lire_date(valeur: str | None) -> str | None:
 def _valider_horaire(erreurs: dict, heure_debut, heure_fin) -> tuple[str | None, str | None]:
     debut, fin = lire_heure(heure_debut), lire_heure(heure_fin)
     if debut is None:
-        erreurs["heure_debut"] = "Indiquez l'heure de début (par exemple 20:00)."
+        erreurs["heure_debut"] = "Indiquez l'heure de début (par exemple 20h)."
     if fin is None:
-        erreurs["heure_fin"] = "Indiquez l'heure de fin (par exemple 23:00)."
+        erreurs["heure_fin"] = "Indiquez l'heure de fin (par exemple 23h)."
     if debut and fin and debut == fin:
         erreurs["heure_fin"] = ("L'heure de fin doit différer de l'heure de début. "
                                 "Une fin plus tôt que le début veut dire le lendemain.")

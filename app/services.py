@@ -81,7 +81,29 @@ def local_vers_utc_iso(saisie: str | None) -> str | None:
 
 
 def format_local(iso_utc: str | None) -> str:
-    """Formate un horodatage UTC ('...+00:00') en heure locale 'JJ/MM/AAAA HH:MM'."""
+    """
+    Un horodatage UTC ('...+00:00') à montrer, en heure locale :
+    « 15/12/2026 19h17 » (heure écrite par `format_heure`, lot agenda-7b).
+    Une valeur illisible est rendue telle quelle. Pour une cellule de
+    tableur ou le journal, voir `format_local_brut`.
+    """
+    if not iso_utc:
+        return ""
+    try:
+        dt = datetime.fromisoformat(iso_utc)
+    except ValueError:
+        return iso_utc
+    local = dt.astimezone(FUSEAU_LOCAL)
+    return f"{local:%d/%m/%Y} {format_heure(local)}"
+
+
+def format_local_brut(iso_utc: str | None) -> str:
+    """
+    Le même horodatage, BRUT : « 15/12/2026 19:17 ». Pour une cellule
+    d'export `.xlsx`/CSV (un tableur trie et calcule sur « HH:MM ») et pour
+    le journal d'activité ; hors de la règle d'écriture des heures, qui vise
+    ce qu'on montre (spécification § 5).
+    """
     if not iso_utc:
         return ""
     try:
@@ -89,6 +111,36 @@ def format_local(iso_utc: str | None) -> str:
     except ValueError:
         return iso_utc
     return dt.astimezone(FUSEAU_LOCAL).strftime("%d/%m/%Y %H:%M")
+
+
+def _instant_local(iso_utc: str | None) -> datetime | None:
+    """Un horodatage UTC ISO en heure locale ; None s'il est absent ou illisible
+    (sans fuseau, il est tenu pour UTC, comme tout ce que l'on stocke)."""
+    try:
+        dt = datetime.fromisoformat(iso_utc)
+    except (TypeError, ValueError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(FUSEAU_LOCAL)
+
+
+def heure_locale(iso_utc: str | None) -> str:
+    """
+    L'heure locale d'un horodatage UTC ISO, à montrer : « 19h17 », « 8h » ;
+    chaîne vide si l'horodatage est absent ou illisible.
+    """
+    local = _instant_local(iso_utc)
+    return format_heure(local) if local else ""
+
+
+def plage_locale(debut_iso: str | None, fin_iso: str | None) -> str:
+    """Deux horodatages UTC ISO -> « 18h – 20h » en heure locale ; une seule
+    heure si l'autre est illisible."""
+    debut, fin = _instant_local(debut_iso), _instant_local(fin_iso)
+    if debut and fin:
+        return format_plage(debut, fin)
+    return heure_locale(debut_iso) or heure_locale(fin_iso)
 
 
 # ÉCRITURE DES HEURES (lot agenda-7, `docs/specification.md` § 5) : sans
@@ -117,6 +169,15 @@ def format_heure(valeur: "datetime | time | str | int", minute: int = 0) -> str:
     else:
         heure, minute = valeur.hour, valeur.minute
     return f"{heure}h{minute:02d}" if minute else f"{heure}h"
+
+
+def format_plage(debut: "datetime | time | str", fin: "datetime | time | str") -> str:
+    """
+    Un intervalle d'heures à montrer : « 18h32 – 19h32 », « 20h – 23h30 »
+    (tiret demi-cadratin entouré d'espaces). Accepte ce qu'accepte
+    `format_heure` ; l'appelant ajoute le jour ou « (le lendemain) ».
+    """
+    return f"{format_heure(debut)} – {format_heure(fin)}"
 
 
 def format_duree(secondes: float | None) -> str:
@@ -1091,9 +1152,10 @@ def lister_prets_periode(conn: sqlite3.Connection, debut: str | None = None,
 
     Returns:
         Liste de dicts {date_sortie, date_retour, numero_pochette,
-        id_exemplaire, nom, motif, sortie_locale, retour_local, duree_txt}.
-        Les champs *_locale sont préformatés en heure locale pour l'affichage
-        et les exports.
+        id_exemplaire, nom, motif, sortie_locale, retour_local, duree_txt,
+        sortie_brute, retour_brut}. Les champs *_local(e) sont écrits en
+        heure locale pour l'affichage et le PDF (« 15/12/2026 19h17 ») ; les
+        champs *_tableur, pour les cellules de l'export `.xlsx` (« HH:MM »).
     """
     f, params = _filtre_periode("p.date_sortie", debut, fin)
     sql = (
@@ -1114,12 +1176,14 @@ def lister_prets_periode(conn: sqlite3.Connection, debut: str | None = None,
     for r in conn.execute(sql, params):
         d = dict(r)
         d["sortie_locale"] = format_local(d["date_sortie"])
+        d["sortie_brute"] = format_local_brut(d["date_sortie"])
         if d["motif"] == MOTIF_OUBLI:
-            d["retour_local"] = RETOUR_NON_SCANNE
+            d["retour_local"] = d["retour_brut"] = RETOUR_NON_SCANNE
             d["duree_txt"] = DUREE_INCONNUE
             out.append(d)
             continue
         d["retour_local"] = format_local(d["date_retour"]) if d["date_retour"] else ""
+        d["retour_brut"] = format_local_brut(d["date_retour"])
         try:
             secs = _duree_secondes(d["date_sortie"], d["date_retour"])
         except (ValueError, TypeError):
@@ -1164,8 +1228,8 @@ def lister_prets_en_cours(conn: sqlite3.Connection,
         sortie sans pochette (`SORTIES_SANS_POCHETTE`) ; chaque élément est un dict
         {id_exemplaire, nom, numero_pochette, motif, date_sortie,
         sortie_locale, sortie_txt, duree_txt, longue}. `sortie_txt` se lit
-        après « sortie » : « à 14:05 » si la sortie date du jour (heure
-        locale), « le 15/11 à 14:05 » sinon ; `longue` vaut True pour un prêt au public dehors
+        après « sortie » : « à 14h05 » si la sortie date du jour (heure
+        locale), « le 15/11 à 14h05 » sinon ; `longue` vaut True pour un prêt au public dehors
         depuis `SEUIL_LONGUE_SORTIE_S` ou plus, jamais pour une sortie sans
         pochette (tournoi, démo).
     """
@@ -1198,8 +1262,8 @@ def lister_prets_en_cours(conn: sqlite3.Connection,
             d["duree_txt"] = "durée " + DUREE_INCONNUE
             d["longue"] = False
         else:
-            d["sortie_txt"] = local.strftime(
-                "à %H:%M" if local.date() == aujourd_hui else "le %d/%m à %H:%M")
+            d["sortie_txt"] = (f"à {format_heure(local)}" if local.date() == aujourd_hui
+                               else f"le {local:%d/%m} à {format_heure(local)}")
             d["duree_txt"] = "depuis " + format_duree(max(secondes, 0))
             d["longue"] = d["motif"] == "pret" and secondes >= SEUIL_LONGUE_SORTIE_S
         groupes.setdefault(d["motif"], []).append(d)
@@ -1353,7 +1417,7 @@ def derniers_mouvements(conn: sqlite3.Connection, limite: int = 10) -> list[dict
 
     Returns:
         Liste de dicts {type ('pret'|'retour'), nom, motif, instant (UTC ISO),
-        heure_locale ('HH:MM')}, triée par instant décroissant.
+        heure_locale (« 19h17 »)}, triée par instant décroissant.
     """
     rows = conn.execute(
         """
@@ -1377,9 +1441,7 @@ def derniers_mouvements(conn: sqlite3.Connection, limite: int = 10) -> list[dict
     out = []
     for r in rows:
         d = dict(r)
-        dt = format_local(d["instant"])
-        # format_local renvoie 'JJ/MM/AAAA HH:MM' ; on ne garde que l'heure.
-        d["heure_locale"] = dt.split(" ")[-1] if dt else ""
+        d["heure_locale"] = heure_locale(d["instant"])
         out.append(d)
     return out
 
@@ -1546,7 +1608,7 @@ def exemplaires_du_titre(conn: sqlite3.Connection, reference_titre: str) -> list
         d = {"id_exemplaire": r["id_exemplaire"], "motif": r["motif"],
              "heure_sortie": "", "duree_txt": ""}
         if r["date_sortie"]:
-            d["heure_sortie"] = format_local(r["date_sortie"])[-5:]
+            d["heure_sortie"] = heure_locale(r["date_sortie"])
             d["duree_txt"] = format_duree(_duree_secondes(r["date_sortie"], None))
         resultat.append(d)
     return resultat

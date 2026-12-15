@@ -10,7 +10,7 @@
 <section class="carte">
   <h1>Modifier le créneau</h1>
   <p class="stats-note">
-    Actuel : {{ creneau.libelle_jour }} · {{ creneau.debut | heure_local }}–{{ creneau.fin | heure_local }}
+    Actuel : {{ creneau.libelle_jour }} · {{ plage_locale(creneau.debut, creneau.fin) }}
   </p>
 
   <form method="post" action="/planning/admin/{{ ev.id_evenement }}/creneau/{{ creneau.id_creneau }}/editer">

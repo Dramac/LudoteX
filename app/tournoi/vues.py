@@ -22,7 +22,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from app.services import FUSEAU_LOCAL, FUSEAU_UTC, format_heure
+from app.services import FUSEAU_LOCAL, FUSEAU_UTC, format_heure, format_plage
 from app.tournoi import capacite, programme, trame
 from app.tournoi.creneaux import (
     ELEMENT_PUBLIC_SQL,
@@ -136,12 +136,12 @@ def _utc(date_heure: str | None) -> datetime | None:
 
 
 def _heures(debut: datetime, fin: datetime) -> str:
-    """« 14:00–15:30 », ou avec les jours quand la séance est longue."""
+    """« 14h – 15h30 », ou avec les jours quand la séance est longue."""
     d, f = debut.astimezone(FUSEAU_LOCAL), fin.astimezone(FUSEAU_LOCAL)
     if fin - debut > DUREE_LONGUE:
-        return (f"{_JOURS_FR[d.weekday()]} {d.day} {d:%H:%M} – "
-                f"{_JOURS_FR[f.weekday()]} {f.day} {f:%H:%M}")
-    return f"{d:%H:%M}–{f:%H:%M}"
+        return (f"{_JOURS_FR[d.weekday()]} {d.day} {format_heure(d)} – "
+                f"{_JOURS_FR[f.weekday()]} {f.day} {format_heure(f)}")
+    return format_plage(d, f)
 
 
 # ===========================================================================
@@ -277,7 +277,7 @@ def _ligne(s: dict, statut: str, proches: dict[int, dict]) -> dict:
     return {
         "id": s["id"], "genre": s["genre"], "titre": s["titre"], "statut": statut,
         "nature": s["nature"], "icone": s["icone"] or ICONE_DEFAUT, "debut": s["debut"],
-        "heure": s["debut"].astimezone(FUSEAU_LOCAL).strftime("%H:%M") if s["debut"] else "",
+        "heure": format_heure(s["debut"].astimezone(FUSEAU_LOCAL)) if s["debut"] else "",
         "lieu": s["lieu"], "detail": bool(e) or statut == "en_cours", "prochaine": False,
         "minutes": e.get("minutes_avant", 0), "places": e.get("places_restantes"),
         "annonce": bool(e.get("annonce")),

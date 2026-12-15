@@ -305,8 +305,8 @@ qui coupait « Pr/êts » à 375 px : on passe à la ligne **entre** les mots,
 jamais dedans, et les colonnes de chiffres sont alignées à droite sans
 retour à la ligne. Le second tableau ajoute deux règles : le nom du jeu (en
 `th scope="row"`) passe à la ligne entre ses mots, et la dernière cellule
-pose ses morceaux dans des `span` insécables (« 2h31 », « sam. 15:54 »,
-« → 18:25 »), qui passent à la ligne l'un sous l'autre. Mesuré à 375 px :
+pose ses morceaux dans des `span` insécables (« 2h31 », « sam. 15h54 »,
+« → 18h25 »), qui passent à la ligne l'un sous l'autre. Mesuré à 375 px :
 286 px de tableau dans une carte de 326, sans débordement. Un troisième
 tableau du même genre s'ajoute au même sélecteur ; il ne retouche pas
 `.detail`.

@@ -4405,12 +4405,13 @@ def jeton_reinitialiser(request: Request, expire: str = Form(""),
         # (§8). C'est pourtant l'information utile : après coup, « tous les
         # téléphones se sont déconnectés » s'explique par cette ligne et par
         # la date de validité qu'elle porte.
-        expire_lisible = services.format_local(auth.expiration_jeton(conn))
+        # Journal : horodatage brut « HH:MM » (spécification § 5).
+        expire_brut = services.format_local_brut(auth.expiration_jeton(conn))
     finally:
         conn.close()
     journal.journaliser(
         request, "admin", "jeton_reinitialise",
-        objet=f"valable jusqu'au {expire_lisible}" if expire_lisible else None,
+        objet=f"valable jusqu'au {expire_brut}" if expire_brut else None,
     )
     return RedirectResponse("/admin/jeton", status_code=303)
 
@@ -4461,13 +4462,14 @@ def jeton_prolonger(request: Request, expire: str = Form("")):
                     str(refus), _REFUS_PROLONGATION["date_absente"]))
             )
         expire_lisible = services.format_local(expire_utc)
+        expire_brut = services.format_local_brut(expire_utc)
     finally:
         conn.close()
     # Sur le modèle exact de `jeton_reinitialise` : l'ÉCHÉANCE, jamais le jeton
     # ni son empreinte (§8).
     journal.journaliser(
         request, "admin", "jeton_prolonge",
-        objet=f"valable jusqu'au {expire_lisible}",
+        objet=f"valable jusqu'au {expire_brut}",
     )
     return _page_jeton(
         request, ("succes", f"Accès bénévole prolongé jusqu'au {expire_lisible}. "
@@ -5432,8 +5434,9 @@ def signalements_export_xlsx(request: Request, etat: str = "ouverts",
             "Boîte": l["id_exemplaire"],
             "Catégorie": l["categorie_nom"] or "",
             "Détail": l["texte"] or "",
-            "Signalé le": l["cree_local"],
-            "Traité le": l["traite_local"],
+            # Cellules horaires : brutes (« HH:MM »), spécification § 5.
+            "Signalé le": services.format_local_brut(l["cree_le"]),
+            "Traité le": services.format_local_brut(l["traite_le"]),
             "Emplacement salle": l["emplacement_evenement"] or "",
             "Emplacement local": l["emplacement_local_nom"] or "",
         }

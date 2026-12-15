@@ -22,7 +22,7 @@
         {% for m in mon %}
           <li>
             <strong>{{ m.creneau.libelle_jour }}</strong>
-            {{ m.creneau.debut | heure_local }}–{{ m.creneau.fin | heure_local }} :
+            {{ plage_locale(m.creneau.debut, m.creneau.fin) }} :
             {% if m.poste %}{{ m.poste.nom }}{% else %}{{ m.creneau.libelle or "Tâche" }}{% endif %}
           </li>
         {% endfor %}

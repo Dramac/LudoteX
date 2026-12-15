@@ -100,6 +100,15 @@
       color: var(--accent);
       font-weight: 700;
     }
+    /* L'heure s'écrit « 18h32 », « 18h », « 9h05 » (spécification § 5) : sa
+       longueur change. Le cadre réserve la place de la plus longue (« 00h00 »,
+       gabarit invisible empilé dans la même case de grille) et cale l'heure à
+       droite : l'horloge ne saute pas et ne mord pas sur le titre. */
+    .entete .horloge .horloge-cadre {
+      display: inline-grid; justify-items: end;
+    }
+    .entete .horloge .horloge-cadre > span { grid-area: 1 / 1; }
+    .entete .horloge .horloge-gabarit { visibility: hidden; }
     .entete .horloge .point {
       display: inline-block; width: 0.45em; height: 0.45em;
       border-radius: 50%; background: var(--vert);
@@ -474,7 +483,7 @@
     <header class="entete">
       <h1 id="titre">{{ data.titre }}</h1>
       <div class="horloge">
-        <span class="point" id="point-battement"></span><span id="horloge">--:--</span><span class="statut-reseau" id="statut-reseau">hors ligne</span>
+        <span class="point" id="point-battement"></span><span class="horloge-cadre"><span class="horloge-gabarit" aria-hidden="true">00h00</span><span id="horloge">--h--</span></span><span class="statut-reseau" id="statut-reseau">hors ligne</span>
       </div>
     </header>
 
@@ -1134,13 +1143,19 @@
       if (montreTombola) { ajusterTete(); ajusterTombola(); }
     }
 
+    // Écriture des heures (spécification § 5) : « 18h32 », « 18h », « 9h05 ».
+    // COPIE JUSTIFIÉE de `services.format_heure` : le JavaScript ne peut pas
+    // appeler Python, et l'horloge tique ici, sans réseau. Verrouillée par
+    // tests/test_heures_compactes.py, qui relit cette fonction mot pour mot.
+    function formatHeure(h, m) {
+      return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
+    }
+
     function tiquerHorloge() {
       // Horloge purement locale : continue de tourner même si le réseau tombe,
       // pour ne jamais donner l'illusion d'un écran figé.
       const d = new Date();
-      const hh = String(d.getHours()).padStart(2, "0");
-      const mm = String(d.getMinutes()).padStart(2, "0");
-      document.getElementById("horloge").textContent = `${hh}:${mm}`;
+      document.getElementById("horloge").textContent = formatHeure(d.getHours(), d.getMinutes());
     }
 
     function rendreStatutReseau(horsLigne) {

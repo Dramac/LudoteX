@@ -40,7 +40,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.services import maintenant, transaction
+from app.services import format_heure, maintenant, transaction
 from app.tournoi import capacite, fiche, interne, models, programme, services, trame
 from app.tournoi.creneaux import cle_nom_lieu, lieux_actifs
 
@@ -394,7 +394,7 @@ def _affiche(champ: str, textes: dict[str, str], lu: _Lu, reference: date) -> st
     if champ == "moment":
         if lu.date_heure:
             debut = fiche.lire_debut(lu.date_heure)
-            return f"{fiche.label_jour(debut.date(), reference)} à {debut:%H:%M}"
+            return f"{fiche.label_jour(debut.date(), reference)} à {format_heure(debut)}"
         return " ".join(x for x in (textes.get("jour"), textes.get("debut")) if x)
     if champ == "format":
         libelle = models.LIBELLES_FORMATS.get(lu.format, textes.get("format", ""))

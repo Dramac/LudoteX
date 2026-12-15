@@ -333,11 +333,11 @@ def test_json_d_une_seance(conn, midi, visiteur):
     p = _p(conn, "Contes", "14:00")
     a, b = _data(visiteur)["aujourdhui"]
     assert a == {"id": p, "genre": "programme", "nature": "Animation", "icone": "🎲",
-                 "nom": "Contes", "heure": "14:00", "lieu": None, "statut": "en_cours",
+                 "nom": "Contes", "heure": "14h", "lieu": None, "statut": "en_cours",
                  "detail": True, "prochaine": False, "minutes": 0, "places": None,
                  "annonce": False}
     assert b == {"id": t, "genre": "tournoi", "nature": "Tournoi", "icone": "🏆",
-                 "nom": "Azul", "heure": "14:30", "lieu": "Scène", "statut": "a_venir",
+                 "nom": "Azul", "heure": "14h30", "lieu": "Scène", "statut": "a_venir",
                  "detail": True, "prochaine": True, "minutes": 12, "places": 6,
                  "annonce": False}
 

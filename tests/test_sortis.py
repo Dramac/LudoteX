@@ -199,7 +199,7 @@ def test_sortie_ouverte_depuis_la_veille(client):
     ligne = _une_ligne(timedelta(hours=26))
     assert ligne["longue"] is True
     assert ligne["duree_txt"] == "depuis 1 j 2h"
-    assert re.fullmatch(r"le \d\d/\d\d à \d\d:\d\d", ligne["sortie_txt"])
+    assert re.fullmatch(r"le \d\d/\d\d à \d{1,2}h(\d\d)?", ligne["sortie_txt"])
 
 
 def test_sortie_du_jour_heure_seule(client):
@@ -210,7 +210,7 @@ def test_sortie_du_jour_heure_seule(client):
         ligne = services.lister_prets_en_cours(conn, instant=instant)["pret"][0]
     finally:
         conn.close()
-    assert ligne["sortie_txt"] == "à 15:59"
+    assert ligne["sortie_txt"] == "à 15h59"
     assert ligne["duree_txt"] == "depuis 0 min"
 
 

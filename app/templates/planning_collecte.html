@@ -61,7 +61,7 @@
           <label class="pl-case-dispo">
             <input type="checkbox" name="dispo" value="{{ c.id_creneau }}"
                    {{ 'checked' if c.id_creneau in dispos }}>
-            {{ c.debut | heure_local }}–{{ c.fin | heure_local }}
+            {{ plage_locale(c.debut, c.fin) }}
             {% if c.type == "tache" %}<span class="pl-tag">{{ c.libelle or "tâche" }}</span>{% endif %}
           </label>
         {% endfor %}

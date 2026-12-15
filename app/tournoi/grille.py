@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, time, timedelta
 
-from app.services import FUSEAU_LOCAL, FUSEAU_UTC, format_heure
+from app.services import FUSEAU_LOCAL, FUSEAU_UTC, format_heure, format_plage
 
 # Sert la frise de la page d'accueil. Granularité d'une « ligne » = SLOT_MIN ;
 # un tournoi/élément de programme sans durée renseignée occupe DUREE_DEFAUT_MIN.
@@ -72,10 +72,10 @@ def jours_de_l_evenement(valeur: str | None) -> list[date]:
 
 
 def heures_bloc(date_heure_iso: str, duree_min: int | None) -> str:
-    """« 23:30–01:00 » : début et fin RÉELS (durée écoulée, changement d'heure compris)."""
+    """« 23h30 – 1h » : début et fin RÉELS (durée écoulée, changement d'heure compris)."""
     debut = datetime.fromisoformat(date_heure_iso).astimezone(FUSEAU_UTC)
     fin = debut + timedelta(minutes=duree_min or DUREE_DEFAUT_MIN)
-    return "–".join(h.astimezone(FUSEAU_LOCAL).strftime("%H:%M") for h in (debut, fin))
+    return format_plage(debut.astimezone(FUSEAU_LOCAL), fin.astimezone(FUSEAU_LOCAL))
 
 
 def bornes_bloc(date_heure_iso: str | None, duree_min: int | None):

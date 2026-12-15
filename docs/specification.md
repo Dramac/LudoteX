@@ -311,11 +311,17 @@ devant l'heure, toujours deux chiffres de minutes, rien après le « h » pour
 une heure pile. Un intervalle prend un tiret demi-cadratin entouré
 d'espaces (« 20h – 23h30 ») ; une durée suit la même écriture (« 2h05 »,
 « 12h », « 3 j 4h »), les minutes seules restent « 45 min », et « minuit »
-reste écrit en toutes lettres là où il l'est déjà. La règle a un seul
-domicile, `services.format_heure` (et `services.format_duree` pour les
-durées) ; ne changent pas les formats destinés aux machines (`.ics`, ISO,
-valeurs des champs, colonnes `HH:MM` des exports) ni ce que les gens ont
-tapé, et les saisies qui acceptaient « 20 h 30 » l'acceptent toujours.
+reste écrit en toutes lettres là où il l'est déjà. « 18:32 » n'est pas non
+plus une écriture d'affichage : écrans, messages, PDF et libellés lisent
+« 18h32 », « 18h32 – 19h32 », « 15/12/2026 19h17 », jusqu'à l'horloge de
+l'écran de salle. La règle a un seul domicile, `services.format_heure` (et
+`services.format_duree` pour les durées, `format_plage` pour les
+intervalles). Restent en « HH:MM » les formats destinés aux machines, parce
+qu'un programme les relit ou qu'un tableur trie et calcule dessus :
+`.ics`, ISO et stockage, valeurs des champs, cellules horaires des exports
+`.xlsx` et CSV, trame des séances, journal d'activité. Ce que les gens ont
+tapé ne change pas, et les saisies qui acceptaient « 20 h 30 » ou « 20:30 »
+l'acceptent toujours.
 
 ### 5.1 Écran de prêt / retour (bénévole)
 

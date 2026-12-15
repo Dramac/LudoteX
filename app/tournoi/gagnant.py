@@ -34,7 +34,7 @@ import sqlite3
 import unicodedata
 from datetime import date, datetime
 
-from app.services import FUSEAU_LOCAL, maintenant, transaction
+from app.services import FUSEAU_LOCAL, format_heure, maintenant, transaction
 from app.tournoi import services, trame
 from app.tournoi.creneaux import (
     ETATS_TOURNOI_NON_LISTES,
@@ -303,7 +303,7 @@ def palmares(conn: sqlite3.Connection, ref: date) -> list[dict]:
         except (TypeError, ValueError, OverflowError):
             debut = None
         jours.setdefault(jour_de_programme(debut) if debut else None, []).append({
-            **dict(l), "heure": debut.strftime("%H:%M") if debut else "",
+            **dict(l), "heure": format_heure(debut) if debut else "",
             "instant": datetime.fromisoformat(l["date_heure"]).timestamp() if debut else 0.0,
             "jeu": l["jeu"] if l["jeu"] != l["titre"] else None})
     resultat = []

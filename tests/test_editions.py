@@ -139,7 +139,7 @@ def test_base_sans_edition_stats_comme_avant(benevole):
     assert options == ["tout", "autre"]
     # Un ancien lien à dates garde son sens : période libre.
     ancien = benevole.get("/stats?debut=2026-11-15T00:00&fin=2026-11-16T00:00").text
-    assert "Période : du 15/11/2026 00:00 au 16/11/2026 00:00" in ancien
+    assert "Période : du 15/11/2026 0h au 16/11/2026 0h" in ancien
     assert '<option value="autre" selected>' in ancien
 
 

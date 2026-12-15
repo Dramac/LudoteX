@@ -494,15 +494,15 @@ def _objet_a_supprimer(conn, ev: int, objet: str, ident: int) -> dict | None:
     creneau = services.get_creneau(conn, ident)
     if creneau is None or creneau["id_evenement"] != ev:
         return None
-    horaire = f"{creneau['libelle_jour']} {_heure(creneau['debut'])}–{_heure(creneau['fin'])}"
+    horaire = f"{creneau['libelle_jour']} {_plage(creneau['debut'], creneau['fin'])}"
     quoi = (f"la tâche « {creneau['libelle'] or 'Tâche'} » ({horaire})"
             if creneau["type"] == "tache" else f"le créneau {horaire}")
     return {"objet": "creneau", "id": ident, "nom": quoi, "titre": f"Supprimer {quoi}"}
 
 
-def _heure(horodatage: str) -> str:
-    """Heure locale d'un horodatage UTC, par le filtre des gabarits (un seul domicile)."""
-    return templates.env.filters["heure_local"](horodatage)
+def _plage(debut: str, fin: str) -> str:
+    """« 10h – 12h » en heure locale, par la fonction des gabarits (un seul domicile)."""
+    return templates.env.globals["plage_locale"](debut, fin)
 
 
 def _page_supprimer(request: Request, conn, evenement: dict, cible: dict, *,

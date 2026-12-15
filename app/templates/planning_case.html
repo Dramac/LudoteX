@@ -29,7 +29,7 @@
   <h1>{{ poste.nom }}</h1>
   {% if message %}<p class="resultat resultat-attention" role="status">{{ message }}</p>{% endif %}
   <p class="stats-note">
-    {{ creneau.libelle_jour }} · {{ creneau.debut | heure_local }}–{{ creneau.fin | heure_local }}
+    {{ creneau.libelle_jour }} · {{ plage_locale(creneau.debut, creneau.fin) }}
     · besoin : {{ affectes | length }}/{{ besoin }}
     · <a class="lien" href="/planning/admin/{{ ev.id_evenement }}/creneau/{{ creneau.id_creneau }}/editer">modifier l'horaire</a>
   </p>

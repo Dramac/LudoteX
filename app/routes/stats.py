@@ -185,9 +185,10 @@ def _organisation(request: Request, conn, debut_utc: str | None,
 
 
 def _joli(saisie: str | None) -> str:
-    """'2026-06-21T20:00' -> '21/06/2026 20:00' (pour le libellé de période)."""
+    """'2026-06-21T20:00' -> '21/06/2026 20h' (pour le libellé de période)."""
     try:
-        return datetime.fromisoformat(saisie).strftime("%d/%m/%Y %H:%M")
+        moment = datetime.fromisoformat(saisie)
+        return f"{moment:%d/%m/%Y} {services.format_heure(moment)}"
     except (ValueError, TypeError):
         return saisie or ""
 

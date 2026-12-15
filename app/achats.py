@@ -105,7 +105,8 @@ from app.categories_jeu import cle
 from app.services import (FUSEAU_LOCAL, FUSEAU_UTC, MOTIFS_COMPTES,
                           SORTIES_SANS_POCHETTE,
                           condition_au_parc_pendant,
-                          format_duree, lignes_export_catalogue, pluriel)
+                          format_duree, format_heure, lignes_export_catalogue,
+                          pluriel)
 
 # En dessous de cette durée CUMULÉE, un jeu n'est pas montré : quelques
 # minutes où toutes les boîtes sont dehors arrivent au hasard des retours, et
@@ -307,11 +308,11 @@ def fin_de_journee(sortie: datetime) -> datetime:
 
 
 def _quand(dt: datetime, jour_de: datetime | None = None) -> str:
-    """« sam. 15:05 » ; sans le jour si `jour_de` tombe le même jour local."""
+    """« sam. 15h05 » ; sans le jour si `jour_de` tombe le même jour local."""
     local = dt.astimezone(FUSEAU_LOCAL)
     if jour_de is not None and jour_de.astimezone(FUSEAU_LOCAL).date() == local.date():
-        return f"{local:%H:%M}"
-    return f"{JOURS_COURTS[local.weekday()]} {local:%H:%M}"
+        return format_heure(local)
+    return f"{JOURS_COURTS[local.weekday()]} {format_heure(local)}"
 
 
 def pour_les_achats(conn: sqlite3.Connection, debut: str | None,
@@ -332,7 +333,7 @@ def pour_les_achats(conn: sqlite3.Connection, debut: str | None,
           "tous_sortis": [{reference_titre, nom, nb_exemplaires, nb_prets, total_s,
                            total_txt, plus_long_s, plus_long_txt,
                            plus_long_debut, plus_long_fin (datetime UTC),
-                           plus_long_quand ("sam. 15:05 → 19:10"),
+                           plus_long_quand ("sam. 15h05 → 19h10"),
                            plus_long_de, plus_long_a (ses deux moitiés)}],
               au-dessus de `DUREE_MINIMALE_S`, de la plus longue durée
               totale à la plus courte, puis par nom ;

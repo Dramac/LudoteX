@@ -207,15 +207,21 @@ templates.env.globals["SORTIES_SANS_POCHETTE"] = services.SORTIES_SANS_POCHETTE
 # Codes éphémères (lot comptoir-8a) : un seul domicile de la forme du code.
 templates.env.globals["est_code_ephemere"] = services.est_code_ephemere
 
-# Filtre d'affichage : un horodatage UTC ISO -> heure locale 'JJ/MM/AAAA HH:MM'.
-# Utilisé par les gabarits des tournois ({{ t.date_heure | dt_local }}).
+# Filtre d'affichage : un horodatage UTC ISO -> heure locale « 15/12/2026 19h17 »
+# (écriture des heures, spécification § 5). Gabarits des tournois
+# ({{ t.date_heure | dt_local }}).
 templates.env.filters["dt_local"] = services.format_local
 
-# Filtre d'affichage : un horodatage UTC ISO -> heure locale courte 'HH:MM'.
-# Utilisé par les gabarits du planning ({{ c.debut | heure_local }}).
-templates.env.filters["heure_local"] = (
-    lambda iso: (services.format_local(iso).split(" ")[-1] if iso else "")
-)
+# Filtre d'affichage : un horodatage UTC ISO -> heure locale courte « 19h17 ».
+# Gabarits du planning ({{ c.debut | heure_local }}).
+templates.env.filters["heure_local"] = services.heure_locale
+
+# Filtre d'affichage : une heure « HH:MM » (valeur d'un champ, heure murale en
+# base) -> « 20h30 », pour le TEXTE d'une option ; la valeur reste « HH:MM ».
+templates.env.filters["heure"] = services.format_heure
+
+# Deux horodatages UTC ISO -> « 18h – 20h » (planning : {{ plage_locale(c.debut, c.fin) }}).
+templates.env.globals["plage_locale"] = services.plage_locale
 
 
 def _dt_input(iso_utc: str | None) -> str:

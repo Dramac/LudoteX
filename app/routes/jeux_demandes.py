@@ -315,8 +315,9 @@ def admin_jeux_demandes_export(request: Request, edition: str | None = None):
         conn.close()
     donnees = [{
         "Jeu demandé": g["nom"], "Demandes": g["nombre"],
-        "Première demande": services.format_local(g["premiere"]),
-        "Dernière demande": services.format_local(g["derniere"]),
+        # Cellules horaires : brutes (« HH:MM »), spécification § 5.
+        "Première demande": services.format_local_brut(g["premiere"]),
+        "Dernière demande": services.format_local_brut(g["derniere"]),
         "Au catalogue": "oui" if g["titre"] else "non",
         "Boîtes au catalogue": g["titre"]["total"] if g["titre"] else "",
     } for g in liste]

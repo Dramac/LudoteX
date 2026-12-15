@@ -101,8 +101,8 @@
     <ul class="pl-inline-liste">
       {% for c in creneaux_service %}
         <li>
-          <span>{{ c.libelle_jour }} {{ c.debut | heure_local }}–{{ c.fin | heure_local }}</span>
-          <a class="adm-bouton-danger" href="/planning/admin/{{ ev.id_evenement }}/creneau/{{ c.id_creneau }}/supprimer">Supprimer<span class="sr-only"> le créneau {{ c.libelle_jour }} {{ c.debut | heure_local }}–{{ c.fin | heure_local }}</span>…</a>
+          <span>{{ c.libelle_jour }} {{ plage_locale(c.debut, c.fin) }}</span>
+          <a class="adm-bouton-danger" href="/planning/admin/{{ ev.id_evenement }}/creneau/{{ c.id_creneau }}/supprimer">Supprimer<span class="sr-only"> le créneau {{ c.libelle_jour }} {{ plage_locale(c.debut, c.fin) }}</span>…</a>
         </li>
       {% endfor %}
     </ul>
@@ -237,7 +237,7 @@
         </thead>
         <tbody>
           {% for ligne in jour.creneaux %}
-            {% set horaire = (ligne.creneau.debut | heure_local) ~ "–" ~ (ligne.creneau.fin | heure_local) %}
+            {% set horaire = plage_locale(ligne.creneau.debut, ligne.creneau.fin) %}
             <tr>
               <th scope="row" class="pl-horaire">
                 <a class="pl-horaire-lien"

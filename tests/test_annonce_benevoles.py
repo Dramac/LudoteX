@@ -655,7 +655,7 @@ def _alerte_qualifiante():
         tournoi_services.changer_etat(conn_t, tid, "inscriptions")
     finally:
         conn_t.close()
-    return datetime.fromisoformat(debut).astimezone(services.FUSEAU_LOCAL).strftime("%H:%M")
+    return services.format_heure(datetime.fromisoformat(debut).astimezone(services.FUSEAU_LOCAL))
 
 
 def test_alerte_tournoi_signalee_avec_l_heure_de_reprise(benevole):

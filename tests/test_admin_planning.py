@@ -185,7 +185,7 @@ def test_suppression_confirmee_page_commune(client, edition, _journal_isole, obj
     avant = _actions(_journal_isole)
 
     page = _main(client.get(url).text)
-    titre = "Supprimer le poste « Bar »" if objet == "poste" else "Supprimer le créneau Samedi 10:00–12:00"
+    titre = "Supprimer le poste « Bar »" if objet == "poste" else "Supprimer le créneau Samedi 10h – 12h"
     assert f"<h1>{titre}</h1>" in page
     assert f"{affectees} affectation" in page and "2 cases à besoin" in page
     assert 'class="bouton bouton-danger"' in page
@@ -229,7 +229,7 @@ def test_les_croix_deviennent_des_liens_nommes(client, edition):
     assert (f'href="/planning/admin/{ev}/poste/{edition["bar"]}/supprimer">Supprimer'
             '<span class="sr-only"> le poste « Bar »</span>…</a>') in page
     assert (f'href="/planning/admin/{ev}/creneau/{edition["matin"]}/supprimer">Supprimer'
-            '<span class="sr-only"> le créneau Samedi 10:00–12:00</span>…</a>') in page
+            '<span class="sr-only"> le créneau Samedi 10h – 12h</span>…</a>') in page
 
 
 def test_le_creneau_porte_sa_suppression_en_zone_definitive_en_dernier(client, edition):
@@ -321,7 +321,7 @@ def test_grille_dans_des_cadres_focalisables_nommes_et_etats_en_mots(client, edi
         assert any(f'<span class="sr-only"> — {m}</span>' in lien for m in mots), lien
         assert '<span class="sr-only">' in lien and ", Samedi " in lien
     assert '<th scope="col">Horaire</th>' in grille and '<th scope="row" class="pl-horaire">' in grille
-    assert '<span class="sr-only">Modifier le créneau du Samedi </span>10:00–12:00' in grille
+    assert '<span class="sr-only">Modifier le créneau du Samedi </span>10h – 12h' in grille
 
 
 @pytest.mark.parametrize("ajout, mot", [(0, "en manque"), (1, "incomplet"), (2, "complet"), (3, "trop de monde")])

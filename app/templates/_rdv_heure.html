@@ -27,7 +27,7 @@
     <option value="" selected>—</option>
     {%- endif %}
     {%- for h in options %}
-    <option value="{{ h.valeur }}"{% if h.choisie %} selected{% endif %}>{{ h.valeur }}</option>
+    <option value="{{ h.valeur }}"{% if h.choisie %} selected{% endif %}>{{ h.valeur | heure }}</option>
     {%- endfor %}
   </select>
   {% if aide %}<small class="stats-note" id="{{ ident }}-aide">{{ aide }}</small>{% endif %}

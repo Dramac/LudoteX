@@ -473,7 +473,7 @@ def test_apercu_modifie_champ_par_champ(client, conn):
     assert _compte(r.text) == {**NUL, "modifies": 1, "inchanges": 0}
     texte = " ".join(re.sub(r"<[^>]+>", " ", r.text).split())
     assert "Titre : avant, Café → après, Café des jeux" in texte
-    assert "Début : avant, samedi 14 novembre à 14:00 → après, dimanche 15 novembre à 00:30" in texte
+    assert "Début : avant, samedi 14 novembre à 14h → après, dimanche 15 novembre à 0h30" in texte
     assert "Fin :" not in texte
     assert _lu(conn, i)["intitule"] == "Café"                 # rien n'est écrit
     r = _confirmer(client, r.text)
@@ -1342,7 +1342,7 @@ def test_vieille_ligne_hors_edition_laissee_de_cote(client, conn):
     page = _texte(r.text)
     assert _compte(r.text) == {**NUL, "nouveaux": 1, "inchanges": 0}
     assert "1 ligne d'une édition passée, laissée de côté" in page
-    assert f"Duel renommé, samedi 15 novembre 2025 à 15:00 (C{ids[0]}, ligne 2)" in page
+    assert f"Duel renommé, samedi 15 novembre 2025 à 15h (C{ids[0]}, ligne 2)" in page
     assert "1 séance créée" in _confirmer(client, r.text).text
     assert _fige(conn, ids) == avant
     # Rien que de vieilles lignes : rien à importer, et on le dit.

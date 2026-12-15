@@ -196,7 +196,7 @@ def test_heure_en_heure_locale_et_non_utc():
     # Mi-août : Europe/Paris est en heure d'été (UTC+2).
     tournoi = {"jeu": "Catan", "nom": "Catan",
                "date_heure": "2026-08-15T20:00:00+00:00", "emplacement": None}
-    assert live.formater_alerte("{heure}", tournoi, 5) == "22:00"
+    assert live.formater_alerte("{heure}", tournoi, 5) == "22h"
 
 
 def test_accolade_solitaire_ne_casse_pas():

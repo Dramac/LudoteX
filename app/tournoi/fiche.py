@@ -39,7 +39,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
-from app.services import FUSEAU_LOCAL, FUSEAU_UTC, maintenant, transaction
+from app.services import FUSEAU_LOCAL, FUSEAU_UTC, format_heure, maintenant, transaction
 from app.tournoi import interne, models
 from app.tournoi.creneaux import (
     ETATS_TOURNOI_VERS_CRENEAU,
@@ -277,7 +277,9 @@ def lire_creneau(conn: sqlite3.Connection, id_creneau: int) -> dict | None:
 
 
 def heure_locale(iso_utc: str | None) -> str:
-    """`HH:MM` en heure locale d'un horodatage UTC ISO, ou ''."""
+    """`HH:MM` en heure locale d'un horodatage UTC ISO, ou ''. Format MACHINE :
+    valeur du champ « Fin » de la fiche et colonne de la trame, jamais montré
+    tel quel (pour l'affichage : `services.heure_locale`)."""
     try:
         return datetime.fromisoformat(iso_utc).astimezone(FUSEAU_LOCAL).strftime("%H:%M")
     except (TypeError, ValueError):
@@ -303,12 +305,12 @@ def fin_iso(date_heure: str | None, duree_min: int | None) -> str | None:
 
 
 def libelle_moment(iso_utc: str | None, reference: date | None = None) -> str:
-    """« dimanche 30 novembre à 01:30 » (heure locale), ou ''. `reference` : voir `label_jour`."""
+    """« dimanche 30 novembre à 1h30 » (heure locale), ou ''. `reference` : voir `label_jour`."""
     try:
         local = datetime.fromisoformat(iso_utc).astimezone(FUSEAU_LOCAL)
     except (TypeError, ValueError):
         return ""
-    return f"{label_jour(local.date(), reference)} à {local.strftime('%H:%M')}"
+    return f"{label_jour(local.date(), reference)} à {format_heure(local)}"
 
 
 def saisie_depuis_creneau(conn: sqlite3.Connection, c: dict) -> Saisie:
