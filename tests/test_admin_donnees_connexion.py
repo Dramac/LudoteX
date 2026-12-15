@@ -30,7 +30,7 @@ from app.services import FUSEAU_LOCAL
 from tests.test_gagnant import _a_la_date, bureau  # noqa: F401 — fixtures partagées
 from tests.test_import_programme import (  # noqa: F401
     MOT_DE_PASSE, anonyme, client, conn)
-from tests.test_responsables_consigne import CONS, RESP, _dans, _seance
+from tests.test_responsables_consigne import CONS, RESP, _dans, _edition_du_jour, _seance
 from tests.test_tournoi_annule import benevole, visiteur  # noqa: F401
 
 PAGES = {"palmares": ("/admin/palmares", "gagnants"),
@@ -52,6 +52,7 @@ def _zone(page: str) -> str:
 def semees(conn):
     """Deux gagnants (édition en cours, édition passée) et deux séances qui
     portent responsables et consigne (mêmes éditions)."""
+    _edition_du_jour()  # les séances suivent l'horloge réelle : la date aussi
     jour = datetime.now(FUSEAU_LOCAL).date()
     _a_la_date(conn, jour - timedelta(days=365), PSEUDOS[0])
     _a_la_date(conn, jour, PSEUDOS[1])

@@ -45,6 +45,27 @@ def _local(iso: str) -> str:
     return fiche.datetime_local(iso)
 
 
+def _edition_du_jour() -> None:
+    """
+    Règle la date d'événement à AUJOURD'HUI, dans la base de prêt du test.
+
+    Les séances de ces tests sont placées par rapport à l'horloge réelle
+    (`_dans`), alors que la fixture partagée `anonyme` fige la date
+    d'événement au 2026-11-14. L'édition en cours commence 30 jours avant
+    elle (`trame.MARGE_EDITION`) : passé la mi-décembre 2026, une séance
+    « d'il y a 60 jours » y tombait, et les comptes « en cours / passées »
+    changeaient sans qu'aucun code n'ait bougé. Date et séances suivent ici la
+    même horloge.
+    """
+    from app import db
+    from app import services as pret
+
+    c = db.get_connection()
+    pret.ecrire_parametre(c, "evenement_date", datetime.now(FUSEAU_LOCAL).date().isoformat())
+    c.commit()
+    c.close()
+
+
 def _seance(conn, titre="Initiation", tournoi=False, quand=None, publier=True, **portes) -> int:
     """Une séance publiée (un tournoi est annoncé), avec ses portes écrites par la fiche."""
     res = fiche.enregistrer(conn, None, fiche.Saisie(
@@ -449,6 +470,7 @@ def test_la_duplication_ne_les_recopie_pas(benevole, conn):
                                             ("en_cours", {"passee"}),
                                             ("toutes", set())])
 def test_purge_par_grain_rien_d_autre(client, conn, grain, restent):
+    _edition_du_jour()
     ids = {"en_cours": _seance(conn, tournoi=True),
            "passee": _seance(conn, quand=_dans(jours=-60), titre="Vieux"),
            "sans_date": _seance(conn, publier=False, titre="Sans date")}

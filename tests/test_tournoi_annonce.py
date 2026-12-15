@@ -428,6 +428,24 @@ def test_aller_retour_element_tournoi_reste_public(client, visiteur, conn):
 URL = "/creneaux/publier"
 
 
+@pytest.fixture
+def jour_de_reference(monkeypatch):
+    """
+    Aujourd'hui = le samedi de l'événement des fixtures (`REFERENCE`), pour la
+    page de publication groupée.
+
+    Ses séances sont datées du 2026-11-14 (`_creer`) et la date d'événement
+    aussi ; la page compare cette date à l'horloge réelle
+    (`routes_creneaux._reference`). Passé 30 jours (`trame.MARGE_EDITION`),
+    elle tient la date pour celle de l'édition précédente et ne propose plus
+    rien : ces tests tombaient à partir du 2026-12-14 sans qu'aucun code n'ait
+    bougé. Midi : loin de la frontière de minuit (`outils_horloge`).
+    """
+    from app.tournoi import routes_creneaux
+    figer_horloge(monkeypatch, datetime.combine(REFERENCE, time(12, 0), FUSEAU_LOCAL),
+                  routes_creneaux)
+
+
 def _ids(page: str) -> str:
     return re.search(r'name="ids" value="([\d,]*)"', page).group(1)
 
@@ -436,6 +454,7 @@ def _etats(conn):
     return {c["id_creneau"]: (c["etat"], c["etat_tournoi"]) for c in _tous(conn)}
 
 
+@pytest.mark.usefixtures("jour_de_reference")
 def test_publier_elements_et_tournois_d_un_coup(client, conn, lignes):
     e = _creer(conn, titre="Atelier")
     t = _creer(conn, titre="Duel", est_tournoi=True)
@@ -451,6 +470,7 @@ def test_publier_elements_et_tournois_d_un_coup(client, conn, lignes):
     assert "1 élément publié" in page and "1 tournoi annoncé" in page
 
 
+@pytest.mark.usefixtures("jour_de_reference")
 def test_jamais_un_annule_un_lance_un_ouvert_ni_une_edition_passee(client, conn):
     publiable = _creer(conn, titre="Publiable", est_tournoi=True)
     autres = {}
@@ -478,6 +498,7 @@ def test_jamais_un_annule_un_lance_un_ouvert_ni_une_edition_passee(client, conn)
     assert _etats(conn)[publiable] == ("publie", "prevu")
 
 
+@pytest.mark.usefixtures("jour_de_reference")
 def test_liste_affichee_egale_liste_ecrite(client, conn):
     a = _creer(conn, titre="A")
     b = _creer(conn, titre="B", est_tournoi=True)
@@ -527,6 +548,7 @@ def test_tout_ou_rien(conn):
     assert _etats(conn) == avant
 
 
+@pytest.mark.usefixtures("jour_de_reference")
 def test_base_occupee(client, conn, monkeypatch, lignes):
     a = _creer(conn, titre="A")
     def occupee(*args, **kw):
@@ -538,6 +560,7 @@ def test_base_occupee(client, conn, monkeypatch, lignes):
 
 
 @pytest.mark.parametrize("prog, tourn", list(itertools.product((True, False), repeat=2)))
+@pytest.mark.usefixtures("jour_de_reference")
 def test_quatre_combinaisons_de_modules(client, conn, prog, tourn):
     e, t = _creer(conn, titre="Atelier"), _creer(conn, titre="Duel", est_tournoi=True)
     _regler("programme", "tous" if prog else "desactive")
@@ -558,6 +581,7 @@ def test_quatre_combinaisons_de_modules(client, conn, prog, tourn):
     assert [i for i in (e, t) if _etats(conn)[i][0] == "publie"] == [int(i) for i in attendus]
 
 
+@pytest.mark.usefixtures("jour_de_reference")
 def test_module_reserve_aux_benevoles_dit_a_l_ecran(client, conn):
     _creer(conn, titre="Duel", est_tournoi=True)
     assert "réservée aux bénévoles" not in client.get(URL).text
