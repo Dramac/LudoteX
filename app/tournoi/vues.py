@@ -22,7 +22,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from app.services import FUSEAU_LOCAL, FUSEAU_UTC
+from app.services import FUSEAU_LOCAL, FUSEAU_UTC, format_heure
 from app.tournoi import capacite, programme, trame
 from app.tournoi.creneaux import (
     ELEMENT_PUBLIC_SQL,
@@ -429,7 +429,7 @@ def _jour_grille(j: date, datees: list[dict], lieux: list[dict], occupations: di
 
 def _label_heure(instant: datetime) -> str:
     local = instant.astimezone(FUSEAU_LOCAL)
-    return "minuit" if local.hour == 0 else f"{local.hour} h"
+    return "minuit" if local.hour == 0 else format_heure(local.hour)
 
 
 def _par_lieu(blocs: list[dict], lieux: list[dict]):

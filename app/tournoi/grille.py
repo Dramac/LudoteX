@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, time, timedelta
 
-from app.services import FUSEAU_LOCAL, FUSEAU_UTC
+from app.services import FUSEAU_LOCAL, FUSEAU_UTC, format_heure
 
 # Sert la frise de la page d'accueil. Granularité d'une « ligne » = SLOT_MIN ;
 # un tournoi/élément de programme sans durée renseignée occupe DUREE_DEFAUT_MIN.
@@ -136,7 +136,7 @@ def assembler_jours(par_jour: dict, jours: list[date], *, cle_tri: str = "nom") 
             heures, h = [], h0
             while h < fin_max:
                 heures.append({"row": int((h - h0).total_seconds() // 60 // SLOT_MIN) + 1,
-                               "label": h.strftime("%Hh")})
+                               "label": format_heure(h.hour)})
                 h += timedelta(hours=1)
             jour["heures"] = heures
         resultat.append(jour)

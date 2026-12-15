@@ -198,7 +198,7 @@ def test_date_dite_une_fois_a_l_oeil_et_en_toutes_lettres_aux_lecteurs(conn, sal
     quand = re.search(r'<p class="rdv-quand">(.*?)</p>', carte, re.S).group(1)
     assert f'<span class="sr-only">{date_txt.capitalize()}, </span>' in quand
     assert date_txt.capitalize() not in _visible(quand)
-    assert _visible(quand) == "Soirée 20 h – 23 h"
+    assert _visible(quand) == "Soirée 20h – 23h"
     # Toujours lue en entier (le pavé est masqué).
     assert date_txt.capitalize() in _lu(r)
 

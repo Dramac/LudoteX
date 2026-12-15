@@ -91,9 +91,38 @@ def format_local(iso_utc: str | None) -> str:
     return dt.astimezone(FUSEAU_LOCAL).strftime("%d/%m/%Y %H:%M")
 
 
+# ÉCRITURE DES HEURES (lot agenda-7, `docs/specification.md` § 5) : sans
+# espace autour du « h », jamais de zéro devant l'heure, deux chiffres de
+# minutes, rien après le « h » pour une heure pile — « 20h », « 8h05 »,
+# « 20h30 ». Domicile UNIQUE de cette écriture : tout texte d'heure montré
+# aux gens passe par `format_heure` (heure d'horloge) ou `format_duree`
+# (durée). Les formats destinés aux machines (`.ics`, ISO, valeurs des
+# champs, colonnes `HH:MM` des exports) ne passent pas par ici. Garde-fou :
+# `tests/test_heures_compactes.py`.
+def format_heure(valeur: "datetime | time | str | int", minute: int = 0) -> str:
+    """
+    Une heure d'horloge à montrer : « 20h », « 20h30 », « 8h05 », « 0h05 ».
+
+    Args:
+        valeur: un `datetime` ou un `time` (déjà en heure locale), une chaîne
+            « HH:MM » (heure murale en base, champ d'un formulaire), ou un
+            nombre d'heures entier (étiquette d'une colonne d'heure).
+        minute: les minutes, quand `valeur` est un entier.
+    """
+    if isinstance(valeur, str):
+        hh, mm = valeur.split(":")[:2]
+        heure, minute = int(hh), int(mm)
+    elif isinstance(valeur, int):
+        heure = valeur
+    else:
+        heure, minute = valeur.hour, valeur.minute
+    return f"{heure}h{minute:02d}" if minute else f"{heure}h"
+
+
 def format_duree(secondes: float | None) -> str:
     """
-    Met en forme une durée en secondes : « 45 min », « 2 h 05 », « 3 j 4 h ».
+    Met en forme une durée en secondes : « 45 min », « 2h05 », « 1h »,
+    « 3 j 4h », « 1 j » (même écriture que `format_heure`).
 
     Returns:
         Chaîne lisible, ou « — » si la durée est inconnue (None).
@@ -105,9 +134,9 @@ def format_duree(secondes: float | None) -> str:
     heures, reste = divmod(reste, 3600)
     minutes = reste // 60
     if jours:
-        return f"{jours} j {heures} h"
+        return f"{jours} j {heures}h" if heures else f"{jours} j"
     if heures:
-        return f"{heures} h {minutes:02d}"
+        return format_heure(heures, minutes)
     return f"{minutes} min"
 
 

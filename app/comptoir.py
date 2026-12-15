@@ -67,7 +67,7 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
-from app.services import FUSEAU_LOCAL, FUSEAU_UTC, MOTIFS_COMPTES, pluriel
+from app.services import FUSEAU_LOCAL, FUSEAU_UTC, MOTIFS_COMPTES, format_heure, pluriel
 
 # Une `date_retour` partagée À LA SECONDE par au moins CLOTURE_MIN_PRETS
 # lignes, à un instant où plus AUCUN autre prêt (tous motifs) n'était ouvert,
@@ -259,9 +259,9 @@ def _est_ambigue(local: datetime) -> bool:
 
 
 def _libelles_heure(local: datetime) -> tuple[str, str]:
-    """(court, long) : « 15 h » ; le jour du passage à l'heure d'hiver,
-    « 2 h » / « 2 h (heure d'été) » puis « 2 h bis » / « 2 h (heure d'hiver) »."""
-    base = f"{local.hour} h"
+    """(court, long) : « 15h » ; le jour du passage à l'heure d'hiver,
+    « 2h » / « 2h (heure d'été) » puis « 2h bis » / « 2h (heure d'hiver) »."""
+    base = format_heure(local.hour)
     if not _est_ambigue(local):
         return base, base
     if local.fold == 0:

@@ -1430,7 +1430,7 @@ summary:focus-visible,
 .achats-tableau .detail thead th:not(:first-child) { text-align: right; }
 /* Les jeux dont toutes les boîtes étaient dehors (lot bilan-5) : même règle
    que le tableau du comptoir, étendue. Le nom du jeu passe à la ligne entre
-   ses mots ; la dernière colonne (« 4 h 05 sam. 15:05 → 19:10 ») passe à la
+   ses mots ; la dernière colonne (« 4h05 sam. 15:05 → 19:10 ») passe à la
    ligne entre la durée, le début et la fin (« → 19:10 »), jamais au milieu
    de l'un d'eux. */
 .achats-tableau .detail th[scope="row"] { text-align: left; font-weight: 600; color: var(--texte); }

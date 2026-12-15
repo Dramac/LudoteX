@@ -263,8 +263,8 @@ def test_duree_moyenne_tiret_sans_pret_termine(conn):
 def test_format_duree():
     assert services.format_duree(None) == "—"
     assert services.format_duree(45 * 60) == "45 min"
-    assert services.format_duree(2 * 3600 + 5 * 60) == "2 h 05"
-    assert services.format_duree(3 * 86400 + 4 * 3600).startswith("3 j 4 h")
+    assert services.format_duree(2 * 3600 + 5 * 60) == "2h05"
+    assert services.format_duree(3 * 86400 + 4 * 3600).startswith("3 j 4h")
 
 
 def test_pluriel():
@@ -329,14 +329,14 @@ def test_prets_heure_par_heure(conn):
 def test_prets_heure_par_heure_conversion_locale(conn):
     # Bug M1 (docs/idees-ux.md) : un prêt à 13:00 UTC un jour d'été (Europe/
     # Paris en heure d'été, UTC+2) doit apparaître dans l'heure LOCALE
-    # « 15 h », pas « 13 h ».
+    # « 15h », pas « 13h ».
     conn.execute(
         "INSERT INTO prets (id_exemplaire, numero_pochette, date_sortie, motif) "
         "VALUES ('001', 1, '2026-07-15T13:00:00+00:00', 'pret')"
     )
     conn.commit()
     heures = comptoir.heure_par_heure(conn)["heures"]
-    assert [(h["court"], h["libelle"], h["prets"]) for h in heures] == [("15 h", "mer. 15 h", 1)]
+    assert [(h["court"], h["libelle"], h["prets"]) for h in heures] == [("15h", "mer. 15h", 1)]
 
 
 def test_prets_heure_par_heure_bascule_de_jour(conn):
@@ -352,8 +352,8 @@ def test_prets_heure_par_heure_bascule_de_jour(conn):
     conn.commit()
     heures = comptoir.heure_par_heure(conn)["heures"]
     # Le prêt de 23:30 UTC bascule bien sur le jour local SUIVANT (16 juillet,
-    # 1 h) ; il reste dans la JOURNÉE du 15, qui commence à 6 h
+    # 1h) ; il reste dans la JOURNÉE du 15, qui commence à 6h
     # (comptoir.HEURE_DEBUT_JOURNEE).
     assert [(h["jour"], h["court"], h["libelle_table"], h["prets"]) for h in heures] == [
-        ("2026-07-14", "12 h", "mar. 14/07 12 h", 1),
-        ("2026-07-15", "1 h", "jeu. 16/07 1 h", 1)]
+        ("2026-07-14", "12h", "mar. 14/07 12h", 1),
+        ("2026-07-15", "1h", "jeu. 16/07 1h", 1)]

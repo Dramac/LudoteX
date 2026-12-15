@@ -83,7 +83,7 @@ PRESENTATION_FICTIVE = (
     "Toute ressemblance avec une association existante serait fortuite."
 )
 NOM_EVENEMENT_FICTIF = "Festival du jeu de Valjoli"
-ANNONCE_FICTIVE = "Tirage de la tombola à 16 h, au stand d'accueil."
+ANNONCE_FICTIVE = "Tirage de la tombola à 16h, au stand d'accueil."
 EMPLACEMENTS_FICTIFS = ("Étagère A", "Étagère B", "Réserve")
 TIRAGE_FICTIF = ("124", "37", "302")
 DESCRIPTIF_FICTIF = ("Le résumé du jeu, tel que le bureau l'écrit sur sa fiche : "

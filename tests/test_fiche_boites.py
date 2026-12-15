@@ -56,7 +56,7 @@ def test_fiche_benevole_liste_les_boites_et_leur_duree(client, vieillir_prets):
     page = client.get("/jeu/003").text
 
     assert "Les boîtes de ce jeu" in page
-    assert "<strong>001</strong>" in page and "sortie depuis 1 h 15" in page
+    assert "<strong>001</strong>" in page and "sortie depuis 1h15" in page
     assert "<strong>003</strong> <span class=\"stats-note\">(cette boîte)</span>" in page
     assert "disponible" in page.split("<strong>003</strong>")[1].split("</li>")[0]
     # Jamais le numéro de pochette sur la fiche, même vue d'un bénévole.

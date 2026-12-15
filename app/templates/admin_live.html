@@ -61,7 +61,7 @@
       <label for="annonce">Texte de l'annonce</label>
       <textarea id="annonce" name="annonce" maxlength="{{ longueur_annonce }}" rows="2"
                 aria-describedby="annonce-consigne"
-                placeholder="Ex. : Tombola à 15 h, stand accueil.">{{ saisie_annonce.texte or '' }}</textarea>
+                placeholder="Ex. : Tombola à 15h, stand accueil.">{{ saisie_annonce.texte or '' }}</textarea>
       {# Consigne partagée avec la page bénévole /live/annonce. #}
       {% include "_consigne_annonce.html" %}
     </div>
@@ -79,9 +79,9 @@
       <p class="duree-rapide">
         <button type="button" class="bouton-filtrer" data-min="15">15 min</button>
         <button type="button" class="bouton-filtrer" data-min="30">30 min</button>
-        <button type="button" class="bouton-filtrer" data-min="60">1 h</button>
-        <button type="button" class="bouton-filtrer" data-min="240">4 h</button>
-        <button type="button" class="bouton-filtrer" data-min="{{ annonce_duree_max }}">12 h</button>
+        <button type="button" class="bouton-filtrer" data-min="60">1h</button>
+        <button type="button" class="bouton-filtrer" data-min="240">4h</button>
+        <button type="button" class="bouton-filtrer" data-min="{{ annonce_duree_max }}">12h</button>
       </p>
       {# Ces boutons écrivent dans le champ en JS : sans cette zone, un
          lecteur d'écran n'entendait rien. Vide au chargement (une zone

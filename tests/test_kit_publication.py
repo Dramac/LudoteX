@@ -121,7 +121,7 @@ def test_intitule_lieu_et_adresse_aux_longueurs_maximales_tiennent(format_, base
     _dans_l_image(visuel, format_)
     assert visuel.echelle >= kit.ECHELLE_MIN
     poses = " ".join(t for t, _ in visuel.boites)
-    assert "1 h 30 (le lendemain)" in poses
+    assert "1h30 (le lendemain)" in poses
     assert "Grande fête" in poses and "Médiathèque" in poses and "12 avenue" in poses
 
 
@@ -274,7 +274,7 @@ def test_texte_de_l_annonce():
     texte = kit.texte_annonce(_rdv(heure_fin="23:30"), BASE + "/rendez-vous")
     assert texte.splitlines() == [
         "Soirée : Soirée jeux",
-        "Mardi 1er décembre 2026, de 20 h à 23 h 30",
+        "Mardi 1er décembre 2026, de 20h à 23h30",
         "Lieu : Le Bar du Coin, 1 rue des Essais",
         "",
         "Tous nos rendez-vous : https://ludotex.example/rendez-vous"]
@@ -283,7 +283,7 @@ def test_texte_de_l_annonce():
 def test_texte_sans_intitule_ne_redit_pas_le_type_et_sans_adresse():
     texte = kit.texte_annonce(_rdv(intitule="", lieu_adresse=None, heure_debut="22:00",
                                    heure_fin="01:00"), BASE)
-    assert texte.splitlines()[:3] == ["Soirée", "Mardi 1er décembre 2026, de 22 h à 1 h (le lendemain)",
+    assert texte.splitlines()[:3] == ["Soirée", "Mardi 1er décembre 2026, de 22h à 1h (le lendemain)",
                                       "Lieu : Le Bar du Coin"]
 
 
@@ -291,16 +291,16 @@ def test_texte_d_annulation():
     texte = kit.texte_annulation(_rdv(annule=1, motif_annulation="Le bar est fermé"),
                                  BASE + "/rendez-vous")
     assert texte.startswith("Annulé : Soirée : Soirée jeux, prévu le mardi 1er décembre 2026, "
-                            "de 20 h à 23 h.")
+                            "de 20h à 23h.")
     assert "Le bar est fermé." in texte
 
 
 def test_textes_alternatifs():
     alt = kit.alt_rendez_vous(_rdv(), ASSO)
     assert alt == ("Affiche de Ludothèque des Essais : Soirée : Soirée jeux, le mardi 1er "
-                   "décembre 2026, de 20 h à 23 h, Le Bar du Coin, 1 rue des Essais.")
+                   "décembre 2026, de 20h à 23h, Le Bar du Coin, 1 rue des Essais.")
     alt = kit.alt_programme([_rdv(), _rdv(date="2026-12-08", intitule="")], "Décembre 2026", ASSO)
-    assert alt.startswith("Programme de Ludothèque des Essais, décembre 2026 : Mardi 1er, 20 h – 23 h")
+    assert alt.startswith("Programme de Ludothèque des Essais, décembre 2026 : Mardi 1er, 20h – 23h")
     assert "Mardi 8" in alt
 
 
@@ -308,9 +308,9 @@ def test_programme_et_lettre():
     rdvs = [_rdv(), _rdv(date="2026-12-08", intitule="", lieu_adresse=None)]
     texte = kit.texte_programme(rdvs, "Décembre 2026", BASE + "/rendez-vous")
     assert texte.splitlines()[0] == "Nos rendez-vous de décembre 2026"
-    assert "- Mardi 1er décembre, de 20 h à 23 h : Soirée : Soirée jeux — Le Bar du Coin, " \
+    assert "- Mardi 1er décembre, de 20h à 23h : Soirée : Soirée jeux — Le Bar du Coin, " \
            "1 rue des Essais" in texte
-    assert "- Mardi 8 décembre, de 20 h à 23 h : Soirée — Le Bar du Coin" in texte
+    assert "- Mardi 8 décembre, de 20h à 23h : Soirée — Le Bar du Coin" in texte
     lettre = kit.texte_lettre(rdvs, "Décembre 2026", BASE + "/rendez-vous",
                               BASE + "/rendez-vous/agenda.ics")
     assert lettre.endswith("Ajouter tous nos rendez-vous à votre agenda : "
@@ -339,7 +339,7 @@ def test_fiche_d_un_rendez_vous_a_annoncer(admin, conn, maintenant_fixe, base_ur
     assert r.status_code == 200
     page = _lu(r)
     assert "Publier" in page and "Copier le texte" in page
-    assert "Mardi 1er décembre 2026, de 20 h à 23 h" in page
+    assert "Mardi 1er décembre 2026, de 20h à 23h" in page
     assert "https://ludotex.example/rendez-vous" in page
     # Le visuel, son texte alternatif en `alt`, et le repli sans script.
     assert f'src="{R}/{ident}/visuel.png?format=carre"' in r.text

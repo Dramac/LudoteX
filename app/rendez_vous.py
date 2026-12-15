@@ -213,12 +213,9 @@ def url_carte(nom: str | None, adresse: str | None) -> str | None:
 
 
 def libelle_heures(debut: str, fin: str) -> str:
-    """« 20 h – 23 h 30 », et « (le lendemain) » quand la fin passe minuit."""
-    def h(v):
-        hh, mm = v.split(":")
-        return f"{int(hh)} h" + (f" {mm}" if mm != "00" else "")
+    """« 20h – 23h30 », et « (le lendemain) » quand la fin passe minuit."""
     suite = " (le lendemain)" if fin <= debut else ""
-    return f"{h(debut)} – {h(fin)}{suite}"
+    return f"{services.format_heure(debut)} – {services.format_heure(fin)}{suite}"
 
 
 def libelle_frequentation(presents: int | None, premieres: int | None) -> str:

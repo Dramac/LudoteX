@@ -271,7 +271,7 @@ def test_contenu_de_la_trame(client, conn):
     col = {libelle: i for i, libelle in enumerate(ENTETES)}
     lignes = {l[col["Titre"]].value or l[col["Jeu"]].value: l
               for l in ws.iter_rows(min_row=2) if l[0].value}
-    # Dimanche 0 h 30 s'écrit « samedi » + « 00:30 ».
+    # Dimanche 0h30 s'écrit « samedi » + « 00:30 ».
     nuit = lignes["Nuit du jeu"]
     assert nuit[col["Jour"]].value.date() == SAMEDI
     assert nuit[col["Début"]].value == time(0, 30)
@@ -617,7 +617,7 @@ def test_lieu_et_type_archives_proposes_a_la_reprise(client, conn):
         ["", "A", SAMEDI, time(14), time(16), "scène", "CONFÉRENCE", ""],
         ["", "B", SAMEDI, time(15), time(16), "Scène", "", ""], entetes=LIEU))
     assert "Reprendre le lieu « scène » (archivé)" in r.text
-    assert "15 h à 16 h : 2 tables occupées pour 1" in r.text    # son nombre de tables compte
+    assert "15h à 16h : 2 tables occupées pour 1" in r.text    # son nombre de tables compte
     _confirmer(client, r.text)
     assert [c["id_lieu"] for c in _tous(conn)] == [lieu, lieu]
     assert _tous(conn)[0]["id_type"] == type_
@@ -885,7 +885,7 @@ def test_capacite():
 
 def test_phrase_de_capacite():
     d = capacite.depassements([_c("16:00", 150, 3)], DEUX)[0]
-    assert capacite.phrase(d) == ("Scène, samedi 14 novembre de 17 h à 19 h 30 : "
+    assert capacite.phrase(d) == ("Scène, samedi 14 novembre de 17h à 19h30 : "
                                   "3 tables occupées pour 2")
 
 
@@ -896,7 +896,7 @@ def test_capacite_dans_l_apercu(client, conn):
     programme.creer_entree(conn, "lieux", "Scène", tables=2)
     i = _creer(conn, titre="A", lieu="Scène", boites="2")
     j = _creer(conn, titre="B", lieu="Scène", date_heure="2026-11-14T20:00", fin="22:00", boites="2")
-    phrase = "Scène, samedi 14 novembre de 15 h à 16 h : 3 tables occupées pour 2"
+    phrase = "Scène, samedi 14 novembre de 15h à 16h : 3 tables occupées pour 2"
     neuf = ["", "C", SAMEDI, time(15), time(18), "scène", 1]
     r = _deposer(client, _xlsx([f"C{i}", "A", SAMEDI, time(14), time(16), "Scène", 2], neuf,
                                entetes=CAPACITE))
@@ -909,7 +909,7 @@ def test_capacite_dans_l_apercu(client, conn):
     tard = ["", "D", SAMEDI, time(20), time(21), "Scène", 1]
     r = _deposer(client, _xlsx([f"C{i}", "A", SAMEDI, time(14), time(16), "Scène", 2], tard,
                                entetes=CAPACITE))
-    assert "de 20 h à 21 h : 3 tables" in r.text
+    assert "de 20h à 21h : 3 tables" in r.text
     r2 = _confirmer(client, r.text, cocher=[("annuler", str(j))], action="verifier")
     assert "Lieux trop pleins" not in r2.text and 'value="%d" checked' % j in r2.text
     assert "Programme importé" in _confirmer(client, r.text).text     # jamais bloquant
@@ -925,7 +925,7 @@ def test_capacite_dans_le_bandeau_de_la_fiche(client, conn):
     assert "trop plein" not in page
     _creer(conn, titre="D", lieu="Scène", date_heure="2026-11-14T15:00", fin="17:00")
     page = client.get(f"/creneaux/{i}/modifier?fait=modifie").text
-    assert "Scène, samedi 14 novembre de 15 h à 16 h : 2 tables occupées pour 1" in page
+    assert "Scène, samedi 14 novembre de 15h à 16h : 2 tables occupées pour 1" in page
     assert "Loges, samedi" not in page
     assert "trop plein" not in client.get(f"/creneaux/{i}/modifier").text
 
@@ -1236,7 +1236,7 @@ def _utc(local: str, fold=0) -> str:
     ("2026-10-14T23:30", False),       # la veille
     ("2026-10-15T00:30", False),       # nuit de la veille
     ("2026-10-15T05:59", False),
-    ("2026-10-16T00:30", True),        # 0 h 30 le lendemain de la borne
+    ("2026-10-16T00:30", True),        # 0h30 le lendemain de la borne
     ("2030-01-01T10:00", True),        # pas de borne de fin
 ])
 def test_portee(local, attendu):
@@ -1251,10 +1251,10 @@ def test_portee_sans_date(valeur):
 
 
 @pytest.mark.parametrize("premier, dedans, dehors", [
-    # Borne le 25 octobre 2026, retour à l'heure d'hiver : 2 h 30 y existe deux fois.
+    # Borne le 25 octobre 2026, retour à l'heure d'hiver : 2h30 y existe deux fois.
     (date(2026, 11, 24), ["2026-10-25T06:00", "2026-10-26T02:30"],
      ["2026-10-25T02:30", "2026-10-25T05:59", "2026-10-24T23:59"]),
-    # Borne le 29 mars 2026, passage à l'heure d'été : 2 h 30 n'existe pas.
+    # Borne le 29 mars 2026, passage à l'heure d'été : 2h30 n'existe pas.
     (date(2026, 4, 28), ["2026-03-29T06:00"], ["2026-03-29T01:30", "2026-03-29T03:30"]),
 ])
 def test_portee_changement_d_heure(premier, dedans, dehors):
@@ -1434,7 +1434,7 @@ def test_capacite_et_doublons_dans_l_edition(client, conn):
     _regler_date(None)
     page = _deposer(client, neuf).text
     annee = "" if date.today().year == 2025 else " 2025"
-    assert f"Scène, samedi 15 novembre{annee} de 14 h à 16 h : 2 tables" in page
+    assert f"Scène, samedi 15 novembre{annee} de 14h à 16h : 2 tables" in page
 
 
 def test_la_phrase_des_inscrits_ne_promet_aucun_ecran():

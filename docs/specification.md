@@ -305,6 +305,18 @@ entre jamais).
 
 ## 5. Écrans et interface
 
+**Écriture des heures.** Partout où l'application montre une heure, le « h »
+s'écrit sans espace autour : « 20h », « 20h30 », « 8h05 » — jamais de zéro
+devant l'heure, toujours deux chiffres de minutes, rien après le « h » pour
+une heure pile. Un intervalle prend un tiret demi-cadratin entouré
+d'espaces (« 20h – 23h30 ») ; une durée suit la même écriture (« 2h05 »,
+« 12h », « 3 j 4h »), les minutes seules restent « 45 min », et « minuit »
+reste écrit en toutes lettres là où il l'est déjà. La règle a un seul
+domicile, `services.format_heure` (et `services.format_duree` pour les
+durées) ; ne changent pas les formats destinés aux machines (`.ics`, ISO,
+valeurs des champs, colonnes `HH:MM` des exports) ni ce que les gens ont
+tapé, et les saisies qui acceptaient « 20 h 30 » l'acceptent toujours.
+
 ### 5.1 Écran de prêt / retour (bénévole)
 
 Déclenché par un scan. Le système connaît l'état de l'exemplaire et
@@ -641,7 +653,7 @@ Indicateurs :
     tranche de durée annoncée (15 min ou moins, 16 à 30, 31 à 60, plus de
     60), en **médianes** : quelques prêts de plusieurs heures ne les
     déplacent pas. Ne sont mesurés que les prêts rendus et scannés le jour
-    de leur sortie (journée de 6 h à 6 h) : ni un retour non scanné, ni un
+    de leur sortie (journée de 6h à 6h) : ni un retour non scanné, ni un
     prêt en cours, ni une fermeture par la clôture, ni un prêt rendu après
     la nuit — un jeu rendu le lendemain n'a pas été joué toute la nuit. Le
     nombre de prêts écartés est dit. La durée du prêt comprend
@@ -667,9 +679,9 @@ Indicateurs :
     fin de l'heure, y compris ceux sortis avant la période. Un retour non
     scanné y reste jusqu'à ce qu'on s'en aperçoive (la courbe peut être
     surestimée), une fermeture par la clôture jusqu'à la clôture ;
-  - **heures montrées** : par journée (de 6 h à 6 h le lendemain), de la
+  - **heures montrées** : par journée (de 6h à 6h le lendemain), de la
     première à la dernière heure de prêts ou de retours, les heures creuses
-    du milieu à zéro, la nuit omise ; les deux « 2 h » du passage à l'heure
+    du milieu à zéro, la nuit omise ; les deux « 2h » du passage à l'heure
     d'hiver restent distinctes. Au-delà d'une semaine d'activité, la page
     invite à choisir une édition plutôt que de dessiner ;
   - **pic** : la première heure où le plus de jeux sont dehors, repris en

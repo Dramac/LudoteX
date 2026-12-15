@@ -372,7 +372,7 @@ def test_la_nuit_est_sous_la_veille(conn):
     samedi = jour(d, SAMEDI)
     assert titres(blocs(samedi)) == ["Soir", "Nuit"]
     assert titres(blocs(jour(d, DIMANCHE))) == ["Matin"]
-    assert [h["label"] for h in samedi["heures"]] == ["22 h", "23 h", "minuit", "1 h"]
+    assert [h["label"] for h in samedi["heures"]] == ["22h", "23h", "minuit", "1h"]
     assert [h["minuit"] for h in samedi["heures"]] == [False, False, True, False]
     assert blocs(samedi)[1]["heure_txt"] == "00:30–01:30"
 
@@ -416,7 +416,7 @@ def test_secondes_et_duree_absurde(conn):
 
 
 def test_heure_d_hiver(conn):
-    """Nuit du 24 au 25 octobre 2026 : deux fois 2 h, sept heures réelles de 22 h à 4 h."""
+    """Nuit du 24 au 25 octobre 2026 : deux fois 2h, sept heures réelles de 22h à 4h."""
     j = date(2026, 10, 24)
     poser(conn, "Nuit blanche", utc(j, "22:00"), 7 * 60)
     # 2:30 (été) puis, trente minutes plus tard, 2:00 (hiver).
@@ -424,7 +424,7 @@ def test_heure_d_hiver(conn):
     poser(conn, "Après", "2026-10-25T01:00:00+00:00", 30, lieu_libre="X")
     d = jour(calcul(conn), j)
     assert [h["label"] for h in d["heures"]] == [
-        "22 h", "23 h", "minuit", "1 h", "2 h", "2 h", "3 h"]
+        "22h", "23h", "minuit", "1h", "2h", "2h", "3h"]
     par = {b["titre"]: b for b in blocs(d)}
     assert par["Nuit blanche"]["heure_txt"] == "22:00–04:00"
     assert (par["Avant"]["voie"], par["Après"]["voie"]) == (0, 0)
@@ -441,11 +441,11 @@ def test_plus_de_vingt_quatre_heures(conn):
     expo_s = next(b for b in blocs(s) if b["titre"] == "Expo")
     expo_d = next(b for b in blocs(dim) if b["titre"] == "Expo")
     # L'axe du samedi s'arrête aux autres séances, pas à la nuit.
-    assert [s["heures"][0]["label"], s["heures"][-1]["label"]] == ["10 h", "20 h"]
+    assert [s["heures"][0]["label"], s["heures"][-1]["label"]] == ["10h", "20h"]
     assert expo_s["continue"] and not expo_s["suite"]
     assert expo_d["suite"] and not expo_d["continue"]
     assert expo_s["heure_txt"] == "samedi 14 10:00 – dimanche 15 18:00"
-    assert [dim["heures"][0]["label"], dim["heures"][-1]["label"]] == ["14 h", "17 h"]
+    assert [dim["heures"][0]["label"], dim["heures"][-1]["label"]] == ["14h", "17h"]
     for x in (s, dim):
         _verifier(x)
 
@@ -465,7 +465,7 @@ def test_occupation_et_alerte(conn):
     j = jour(calcul(conn), SAMEDI)
     assert [(o["prises"], o["trop"], o["heure_txt"]) for o in j["lignes"][0]["occupation"]] == [
         (1, False, "14:00–15:00"), (3, True, "15:00–16:00"), (2, False, "16:00–17:00")]
-    assert j["alertes"] == ["Scène, samedi 14 novembre de 15 h à 16 h : "
+    assert j["alertes"] == ["Scène, samedi 14 novembre de 15h à 16h : "
                             "3 tables occupées pour 2"]
     assert jour(calcul(conn, benevole=False), SAMEDI)["alertes"] == []
 
@@ -638,7 +638,7 @@ def test_frise_une_seance_courte_n_en_cache_pas_une_autre(conn):
 
 
 def test_frise_heure_d_hiver(conn):
-    poser(conn, "X", "2026-10-24T23:30:00+00:00", 120)     # 1 h 30, heure d'été
+    poser(conn, "X", "2026-10-24T23:30:00+00:00", 120)     # 1h30, heure d'été
     b = programme.planning_fusionne(conn, [date(2026, 10, 24)])[0]["blocs"][0]
     assert b["heure_txt"] == "01:30–02:30"
 

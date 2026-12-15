@@ -812,7 +812,7 @@ def live_data():
 # verrouillé par tests/test_annonce_benevoles.py. Plus court que les raccourcis
 # du bureau (jusqu'à 12 h) : un appel du stand dure le temps d'un appel ; une
 # information de la journée relève du bureau.
-DUREES_ANNONCE_BENEVOLE = ((15, "15 min"), (30, "30 min"), (60, "1 h"), (120, "2 h"))
+DUREES_ANNONCE_BENEVOLE = ((15, "15 min"), (30, "30 min"), (60, "1h"), (120, "2h"))
 # Phrase qui remplace, après la redirection, la correction de durée de
 # `services.duree_annonce` : celle-ci cite la saisie reçue (« Durée « abc »
 # illisible… »), qui n'a rien à faire dans une adresse. Sur cette page, les

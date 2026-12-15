@@ -172,7 +172,7 @@ def _une_ligne(il_y_a=None, motif="pret", date=None):
 
 
 def test_seuil_juste_en_dessous_pas_de_repere(client):
-    """2 h 59 : pas de repère. Marge d'une minute contre le temps du test."""
+    """2h59 : pas de repère. Marge d'une minute contre le temps du test."""
     ligne = _une_ligne(timedelta(seconds=SEUIL_LONGUE_SORTIE_S - 60))
     assert ligne["longue"] is False
 
@@ -198,7 +198,7 @@ def test_sortie_ouverte_depuis_la_veille(client):
     est donnée en plus de l'heure."""
     ligne = _une_ligne(timedelta(hours=26))
     assert ligne["longue"] is True
-    assert ligne["duree_txt"] == "depuis 1 j 2 h"
+    assert ligne["duree_txt"] == "depuis 1 j 2h"
     assert re.fullmatch(r"le \d\d/\d\d à \d\d:\d\d", ligne["sortie_txt"])
 
 

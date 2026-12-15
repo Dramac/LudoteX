@@ -408,7 +408,7 @@ def pages_programme(rendez_vous: list[dict], format_: str) -> list[list[dict]]:
 
 
 def ligne_date_programme(rdv: dict) -> str:
-    """« Mardi 1er · 20 h – 23 h » (le mois est dans le titre de l'image)."""
+    """« Mardi 1er · 20h – 23h » (le mois est dans le titre de l'image)."""
     d = date.fromisoformat(rdv["date"])
     jour = "1er" if d.day == 1 else str(d.day)
     from app.rendez_vous import JOURS
@@ -504,12 +504,9 @@ def nom_fichier_programme(mois_iso: str, format_: str, page: int = 1, nb_pages: 
 # Générés en français soigné, sans mot-dièse ni émoji imposé : le bureau
 # ajoute ce qu'il veut avant de copier. Aucun n'est enregistré.
 def heures_phrase(debut: str, fin: str) -> str:
-    """« de 20 h à 23 h 30 », « (le lendemain) » si la fin passe minuit."""
-    def h(v):
-        hh, mm = v.split(":")
-        return f"{int(hh)} h" + (f" {mm}" if mm != "00" else "")
+    """« de 20h à 23h30 », « (le lendemain) » si la fin passe minuit."""
     suite = " (le lendemain)" if fin <= debut else ""
-    return f"de {h(debut)} à {h(fin)}{suite}"
+    return f"de {services.format_heure(debut)} à {services.format_heure(fin)}{suite}"
 
 
 def _lieu_complet(rdv: dict) -> str:

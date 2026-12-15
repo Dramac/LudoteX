@@ -90,12 +90,12 @@ def test_chaque_ligne_comptee_la_ou_elle_doit_l_etre(base):
     _ligne("005", _sam("12:15:00"))                                  # encore dehors
     d = _cpt()
     assert _lignes(d) == [
-        ("10 h", 2, 0, 2),     # le prêt rendu et l'oubli sortent
-        ("11 h", 0, 0, 2),     # heure creuse : montrée à zéro
-        ("12 h", 0, 1, 1),     # le retour scanné ; l'oubli reste dehors
-        ("13 h", 1, 0, 2),     # le prêt encore dehors sort ; l'oubli toujours là
+        ("10h", 2, 0, 2),     # le prêt rendu et l'oubli sortent
+        ("11h", 0, 0, 2),     # heure creuse : montrée à zéro
+        ("12h", 0, 1, 1),     # le retour scanné ; l'oubli reste dehors
+        ("13h", 1, 0, 2),     # le prêt encore dehors sort ; l'oubli toujours là
     ]
-    # Le retour de l'oubli (14 h 40) n'est ni un retour ni une heure montrée ;
+    # Le retour de l'oubli (14h40) n'est ni un retour ni une heure montrée ;
     # l'erreur et le tournoi ne sont nulle part.
     assert d["total_retours"] == 1 and d["fermetures_cloture"] == 0
     conn = _conn()
@@ -111,7 +111,7 @@ def test_pret_sorti_avant_la_periode_compte_dehors(base):
     debut = services.local_vers_utc_iso("2026-11-14T00:00")
     fin = services.local_vers_utc_iso("2026-11-15T00:00")
     d = _cpt(debut, fin)
-    assert _lignes(d) == [("10 h", 1, 1, 1), ("11 h", 0, 1, 0)]
+    assert _lignes(d) == [("10h", 1, 1, 1), ("11h", 0, 1, 0)]
     assert d["total_prets"] == 1          # celui de la veille n'est pas un prêt de la période
 
 
@@ -134,7 +134,7 @@ def test_la_vraie_cloture_n_est_pas_un_retour(base):
     assert d["total_retours"] == 1 and d["fermetures_cloture"] == 3
     # La clôture n'ajoute aucune heure : la courbe s'arrête à la dernière
     # heure active, avec les jeux encore dehors à ce moment-là.
-    assert _lignes(d) == [("10 h", 4, 0, 4), ("11 h", 0, 1, 3)]
+    assert _lignes(d) == [("10h", 4, 0, 4), ("11h", 0, 1, 3)]
 
 
 def test_phrase_des_fermetures_sous_le_graphique(base, benevole):
@@ -222,38 +222,38 @@ def test_deux_clotures_dans_la_meme_periode(base):
 # 3. Heures montrées
 # ===========================================================================
 def test_nuit_sautee_et_deux_jours(base):
-    _ligne("001", _sam("09:00:00"), _sam("09:30:00"))     # sam. 10 h
-    _ligne("002", _sam("17:00:00"), _sam("17:40:00"))     # sam. 18 h
-    _ligne("003", "2026-11-15T10:00:00+00:00")            # dim. 11 h
+    _ligne("001", _sam("09:00:00"), _sam("09:30:00"))     # sam. 10h
+    _ligne("002", _sam("17:00:00"), _sam("17:40:00"))     # sam. 18h
+    _ligne("003", "2026-11-15T10:00:00+00:00")            # dim. 11h
     d = _cpt()
     courts = [h["court"] for h in d["heures"]]
-    assert courts == [f"{h} h" for h in range(10, 19)] + ["11 h"]
+    assert courts == [f"{h}h" for h in range(10, 19)] + ["11h"]
     assert [h["debut_jour"] for h in d["heures"]].count(True) == 2
     assert [(j["libelle"], j["premier"], j["nb"]) for j in d["jours"]] == [
         ("sam. 14/11", 0, 9), ("dim. 15/11", 9, 1)]
     # Deux jours de nom différent : le nom suffit dans la bulle et la tuile ;
     # le tableau porte toujours la date.
-    assert d["heures"][-1]["libelle"] == "dim. 11 h"
-    assert d["heures"][-1]["libelle_table"] == "dim. 15/11 11 h"
+    assert d["heures"][-1]["libelle"] == "dim. 11h"
+    assert d["heures"][-1]["libelle_table"] == "dim. 15/11 11h"
     assert len(comptoir.geometrie(d)["flux"]["separations"]) == 1
 
 
 def test_soiree_apres_minuit_reste_sur_sa_journee(base):
-    # Samedi 22 h et 0 h 30 (dimanche), puis dimanche 10 h : la nuit n'est
+    # Samedi 22h et 0h30 (dimanche), puis dimanche 10h : la nuit n'est
     # pas montrée en heures à zéro (HEURE_DEBUT_JOURNEE).
     assert comptoir.HEURE_DEBUT_JOURNEE == 6
     _ligne("001", _sam("21:10:00"), "2026-11-14T23:30:00+00:00")
     _ligne("002", "2026-11-15T09:00:00+00:00")
     d = _cpt()
     assert [(h["libelle"], h["prets"], h["retours"]) for h in d["heures"]] == [
-        ("sam. 22 h", 1, 0), ("sam. 23 h", 0, 0), ("dim. 0 h", 0, 1), ("dim. 10 h", 1, 0)]
+        ("sam. 22h", 1, 0), ("sam. 23h", 0, 0), ("dim. 0h", 0, 1), ("dim. 10h", 1, 0)]
     assert [(j["libelle"], j["nb"]) for j in d["jours"]] == [("sam. 14/11", 3), ("dim. 15/11", 1)]
 
 
 def test_meme_jour_de_la_semaine_deux_fois_la_date_s_ajoute(base):
     _ligne("001", _sam("09:00:00"))
     _ligne("002", "2026-11-21T09:00:00+00:00")
-    assert [h["libelle"] for h in _cpt()["heures"]] == ["sam. 14/11 10 h", "sam. 21/11 10 h"]
+    assert [h["libelle"] for h in _cpt()["heures"]] == ["sam. 14/11 10h", "sam. 21/11 10h"]
 
 
 def test_passage_a_l_heure_d_hiver_deux_heures_distinctes(base):
@@ -264,17 +264,17 @@ def test_passage_a_l_heure_d_hiver_deux_heures_distinctes(base):
     _ligne("003", "2026-10-25T01:40:00+00:00")
     d = _cpt()
     assert [(h["court"], h["libelle"], h["prets"]) for h in d["heures"]] == [
-        ("2 h", "dim. 2 h (heure d'été)", 1),
-        ("2 h bis", "dim. 2 h (heure d'hiver)", 2),
+        ("2h", "dim. 2h (heure d'été)", 1),
+        ("2h bis", "dim. 2h (heure d'hiver)", 2),
     ]
 
 
 def test_passage_a_l_heure_d_ete_pas_de_2_h(base):
     # Dimanche 29 mars 2026 : 01:30 (00:30 UTC) puis 03:30 (01:30 UTC). Il
-    # n'y a pas de « 2 h » : ce n'est pas une heure à zéro.
+    # n'y a pas de « 2h » : ce n'est pas une heure à zéro.
     _ligne("001", "2026-03-29T00:30:00+00:00")
     _ligne("002", "2026-03-29T01:30:00+00:00")
-    assert [(h["court"], h["prets"]) for h in _cpt()["heures"]] == [("1 h", 1), ("3 h", 1)]
+    assert [(h["court"], h["prets"]) for h in _cpt()["heures"]] == [("1h", 1), ("3h", 1)]
 
 
 def test_dates_illisibles_ignorees_sans_erreur(base, benevole):
@@ -285,7 +285,7 @@ def test_dates_illisibles_ignorees_sans_erreur(base, benevole):
     d = _cpt()
     # Le prêt au retour illisible est un prêt, pas un retour, et sort du
     # calcul des jeux dehors (on ne sait pas quand il est revenu).
-    assert _lignes(d) == [("10 h", 2, 0, 1), ("11 h", 0, 1, 0)]
+    assert _lignes(d) == [("10h", 2, 0, 1), ("11h", 0, 1, 0)]
     # La page ne tombe pas : la liste détaillée garde ces lignes, durée inconnue.
     r = benevole.get("/stats")
     assert r.status_code == 200 and "pas une date" in r.text
@@ -334,19 +334,19 @@ def test_edition_future_et_un_seul_pret(base, benevole):
 # 4. Pic
 # ===========================================================================
 def test_pic_valeur_heure_et_egalite(base):
-    _ligne("001", _sam("09:00:00"), _sam("11:10:00"))     # 10 h
-    _ligne("002", _sam("10:00:00"))                       # 11 h : 2 dehors
-    _ligne("003", _sam("12:00:00"))                       # 13 h : 2 dehors à nouveau
+    _ligne("001", _sam("09:00:00"), _sam("11:10:00"))     # 10h
+    _ligne("002", _sam("10:00:00"))                       # 11h : 2 dehors
+    _ligne("003", _sam("12:00:00"))                       # 13h : 2 dehors à nouveau
     d = _cpt()
     assert [h["dehors"] for h in d["heures"]] == [1, 2, 1, 2]
-    assert d["pic"] == {"dehors": 2, "libelle": "sam. 11 h", "index": 1}   # la première
+    assert d["pic"] == {"dehors": 2, "libelle": "sam. 11h", "index": 1}   # la première
 
 
 def test_tuile_du_pic(base, benevole):
     _ligne("001", _sam("09:00:00"))
     _ligne("002", _sam("09:10:00"))
     html = benevole.get("/stats").text
-    assert (f'>2</span><span class="chiffre-lib">{comptoir.LIBELLE_PIC}, sam. 10 h</span>'
+    assert (f'>2</span><span class="chiffre-lib">{comptoir.LIBELLE_PIC}, sam. 10h</span>'
             in html)
 
 

@@ -114,7 +114,7 @@ def test_un_seul_exemplaire_sorti_une_fois(base):
     r = _calcul()
     assert _durees(r) == {"Splendor": (130, 130)}
     ligne = r["tous_sortis"][0]
-    assert ligne["total_txt"] == "2 h 10" and ligne["nb_exemplaires"] == 1
+    assert ligne["total_txt"] == "2h10" and ligne["nb_exemplaires"] == 1
     assert ligne["plus_long_quand"] == "sam. 10:10 → 12:20"      # heure locale
 
 
@@ -148,8 +148,8 @@ def test_une_boite_reconnue_deux_fois_ne_fait_pas_deux_boites(base):
 
 
 def test_periode_coupee_par_la_fin_de_journee_puis_reprise(base):
-    # Splendor dehors samedi de 22 h à la fermeture (23 h, dernière heure
-    # active), puis de nouveau dimanche de 9 h à 10 h 30 : DEUX périodes, la
+    # Splendor dehors samedi de 22h à la fermeture (23h, dernière heure
+    # active), puis de nouveau dimanche de 9h à 10h30 : DEUX périodes, la
     # nuit ne compte pas.
     _titre("SPLENDOR", "Splendor", 1)
     _ligne("SPL1", _sam("21:00:00"), _sam("21:59:00"))
@@ -161,9 +161,9 @@ def test_periode_coupee_par_la_fin_de_journee_puis_reprise(base):
 
 
 def test_une_boite_gardee_la_nuit_ne_compte_pas_le_lendemain(base):
-    # Sortie samedi 21 h 30 (locale), rendue dimanche 10 h 30 : on ne sait
+    # Sortie samedi 21h30 (locale), rendue dimanche 10h30 : on ne sait
     # pas quand elle est vraiment revenue. Elle compte jusqu'à la fermeture
-    # du samedi (23 h), pas le dimanche matin.
+    # du samedi (23h), pas le dimanche matin.
     _titre("SPLENDOR", "Splendor", 1)
     _ligne("SPL1", _sam("20:30:00"), _dim("09:30:00"))
     _ligne("AZU1", _sam("21:10:00"), _sam("21:40:00"))
@@ -177,10 +177,10 @@ def test_fin_de_journee_a_six_heures_locales():
     from datetime import datetime
     assert achats.fin_de_journee(datetime.fromisoformat(_sam("20:30:00"))).isoformat() \
         == "2026-11-15T05:00:00+00:00"
-    # 0 h 30 locale appartient encore à la journée de la veille.
+    # 0h30 locale appartient encore à la journée de la veille.
     assert achats.fin_de_journee(datetime.fromisoformat(_sam("23:30:00"))).isoformat() \
         == "2026-11-15T05:00:00+00:00"
-    # Nuit du passage à l'heure d'hiver : 6 h locale = 5 h UTC.
+    # Nuit du passage à l'heure d'hiver : 6h locale = 5h UTC.
     assert achats.fin_de_journee(datetime.fromisoformat("2026-10-24T20:00:00+00:00")).isoformat() \
         == "2026-10-25T05:00:00+00:00"
 
@@ -189,7 +189,7 @@ def test_soiree_apres_minuit_une_seule_periode(base):
     # Une soirée qui passe minuit reste sur sa journée (comptoir) : pas de
     # coupure à minuit.
     _titre("SPLENDOR", "Splendor", 1)
-    _ligne("SPL1", _sam("22:30:00"), _dim("00:20:00"))          # 23 h 30 → 1 h 20
+    _ligne("SPL1", _sam("22:30:00"), _dim("00:20:00"))          # 23h30 → 1h20
     r = _calcul()
     assert _durees(r) == {"Splendor": (110, 110)}
     assert r["tous_sortis"][0]["plus_long_quand"] == "sam. 23:30 → dim. 01:20"
@@ -200,16 +200,16 @@ def test_pret_encore_ouvert_borne_par_la_derniere_heure_et_la_periode(base):
     _ligne("SPL1", _sam("10:00:00"))                             # jamais rendu
     _ligne("AZU1", _sam("11:10:00"), _sam("11:20:00"))
     _ligne("AZU2", _sam("12:10:00"), _sam("12:40:00"))
-    # Sans borne : jusqu'à la fin de la dernière heure active (13 h UTC).
+    # Sans borne : jusqu'à la fin de la dernière heure active (13h UTC).
     assert _durees(_calcul()) == {"Splendor": (180, 180)}
-    # Avec une fin de période à 12 h 30 locale (11 h 30 UTC) : jusque-là, et
+    # Avec une fin de période à 12h30 locale (11h30 UTC) : jusque-là, et
     # pas jusqu'à la fin de l'heure active.
     fin = services.local_vers_utc_iso("2026-11-14T12:30")
     assert _durees(_calcul(None, fin)) == {"Splendor": (90, 90)}
 
 
 def test_pret_sorti_avant_le_debut_de_la_periode(base):
-    # Période ouverte samedi à 10 h (locale) ; Splendor est sorti à 9 h 30.
+    # Période ouverte samedi à 10h (locale) ; Splendor est sorti à 9h30.
     _titre("SPLENDOR", "Splendor", 1)
     _ligne("SPL1", _sam("08:30:00"), _sam("10:30:00"))
     _ligne("AZU1", _sam("09:10:00"), _sam("09:40:00"))
@@ -252,8 +252,8 @@ def test_dates_illisibles_ignorees_sans_erreur(base, benevole):
 
 
 def test_passage_a_l_heure_d_hiver_calcule_en_utc(base):
-    # Dimanche 25 octobre 2026 : sortie à 2 h 30 (heure d'été, 00:30 UTC),
-    # retour à 3 h 30 (heure d'hiver, 02:30 UTC). Deux heures réelles, pas
+    # Dimanche 25 octobre 2026 : sortie à 2h30 (heure d'été, 00:30 UTC),
+    # retour à 3h30 (heure d'hiver, 02:30 UTC). Deux heures réelles, pas
     # une seule comme le dirait l'heure murale.
     _titre("SPLENDOR", "Splendor", 1)
     _ligne("SPL1", "2026-10-25T00:30:00+00:00", "2026-10-25T02:30:00+00:00")
@@ -265,7 +265,7 @@ def test_oubli_compte_jusqu_a_sa_decouverte(base):
     _ligne("SPL1", _sam("09:00:00"), _sam("11:00:00"), "oubli")
     _ligne("AZU1", _sam("10:30:00"), _sam("10:50:00"))
     # La découverte de l'oubli n'est pas une activité (comptoir) : sans le
-    # prêt d'Azul, la journée finirait à 10 h.
+    # prêt d'Azul, la journée finirait à 10h.
     assert _durees(_calcul()) == {"Splendor": (120, 120)}
 
 
@@ -516,8 +516,8 @@ def test_section_et_hierarchie(base, benevole):
         assert all(f'<th scope="col">{_e(e)}</th>' in section for e in entetes)
     # Plusieurs boîtes : la 2e colonne est le nombre de boîtes ; une boîte :
     # le nombre de prêts.
-    assert '<tr><th scope="row">Dixit</th><td>2</td><td>1 h 50</td>' in section
-    assert '<tr><th scope="row">Splendor</th><td>3</td><td>2 h 00</td>' in section
+    assert '<tr><th scope="row">Dixit</th><td>2</td><td>1h50</td>' in section
+    assert '<tr><th scope="row">Splendor</th><td>3</td><td>2h</td>' in section
     assert _e(achats.PHRASE_TOUS_SORTIS) in section and _e(achats.PHRASE_UNE_BOITE) in section
     assert _e(achats.NOTE_DEFINITIONS) in section
     # Le libellé de la maquette affirmait ce qu'on ne sait pas.
@@ -655,11 +655,11 @@ def test_feuille_tous_sortis_toutes_les_lignes(base, benevole):
     assert titres.index(achats.TITRE_TOUS_SORTIS) < titres.index(achats.TITRE_UNE_BOITE)
     debut_plusieurs = plat.index(achats.ENTETES_XLSX_TOUS_SORTIS)
     assert rangees[debut_plusieurs + 1][:9] == [
-        "Dixit", "DIXIT", 2, 2, "1 h 50", 110, "1 h 50", "14/11/2026 10:10", "14/11/2026 12:00"]
+        "Dixit", "DIXIT", 2, 2, "1h50", 110, "1h50", "14/11/2026 10:10", "14/11/2026 12:00"]
     debut_une = plat.index(achats.ENTETES_XLSX_TOUS_SORTIS, debut_plusieurs + 1)
     lignes = rangees[debut_une + 1:debut_une + 1 + achats.LIGNES_PAGE + 3]
     assert len(lignes) == achats.LIGNES_PAGE + 3            # sans la coupe aux 20
-    assert lignes[-1][:6] == ["=Jeu 00", "T00", 1, 3, "1 h 00", 60]
+    assert lignes[-1][:6] == ["=Jeu 00", "T00", 1, 3, "1h", 60]
     assert all(c.data_type != "f" for f in classeur for l in f.iter_rows() for c in l)
 
 

@@ -17,7 +17,7 @@ Lot agenda-4 — l'administration des rendez-vous : deux pages, deux entrées.
    d'heure gardée et choisie, enregistrement inchangé, soirée qui passe
    minuit.
 
-Dates : sous `maintenant_fixe` (lundi 30 novembre 2026, 21 h), jamais
+Dates : sous `maintenant_fixe` (lundi 30 novembre 2026, 21h), jamais
 comparées en dur à l'horloge réelle.
 """
 
@@ -465,7 +465,7 @@ def test_soiree_qui_passe_minuit(admin, conn, maintenant_fixe):
                    follow_redirects=False)
     assert r.status_code == 303
     g = rendez_vous.lister_reguliers(conn)[0]
-    assert g["heures_txt"] == "21 h – 1 h 30 (le lendemain)"
+    assert g["heures_txt"] == "21h – 1h30 (le lendemain)"
     page = _main(admin.get(f"/admin/rendez-vous/reguliers/{g['id_regulier']}").text)
     assert ("01:30", True) in _options(page, "heure_fin")
     assert "Plus tôt que le début : le lendemain" in page

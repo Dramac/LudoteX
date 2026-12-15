@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from app.services import FUSEAU_LOCAL, pluriel
+from app.services import FUSEAU_LOCAL, format_heure, pluriel
 from app.tournoi.grille import DUREE_DEFAUT_MIN, label_jour
 
 
@@ -97,17 +97,12 @@ def depassements(creneaux: list[dict], lieux: list[dict]) -> list[Depassement]:
     return sorted(resultat, key=lambda d: (d.debut, d.lieu.casefold()))
 
 
-def _heure(dt: datetime) -> str:
-    """« 17 h », « 17 h 30 »."""
-    return f"{dt.hour} h" + (f" {dt.minute:02d}" if dt.minute else "")
-
-
 def phrase(d: Depassement, reference: date | None = None) -> str:
     """
-    « Scène, samedi 14 novembre de 17 h à 19 h : 3 tables occupées pour 2 », avec
+    « Scène, samedi 14 novembre de 17h à 19h : 3 tables occupées pour 2 », avec
     l'année si elle diffère de celle de `reference`.
     """
     debut, fin = d.debut.astimezone(FUSEAU_LOCAL), d.fin.astimezone(FUSEAU_LOCAL)
-    return (f"{d.lieu}, {label_jour(debut.date(), reference)} de {_heure(debut)} à {_heure(fin)} : "
+    return (f"{d.lieu}, {label_jour(debut.date(), reference)} de {format_heure(debut)} à {format_heure(fin)} : "
             f"{d.maximum} {pluriel(d.maximum, 'table occupée', 'tables occupées')} "
             f"pour {d.tables}")

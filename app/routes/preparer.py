@@ -63,7 +63,7 @@ def valeur_pas_besoin(ids: list[int]) -> str:
 
 
 def heure(date_heure_iso: str | None) -> str | None:
-    """« 14 h 30 » en heure locale, ou None sans date lisible."""
+    """« 14h30 », « 14h » en heure locale, ou None sans date lisible."""
     try:
         debut = datetime.fromisoformat(date_heure_iso)
     except (TypeError, ValueError):
@@ -71,7 +71,7 @@ def heure(date_heure_iso: str | None) -> str | None:
     if debut.tzinfo is None:
         debut = debut.replace(tzinfo=FUSEAU_UTC)
     local = debut.astimezone(FUSEAU_LOCAL)
-    return f"{local.hour} h {local.minute:02d}"
+    return services.format_heure(local)
 
 
 def _module_ouvert(conn_pret, s: dict) -> bool:

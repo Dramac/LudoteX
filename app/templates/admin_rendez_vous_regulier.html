@@ -59,7 +59,7 @@
     {#- Heures au quart d'heure (lot agenda-4) : macro partagée `_rdv_heure.html`. -#}
     {{ choix_heure("heure_debut", "Heure de début", heures.heure_debut, erreurs.heure_debut) }}
     {{ choix_heure("heure_fin", "Heure de fin", heures.heure_fin, erreurs.heure_fin,
-                    aide="Plus tôt que le début : le lendemain (une soirée qui finit à 1 h).") }}
+                    aide="Plus tôt que le début : le lendemain (une soirée qui finit à 1h).") }}
     <fieldset class="champ">
       <legend>Quand</legend>
       {% for code, libelle in regles.items() %}
