@@ -31,6 +31,7 @@ import pytest
 
 from app import rendez_vous, services
 from app.routes.catalogue import SEUIL_LIENS_LIEUX, url_catalogue_lieu
+from app.templating import LIBELLE_FILTRE_TOUS
 from tests.test_rendez_vous import (  # noqa: F401 — fixtures partagées
     _activer_module, _client, _lieu, bases, conn)
 
@@ -110,6 +111,12 @@ def _ligne_lieux(reponse) -> str:
     return m.group(0) if m else ""
 
 
+def _choisies(ligne: str) -> list[str]:
+    """Le texte (balises ôtées) des pastilles choisies (`aria-current`)."""
+    return [" ".join(re.sub(r"<[^>]+>", "", t).split())
+            for t in re.findall(r'<a[^>]*aria-current="true"[^>]*>(.*?)</a>', ligne, re.S)]
+
+
 # ---------------------------------------------------------------------------
 # 1. Le service
 # ---------------------------------------------------------------------------
@@ -174,8 +181,8 @@ def test_page_ligne_de_liens_lieux_actifs_relies_seulement(parc):
     assert "Le Lieu Fermé" not in html.unescape(r.text)
     # Ordre de lister_lieux.
     assert ligne.index("Le Bar Fictif") < html.unescape(ligne).index("La Médiathèque")
-    # Aucun lieu choisi : aucun aria-current, aucune puce.
-    assert "aria-current" not in ligne
+    # Aucun lieu choisi : « Tous » seul choisi (lot agenda-6), aucune puce.
+    assert _choisies(ligne) == [f"✓{LIBELLE} {LIBELLE_FILTRE_TOUS}"]
     assert "filtres-actifs" not in r.text
 
 
@@ -290,7 +297,7 @@ def test_parametre_ignore_sans_erreur_ni_puce(parc, cle):
     assert r.status_code == 200
     assert "Carcassonne" in _noms(r)
     assert "filtres-actifs" not in r.text
-    assert "aria-current" not in _ligne_lieux(r)
+    assert _choisies(_ligne_lieux(r)) == [f"✓{LIBELLE} {LIBELLE_FILTRE_TOUS}"]
 
 
 # ---------------------------------------------------------------------------

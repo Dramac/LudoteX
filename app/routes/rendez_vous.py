@@ -80,7 +80,7 @@ from app.categories_jeu import cle
 from app.db import get_connection
 from app.modules import lire_etat_module, module_visible
 from app.routes.catalogue import lieux_du_catalogue, url_catalogue_lieu
-from app.templating import templates
+from app.templating import lien_filtre_tous, templates
 
 router = APIRouter(tags=["rendez-vous"])
 router_admin = APIRouter(prefix="/admin/rendez-vous", tags=["admin"])
@@ -272,10 +272,16 @@ def page_publique(request: Request, lieu: str | None = None,
     for r in affiches:
         r["jeux"] = _jeux_affiches(r, jeux.get(r["id_rendez_vous"]), lieux_cat)
 
-    liens_lieux = [{"nom": nom, "url": _url_publique(i, id_t), "choisi": i == id_l}
-                   for i, nom in lieux]
-    liens_types = [{"nom": nom, "url": _url_publique(id_l, k), "choisi": k == id_t}
-                   for k, nom in types]
+    # « Tous » en tête de chaque ligne proposée (lot agenda-6) : la page sans
+    # ce filtre, l'autre gardé. Il remplace l'ancienne ligne « Filtres
+    # actifs » de l'en-tête ; `chips` sert encore aux liens « Retirer le
+    # filtre … » du message « aucun rendez-vous ne correspond ».
+    liens_lieux = ([lien_filtre_tous(_url_publique(None, id_t), id_l is None)]
+                   + [{"nom": nom, "url": _url_publique(i, id_t), "choisi": i == id_l}
+                      for i, nom in lieux]) if lieux else []
+    liens_types = ([lien_filtre_tous(_url_publique(id_l, None), id_t is None)]
+                   + [{"nom": nom, "url": _url_publique(id_l, k), "choisi": k == id_t}
+                      for k, nom in types]) if types else []
     chips = []
     if lieu_choisi:
         chips.append({"label": lieu_choisi[1], "url": _url_publique(None, id_t)})
@@ -435,23 +441,29 @@ def admin_accueil(request: Request, periode: str | None = None, lieu: str | None
     liens_periodes = [{"nom": nom, "url": _url_calendrier(k, id_l, id_t, q_url),
                        "choisi": (k == PERIODE_PASSES) == passes}
                       for k, nom in PERIODES.items()]
-    liens_lieux = [{"nom": l["nom"] + ("" if l["actif"] else " (archivé)"),
-                    "url": _url_calendrier(per, l["id_lieu"], id_t, q_url),
-                    "choisi": l["id_lieu"] == id_l} for l in lieux]
-    liens_types = [{"nom": nom, "url": _url_calendrier(per, id_l, k, q_url),
-                    "choisi": k == id_t} for k, nom in types]
-    # Puces : chaque filtre posé, sauf la période « À venir » (la valeur par
-    # défaut). `retraits` : celles qu'on propose de retirer quand rien ne
-    # correspond — pas la période, qui ne vide jamais seule la page.
+    # « Tous » en tête des lignes facultatives (lieu, type), jamais sur la
+    # période, toujours posée (lot agenda-6).
+    liens_lieux = ([lien_filtre_tous(_url_calendrier(per, None, id_t, q_url), id_l is None)]
+                   + [{"nom": l["nom"] + ("" if l["actif"] else " (archivé)"),
+                       "url": _url_calendrier(per, l["id_lieu"], id_t, q_url),
+                       "choisi": l["id_lieu"] == id_l} for l in lieux]) if lieux else []
+    liens_types = ([lien_filtre_tous(_url_calendrier(per, id_l, None, q_url), id_t is None)]
+                   + [{"nom": nom, "url": _url_calendrier(per, id_l, k, q_url),
+                       "choisi": k == id_t} for k, nom in types]) if types else []
+    # `retraits` : les filtres qu'on propose de retirer quand rien ne
+    # correspond — pas la période, qui ne vide jamais seule la page. Puces
+    # « Filtres actifs » (lot agenda-6) : la RECHERCHE seule ; période, lieu
+    # et type se lisent déjà sur leurs pastilles (« Tous », valeur cochée).
     retraits = []
     if lieu_choisi:
         retraits.append({"label": lieu_choisi["nom"], "url": _url_calendrier(per, None, id_t, q_url)})
     if type_choisi:
         retraits.append({"label": type_choisi[1], "url": _url_calendrier(per, id_l, None, q_url)})
-    if aiguille:
-        retraits.append({"label": f"« {recherche} »", "url": _url_calendrier(per, id_l, id_t, None)})
-    chips = ([{"label": PERIODES[PERIODE_PASSES], "url": _url_calendrier(None, id_l, id_t, q_url)}]
-             if passes else []) + retraits
+    puce_recherche = ({"label": f"« {recherche} »", "url": _url_calendrier(per, id_l, id_t, None)}
+                      if aiguille else None)
+    if puce_recherche:
+        retraits.append(puce_recherche)
+    chips = [puce_recherche] if puce_recherche else []
     champs_caches = [(k, v) for k, v in (("periode", per), ("lieu", id_l), ("type", id_t))
                      if v is not None]
     return templates.TemplateResponse(

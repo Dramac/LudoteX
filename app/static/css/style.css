@@ -1281,20 +1281,45 @@ summary:focus-visible,
 .chip-filtre:hover { filter: brightness(.95); }
 .chip-filtre .croix { font-weight: 700; opacity: .7; }
 
-/* Ligne de liens d'un filtre, un tap par valeur (`_liens_filtre.html`,
+/* Ligne de pastilles d'un filtre, un tap par valeur (`_liens_filtre.html`,
    docs/ui-composants.md § 29) : « Jeux rangés à : » du catalogue (lot
-   agenda-1), « Lieu : » et « Type : » de /rendez-vous (lot agenda-2). Cibles
-   de 44 px (`.lien-cible`), sans « · » entre elles (patron de `.prog-liens`) ;
-   un nom long passe à la ligne sans faire déborder la page. Valeur choisie :
-   `aria-current`, coche et graisse, pas la couleur seule. Au-delà du seuil du
-   catalogue, `.catalogue-lieux-form` (liste et « Afficher »). Aucune couleur
-   neuve. */
-.liens-filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 4px 0 8px; }
-.liens-filtre-titre { color: var(--gris); font-size: .9rem; }
-.liens-filtre-liens { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 18px; min-width: 0; }
-.liens-filtre-liens li { max-width: 100%; min-width: 0; }
-.liens-filtre-liens a { overflow-wrap: anywhere; }
-.liens-filtre-liens a[aria-current="true"] { font-weight: 700; text-decoration-thickness: 2px; }
+   agenda-1), « Lieu : » et « Type : » de /rendez-vous (lot agenda-2),
+   « Période : », « Lieu : », « Type : » du calendrier du bureau (lot
+   agenda-4) ; pastilles et « Tous » depuis le lot agenda-6, pour ne plus
+   ressembler à des liens de navigation.
+   - Non choisie : texte --texte, contour 1 px --bord-champ (3,05:1 sur la
+     carte blanche), fond de la carte : rien ne dépend du thème.
+   - Choisie : pleine, --primaire sous --primaire-texte (≥ 4,5:1 garanti par
+     couleur_texte_sur), contour --primaire-lisible (≥ 4,5:1 sur blanc : la
+     pastille se détache même d'un thème très clair), coche et graisse.
+   - Survol : aplat --primaire-fond-leger (non choisie) ou --primaire-survol
+     (choisie, ≥ 4,5:1 sous son texte, nuances_theme) ; contour et texte
+     restent. Focus : le contour global de 3 px --primaire-lisible, décalé de
+     2 px, posé sur la carte blanche (≥ 4,5:1).
+   44 px de haut ; un nom long passe à la ligne (coins de 22 px : une
+   pastille sur deux lignes reste lisible). Aucune transition ajoutée. */
+.liens-filtre { margin: 4px 0 2px; }
+/* En ligne (pas en flex) : le titre puis les pastilles s'écoulent comme du
+   texte, « Tous » à côté du titre, les suivantes sur toute la largeur — une
+   pastille ne se casse en deux lignes que si son nom dépasse la carte. */
+.liens-filtre-titre { display: inline-block; vertical-align: middle; margin: 0 6px 6px 0; color: var(--gris); font-size: .9rem; }
+.liens-filtre-liens { display: inline; list-style: none; padding: 0; margin: 0; }
+.liens-filtre-liens li { display: inline-block; vertical-align: middle; max-width: 100%; margin: 0 6px 6px 0; }
+.liens-filtre-pastille {
+  display: inline-flex; align-items: center; min-height: 44px; max-width: 100%;
+  padding: 4px 10px; border: 1px solid var(--bord-champ); border-radius: 22px;
+  color: var(--texte); font-size: .9rem; text-decoration: none;
+  overflow-wrap: anywhere; line-height: 1.2;
+}
+.liens-filtre-pastille:hover { background: var(--primaire-fond-leger); border-color: var(--primaire-lisible); }
+/* La règle globale du focus pose `border-radius: 6px` : la pastille garde ses
+   coins de pilule, et le contour les suit. */
+.liens-filtre-pastille:focus-visible { border-radius: 22px; }
+.liens-filtre-pastille[aria-current="true"] {
+  background: var(--primaire); color: var(--primaire-texte);
+  border-color: var(--primaire-lisible); font-weight: 700;
+}
+.liens-filtre-pastille[aria-current="true"]:hover { background: var(--primaire-survol); }
 .liens-filtre-coche { margin-right: .3em; }
 .catalogue-lieux-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
 .catalogue-lieux-form select { min-height: 44px; max-width: 100%; }
@@ -2764,12 +2789,31 @@ body.mode-formation::after {
 .rdv-pave-jour, .rdv-pave-mois { font-size: .85rem; font-weight: 600; }
 .rdv-pave-numero { font-size: 1.6rem; font-weight: 800; color: var(--primaire-lisible); }
 .rdv-annule .rdv-pave span { text-decoration: line-through; text-decoration-thickness: 2px; }
-/* Page élargie : le gros bouton d'abonnement garde la largeur d'un
-   téléphone au lieu de barrer l'écran. Le texte d'en-tête aussi : 70
-   caractères par ligne au plus. */
-.rdv-entete .bouton { max-width: 30rem; }
+/* Page élargie : le texte d'en-tête garde 70 caractères par ligne au plus ;
+   le gros bouton d'abonnement (`.rdv-abonnement`, en bas) la largeur d'un
+   téléphone au lieu de barrer l'écran. */
 .rdv-entete .stats-note { max-width: 70ch; }
 .rdv-filtres { margin-top: 8px; }
+/* En-tête court de /rendez-vous (lot agenda-6) : le lien vers l'abonnement
+   du bas, discret, à la fin de la phrase d'introduction (lien dans un texte :
+   pas de cible de 44 px, WCAG 2.5.8). Au téléphone, la carte se resserre
+   comme celles des mois, pour que le premier rendez-vous se voie sans
+   défiler (375 × 630). */
+.rdv-entete h1 { margin-bottom: 4px; }
+.rdv-entete > .stats-note { margin: 0 0 8px; }
+/* Le lieu, puis son adresse en petit : --gris (6,05:1 sur blanc), soulignée
+   pour se savoir lien, l'épingle décorative devant (lot agenda-6). Cible
+   de 24 px au moins (WCAG 2.5.8) : un geste rare du public, pas 44 px qui
+   rallongeraient chaque carte. */
+.rdv .rdv-ou { margin-bottom: 0; }
+.rdv .rdv-adresse { margin-top: 0; font-size: .875rem; }
+.rdv-adresse-lien {
+  display: inline-flex; align-items: flex-start; gap: 4px; min-height: 24px; padding: 2px 0;
+  color: var(--gris); overflow-wrap: anywhere;
+}
+.rdv-epingle { flex: none; }
+.rdv-abonnement .bouton { max-width: 30rem; }
+.rdv-abonnement > h2 { margin-top: 0; }
 .rdv-filtres .chip-filtre { min-height: 44px; padding: 0 14px; }
 .rdv-retraits { list-style: none; margin: 4px 0 0; padding: 0; }
 .rdv-jeux { margin-top: 4px; }
@@ -2777,6 +2821,9 @@ body.mode-formation::after {
    corps passe de 184 à plus de 230 px à 375 px de large. */
 @media (max-width: 479px) {
   .rdv-mois.carte, .rdv-lieu-carte.carte { padding: 16px 10px; }
+  .rdv-entete.carte { padding: 14px 10px 8px; margin-bottom: 12px; }
+  .rdv-mois.carte { padding-top: 12px; }
+  .rdv-mois > h2, .rdv-abonnement > h2 { margin-top: 0; font-size: 1.25rem; }
   .rdv-grille .rdv { padding: 10px; gap: 10px; }
   .rdv-pave { width: 3.5rem; }
 }

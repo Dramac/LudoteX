@@ -9,32 +9,23 @@
 {% block contenu %}
 <section class="carte rdv-entete">
   <h1>Nos rendez-vous</h1>
-  <p class="stats-note">
-    Les soirées et rendez-vous de {{ nom_association }} en dehors de
-    l'événement : venez jouer sur place.
-  </p>
-  <p><a class="bouton bouton-principal" href="/rendez-vous/agenda.ics">S'abonner à l'agenda</a></p>
-  <p class="stats-note">
-    L'abonnement se met à jour tout seul : un rendez-vous déplacé ou annulé
-    change aussi dans votre agenda.
-  </p>
-  {# Filtres en GET, sans JavaScript : un tap par valeur (composant partagé
-     avec le catalogue). Une ligne n'existe que si elle offre au moins deux
-     valeurs (routes/rendez_vous.py::page_publique). L'abonnement ci-dessus
-     reste complet : les `.ics` ne lisent pas ces filtres. #}
+  {# En-tête court (lot agenda-6) : au téléphone, le premier rendez-vous doit
+     se voir sans défiler. Le nom de l'association est déjà dans le bandeau.
+     L'abonnement descend en bas de page (`#abonnement`) : un lien discret ici,
+     un seul bouton plein sur la page, et rien ne laisse croire qu'il faut
+     s'abonner pour voir les rendez-vous. #}
+  <p class="stats-note">Nos soirées et rendez-vous hors de l'événement : venez jouer sur place.
+    <a class="lien" href="#abonnement">S'abonner à l'agenda<span class="sr-only"> (en bas de la page)</span></a></p>
+  {# Filtres en GET, sans JavaScript : des pastilles, un tap par valeur, « Tous »
+     en tête (composant partagé avec le catalogue). Une ligne n'existe que si
+     elle offre au moins deux valeurs (routes/rendez_vous.py::page_publique).
+     Pas de ligne « Filtres actifs » : « Tous » et la pastille cochée la
+     disent déjà. L'abonnement du bas reste complet : les `.ics` ne lisent pas
+     ces filtres. #}
   {% if liens_lieux or liens_types %}
   <div class="rdv-filtres">
     {% if liens_lieux %}{{ liens_filtre("rdv-filtre-lieu", libelle_lieu, liens_lieux) }}{% endif %}
     {% if liens_types %}{{ liens_filtre("rdv-filtre-type", libelle_type, liens_types) }}{% endif %}
-    {% if chips %}
-    <div class="filtres-actifs">
-      <span class="fa-label">Filtres actifs :</span>
-      {% for c in chips %}
-        <a class="chip-filtre" href="{{ c.url }}" title="Retirer ce filtre"><span class="sr-only">Retirer le filtre </span>{{ c.label }} <span class="croix" aria-hidden="true">✕</span></a>
-      {% endfor %}
-      <a class="lien lien-cible" href="/rendez-vous">Tout effacer</a>
-    </div>
-    {% endif %}
   </div>
   {% endif %}
 </section>
@@ -80,11 +71,19 @@
       <h3 class="rdv-titre">
         {% if r.annule %}<s>{{ r.titre }}</s>{% else %}{{ r.titre }}{% endif %}
       </h3>
+      {# Date dite UNE fois à l'œil, par le pavé (lot agenda-6) ; en toutes
+         lettres pour les lecteurs d'écran, qui ne lisent pas le pavé. #}
       <p class="rdv-quand">
-        {% if r.annule %}<s>{% endif %}<span class="rdv-type">{{ r.type_txt }}</span>
-        {{ r.date_txt | capitalize }}, {{ r.heures_txt }}{% if r.annule %}</s>{% endif %}
+        {% if r.annule %}<s>{% endif %}<span class="sr-only">{{ r.date_txt | capitalize }}, </span><span class="rdv-type">{{ r.type_txt }}</span>
+        {{ r.heures_txt }}{% if r.annule %}</s>{% endif %}
       </p>
-      <p class="rdv-ou">{{ r.lieu_nom }}{% if r.lieu_adresse %}, {{ r.lieu_adresse }}{% endif %}</p>
+      {# Le lieu, puis son adresse en petit : tout entière un lien vers la
+         carte (`rendez_vous.url_carte`, Google Maps), même onglet. Sans
+         adresse, le nom seul et aucun lien. #}
+      <p class="rdv-ou">{{ r.lieu_nom }}</p>
+      {% if r.lieu_carte %}
+      <p class="rdv-adresse"><a class="rdv-adresse-lien" href="{{ r.lieu_carte }}"><span class="rdv-epingle" aria-hidden="true">📍</span><span>{{ r.lieu_adresse }}<span class="sr-only"> (ouvrir la carte)</span></span></a></p>
+      {% endif %}
       {% if r.deplace and not r.annule %}
         <p class="rdv-note">Déplacé : il était prévu le {{ r.date_prevue_txt }}.</p>
       {% endif %}
@@ -123,4 +122,15 @@
   </ul>
 </section>
 {% endfor %}
+
+{# L'abonnement, après la liste (lot agenda-6) : présent aussi quand rien
+   n'est annoncé ou qu'un filtre ne laisse rien. `h2` comme les mois. #}
+<section class="carte rdv-abonnement" id="abonnement" aria-labelledby="abonnement-titre">
+  <h2 id="abonnement-titre">Recevoir nos rendez-vous dans votre agenda</h2>
+  <p><a class="bouton bouton-principal" href="/rendez-vous/agenda.ics">S'abonner à l'agenda</a></p>
+  <p class="stats-note">
+    L'abonnement se met à jour tout seul : un rendez-vous déplacé ou annulé
+    change aussi dans votre agenda.
+  </p>
+</section>
 {% endblock %}

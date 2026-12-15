@@ -50,6 +50,7 @@ import calendar
 import re
 import sqlite3
 from datetime import date, datetime, time, timedelta
+from urllib.parse import quote_plus
 
 from app import services
 from app.config import DOMAINE_UID_ICS, NOM_ASSOCIATION
@@ -187,6 +188,28 @@ def libelle_mois(iso: str) -> str:
     """'2026-12-01' → « Décembre 2026 »."""
     d = date.fromisoformat(iso)
     return f"{MOIS[d.month].capitalize()} {d.year}"
+
+
+# Lien de l'adresse d'un lieu vers la carte (lot agenda-6, choix de Simon :
+# Google Maps). Une URL de recherche documentée, sans clé ni appel du
+# serveur : c'est le VISITEUR qui suit le lien, s'il le veut ; sur téléphone,
+# il ouvre l'application de carte.
+URL_CARTE = "https://www.google.com/maps/search/?api=1&query="
+
+
+def url_carte(nom: str | None, adresse: str | None) -> str | None:
+    """
+    L'adresse de la carte d'un lieu : `URL_CARTE` + « <nom>, <adresse> »,
+    encodé par `quote_plus` (accents, apostrophe, `&`, espaces). None sans
+    adresse : le nom seul ne situe pas assez un lieu pour une recherche, la
+    page affiche alors le nom sans lien. Domicile UNIQUE : le gabarit ne
+    concatène jamais l'URL lui-même.
+    """
+    adresse = " ".join((adresse or "").split())
+    if not adresse:
+        return None
+    nom = " ".join((nom or "").split())
+    return URL_CARTE + quote_plus(f"{nom}, {adresse}" if nom else adresse)
 
 
 def libelle_heures(debut: str, fin: str) -> str:
@@ -671,6 +694,7 @@ def _enrichir(ligne) -> dict:
     d["date_txt"] = libelle_date(d["date"])
     d["pave"] = pave_date(d["date"])
     d["heures_txt"] = libelle_heures(d["heure_debut"], d["heure_fin"])
+    d["lieu_carte"] = url_carte(d["lieu_nom"], d["lieu_adresse"])
     d["deplace"] = bool(d["date_prevue"] and d["date_prevue"] != d["date"])
     d["date_prevue_txt"] = libelle_date(d["date_prevue"]) if d["deplace"] else None
     d["compte"] = d["presents"] is not None

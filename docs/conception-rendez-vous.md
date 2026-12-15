@@ -244,13 +244,19 @@ d'administration gardent leur `_garde` d'avant, qui ramène au tableau de bord.
 - **Calendrier-liste** (lot agenda-2) : page élargie, une carte par mois et
   les rendez-vous en grille de cartes (une colonne au téléphone), chacun avec
   un **pavé de date** (« jeu. 17 déc. ») masqué aux lecteurs d'écran, qui
-  lisent la date en toutes lettres.
+  lisent la date en toutes lettres. Lot agenda-6 : la date n'est plus
+  répétée à l'œil (type et heures seuls, la date en `sr-only`) ; l'adresse
+  du lieu, en petit, est un lien vers la carte (`rendez_vous.url_carte`,
+  recherche Google Maps « nom, adresse » ; le serveur n'appelle rien, c'est
+  le visiteur qui suit le lien) ; l'abonnement est en **bas** de page, un
+  lien discret y mène depuis l'en-tête.
 - **Filtres** `?lieu=<id_lieu>` et `?type=<type>` : les valeurs présentes
   parmi les rendez-vous affichables (un lieu archivé qui porte encore un
   rendez-vous à venir compris) ; une ligne n'existe, et un paramètre ne
-  s'applique, qu'à partir de **deux** valeurs. Paramètre illisible ou
-  inconnu : ignoré, sans puce. Une combinaison qui ne laisse rien le dit et
-  offre de retirer chaque filtre. Les `.ics` ignorent ces filtres.
+  s'applique, qu'à partir de **deux** valeurs, et commence alors par
+  « Tous » (pastilles, lot agenda-6). Paramètre illisible ou inconnu :
+  ignoré. Une combinaison qui ne laisse rien le dit et offre de retirer
+  chaque filtre. Les `.ics` ignorent ces filtres.
 - **Les jeux d'un rendez-vous** (`jeux_rendez_vous.jeux_publics`, trois
   requêtes quel que soit le nombre de rendez-vous) : des **titres** au parc,
   rangés à ses emplacements, séparés entre ceux du **lieu** et ceux

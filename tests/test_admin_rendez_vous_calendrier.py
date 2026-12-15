@@ -275,7 +275,11 @@ def test_filtre_de_lieu_ouvre_et_restreint(admin, conn, trois_lieux):
     replis = _replis(page)
     assert len(replis) == 1 and " open" in replis[0]
     assert "Après-midi Énigmes" in page and "Soirées au Bar du Coin" not in page
-    assert 'class="chip-filtre"' in page and "La Médiathèque" in page
+    # Lot agenda-6 : la pastille du lieu est cochée, « Tous » ne l'est pas ;
+    # aucune puce « Filtres actifs » (la recherche seule en a une).
+    assert re.search(r'aria-current="true"><span class="liens-filtre-coche" aria-hidden="true">'
+                     r"✓</span>La Médiathèque", page)
+    assert 'class="chip-filtre"' not in page
     # Le lieu archivé est proposé (il porte un rendez-vous à venir), marqué.
     assert "Salle des fêtes (archivé)</a>" in page
 

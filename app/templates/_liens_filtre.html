@@ -1,19 +1,24 @@
-{#- Ligne de liens d'un filtre, un tap par valeur (docs/ui-composants.md § 29).
-    Domicile UNIQUE du composant, partagé par le catalogue (« Jeux rangés
-    à : », lot agenda-1) et la page publique des rendez-vous (« Lieu : »,
-    « Type : », lot agenda-2).
+{#- Ligne de pastilles d'un filtre, un tap par valeur (docs/ui-composants.md
+    § 29). Domicile UNIQUE du composant, partagé par le catalogue (« Jeux
+    rangés à : », lot agenda-1), la page publique des rendez-vous (« Lieu : »,
+    « Type : », lot agenda-2) et le calendrier du bureau (« Période : »,
+    « Lieu : », « Type : », lot agenda-4) ; pastilles depuis le lot agenda-6.
 
-    liens : [{"nom", "url", "choisi"}] — chaque `url` garde déjà les autres
-    filtres de la page. La valeur choisie : `aria-current`, coche « ✓ »
-    (`aria-hidden`) et graisse, jamais la couleur seule. `ident` nomme la
-    ligne (`aria-labelledby`) : unique dans la page. -#}
+    liens : [{"nom", "url", "choisi", "tous"?}] — chaque `url` garde déjà les
+    autres filtres de la page. La valeur choisie : pastille pleine,
+    `aria-current` et coche « ✓ » (`aria-hidden`), jamais la couleur seule.
+    L'entrée « Tous » (`templating.lien_filtre_tous`) porte le titre de la
+    ligne en `sr-only` devant elle : son nom accessible « Lieu : Tous »
+    contient le mot affiché (WCAG 2.5.3). `ident` nomme la ligne
+    (`aria-labelledby`) : unique dans la page. -#}
 {% macro liens_filtre(ident, titre, liens) -%}
 <nav class="liens-filtre" aria-labelledby="{{ ident }}">
   <span class="liens-filtre-titre" id="{{ ident }}">{{ titre }}</span>
+  {#- Aucun blanc entre les <li> (contrôle `-`) : en ligne, une espace
+      s'ajouterait aux 6 px d'écart et ferait passer à la ligne une pastille
+      qui tient. -#}
   <ul class="liens-filtre-liens">
-    {% for l in liens %}
-    <li><a class="lien lien-cible" href="{{ l.url }}"{% if l.choisi %} aria-current="true"{% endif %}>{% if l.choisi %}<span class="liens-filtre-coche" aria-hidden="true">✓</span>{% endif %}{{ l.nom }}</a></li>
-    {% endfor %}
+    {%- for l in liens %}<li><a class="liens-filtre-pastille" href="{{ l.url }}"{% if l.choisi %} aria-current="true"{% endif %}>{% if l.choisi %}<span class="liens-filtre-coche" aria-hidden="true">✓</span>{% endif %}{% if l.tous %}<span class="sr-only">{{ titre }} </span>{% endif %}{{ l.nom }}</a></li>{% endfor -%}
   </ul>
 </nav>
 {%- endmacro %}

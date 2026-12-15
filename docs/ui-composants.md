@@ -1523,7 +1523,7 @@ L 97 % et 94 % quel que soit le thème) ; étiquette d'état `.pl-tag` en
 `--bleu-clair` (variable sémantique neuve, `#e8f0fe`, la teinte de
 `.resultat-info` : bleu des liens, jamais thématisé).
 
-## 29. Ligne de liens d'un filtre — `.liens-filtre` (lots agenda-1 et agenda-2)
+## 29. Pastilles de filtre — `.liens-filtre` (lots agenda-1, agenda-2 et agenda-6)
 
 Un filtre en GET, **un tap par valeur**, hors de tout panneau replié et sans
 JavaScript. Domicile unique : la macro `liens_filtre(ident, titre, liens)`
@@ -1535,19 +1535,27 @@ le visiteur, ne montre que les lieux actifs reliés à un emplacement, et
 offre au moins deux valeurs), puis par le calendrier du bureau
 `/admin/rendez-vous` (« Période : », « Lieu : », « Type : », lot agenda-4 ;
 même règle des deux valeurs pour lieu et type, lieu archivé dit
-« (archivé) »). Les libellés sont cités par le wiki.
+« (archivé) »). Depuis le lot agenda-6, chaque valeur est une **pastille**,
+pour ne plus ressembler à un lien de navigation. Les libellés sont cités par
+le wiki.
 
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
-| `.liens-filtre` (`<nav aria-labelledby>`), `.liens-filtre-titre`, `.liens-filtre-liens` | La ligne de liens. | Chaque lien est un `.lien .lien-cible` (44 px, texte `--bleu` sur blanc : 5,37:1), sans « · » entre eux (patron `.prog-liens`) ; un nom long passe à la ligne (`overflow-wrap: anywhere`), la page ne déborde jamais à 375 px. Chaque lien garde les autres filtres de la page. `ident` est unique dans la page (deux lignes sur `/rendez-vous`). |
-| `a[aria-current="true"]`, `.liens-filtre-coche` | La valeur choisie. | `aria-current`, coche « ✓ » (`aria-hidden`) et graisse 700 : jamais la couleur seule. La coche porte sa marge : en `inline-flex`, l'espace serait avalé. |
-| `.catalogue-lieux-form` | Catalogue, au-delà de `SEUIL_LIENS_LIEUX` (8, `routes/catalogue.py`). | Liste et « Afficher » (44 px), sans JavaScript ; les autres filtres voyagent en champs cachés. `/rendez-vous` n'a pas de bascule : une association y a deux ou trois lieux. |
+| `.liens-filtre` (`<nav aria-labelledby>`), `.liens-filtre-titre`, `.liens-filtre-liens` | La ligne : son titre, puis les pastilles côte à côte. | Écart de 6 px ; les pastilles passent à la ligne ensemble, le titre reste devant quand il y a la place (`flex: 1 1 12rem` sur la liste). Chaque lien garde les autres filtres de la page. `ident` est unique dans la page. |
+| `.liens-filtre-pastille` | Une valeur. | 44 px de haut, contour 1 px `--bord-champ` (3,05:1 sur la carte blanche), texte `--texte` (16,1:1), coins de 22 px : un nom long passe à la ligne (`overflow-wrap: anywhere`) et la pastille reste lisible, la page ne déborde jamais à 375 px. Survol : aplat `--primaire-fond-leger`, contour `--primaire-lisible` ; texte et contour restent. Rien ne dépend du thème. |
+| `[aria-current="true"]`, `.liens-filtre-coche` | La valeur choisie. | Pastille **pleine** : `--primaire` sous `--primaire-texte` (≥ 4,5:1, `couleur_texte_sur`), contour `--primaire-lisible` (≥ 4,5:1 sur blanc : elle se détache même d'un thème très clair), coche « ✓ » (`aria-hidden`), graisse 700 et `aria-current` : jamais la couleur seule. Survol : `--primaire-survol` (≥ 4,5:1 sous son texte, `nuances_theme`). |
+| entrée « Tous » (`templating.lien_filtre_tous`, libellé `LIBELLE_FILTRE_TOUS`) | En tête de chaque ligne **facultative** (lieu, type, « Jeux rangés à : »), choisie quand le filtre n'est pas posé. | Son URL est la page sans ce filtre, les autres gardés. Le titre de la ligne la précède en `.sr-only` : nom accessible « Lieu : Tous », qui contient le mot affiché (WCAG 2.5.3). **Jamais** sur « Période : », toujours posée. |
+| focus | Le contour global (`a:focus-visible`). | 3 px `--primaire-lisible`, décalé de 2 px : posé sur la carte blanche, ≥ 4,5:1 pour toute couleur de thème, autour d'une pastille choisie comme non choisie. |
+| `.catalogue-lieux-form` | Catalogue, au-delà de `SEUIL_LIENS_LIEUX` (8, `routes/catalogue.py`). | Liste et « Afficher » (44 px), sans JavaScript ; les autres filtres voyagent en champs cachés ; la liste a son propre « Tous les lieux ». `/rendez-vous` n'a pas de bascule : une association y a deux ou trois lieux. |
 | `.catalogue-lieu-champ` | La liste « Lieu » du panneau du catalogue. | Pour que « Filtrer » garde le lieu. `width: 100%` : un nom de 80 caractères n'élargit pas la grille du formulaire. |
 
-La puce du filtre actif est la `.chip-filtre` commune, au nom de la valeur
-(le **lieu**, jamais son emplacement). Sur `/rendez-vous`, puces et « Tout
-effacer » font 44 px de haut (`.rdv-filtres`) ; celles du catalogue restent à
-28 px (reste 2 d'agenda-1).
+**Puces « Filtres actifs » (`.chip-filtre`)** : avec « Tous », elles feraient
+double emploi. Sur `/rendez-vous`, plus de ligne de puces en tête ; les liens
+« Retirer le filtre … » du message « Aucun rendez-vous à venir ne correspond
+à ces filtres » restent. Au calendrier du bureau, la **recherche** seule garde
+sa puce (et « Tout effacer ») : période, lieu et type se lisent sur leurs
+pastilles. Au catalogue, les puces couvrent d'autres filtres (recherche,
+catégories, joueurs…) : elles restent toutes, celle du lieu comprise.
 
 ## 30. Calendrier-liste des rendez-vous — `.rdv-grille`, `.rdv-pave` (lot agenda-2)
 
@@ -1559,7 +1567,11 @@ La page publique `/rendez-vous`, élargie (`contenu-large`) : un `.carte
 | --- | --- | --- |
 | `.rdv-grille` | Les rendez-vous d'un mois. | `repeat(auto-fill, minmax(min(100%, 19rem), 1fr))` : trois colonnes à 1280 px, une au téléphone, sans requête média pour le nombre de colonnes. |
 | `.rdv-pave` (`aria-hidden`), `.rdv-pave-jour`, `-numero`, `-mois` | Le pavé de date : « jeu. / 17 / déc. » (`rendez_vous.pave_date`). | Masqué aux lecteurs d'écran : la date est dite une fois, en toutes lettres, dans `.rdv-quand`. Contour 2 px `--primaire-lisible` sur `--primaire-fond` : il suit le thème, ≥ 3:1 contre la carte, numéro ≥ 4,5:1 (mesures du lot : 5,06:1 à 15,88:1 selon le thème). Un annulé a son pavé barré, et la mention « Annulé » en mots. |
-| `.rdv-corps` | Titre, type, date, lieu, liens. | `min-width: 0` : un titre ou un nom de lieu long passe à la ligne. Sous 480 px, marges resserrées (corps ≥ 218 px à 375 px). |
+| `.rdv-corps` | Titre, type et heures, lieu, adresse, liens. | `min-width: 0` : un titre ou un nom de lieu long passe à la ligne. Sous 480 px, marges resserrées (corps ≥ 218 px à 375 px). |
+| `.rdv-quand` | Le type (`.rdv-type`) puis les heures. | La date n'est **pas** répétée à l'œil (lot agenda-6) : le pavé la donne ; en toutes lettres, en `.sr-only` en tête, pour les lecteurs d'écran qui ne lisent pas le pavé. Un annulé : la ligne entière barrée. |
+| `.rdv-ou`, `.rdv-adresse`, `.rdv-adresse-lien`, `.rdv-epingle` | Le lieu, puis son adresse. | Nom en texte courant ; adresse dessous, `.875rem`, `--gris` (6,05:1), soulignée, **tout entière un lien** vers la carte (`rendez_vous.url_carte` : Google Maps, requête « nom, adresse » encodée en Python, même onglet), épingle `aria-hidden`, « (ouvrir la carte) » en `.sr-only`. Cible de 24 px au moins (geste rare du public, WCAG 2.5.8). Lieu sans adresse : le nom seul, aucun lien. |
+| `.rdv-abonnement` (`#abonnement`) | L'abonnement à l'agenda. | Carte **après** la liste (`<h2>` comme les mois), présente aussi quand rien n'est annoncé : le seul bouton plein de la page, `max-width: 30rem`. En tête, un lien discret vers l'ancre à la fin de la phrase d'introduction (lien dans un texte), suivi de « (en bas de la page) » en `.sr-only`. |
+| `.rdv-entete` | Titre, introduction, filtres. | Objectif mesuré (lot agenda-6) : à 375 × 630, le haut du premier rendez-vous visible sans défiler. Sous 480 px, l'en-tête et la carte du mois se resserrent, `<h2>` des mois et de l'abonnement à `1.25rem` sans marge haute. |
 | `.rdv-jeux`, `.rdv-jeux-liste` | Les jeux d'un rendez-vous. | « Voir les jeux » (`url_catalogue_lieu`, nom accessible « Voir les jeux : <titre>, <date> ») ; `<details>` replié « Les N jeux sur place » jusqu'à `SEUIL_JEUX_REPLIES` (20, `routes/rendez_vous.py`) titres ; `<summary>` et liens de jeux de 44 px. Jamais un nom d'emplacement. |
 
 ## 31. Calendrier du bureau — `.rdv-lieu` ; choix d'heure — `_rdv_heure.html` (lot agenda-4)

@@ -17,7 +17,7 @@
      sans JavaScript ; les champs cachés gardent les autres filtres. #}
   {% if liens_lieux %}
   {% if not lieux_en_liste %}
-  {{ liens_filtre("catalogue-lieux-titre", "Jeux rangés à :", liens_lieux) }}
+  {{ liens_filtre("catalogue-lieux-titre", "Jeux rangés à :", pastilles_lieux) }}
   {% else %}
   <form method="get" action="/catalogue" class="catalogue-lieux-form">
     {% for nom, valeur in champs_hors_lieu %}

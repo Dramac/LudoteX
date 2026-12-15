@@ -22,7 +22,7 @@ from app import (admin_auth, auth, bgg, bgg_api, categories_jeu, jeux_rendez_vou
                  rendez_vous, services, vignettes)
 from app.db import get_connection
 from app.modules import module_visible
-from app.templating import templates
+from app.templating import lien_filtre_tous, templates
 from app.tournoi import services as tournoi_services
 from app.tournoi.db import get_connection as get_tournoi_connection
 from app.version import APP_VERSION, nouveautes_recentes, puce_en_html
@@ -37,7 +37,7 @@ router = APIRouter(tags=["catalogue"])
 FENETRE_IMMINENTS_MIN = 60
 
 # Filtre « lieu » du catalogue (lot agenda-1) : au-delà de ce nombre de lieux,
-# la ligne de liens sous le titre cède la place à une liste déroulante. Huit
+# la ligne de pastilles sous le titre cède la place à une liste déroulante. Huit
 # liens de 44 px, un par ligne quand les noms sont longs, occupent déjà
 # l'écran d'un téléphone avant le premier jeu ; une association en compte
 # ordinairement deux ou trois.
@@ -415,7 +415,7 @@ def catalogue(request: Request, categorie: list[str] = Query(default=[]),
     hors_lieu = bool(q or age_i is not None or joueurs_i is not None
                      or dispo_seulement)
     autres_filtres = hors_lieu or lieu_choisi is not None
-    # Ligne de liens hors du panneau : chaque lien garde les autres filtres.
+    # Ligne de pastilles hors du panneau : chaque lien garde les autres filtres.
     liens_lieux = [
         {"nom": l["nom"], "url": _url_catalogue({**filtres, "lieu": l["id_lieu"]}),
          "id_lieu": l["id_lieu"],
@@ -437,6 +437,12 @@ def catalogue(request: Request, categorie: list[str] = Query(default=[]),
          "filtres_actifs": actifs, "panneau_ouvert": panneau,
          "chips": chips, "derniers_achats": derniers,
          "liens_lieux": liens_lieux,
+         # Les pastilles (en deçà du seuil) : « Tous » en tête, le catalogue
+         # sans lieu, les autres filtres gardés (lot agenda-6). La liste
+         # déroulante a déjà son « Tous les lieux ».
+         "pastilles_lieux": ([lien_filtre_tous(_url_catalogue({**filtres, "lieu": None}),
+                                               lieu_choisi is None)] + liens_lieux
+                             if liens_lieux else []),
          "lieux_en_liste": len(liens_lieux) > SEUIL_LIENS_LIEUX,
          "lieu_choisi": lieu_choisi["nom"] if lieu_choisi else None,
          "lieu_id": lieu_choisi["id_lieu"] if lieu_choisi else None,

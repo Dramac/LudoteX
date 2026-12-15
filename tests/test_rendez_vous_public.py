@@ -38,6 +38,7 @@ from app import jeux_rendez_vous, rendez_vous, services
 from app.routes.catalogue import url_catalogue_lieu
 from app.routes.rendez_vous import (LIBELLE_FILTRE_LIEU, LIBELLE_FILTRE_TYPE,
                                     LIBELLE_VOIR_JEUX, SEUIL_JEUX_REPLIES)
+from app.templating import LIBELLE_FILTRE_TOUS
 from tests.test_catalogue_lieu import _boite, _jeu, benevole  # noqa: F401 — fixture
 from tests.test_rendez_vous import (  # noqa: F401 — fixtures partagées
     _activer_module, _client, _lieu, _regulier, _saisie_rdv, bases, conn)
@@ -179,7 +180,7 @@ def test_filtre_lieu_propose_les_lieux_qui_ont_un_rendez_vous(conn, salle):
     assert "Filtres actifs" not in r.text
 
 
-def test_filtre_lieu_applique_puce_et_tout_effacer(conn, salle):
+def test_filtre_lieu_applique_pastille_cochee_et_tous_pour_retirer(conn, salle):
     _rdv(conn, salle["bar"], 1, "Soirée au bar")
     _rdv(conn, salle["media"], 2, "Après-midi médiathèque")
     _activer_module()
@@ -188,9 +189,12 @@ def test_filtre_lieu_applique_puce_et_tout_effacer(conn, salle):
     ligne = _ligne(r, "rdv-filtre-lieu")
     assert re.search(r'aria-current="true"><span class="liens-filtre-coche" aria-hidden="true">'
                      r"✓</span>La Médiathèque Imaginaire", ligne)
-    assert "Retirer le filtre La Médiathèque Imaginaire" in _lu(r)
-    assert '<a class="chip-filtre" href="/rendez-vous"' in r.text
-    assert '<a class="lien lien-cible" href="/rendez-vous">Tout effacer</a>' in r.text
+    # Lot agenda-6 : plus de « Filtres actifs » en tête ; « Tous » retire le
+    # filtre d'un tap.
+    assert "Filtres actifs" not in r.text and 'class="chip-filtre"' not in r.text
+    assert re.search(rf'<a class="liens-filtre-pastille" href="/rendez-vous">'
+                     rf'<span class="sr-only">{LIBELLE_FILTRE_LIEU} </span>{LIBELLE_FILTRE_TOUS}</a>',
+                     ligne)
 
 
 @pytest.mark.parametrize("valeur", ["abc", "999999", "", "-1", "1.5"])

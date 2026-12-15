@@ -78,6 +78,24 @@ templates = Jinja2Templates(
     directory=str(BASE_DIR / "templates"), context_processors=[_identite]
 )
 
+# Pastilles de filtre (`_liens_filtre.html`, docs/ui-composants.md § 29,
+# lot agenda-6) : la valeur « Tous » en tête d'une ligne FACULTATIVE (lieu,
+# type, « Jeux rangés à : »), choisie quand le filtre n'est pas posé. Domicile
+# unique du libellé, que les routes et les tests importent. Jamais sur une
+# ligne toujours posée (« Période : » du bureau).
+LIBELLE_FILTRE_TOUS = "Tous"
+
+
+def lien_filtre_tous(url: str, choisi: bool) -> dict:
+    """
+    L'entrée « Tous » d'une ligne de filtre : `url` est celle de la page SANS
+    ce filtre, les autres filtres conservés. `tous` fait lire au lecteur
+    d'écran le titre de la ligne devant (« Lieu : Tous ») : seul, « Tous »
+    ne dirait pas quoi, dans la liste des liens d'une page qui en a deux.
+    """
+    return {"nom": LIBELLE_FILTRE_TOUS, "url": url, "choisi": choisi, "tous": True}
+
+
 # Mode formation (voir app/config.py + docs/mode-formation.md) : bandeau et
 # filigrane dans base.html, condition du bouton de réinitialisation en admin.
 templates.env.globals["mode_formation"] = MODE_FORMATION
