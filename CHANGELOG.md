@@ -6,6 +6,14 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.3.1 — 2026-12-15
+
+- **Nos rendez-vous** : les filtres **Lieu :** et **Type :** deviennent des pastilles, avec **Tous** en tête ; le choix en cours est la pastille pleine et cochée. Même présentation pour **Jeux rangés à :** au catalogue et pour les filtres du **Calendrier des rendez-vous**.
+- **Nos rendez-vous** : le haut de la page est raccourci, le premier rendez-vous se voit dès l'ouverture sur un petit téléphone ; le bouton **S'abonner à l'agenda** passe en bas de la page.
+- **Nos rendez-vous** : chaque rendez-vous dit sa date une seule fois ; l'adresse du lieu, en petit, ouvre la carte d'un appui.
+- **Partout** : les heures s'écrivent sans espace autour du « h » (« 20h30 », « 8h », « 20h – 23h30 », durées « 2h05 », « 12h »), y compris dans la grille du programme (« 8h » sans zéro devant) et là où elles s'écrivaient « 18:32 » : programme, grille par lieu, fiches de tournoi, palmarès, écran de salle et son horloge, tombola, jeux sortis, planning des bénévoles, statistiques et leurs PDF, visuels et textes du kit de publication, boutons de durée des annonces.
+- **Exports Excel et CSV** : les colonnes de dates et d'heures gardent « JJ/MM/AAAA HH:MM », pour qu'un tableur puisse les trier.
+
 ## 2.3.0 — 2026-12-15
 
 - Catalogue : une ligne **Jeux rangés à :** sous le titre propose un lien par lieu de rendez-vous, pour voir d'un tap les jeux rangés là où se tient la soirée ; la disponibilité ne compte alors que les boîtes de ce lieu, et un lieu sans jeu le dit (« Aucun jeu n'est rangé à ce lieu pour l'instant. »). Elle n'apparaît que si **Nos rendez-vous** est activé.
