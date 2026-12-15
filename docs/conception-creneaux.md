@@ -770,9 +770,10 @@ disait rien. **Chaque lieu ouvre par une ligne de titre** : vide sur grand
 écran, où le nom tient la colonne de gauche sur toute la hauteur du lieu ; sous
 640 px, la colonne des noms (un quart de l'écran) disparaît et le nom passe
 dans cette ligne, au-dessus des séances, son texte collé à gauche au défilement. Arrivée sur un jour par ancre
-(`#jour-AAAA-MM-JJ`). Entrée de menu « Grille par lieu » depuis le lot menu-1 (barre du
-bas pour le visiteur ; `app/menu.py`), en plus des liens depuis `/programme`,
-`/tournois`, l'accueil et la gestion.
+(`#jour-AAAA-MM-JJ`). Entrée de menu « Grille par lieu » du lot menu-1 au lot agenda-3 ;
+depuis le lot agenda-3b, c'est l'entrée « Programme » qui y mène (`app/menu.py`), et le
+lien de tête de la grille vers la liste s'appelle « Programme en liste ». Liens aussi
+depuis `/programme`, `/tournois`, l'accueil et la gestion.
 
 **Frises** (accueil, `/programme`) : la nuit est rangée sous la veille, une séance n'est
 plus coupée à minuit et l'heure dite est celle de sa vraie fin. Les couloirs se

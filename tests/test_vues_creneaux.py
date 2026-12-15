@@ -579,13 +579,16 @@ def test_liens_de_la_grille(conn, visiteur, benevole):
 
 
 def test_accueil_mene_a_la_grille_quand_il_a_une_frise(conn, visiteur):
-    # Le contenu seul : le menu porte « Grille par lieu » sur toutes les pages
-    # (série menu, lot 1) ; c'est le lien de l'accueil qui suit la frise.
+    # Le contenu seul : le menu mène à la grille sur toutes les pages, et le
+    # bouton « Programme » de l'accueil aussi (lot agenda-3b) ; c'est le lien
+    # « Voir la grille par lieu » de la frise qui suit la frise.
+    lien = 'class="lien lieux-cible" href="/grille"'
+
     def contenu():
         return lire(visiteur, "/").split('id="contenu"')[1].split("<footer")[0]
-    assert 'href="/grille"' not in contenu()
+    assert lien not in contenu()
     poser(conn, "Quiz", utc(SAMEDI, "10:00"))
-    assert 'href="/grille"' in contenu()
+    assert lien in contenu()
 
 
 def test_une_seule_route_grille():

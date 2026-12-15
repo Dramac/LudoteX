@@ -12,13 +12,8 @@
     partenaires{% if voir_tournois %}, et les <a class="lien" href="/tournois">tournois</a>{% endif %}.
   </p>
   {# Lot agenda-3 : plus rien à venir. Le programme de l'édition reste
-     affiché dessous ; le lien suit l'entrée « Nos rendez-vous » du menu. #}
-  {% if rien_a_venir %}
-  <div class="resultat resultat-info programme-termine">
-    <p>{{ rien_a_venir }}</p>
-    {% if lien_rendez_vous %}<p><a class="lien lien-cible" href="/rendez-vous">Voir nos rendez-vous</a></p>{% endif %}
-  </div>
-  {% endif %}
+     affiché dessous. #}
+  {% include "_programme_rien_a_venir.html" %}
   <p><a class="lien lieux-cible" href="/grille">Voir la grille par lieu</a></p>
 
   {# Heure du serveur. Rien ne s'affiche quand il ne se passe rien. #}

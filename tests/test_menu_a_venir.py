@@ -1,5 +1,6 @@
 """
-Menu public selon ce qui est à venir (lot agenda-3, série agenda, arbitrage 2).
+Menu public selon ce qui est à venir (lot agenda-3, série agenda, arbitrage 2 ;
+revu au lot agenda-3b, arbitrages 5 à 8).
 
 Ce que ce fichier verrouille :
 
@@ -7,15 +8,17 @@ Ce que ce fichier verrouille :
    tournois) : les jours que montre `/programme`, la règle de la nuit, la fin
    de la séance, ce qui est public ; horloge figée, jamais une date en dur
    comparée à l'horloge réelle ;
-2. « rendez-vous annoncé à venir » (`rendez_vous.annonce_a_venir`, base de
-   prêt), en lecture seule ; le menu n'écrit rien ;
-3. les QUATRE états (programme à venir oui/non × rendez-vous à venir
-   oui/non), visiteur et bénévole, dans les trois rendus : ordre exact,
-   jamais plus de trois cases ;
-4. la visibilité du module rendez-vous, `aria-current` sur l'entrée promue ;
-5. `/programme` sans rien à venir : message et lien ;
-6. le coût : une ouverture de chaque base au plus pour un visiteur, aucune
-   pour un bénévole ni sans module visible.
+2. le menu n'écrit rien, même avec un rendez-vous régulier dont aucune date
+   n'est encore créée ;
+3. les QUATRE états (séance à venir oui/non × module rendez-vous visible
+   oui/non), visiteur et bénévole, dans les trois rendus : ordre exact ;
+   « Rendez-vous » dans la barre dès que le module est visible (lot agenda-3b) ;
+4. `aria-current` sur « Rendez-vous » ;
+5. `/programme` et `/grille` sans rien à venir : message et lien, partagés ;
+   « Programme en liste » en tête de la grille ;
+6. le coût : une ouverture de chaque base au plus pour un visiteur (une
+   seule lecture dans la base de prêt), aucune pour un bénévole ni sans
+   module de la grille visible.
 """
 
 import html
@@ -31,8 +34,7 @@ from app.tournoi import db as tdb
 from app.tournoi import routes_programme, vues
 from tests.outils_horloge import HEURES_PIEGES, IDS_HEURES, figer_horloge
 from tests.outils_menu import (
-    menu, poser_rendez_vous, poser_seance, regler_date_evenement, rendez_vous_annonce,
-    seance_a_venir, utc_local,
+    menu, poser_seance, regler_date_evenement, seance_a_venir, utc_local,
 )
 from tests.test_tombola import (  # noqa: F401 — fixtures partagées
     _conn, admin, bases, benevole, visiteur,
@@ -151,9 +153,9 @@ def test_menu_autour_de_minuit(visiteur, monkeypatch, heure):
     poser_seance(utc_local(DIMANCHE, 23, 30), duree=60)
     jour = LUNDI if heure[0] < 6 else DIMANCHE
     figer_horloge(monkeypatch, _local(jour, *heure), menu_mod)
-    assert "/programme" in menu(visiteur.get("/catalogue").text).hrefs("barre")
+    assert "/grille" in menu(visiteur.get("/catalogue").text).hrefs("barre")
     figer_horloge(monkeypatch, _local(LUNDI, 0, 40), menu_mod)
-    assert "/programme" not in menu(visiteur.get("/catalogue").text).mobile()
+    assert "/grille" not in menu(visiteur.get("/catalogue").text).mobile()
 
 
 def test_sans_date_d_evenement_l_entree_disparait(visiteur, benevole):
@@ -162,23 +164,12 @@ def test_sans_date_d_evenement_l_entree_disparait(visiteur, benevole):
     mv = menu(visiteur.get("/catalogue").text)
     assert "/programme" not in mv.mobile() + mv.hrefs("large")
     assert "/grille" not in mv.mobile() + mv.hrefs("large")
-    assert "/programme" in menu(benevole.get("/catalogue").text).hrefs("barre")
+    assert "/grille" in menu(benevole.get("/catalogue").text).hrefs("barre")
 
 
 # ---------------------------------------------------------------------------
-# 2. Rendez-vous annoncé à venir — en lecture seule
+# 2. Le menu n'écrit rien
 # ---------------------------------------------------------------------------
-JOUR = date(2031, 3, 10)
-
-
-def _rdv_a_venir(jour=JOUR):
-    conn = _conn()
-    try:
-        return rendez_vous.annonce_a_venir(conn, jour)
-    finally:
-        conn.close()
-
-
 def _regulier(*, actif=1, annonce=1):
     conn = _conn()
     try:
@@ -194,51 +185,6 @@ def _regulier(*, actif=1, annonce=1):
         conn.close()
 
 
-@pytest.mark.parametrize("decalage,annonce,annule,attendu", [
-    (7, 1, 0, True),       # public, futur
-    (0, 1, 0, True),       # aujourd'hui : la page le liste encore
-    (7, 1, 1, False),      # annulé
-    (7, 0, 0, False),      # non annoncé
-    (-1, 1, 0, False),     # passé
-], ids=["futur", "aujourd-hui", "annule", "non-annonce", "passe"])
-def test_rendez_vous_ponctuel(bases, decalage, annonce, annule, attendu):
-    poser_rendez_vous(JOUR + timedelta(days=decalage), annonce=annonce, annule=annule)
-    assert _rdv_a_venir() is attendu
-
-
-def test_aucun_rendez_vous(bases):
-    assert _rdv_a_venir() is False
-
-
-def test_regulier_actif_sans_occurrence_creee(bases):
-    _regulier()
-    assert _rdv_a_venir() is True
-
-
-@pytest.mark.parametrize("actif,annonce", [(0, 1), (1, 0)], ids=["archive", "non-annonce"])
-def test_regulier_archive_ou_non_annonce(bases, actif, annonce):
-    _regulier(actif=actif, annonce=annonce)
-    assert _rdv_a_venir() is False
-
-
-def test_regulier_dont_les_dates_ont_ete_retirees(bases):
-    """Horizon couvert, ses rendez-vous supprimés ou annulés à la main : la
-    page n'aurait rien d'annoncé à montrer, l'entrée ne paraît pas."""
-    _regulier()
-    conn = _conn()
-    try:
-        assert rendez_vous.preparer(conn, JOUR) > 0
-        assert rendez_vous.annonce_a_venir(conn, JOUR) is True
-        conn.execute("UPDATE rendez_vous SET annule = 1 WHERE date < '2031-04-01'")
-        conn.execute("DELETE FROM rendez_vous WHERE date >= '2031-04-01'")
-        conn.commit()
-        assert rendez_vous.annonce_a_venir(conn, JOUR) is False
-        # Le lendemain, `preparer` a de nouveau un jour à créer : il compte.
-        assert rendez_vous.annonce_a_venir(conn, JOUR + timedelta(days=1)) is True
-    finally:
-        conn.close()
-
-
 def _compter(table):
     conn = _conn()
     try:
@@ -248,8 +194,9 @@ def _compter(table):
 
 
 def test_le_menu_n_ecrit_rien(visiteur):
-    """Un régulier actif dont rien n'est encore créé : l'entrée paraît, mais
-    l'affichage du catalogue ne crée aucun rendez-vous ni marque d'horizon."""
+    """Un régulier actif dont rien n'est encore créé : l'entrée paraît (module
+    visible), mais l'affichage du catalogue ne crée aucun rendez-vous ni
+    marque d'horizon (seule la page `/rendez-vous` appelle `preparer`)."""
     _tous()
     _regulier()
     avant = (_compter("rendez_vous"), _compter("parametres"))
@@ -259,7 +206,7 @@ def test_le_menu_n_ecrit_rien(visiteur):
     finally:
         conn.close()
     m = menu(visiteur.get("/catalogue").text)
-    assert "/rendez-vous" in m.hrefs("barre") or "/rendez-vous" in m.hrefs("plus")
+    assert "/rendez-vous" in m.hrefs("barre")
     assert (_compter("rendez_vous"), _compter("parametres")) == avant
     conn = _conn()
     try:
@@ -271,7 +218,9 @@ def test_le_menu_n_ecrit_rien(visiteur):
 # ---------------------------------------------------------------------------
 # 3. Les quatre états, visiteur et bénévole, trois rendus
 # ---------------------------------------------------------------------------
-def _poser_etat(programme, rdv):
+def _poser_etat(programme, rdv=True):
+    """`programme` : une séance à venir ou une édition passée ; `rdv` : le
+    module rendez-vous visible par tous ou désactivé. Après `_tous()`."""
     if programme:
         seance_a_venir()
     else:
@@ -279,22 +228,22 @@ def _poser_etat(programme, rdv):
         passe = date.today() - timedelta(days=30)
         regler_date_evenement(passe)
         poser_seance(utc_local(passe, 14))
-    if rdv:
-        rendez_vous_annonce()
+    if not rdv:
+        _etat("rendez_vous", "desactive")
 
 
 VISITEUR = {
-    (True, True): (["/catalogue", "/programme", "/grille"],
-                   ["/catalogue", "/programme", "/tournois", "/tombola", "/rendez-vous"]),
-    (True, False): (["/catalogue", "/programme", "/grille"],
-                    ["/catalogue", "/programme", "/tournois", "/tombola"]),
+    (True, True): (["/catalogue", "/grille", "/rendez-vous"],
+                   ["/catalogue", "/grille", "/tournois", "/tombola", "/rendez-vous"]),
+    (True, False): (["/catalogue", "/grille"],
+                    ["/catalogue", "/grille", "/tournois", "/tombola"]),
     (False, True): (["/catalogue", "/rendez-vous"],
                     ["/catalogue", "/tournois", "/tombola", "/rendez-vous"]),
     (False, False): (["/catalogue"],
                      ["/catalogue", "/tournois", "/tombola"]),
 }
 ETATS = list(VISITEUR)
-IDS_ETATS = ["programme-et-rdv", "programme-seul", "rdv-seul", "rien"]
+IDS_ETATS = ["seance-et-rdv", "seance-seule", "rdv-seul", "rien"]
 
 
 @pytest.mark.parametrize("programme,rdv", ETATS, ids=IDS_ETATS)
@@ -304,16 +253,15 @@ def test_quatre_etats_visiteur(visiteur, programme, rdv):
     m = menu(visiteur.get("/catalogue").text)
     barre, a_plat = VISITEUR[(programme, rdv)]
     assert m.hrefs("barre") == barre
-    assert len(m.hrefs("barre")) <= 3
     assert m.a_plat() == a_plat
     tout = m.mobile()
     assert sorted(tout) == sorted(m.hrefs("large"))           # rien de perdu entre rendus
     assert not set(m.hrefs("barre")) & set(m.hrefs("plus"))  # aucun doublon
-    assert ("/programme" in tout) is programme
     assert ("/grille" in tout) is programme
+    assert "/programme" not in tout                           # une seule entrée, vers la grille
     assert ("/rendez-vous" in tout) is rdv
-    if programme and rdv:
-        assert "/rendez-vous" in m.hrefs("plus")              # l'événement a la case
+    for rendu in ("barre", "plus", "large"):
+        assert "Grille par lieu" not in m.textes(rendu)
     # « Tournois » et « Palmarès » ne changent pas.
     assert "/tournois" in tout and "/palmares" in tout
 
@@ -323,42 +271,28 @@ def test_quatre_etats_benevole_inchange(benevole, programme, rdv):
     _tous()
     _poser_etat(programme, rdv)
     m = menu(benevole.get("/catalogue").text)
-    assert m.hrefs("barre") == ["/scanner", "/catalogue", "/programme"]
+    assert m.hrefs("barre") == ["/scanner", "/catalogue", "/grille"]
     assert m.a_plat() == ["/scanner", "/catalogue", "/sortis", "/maintenance", "/tournois"]
-    assert "/grille" in m.hrefs("plus") and "/rendez-vous" in m.hrefs("plus")
+    assert ("/rendez-vous" in m.hrefs("plus")) is rdv
+    assert "/programme" not in m.mobile()
     assert sorted(m.mobile()) == sorted(m.hrefs("large"))
 
 
-@pytest.mark.parametrize("etat", ["benevoles", "discret", "desactive"])
-def test_module_rendez_vous_non_public_pas_d_entree_promue(visiteur, benevole, etat):
+def test_aria_current_sur_rendez_vous(visiteur):
+    """Dans la barre avec ou sans séance à venir : l'attribut sur la case, une
+    fois par rendu, et aucun repère sur « Plus »."""
     _tous()
-    _poser_etat(False, True)
-    _etat("rendez_vous", etat)
-    mv = menu(visiteur.get("/catalogue").text)
-    assert "/rendez-vous" not in mv.mobile() + mv.hrefs("large")
-    assert mv.hrefs("barre") == ["/catalogue"]
-    mb = menu(benevole.get("/catalogue").text)
-    assert ("/rendez-vous" in mb.hrefs("plus")) is (etat != "desactive")
-
-
-def test_aria_current_sur_l_entree_promue(visiteur):
-    _tous()
-    _poser_etat(False, True)
-    m = menu(visiteur.get("/rendez-vous").text)
-    assert m.courants("barre") == ["/rendez-vous"]
-    assert m.courants("plus") == []
-    assert m.courants("large") == ["/rendez-vous"]
-    assert "plus-courant" not in m.summary["classes"]
-    # Dans « Plus » quand l'événement a la case : la tuile porte l'attribut.
-    seance_a_venir()
-    m = menu(visiteur.get("/rendez-vous").text)
-    assert m.courants("barre") == []
-    assert m.courants("plus") == ["/rendez-vous"]
-    assert "plus-courant" in m.summary["classes"]
+    for _ in range(2):
+        m = menu(visiteur.get("/rendez-vous").text)
+        assert m.courants("barre") == ["/rendez-vous"]
+        assert m.courants("plus") == []
+        assert m.courants("large") == ["/rendez-vous"]
+        assert "plus-courant" not in m.summary["classes"]
+        seance_a_venir()
 
 
 # ---------------------------------------------------------------------------
-# 5. /programme quand rien n'est à venir
+# 5. /programme et /grille quand rien n'est à venir
 # ---------------------------------------------------------------------------
 def _message(page):
     if 'programme-termine' not in page:
@@ -379,27 +313,78 @@ def test_programme_edition_terminee_avec_lien(visiteur):
     assert "Séance" in r.text
 
 
-def test_programme_sans_lien_si_les_rendez_vous_ne_se_montrent_pas(visiteur):
+@pytest.mark.parametrize("url", ["/programme", "/grille"])
+def test_lien_rendez_vous_suit_le_module(visiteur, url):
+    """Le lien suit l'entrée du menu : le module visible suffit, rendez-vous
+    annoncés ou non (lot agenda-3b, arbitrage 7)."""
     _tous()
-    _poser_etat(False, True)
-    _etat("rendez_vous", "desactive")
-    bloc = _message(visiteur.get("/programme").text)
+    _poser_etat(False, False)
+    bloc = _message(visiteur.get(url).text)
     assert routes_programme.MESSAGE_EDITION_TERMINEE in bloc
     assert "/rendez-vous" not in bloc
     _etat("rendez_vous", "tous")
-    conn = _conn()
-    try:
-        conn.execute("DELETE FROM rendez_vous")
-        conn.commit()
-    finally:
-        conn.close()
-    assert "/rendez-vous" not in _message(visiteur.get("/programme").text)
+    assert 'href="/rendez-vous"' in _message(visiteur.get(url).text)
 
 
-def test_programme_a_venir_aucun_message(visiteur):
+@pytest.mark.parametrize("url", ["/programme", "/grille"])
+def test_programme_a_venir_aucun_message(visiteur, url):
     _tous()
     _poser_etat(True, True)
-    assert _message(visiteur.get("/programme").text) is None
+    assert _message(visiteur.get(url).text) is None
+
+
+def test_grille_edition_terminee_avec_lien(visiteur):
+    """Lot agenda-3b : le visiteur qui entre par « Programme » arrive sur la
+    grille ; le message d'agenda-3 y est aussi (fragment partagé)."""
+    _tous()
+    _poser_etat(False, True)
+    r = visiteur.get("/grille")
+    assert r.status_code == 200
+    bloc = _message(r.text)
+    assert routes_programme.MESSAGE_EDITION_TERMINEE in bloc
+    assert 'href="/rendez-vous"' in bloc and "Voir nos rendez-vous" in bloc
+    # La grille de l'édition passée reste affichée dessous.
+    assert "Séance" in r.text
+
+
+def test_grille_message_tournois_seuls(visiteur):
+    """Module programme désactivé : la grille ne montre que les tournois, et le
+    message ne compte qu'eux."""
+    _tous()
+    _etat("programme", "desactive")
+    seance_a_venir()                 # une animation et un tournoi à venir
+    assert _message(visiteur.get("/grille").text) is None
+    tdb_conn = tdb.get_connection()
+    try:
+        tdb_conn.execute("DELETE FROM creneaux WHERE est_tournoi = 1")
+        tdb_conn.commit()
+    finally:
+        tdb_conn.close()
+    # Il ne reste qu'une animation, que ce visiteur ne voit pas.
+    assert _message(visiteur.get("/grille").text) is not None
+
+
+def _tete_grille(page):
+    return page.split('class="lieux-liens">')[1].split("</p>")[0]
+
+
+def test_programme_en_liste_en_tete_de_la_grille(visiteur):
+    """Lot agenda-3b, arbitrage 5 : le lien de tête de la grille vers la liste
+    s'appelle « Programme en liste », présent si le module programme est
+    visible."""
+    _tous()
+    seance_a_venir()
+    tete = _tete_grille(visiteur.get("/grille").text)
+    assert '<a class="lien" href="/programme">Programme en liste</a>' in tete
+    _etat("programme", "desactive")
+    assert "/programme" not in _tete_grille(visiteur.get("/grille").text)
+
+
+def test_grille_sans_date_garde_son_message(visiteur):
+    _tous()
+    page = visiteur.get("/grille").text
+    assert _message(page) is None
+    assert "Aucune date d'événement" in page
 
 
 def test_programme_sans_date_garde_son_message(visiteur):
@@ -432,7 +417,7 @@ def test_programme_message_selon_le_moment(visiteur, monkeypatch, instant, atten
 
 def test_programme_le_benevole_lit_aussi_le_message(benevole):
     _tous()
-    _poser_etat(False, False)
+    _poser_etat(False, True)
     bloc = _message(benevole.get("/programme").text)
     assert routes_programme.MESSAGE_EDITION_TERMINEE in bloc
     assert 'href="/rendez-vous"' in bloc     # module visible : son entrée est au menu
@@ -463,8 +448,9 @@ def test_visiteur_une_ouverture_par_base_au_plus(visiteur, monkeypatch):
     compte = _espionner(monkeypatch)
     assert visiteur.get("/catalogue").status_code == 200
     assert compte["pret"] == 1 and compte["tournoi"] == 1
-    # Prêt : la date d'événement et les rendez-vous ; tournois : un EXISTS.
-    assert compte["instr_pret"] <= 2
+    # Prêt : la date d'événement seule (la lecture des rendez-vous d'agenda-3
+    # est retirée au lot agenda-3b) ; tournois : un EXISTS.
+    assert compte["instr_pret"] <= 1
     assert compte["instr_tournoi"] <= 1
 
 
@@ -479,10 +465,13 @@ def test_benevole_aucune_lecture_de_plus(benevole, monkeypatch):
 def test_sans_module_visible_aucune_lecture(visiteur, monkeypatch):
     _tous()
     _poser_etat(True, True)
-    for nom in ("programme", "tournois", "rendez_vous"):
+    for nom in ("programme", "tournois"):
         _etat(nom, "desactive")
     compte = _espionner(monkeypatch)
-    assert visiteur.get("/catalogue").status_code == 200
+    r = visiteur.get("/catalogue")
+    assert r.status_code == 200
+    # « Rendez-vous » est au menu sans aucune lecture de données.
+    assert "/rendez-vous" in menu(r.text).hrefs("barre")
     assert compte["pret"] == compte["tournoi"] == 0
 
 
@@ -494,8 +483,8 @@ def test_sans_date_pas_de_lecture_des_tournois(visiteur, monkeypatch):
 
 
 def test_base_en_panne_le_menu_d_avant(visiteur, monkeypatch):
-    """Ne jamais bloquer : si une base ne répond pas, la page s'affiche avec
-    le menu d'avant ce lot (« Programme » présent, rien de promu)."""
+    """Ne jamais bloquer : si une base ne répond pas, la page s'affiche et
+    « Programme » reste au menu, comme avant le lot agenda-3."""
     _tous()
     _poser_etat(False, True)
 
@@ -505,5 +494,4 @@ def test_base_en_panne_le_menu_d_avant(visiteur, monkeypatch):
     r = visiteur.get("/catalogue")
     assert r.status_code == 200
     m = menu(r.text)
-    assert m.hrefs("barre") == ["/catalogue", "/programme", "/grille"]
-    assert "/rendez-vous" not in m.mobile()
+    assert m.hrefs("barre") == ["/catalogue", "/grille", "/rendez-vous"]

@@ -10,11 +10,10 @@ au lot admin-1.
 qu'en découpant des chaînes : un attribut ajouté ne casse pas les tests.
 
 Mise en place partagée (lot agenda-3) : le menu du VISITEUR ne montre
-« Programme » et « Grille par lieu » que s'il reste une séance publique à
-venir, et « Nos rendez-vous » que si un rendez-vous annoncé est à venir.
-`seance_a_venir()` et `rendez_vous_annonce()` posent le cas ordinaire ;
-`regler_date_evenement`, `poser_seance` et `poser_rendez_vous` les cas
-limites. À appeler sous les fixtures `bases` (bases jetables).
+« Programme » (vers la grille par lieu depuis le lot agenda-3b) que s'il
+reste une séance publique à venir. `seance_a_venir()` pose le cas ordinaire ;
+`regler_date_evenement` et `poser_seance` les cas limites. À appeler sous
+les fixtures `bases` (bases jetables).
 """
 
 from datetime import date, datetime, timedelta
@@ -178,30 +177,4 @@ def seance_a_venir() -> date:
     regler_date_evenement(jour)
     poser_seance(utc_local(jour, 14))
     poser_seance(utc_local(jour, 16), tournoi=True)
-    return jour
-
-
-def poser_rendez_vous(jour: date, *, annonce: int = 1, annule: int = 0) -> int:
-    """Un rendez-vous ponctuel à `jour`, dans un lieu créé au besoin."""
-    from app import db
-    conn = db.get_connection()
-    try:
-        ligne = conn.execute("SELECT id_lieu FROM lieux_rendez_vous ORDER BY id_lieu").fetchone()
-        id_lieu = ligne[0] if ligne else conn.execute(
-            "INSERT INTO lieux_rendez_vous (nom) VALUES ('Lieu fictif')").lastrowid
-        cur = conn.execute(
-            "INSERT INTO rendez_vous (date, heure_debut, heure_fin, id_lieu, type, "
-            "annonce_publique, annule) VALUES (?, '20:00', '23:00', ?, 'soiree', ?, ?)",
-            (jour.isoformat(), id_lieu, annonce, annule))
-        conn.commit()
-        return cur.lastrowid
-    finally:
-        conn.close()
-
-
-def rendez_vous_annonce() -> date:
-    """Un rendez-vous annoncé publiquement dans une semaine. Rend sa date."""
-    from app import rendez_vous
-    jour = rendez_vous.aujourd_hui() + timedelta(days=7)
-    poser_rendez_vous(jour)
     return jour

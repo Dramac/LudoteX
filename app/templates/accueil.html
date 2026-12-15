@@ -19,8 +19,9 @@
     {% if module_visible(request, "tournois") %}
     <a class="bouton bouton-secondaire" href="/tournois">Tournois</a>
     {% endif %}
+    {# Même cible que l'entrée « Programme » du menu (lot agenda-3b). #}
     {% if module_visible(request, "programme") %}
-    <a class="bouton bouton-secondaire" href="/programme">Programme</a>
+    <a class="bouton bouton-secondaire" href="/grille">Programme</a>
     {% endif %}
   </nav>
 </section>

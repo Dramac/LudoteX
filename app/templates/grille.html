@@ -26,6 +26,9 @@
   <h1>Grille par lieu</h1>
   {% set evenement = nom_evenement() %}
   {% if evenement %}<p class="rappel-evenement">{{ evenement }}</p>{% endif %}
+  {# Lot agenda-3b : « Programme » du menu mène ici ; le message d'agenda-3
+     (plus rien à venir) y vit aussi, par le même fragment que `/programme`. #}
+  {% include "_programme_rien_a_venir.html" %}
   {% if donnees %}
     <nav class="lieux-jours" aria-label="Jours">
       {% for j in donnees.jours %}
@@ -41,7 +44,7 @@
     {% endif %}
   {% endif %}
   <p class="lieux-liens">
-    {% if module_visible(request, "programme") %}<a class="lien" href="/programme">Programme</a>{% endif %}
+    {% if module_visible(request, "programme") %}<a class="lien" href="/programme">Programme en liste</a>{% endif %}
     {% if module_visible(request, "tournois") %}<a class="lien" href="/tournois">Tournois</a>{% endif %}
     {% if benevole and "programme" in montres %}<a class="lien" href="/programme/gestion">Gérer le programme</a>{% endif %}
   </p>

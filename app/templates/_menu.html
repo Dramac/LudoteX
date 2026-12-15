@@ -61,7 +61,9 @@
 <nav class="barre" aria-label="Menu principal">
   <ul class="barre-cases">
     {% for cle, e in m.barre %}
-    <li><a class="barre-case" href="{{ e.url }}"{{ courant(m, cle) }}><span class="menu-ico" aria-hidden="true">{{ e.icone }}</span>{{ e.libelle }}</a></li>
+    {# `libelle_barre` : le libellé court s'il y en a un (« Rendez-vous »),
+       sans `aria-label` : le nom accessible reste le texte visible. #}
+    <li><a class="barre-case" href="{{ e.url }}"{{ courant(m, cle) }}><span class="menu-ico" aria-hidden="true">{{ e.icone }}</span>{{ e.libelle_barre }}</a></li>
     {% endfor %}
     {% if reste %}
     <li>

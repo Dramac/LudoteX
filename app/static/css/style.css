@@ -168,8 +168,7 @@ body {
   padding: 0;
   display: grid;
   /* Une case masquée (module non visible) disparaît : les autres
-     s'élargissent, sans remplaçant — sauf « Nos rendez-vous » chez le
-     visiteur (`REMPLACANT`, app/menu.py). */
+     s'élargissent, sans remplaçant. */
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
 }
@@ -178,9 +177,10 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  /* Hauteur FIXE : à 320 px, « Grille par lieu » passe sur deux lignes, et
-     une case plus haute décalerait le panneau « Plus » et la marge du corps.
-     Icône + deux lignes de libellé = 56 px, mesuré. */
+  /* Hauteur FIXE : à 320 px, un libellé de deux mots (l'entrée seule d'un
+     « Plus » remplacé, « Écran de salle » par exemple) passe sur deux lignes,
+     et une case plus haute décalerait le panneau « Plus » et la marge du
+     corps. Icône + deux lignes de libellé = 56 px, mesuré. */
   height: var(--barre);
   padding: 2px;
   font-size: 0.8rem;

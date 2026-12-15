@@ -11,8 +11,9 @@ Ce que ce fichier verrouille :
    (barre, « Plus », menu large ; la carte « Aller aux modules » du tableau
    de bord admin a disparu au lot admin-1) ;
 3. la BARRE : quatre cases au plus, entrées attendues, aucun doublon dans
-   « Plus », case retirée sans remplaçant — sauf « Nos rendez-vous » pour le
-   visiteur (lot agenda-3, `tests/test_menu_a_venir.py`) ;
+   « Plus », case retirée sans remplaçant ; un « Plus » à une seule entrée
+   remplacé par elle (lot agenda-3b) ; « Programme » mène à la grille par
+   lieu, « Rendez-vous » au libellé court (lot agenda-3b) ;
 4. la PAGE COURANTE : `aria-current="page"` sur la bonne entrée, une seule
    par rendu ;
 5. un GROUPE VIDE n'apparaît pas, intitulé compris ;
@@ -30,7 +31,8 @@ import pytest
 
 from app import menu as menu_mod
 from app import modules, services
-from tests.outils_menu import menu, rendez_vous_annonce, seance_a_venir
+from app.menu import ENTREES, Menu
+from tests.outils_menu import menu, seance_a_venir
 from tests.test_tombola import (  # noqa: F401 — fixtures partagées
     _conn, admin, bases, benevole, visiteur,
 )
@@ -82,8 +84,7 @@ def test_les_entrees_de_la_barre_sont_dans_les_groupes_de_leur_public():
 
 
 def test_les_conditions_nomment_des_modules_connus():
-    speciales = {"admin", "annonce", "programme_a_venir", "grille_a_venir",
-                 "rendez_vous_a_venir"}
+    speciales = {"admin", "annonce", "programme_a_venir"}
     assert set(menu_mod.CONDITIONS_SPECIALES) == speciales
     for cle, e in menu_mod.ENTREES.items():
         noms = e.condition if isinstance(e.condition, tuple) else (e.condition,)
@@ -94,14 +95,23 @@ def test_les_conditions_nomment_des_modules_connus():
         assert set(consultes) <= set(modules.MODULES), nom
 
 
-def test_un_seul_remplacant_dans_la_barre():
-    """L'exception à « sans remplaçant » (lot agenda-3) est unique : le
-    visiteur, et « Nos rendez-vous », hors de sa propre barre."""
-    assert menu_mod.REMPLACANT == {"visiteur": "rendez_vous"}
-    assert menu_mod.CASES_BARRE == 3
-    for public, cle in menu_mod.REMPLACANT.items():
-        groupees = {c for _, entrees in menu_mod.GROUPES[public] for c in entrees}
-        assert cle in groupees and cle not in menu_mod.BARRE[public]
+def test_aucun_remplacant_et_plus_de_grille():
+    """Lot agenda-3b : l'exception d'agenda-3 est retirée, « Grille par lieu »
+    n'est plus une entrée (« Programme » y mène)."""
+    assert not hasattr(menu_mod, "REMPLACANT")
+    assert "grille" not in menu_mod.ENTREES
+    assert all(e.libelle != "Grille par lieu" for e in menu_mod.ENTREES.values())
+    assert menu_mod.ENTREES["programme"].url == "/grille"
+    assert "/programme" in menu_mod.ENTREES["programme"].aussi
+
+
+def test_libelle_court_un_seul_et_contenu_dans_le_libelle():
+    """Le libellé court de la barre (lot agenda-3b, arbitrage 6) : un mot du
+    libellé complet, pour que le nom accessible garde ce qu'on voit."""
+    courts = {c: e.libelle_court for c, e in menu_mod.ENTREES.items() if e.libelle_court}
+    assert courts == {"rendez_vous": "Rendez-vous"}
+    for cle, court in courts.items():
+        assert court.lower() in menu_mod.ENTREES[cle].libelle.lower()
 
 
 def test_a_propos_n_est_plus_une_entree():
@@ -116,7 +126,7 @@ CAS = [
     ("stats", "/stats", "/stats"),
     ("tournois", "/tournois", "/tournois"),
     ("tournois", "/palmares", "/palmares"),
-    ("programme", "/programme", "/programme"),
+    ("programme", "/grille", "/grille"),
     ("planning", "/planning", "/planning"),
     ("live", "/live", "/live"),
     ("rendez_vous", "/rendez-vous", "/rendez-vous"),
@@ -140,11 +150,15 @@ def test_entree_selon_etat_dans_les_trois_rendus(visiteur, benevole, admin,
     if etat not in modules.etats_valides_module(module):
         pytest.skip("état refusé pour ce module")
     _tous()
-    # « Programme » et « Nos rendez-vous » ne s'offrent au visiteur que s'il y
-    # a quelque chose à venir (lot agenda-3) : ce test regarde la visibilité.
+    # « Programme » ne s'offre au visiteur que s'il y a une séance à venir
+    # (lot agenda-3) : ce test regarde la visibilité.
     seance_a_venir()
-    rendez_vous_annonce()
     _etat(module, etat)
+    if module == "programme":
+        # « Programme » mène à la grille, ouverte aussi par les tournois : on
+        # isole le module programme (l'arbitrage des deux modules est testé
+        # à part, ci-dessous).
+        _etat("tournois", "desactive")
     mv = menu(visiteur.get("/catalogue").text)
     mb = menu(benevole.get("/catalogue").text)
     ma = menu(admin.get("/admin").text)
@@ -170,8 +184,12 @@ def test_entree_selon_etat_dans_les_trois_rendus(visiteur, benevole, admin,
     ("benevoles", "benevoles", False, True),
     ("desactive", "desactive", False, False),
 ])
-def test_grille_par_lieu_suit_ses_deux_modules(visiteur, benevole, programme, tournois,
-                                               attendu_v, attendu_b):
+def test_programme_suit_les_deux_modules_de_la_grille(visiteur, benevole, programme, tournois,
+                                                      attendu_v, attendu_b):
+    """Lot agenda-3b : « Programme » mène à `/grille`, gardée par
+    `garde_un_des_modules("programme", "tournois")` ; l'entrée suit sa cible.
+    Programme désactivé et tournois visibles : l'entrée reste, vers une
+    grille de tournois, et la page est bien ouverte."""
     _tous()
     seance_a_venir()        # une animation et un tournoi à venir
     _etat("programme", programme)
@@ -182,6 +200,15 @@ def test_grille_par_lieu_suit_ses_deux_modules(visiteur, benevole, programme, to
     assert ("/grille" in mv.hrefs("large")) is attendu_v
     assert ("/grille" in mb.mobile()) is attendu_b
     assert ("/grille" in mb.hrefs("large")) is attendu_b
+    # Le lien ne mène jamais à une page fermée.
+    if attendu_v:
+        assert visiteur.get("/grille").status_code == 200
+    if attendu_b:
+        assert benevole.get("/grille").status_code == 200
+    # « Grille par lieu » n'est plus une entrée, dans aucun rendu.
+    for m in (mv, mb):
+        for rendu in ("barre", "plus", "large"):
+            assert "Grille par lieu" not in m.textes(rendu)
 
 
 def test_entrees_toujours_presentes(visiteur, benevole):
@@ -224,8 +251,11 @@ def test_barre_visiteur_et_benevole(visiteur, benevole):
     seance_a_venir()
     mv = menu(visiteur.get("/catalogue").text)
     mb = menu(benevole.get("/catalogue").text)
-    assert mv.hrefs("barre") == ["/catalogue", "/programme", "/grille"]
-    assert mb.hrefs("barre") == ["/scanner", "/catalogue", "/programme"]
+    assert mv.hrefs("barre") == [menu_mod.ENTREES[c].url for c in menu_mod.BARRE["visiteur"]]
+    assert mv.hrefs("barre") == ["/catalogue", "/grille", "/rendez-vous"]
+    assert mv.textes("barre") == ["Catalogue", "Programme", "Rendez-vous"]
+    assert mb.hrefs("barre") == [menu_mod.ENTREES[c].url for c in menu_mod.BARRE["benevole"]]
+    assert mb.textes("barre") == ["Scanner", "Catalogue", "Programme"]
     for m in (mv, mb):
         assert m.summary is not None
         assert m.summary["texte"] == "PlusFermer"      # l'un ou l'autre, en CSS
@@ -235,19 +265,106 @@ def test_barre_visiteur_et_benevole(visiteur, benevole):
         assert sorted(m.mobile()) == sorted(m.hrefs("large"))
 
 
-def test_une_case_masquee_disparait_seuls_les_rendez_vous_remplacent(visiteur, benevole):
-    """Règle du lot menu-1, et sa seule exception (lot agenda-3, décision de
-    Simon du 2026-12-15) : sans rendez-vous annoncé, rien ne remplace la case ;
-    avec, « Nos rendez-vous » la prend chez le visiteur, après les autres."""
+def test_une_case_masquee_disparait_sans_remplacant(visiteur, benevole):
+    """Règle du lot menu-1, entière de nouveau (lot agenda-3b) : une case
+    retirée n'est remplacée par rien, les autres gardent leur ordre."""
+    _tous()
+    _etat("programme", "desactive")
+    _etat("tournois", "desactive")
+    assert menu(visiteur.get("/catalogue").text).hrefs("barre") == ["/catalogue", "/rendez-vous"]
+    assert menu(benevole.get("/catalogue").text).hrefs("barre") == ["/scanner", "/catalogue"]
+
+
+def test_rendez_vous_permanent_au_libelle_court(visiteur, benevole):
+    """Lot agenda-3b, arbitrages 6 et 7 : module visible, AUCUN rendez-vous
+    en base — l'entrée est dans la barre du visiteur, au libellé court ; le
+    bandeau et les tuiles gardent « Nos rendez-vous »."""
+    _tous()
+    html = visiteur.get("/catalogue").text
+    m = menu(html)
+    assert "/rendez-vous" in m.hrefs("barre")
+    assert dict(zip(m.hrefs("barre"), m.textes("barre")))["/rendez-vous"] == "Rendez-vous"
+    assert dict(zip(m.hrefs("large"), m.textes("large")))["/rendez-vous"] == "Nos rendez-vous"
+    # Nom accessible = texte visible (WCAG 2.5.3) : aucun aria-label sur la case.
+    barre = html[html.index('<nav class="barre"'):]
+    barre = barre[:barre.index("</nav>")]
+    (case,) = re.findall(r'<a [^>]*href="/rendez-vous"[^>]*>', barre)
+    assert "aria-label" not in case
+    # Le bénévole : barre pleine, l'entrée reste une tuile de « Plus ».
+    mb = menu(benevole.get("/catalogue").text)
+    assert "/rendez-vous" not in mb.hrefs("barre")
+    assert dict(zip(mb.hrefs("plus"), mb.textes("plus")))["/rendez-vous"] == "Nos rendez-vous"
+
+
+@pytest.mark.parametrize("etat", ["benevoles", "discret", "desactive"])
+def test_rendez_vous_absent_pour_le_visiteur_hors_de_tous(visiteur, benevole, etat):
+    _tous()
+    _etat("rendez_vous", etat)
+    mv = menu(visiteur.get("/catalogue").text)
+    assert "/rendez-vous" not in mv.mobile() + mv.hrefs("large")
+    assert mv.hrefs("barre") == ["/catalogue"]       # sans séance à venir
+    mb = menu(benevole.get("/catalogue").text)
+    assert ("/rendez-vous" in mb.hrefs("plus")) is (etat != "desactive")
+
+
+def _e(cle):
+    return cle, ENTREES[cle]
+
+
+def test_plus_a_une_entree_remplace_par_elle_sans_rendre_de_page():
+    """Lot agenda-3b, arbitrage 8 : décidé dans `Menu`, pas dans le gabarit."""
+    groupes = [("Les jeux", [_e("catalogue")]),
+               ("Infos", [_e("rendez_vous"), _e("aide")])]
+    m = Menu("visiteur", groupes, [_e("catalogue"), _e("rendez_vous")], "aide",
+             [_e("catalogue"), _e("rendez_vous")])
+    for a_plat in (m.barre, m.large):
+        assert [c for c, _ in a_plat] == ["catalogue", "rendez_vous", "aide"]
+    assert m.groupes_hors_barre() == [] and m.groupes_hors_large() == []
+    assert not m.courante_dans_plus and not m.courante_dans_plus_large
+
+
+def test_plus_a_deux_entrees_garde():
+    groupes = [("Les jeux", [_e("catalogue")]),
+               ("Infos", [_e("rendez_vous"), _e("stats"), _e("aide")])]
+    m = Menu("visiteur", groupes, [_e("catalogue"), _e("rendez_vous")], None,
+             [_e("catalogue"), _e("rendez_vous")])
+    assert [c for c, _ in m.barre] == ["catalogue", "rendez_vous"]
+    assert [c for _, es in m.groupes_hors_barre() for c, _ in es] == ["stats", "aide"]
+
+
+def _seul_rendez_vous_et_aide():
+    """Un bureau qui n'a gardé, pour le public, que les rendez-vous : le
+    « Plus » du visiteur ne contiendrait plus que « Aide »."""
+    _tous()
+    for nom in ("programme", "tournois", "live", "tombola", "planning", "stats"):
+        _etat(nom, "desactive")
+
+
+def test_plus_a_une_entree_dans_les_pages(visiteur, benevole):
+    _seul_rendez_vous_et_aide()
+    m = menu(visiteur.get("/catalogue").text)
+    assert m.hrefs("barre") == ["/catalogue", "/rendez-vous", "/aide"]
+    assert m.hrefs("plus") == [] and m.summary is None
+    assert m.a_plat() == ["/catalogue", "/rendez-vous", "/aide"]
+    assert m.summary_large is None
+    # Page courante : l'attribut sur la case, aucun repère de « Plus ».
+    m = menu(visiteur.get("/aide").text)
+    assert m.courants("barre") == ["/aide"] and m.courants("large") == ["/aide"]
+    # Le bénévole a plus d'une entrée hors barre : son « Plus » reste.
+    mb = menu(benevole.get("/catalogue").text)
+    assert mb.summary is not None and len(mb.hrefs("plus")) > 1
+    assert len(mb.hrefs("barre")) <= 3
+
+
+def test_barre_jamais_plus_de_quatre_cases(visiteur, benevole):
     _tous()
     seance_a_venir()
-    _etat("programme", "desactive")
-    assert menu(visiteur.get("/catalogue").text).hrefs("barre") == ["/catalogue", "/grille"]
-    assert menu(benevole.get("/catalogue").text).hrefs("barre") == ["/scanner", "/catalogue"]
-    rendez_vous_annonce()
-    assert menu(visiteur.get("/catalogue").text).hrefs("barre") == [
-        "/catalogue", "/grille", "/rendez-vous"]
-    assert menu(benevole.get("/catalogue").text).hrefs("barre") == ["/scanner", "/catalogue"]
+    for client in (visiteur, benevole):
+        m = menu(client.get("/catalogue").text)
+        assert len(m.hrefs("barre")) + (m.summary is not None) <= 4
+    _seul_rendez_vous_et_aide()
+    m = menu(visiteur.get("/catalogue").text)
+    assert len(m.hrefs("barre")) + (m.summary is not None) <= 4
 
 
 def test_aucun_bouton_dans_le_menu(benevole):
@@ -280,6 +397,18 @@ def test_page_courante_marquee_une_fois_par_rendu(benevole, visiteur):
     assert "plus-courant" in mb.summary["classes"]
 
 
+@pytest.mark.parametrize("chemin", ["/grille", "/programme"])
+def test_programme_courant_depuis_la_grille_et_la_liste(visiteur, benevole, chemin):
+    """Lot agenda-3b : « Programme » mène à `/grille` et reconnaît `/programme`."""
+    _tous()
+    seance_a_venir()
+    for client in (visiteur, benevole):
+        m = menu(client.get(chemin).text)
+        assert m.courants("barre") == ["/grille"]
+        assert m.courants("plus") == []
+        assert m.courants("large") == ["/grille"]
+
+
 def test_page_courante_du_tableau_de_bord(admin):
     m = menu(admin.get("/admin").text)
     for rendu in ("plus", "large"):
@@ -304,6 +433,10 @@ def test_page_hors_menu_rien_n_est_marque(visiteur):
     ("/admin/aide", "admin"),
     ("/aide/scanner", "aide"),
     ("/jeu/001", None),                   # fiche d'un jeu : ni scanner ni catalogue
+    ("/grille", "programme"),             # lot agenda-3b : la cible de « Programme »
+    ("/programme", "programme"),          # la liste reste la même entrée
+    ("/programme/7", "programme"),        # une fiche du programme aussi
+    ("/programme/gestion", "programme"),
     ("/", None),
 ])
 def test_regle_de_la_page_courante(chemin, attendu):
@@ -397,7 +530,7 @@ def test_bandeau_a_plat_selon_le_public(visiteur, benevole, admin):
     seance_a_venir()
     services_annonce(True)
     assert menu(visiteur.get("/catalogue").text).a_plat() == [
-        "/catalogue", "/programme", "/tournois", "/tombola"]
+        "/catalogue", "/grille", "/tournois", "/tombola", "/rendez-vous"]
     assert menu(benevole.get("/catalogue").text).a_plat() == [
         "/scanner", "/catalogue", "/sortis", "/maintenance", "/tournois", "/live/annonce"]
     # « Administration » à plat pour le bureau connecté seulement.
@@ -409,7 +542,8 @@ def test_bandeau_entree_masquee_sans_remplacant(visiteur, benevole):
     seance_a_venir()
     _etat("tombola", "desactive")
     _etat("tournois", "desactive")
-    assert menu(visiteur.get("/catalogue").text).a_plat() == ["/catalogue", "/programme"]
+    assert menu(visiteur.get("/catalogue").text).a_plat() == [
+        "/catalogue", "/grille", "/rendez-vous"]
     assert menu(benevole.get("/catalogue").text).a_plat() == [
         "/scanner", "/catalogue", "/sortis", "/maintenance"]
 

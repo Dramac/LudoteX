@@ -223,10 +223,8 @@ def grille_publique(request: Request, jour: str = "", type: str = "", public: st
         moment = vues.maintenant(
             vues.seances(conn, modules={"programme"} | ({"tournois"} if voir_tournois else set())),
             instant)
-        # Même question que le menu du visiteur (lot agenda-3) : sans rien à
-        # venir, la page le dit en tête et garde l'édition dessous.
-        rien_a_venir = bool(jours_evenement) and not vues.seance_publique_a_venir(
-            conn, jours_evenement, instant, programme=True, tournois=voir_tournois)
+        rien_a_venir = message_rien_a_venir(conn, jours_evenement, instant,
+                                            programme=True, tournois=voir_tournois)
     finally:
         conn.close()
 
@@ -240,19 +238,39 @@ def grille_publique(request: Request, jour: str = "", type: str = "", public: st
          "types": types, "publics": publics, "jour": jour_choisi, "filtre_type": filtre_type,
          "filtre_public": filtre_public, "chips": chips, "filtres_actifs": bool(chips),
          "voir_tournois": voir_tournois, "moment": moment,
-         "rien_a_venir": _rien_a_venir(jours_evenement, instant) if rien_a_venir else None,
-         # Le lien suit l'entrée du menu : pour un visiteur, module visible ET
-         # rendez-vous annoncé à venir ; pour un bénévole, le module seul.
-         "lien_rendez_vous": menu_navigation(request).montre("rendez_vous")},
+         "rien_a_venir": rien_a_venir,
+         "lien_rendez_vous": lien_rendez_vous(request)},
     )
 
 
-# Le message en tête de `/programme` quand plus rien n'est à venir (lot
-# agenda-3), selon où l'on est par rapport aux jours de l'édition. Fixé une
-# fois ; le wiki le cite.
+# Le message en tête de `/programme` et de `/grille` quand plus rien n'est à
+# venir (lot agenda-3 ; la grille au lot agenda-3b), selon où l'on est par
+# rapport aux jours de l'édition. Fixé une fois ; le wiki le cite.
 MESSAGE_EDITION_TERMINEE = "Cette édition est terminée."
 MESSAGE_RIEN_A_VENIR = "Plus rien n'est à venir au programme de cette édition."
 MESSAGE_PAS_ENCORE_PUBLIE = "Le programme de cette édition n'est pas encore publié."
+
+
+def message_rien_a_venir(conn: sqlite3.Connection, jours: list, instant: datetime, *,
+                         programme: bool, tournois: bool) -> str | None:
+    """
+    Le message de tête (fragment `_programme_rien_a_venir.html`) : None s'il
+    reste une séance publique à venir dans les jours de l'édition — même
+    question que le menu du visiteur (`vues.seance_publique_a_venir`) — ou
+    sans date d'événement (la page a alors son propre message). Partagé par
+    `/programme` et `/grille` (lot agenda-3b) : l'entrée « Programme » mène
+    désormais à la grille.
+    """
+    if not jours or vues.seance_publique_a_venir(conn, jours, instant,
+                                                 programme=programme, tournois=tournois):
+        return None
+    return _rien_a_venir(jours, instant)
+
+
+def lien_rendez_vous(request: Request) -> bool:
+    """Le lien « Voir nos rendez-vous » du message suit l'entrée du menu
+    (module visible pour ce visiteur, lot agenda-3b)."""
+    return menu_navigation(request).montre("rendez_vous")
 
 
 def _rien_a_venir(jours: list, instant: datetime) -> str:

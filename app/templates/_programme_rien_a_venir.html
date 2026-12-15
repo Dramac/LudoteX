@@ -1,0 +1,11 @@
+{# Lot agenda-3 (partagé au lot agenda-3b) : plus rien n'est à venir. Le
+   message vit sur la grille par lieu, où mène désormais l'entrée
+   « Programme » du menu, ET sur la liste `/programme` : un seul domicile, ce
+   fragment. La phrase vient de `routes_programme.message_rien_a_venir` ; le
+   lien suit l'entrée « Nos rendez-vous » du menu (module visible). #}
+{% if rien_a_venir %}
+<div class="resultat resultat-info programme-termine">
+  <p>{{ rien_a_venir }}</p>
+  {% if lien_rendez_vous %}<p><a class="lien lien-cible" href="/rendez-vous">Voir nos rendez-vous</a></p>{% endif %}
+</div>
+{% endif %}
