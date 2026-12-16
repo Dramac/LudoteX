@@ -76,7 +76,7 @@ def trois_lieux(conn, maintenant_fixe):
 # ---------------------------------------------------------------------------
 def test_deux_entrees_dans_le_groupe_hors_evenement():
     groupe = dict(admin_menu.GROUPES)["Hors événement"]
-    assert groupe == ["rdv", "rdv_creer", "valises", "bilan"]
+    assert groupe == ["rdv", "rdv_creer", "valises", "publier", "bilan"]
     assert CALENDRIER == "Calendrier des rendez-vous"
     assert CREATION == "Créer des rendez-vous"
     assert admin_menu.ENTREES["rdv"].url == ACCUEIL

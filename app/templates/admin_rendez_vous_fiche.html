@@ -246,7 +246,7 @@
     {{ kitp.copiable("alt-rdv", "Texte alternatif de l'image", kit.alt,
                      "À coller dans le champ « Texte alternatif » de la publication : il décrit l'image aux personnes qui ne la voient pas.", 3) }}
   {% endif %}
-  {% if kit.etat != "passe" %}<p><a class="lien rdv-cible" href="/admin/rendez-vous/publier?mois={{ rdv.date[:7] }}">Programme du mois</a></p>{% endif %}
+  {% if kit.etat != "passe" %}<p><a class="lien rdv-cible" href="{{ entrees_admin.publier.url }}?mois={{ rdv.date[:7] }}">{{ entrees_admin.publier.libelle }}</a></p>{% endif %}
 </section>
 
 {% endif %}

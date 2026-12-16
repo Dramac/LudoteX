@@ -129,6 +129,9 @@ ENTREES: dict[str, EntreeAdmin] = {
                                     "/admin/rendez-vous/nouveau",
                                     "/admin/rendez-vous/lieux")),
     "valises": EntreeAdmin("Valises", "🧳", "/admin/rendez-vous/valises", bureau=True),
+    # Le kit de publication du mois (lot soirees-5) : il n'était atteint que
+    # par un lien en bas du calendrier et de la fiche d'un rendez-vous.
+    "publier": EntreeAdmin("Programme du mois", "📣", "/admin/rendez-vous/publier", bureau=True),
     "bilan": EntreeAdmin("Bilan des rendez-vous", "📈", "/admin/rendez-vous/bilan",
                          ordinateur=True, bureau=True),
     # --- Accès et sécurité --------------------------------------------------
@@ -156,7 +159,7 @@ GROUPES: list[tuple[str, list[str]]] = [
                         "carnet", "categories", "demandes"]),
     ("L'événement", ["evenement", "programme", "importer", "types", "publics",
                      "lieux", "ecran", "tombola", "planning"]),
-    ("Hors événement", ["rdv", "rdv_creer", "valises", "bilan"]),
+    ("Hors événement", ["rdv", "rdv_creer", "valises", "publier", "bilan"]),
     ("Accès et sécurité", ["jeton", "motdepasse", "journal", "supervision"]),
     ("Données", ["donnees", "palmares", "interne"]),
     ("Réglages", ["identite", "fonctionnalites", "aide", "formation"]),

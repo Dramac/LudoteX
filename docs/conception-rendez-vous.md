@@ -193,9 +193,10 @@ le libellé de son entrée (`admin_menu.ENTREES`).
   proposées d'office inchangées : 20:00 – 23:00 pour un régulier, 14:00 –
   17:00 pour un ponctuel. Le formulaire des séances de l'événement
   (`creneau_fiche.html`) reste à la minute.
-- **Valises** et **Bilan des rendez-vous** sont deux entrées du même groupe
-  (§ 11 et § 9.3) ; le **Programme du mois** (§ 12) n'a pas d'entrée de
-  menu, il s'atteint depuis le calendrier et la fiche d'un rendez-vous.
+- **Valises**, **Programme du mois** et **Bilan des rendez-vous** sont trois
+  entrées du même groupe (§ 11, § 12 et § 9.3) ; le programme du mois s'atteint
+  aussi depuis le calendrier et la fiche d'un rendez-vous (entrée ajoutée le
+  2026-12-16, à la demande de Simon : il n'était atteint que par ces liens).
   Ces trois pages, et la fiche d'un rendez-vous, gardent un lien
   **← Calendrier des rendez-vous** (une fois chacune) ; la page des lieux et
   le formulaire d'ajout, **← Créer des rendez-vous** : le fil mène à

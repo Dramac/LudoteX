@@ -153,6 +153,12 @@ def test_regle_de_page_et_titres(admin, conn, valise, termine, maintenant_fixe):
     assert "contenu-large" in bilan[bilan.index("<main"):bilan.index(">", bilan.index("<main"))]
     # Les liens vers le bilan portent le nom du menu.
     assert f">{ENTREES['bilan'].libelle}</a>" in _main(admin.get("/admin/rendez-vous").text)
+    # Programme du mois, entrée du menu depuis le 2026-12-16 : titre et lien
+    # du calendrier lus dans le menu.
+    publier = admin.get(ENTREES["publier"].url).text
+    assert f"<h1>{ENTREES['publier'].libelle}</h1>" in publier
+    assert (f'href="{ENTREES["publier"].url}">{ENTREES["publier"].libelle}</a>'
+            in _main(admin.get("/admin/rendez-vous").text))
 
 
 def test_les_regles_de_44_px_sont_dans_la_feuille(admin):

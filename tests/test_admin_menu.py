@@ -118,6 +118,8 @@ def test_aucun_compteur_dans_les_libelles():
     ("/admin/rendez-vous/12", "rdv"),
     ("/admin/rendez-vous/valises/4/retour", "valises"),       # le plus long début
     ("/admin/rendez-vous/bilan", "bilan"),
+    ("/admin/rendez-vous/publier", "publier"),                # programme du mois
+    ("/admin/rendez-vous/publier/programme.png", "publier"),
     ("/admin/creneaux/importer/coller", "importer"),
     ("/admin/jeux-demandes/purger", "demandes"),
     ("/admin/palmares/purger", "palmares"),
