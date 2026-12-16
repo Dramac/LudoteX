@@ -5,7 +5,7 @@ Accessible à un bénévole non technicien pour :
 - créer une nouvelle fiche de jeu (id_exemplaire attribué automatiquement) ;
 - consulter la fiche d'un jeu et (ré)imprimer l'étiquette de chaque exemplaire
   (utile si une étiquette est abîmée) ;
-- changer le mot de passe administrateur.
+- changer le mot de passe administrateur, poser celui du bureau.
 
 Différence avec les écrans bénévole : ceux-ci utilisent le JETON (cookie via
 /acces) ; l'admin utilise un vrai mot de passe + une session. En cas d'accès non
@@ -161,7 +161,12 @@ def _rendre_dashboard(request: Request, message, *, ephemeres_nommes: int = 0):
 # ---------------------------------------------------------------------------
 @router.get("")
 def accueil(request: Request):
-    """Page d'accueil admin : tableau de bord si connecté, sinon formulaire de connexion."""
+    """
+    Page d'accueil admin : tableau de bord si connecté, sinon formulaire de
+    connexion. Une session BUREAU seule n'ouvre pas le tableau de bord (lot
+    bureau-1) : l'écran de connexion est rendu, précédé d'une phrase qui le
+    dit et d'un lien de déconnexion.
+    """
     if admin_auth.admin_connecte(request):
         return _rendre_dashboard(request, None)
     conn = get_connection()
@@ -187,7 +192,10 @@ def _rendre_login(request: Request, configure: bool, erreur, attente: int = 0,
         request, "admin_login.html",
         {"configure": configure, "erreur": erreur, "attente": attente,
          "mdp_exemple": admin_auth.mdp_exemple_dans_env(),
-         "longueur_min": admin_auth.LONGUEUR_MIN_MDP, "suite": suite},
+         "longueur_min": admin_auth.LONGUEUR_MIN_MDP, "suite": suite,
+         # Session bureau ouverte sur cet appareil (lot bureau-1) : l'écran
+         # le dit, et garde le formulaire pour entrer en administrateur.
+         "bureau": admin_auth.bureau_connecte(request)},
         status_code=status_code,
     )
 
@@ -223,8 +231,16 @@ def login(request: Request, mot_de_passe: str = Form(""), suite: str = Form(""))
     try:
         ok = admin_auth.verifier_identifiants(conn, mot_de_passe)
         configure = admin_auth.admin_configure(conn)
+        # Le mot de passe du bureau n'est essayé qu'à défaut de celui de
+        # l'admin, et seulement si l'administration est configurée : un
+        # bureau sans admin n'a pas de sens (lot bureau-1).
+        bureau = (not ok and configure
+                  and admin_auth.verifier_bureau(conn, mot_de_passe))
     finally:
         conn.close()
+
+    if bureau:
+        return _connexion_bureau(request)
 
     if not ok:
         # Le SEUL signal aujourd'hui d'une tentative d'intrusion : le compteur
@@ -283,12 +299,53 @@ def login(request: Request, mot_de_passe: str = Form(""), suite: str = Form(""))
     return reponse
 
 
+def _connexion_bureau(request: Request):
+    """
+    Ouvre une session BUREAU (mot de passe du bureau reconnu par `login`).
+
+    Même déroulé que la connexion admin : identifiant d'appareil posé s'il
+    est absent, appareil inscrit au registre (rôle « bureau », sans effacer
+    sa facette bénévole), ligne de journal `connexion_reussie` avec
+    `qui="bureau"` (l'échappatoire de `journal.journaliser`, pour la même
+    raison : la session naît dans la réponse). Le paramètre `suite` est
+    ignoré : toutes ses cibles sont des pages d'administration, qu'une
+    session bureau n'ouvre pas.
+    """
+    appareil = services.appareil_de(request)
+    nouveau = appareil is None
+    if nouveau:
+        appareil = services.nouvel_appareil()
+    conn = get_connection()
+    try:
+        sid = admin_auth.ouvrir_session_bureau(conn, appareil)
+        services.enregistrer_appareil(conn, appareil, "bureau")
+    finally:
+        conn.close()
+    journal.journaliser(
+        request, "admin", "connexion_reussie", qui="bureau", appareil=appareil,
+    )
+    reponse = RedirectResponse("/admin", status_code=303)
+    admin_auth.poser_cookie_bureau(reponse, request, sid)
+    if nouveau:
+        reponse.set_cookie(
+            services.COOKIE_APPAREIL, appareil,
+            max_age=admin_auth.DUREE_SESSION_BUREAU, httponly=True, samesite="lax",
+            secure=(request.url.scheme == "https"),
+        )
+    return reponse
+
+
 @router.get("/logout")
 def logout(request: Request):
-    """Ferme la session admin et efface le cookie."""
+    """
+    Ferme la session admin ET la session bureau de la requête (ligne
+    supprimée en base), et efface les deux cookies.
+    """
     admin_auth.fermer_session(request.cookies.get(admin_auth.COOKIE_ADMIN))
+    admin_auth.fermer_session_bureau(request.cookies.get(admin_auth.COOKIE_BUREAU))
     reponse = RedirectResponse("/admin", status_code=303)
     reponse.delete_cookie(admin_auth.COOKIE_ADMIN)
+    reponse.delete_cookie(admin_auth.COOKIE_BUREAU)
     return reponse
 
 
@@ -2647,13 +2704,41 @@ _MESSAGES_MOTDEPASSE = {
     "exemple": ("Ce mot de passe est celui de l'exemple publié avec le logiciel : "
                 "choisissez-en un autre. Rien n'a été modifié."),
     "confirmation": "La confirmation ne correspond pas au nouveau mot de passe.",
+    # Série bureau, lot 1 : les deux mots de passe ne peuvent pas être égaux,
+    # sans quoi la connexion ne saurait plus quel niveau ouvrir.
+    "identique_bureau": ("Ce mot de passe est celui du bureau : choisissez-en un "
+                         "autre pour l'administrateur. Rien n'a été modifié."),
 }
+
+# Refus du mot de passe du BUREAU (lot bureau-1), une phrase par motif de
+# `admin_auth.motif_refus_mdp_bureau` ; les clés sont aussi les `detail` du
+# journal. Les deux premiers motifs disent la même chose que pour l'admin.
+_MESSAGES_MOTDEPASSE_BUREAU = {
+    "trop_court": ("Le mot de passe du bureau est trop court "
+                   f"({admin_auth.LONGUEUR_MIN_MDP} caractères minimum). "
+                   "Rien n'a été modifié."),
+    "exemple": _MESSAGES_MOTDEPASSE["exemple"],
+    "identique_admin": ("Ce mot de passe est celui de l'administrateur : "
+                        "choisissez-en un autre pour le bureau. Rien n'a été modifié."),
+    "confirmation": ("La confirmation ne correspond pas au nouveau mot de passe "
+                     "du bureau. Rien n'a été modifié."),
+}
+
+# La révocation, dite dans chaque message de succès du mot de passe du bureau.
+_RECONNEXION_BUREAU = ("Les appareils connectés avec l'ancien mot de passe "
+                       "devront se reconnecter.")
 
 
 def _rendre_motdepasse(request: Request, message):
+    conn = get_connection()
+    try:
+        bureau_defini = admin_auth.bureau_configure(conn)
+    finally:
+        conn.close()
     return templates.TemplateResponse(
         request, "admin_motdepasse.html",
-        {"message": message, "longueur_min": admin_auth.LONGUEUR_MIN_MDP},
+        {"message": message, "longueur_min": admin_auth.LONGUEUR_MIN_MDP,
+         "bureau_defini": bureau_defini},
     )
 
 
@@ -2685,6 +2770,93 @@ def motdepasse_changer(
         ok=(detail is None), detail=detail,
     )
     return _rendre_motdepasse(request, message)
+
+
+@router.post("/motdepasse/bureau")
+def motdepasse_bureau_definir(
+    request: Request,
+    nouveau_bureau: str = Form(""),
+    confirmation_bureau: str = Form(""),
+):
+    """
+    Pose ou remplace le mot de passe du bureau (lot bureau-1). L'ancien n'est
+    pas demandé : c'est l'admin, déjà connecté, qui le pose. Toutes les
+    sessions bureau sont fermées dans la même transaction.
+    """
+    if (garde := _garde(request)):
+        return garde
+    if nouveau_bureau != confirmation_bureau:
+        detail = "confirmation"
+    else:
+        conn = get_connection()
+        try:
+            detail = admin_auth.definir_mot_de_passe_bureau(conn, nouveau_bureau)
+        finally:
+            conn.close()
+    message = (("succes", "Mot de passe du bureau enregistré. " + _RECONNEXION_BUREAU)
+               if detail is None else
+               ("erreur", _MESSAGES_MOTDEPASSE_BUREAU[detail]))
+    # Même règle que `motdepasse_change` : ni mot de passe ni empreinte.
+    journal.journaliser(
+        request, "admin", "motdepasse_bureau_change",
+        ok=(detail is None), detail=detail,
+    )
+    return _rendre_motdepasse(request, message)
+
+
+# Case non cochée sur la page de confirmation du retrait : rien n'est écrit.
+MESSAGE_RETRAIT_BUREAU_NON_CONFIRME = ("Cochez la case pour confirmer : le mot "
+                                       "de passe du bureau n'a pas été retiré.")
+
+
+def _confirmer_retrait_bureau(request: Request, erreur: str | None = None):
+    """
+    Page de confirmation du retrait du mot de passe du bureau, sur le patron
+    de la réinitialisation du jeton (une page, pas de `confirm()`). L'afficher
+    n'écrit rien et ne se journalise pas.
+    """
+    return templates.TemplateResponse(
+        request, "admin_motdepasse_bureau_retirer.html", {"erreur": erreur},
+    )
+
+
+@router.get("/motdepasse/bureau/retirer")
+def motdepasse_bureau_retirer_confirmer(request: Request):
+    """« Retirer le mot de passe du bureau » : la confirmation. Rien n'est écrit."""
+    if (garde := _garde(request)):
+        return garde
+    conn = get_connection()
+    try:
+        defini = admin_auth.bureau_configure(conn)
+    finally:
+        conn.close()
+    if not defini:
+        # Rien à retirer (onglet resté ouvert, double clic) : l'écran du mot
+        # de passe dit l'état réel.
+        return RedirectResponse("/admin/motdepasse", status_code=303)
+    return _confirmer_retrait_bureau(request)
+
+
+@router.post("/motdepasse/bureau/retirer")
+def motdepasse_bureau_retirer(request: Request, confirmation: str = Form("")):
+    """
+    Retire le mot de passe du bureau : la connexion bureau se ferme et toutes
+    les sessions bureau sont supprimées, dans la même transaction. Exige
+    `confirmation=oui` ; sans elle, la page de confirmation revient.
+    """
+    if (garde := _garde(request)):
+        return garde
+    if confirmation != "oui":
+        return _confirmer_retrait_bureau(request, MESSAGE_RETRAIT_BUREAU_NON_CONFIRME)
+    conn = get_connection()
+    try:
+        admin_auth.retirer_mot_de_passe_bureau(conn)
+    finally:
+        conn.close()
+    journal.journaliser(request, "admin", "motdepasse_bureau_retire")
+    return _rendre_motdepasse(request, (
+        "succes", "Mot de passe du bureau retiré : la connexion bureau est fermée. "
+                  + _RECONNEXION_BUREAU))
 
 
 # ---------------------------------------------------------------------------
@@ -2731,6 +2903,7 @@ def _page_jeton(request: Request, message: tuple | None = None):
             conn,
             services.empreinte_jeton(jeton),
             admin_auth.appareils_admin_ouverts(),
+            admin_auth.appareils_bureau_ouverts(conn),
         )
         # Lu sur la connexion déjà ouverte : le message de partage nomme
         # l'association, et ce nom se règle depuis /admin/identite.

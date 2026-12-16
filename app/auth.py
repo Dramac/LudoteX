@@ -331,9 +331,17 @@ def peut_ecrire(request: Request) -> bool:
     Autorisé à accéder aux écrans bénévole (prêt / retour / scanner) ?
 
     Vrai si l'appareil a activé le **jeton bénévole**, OU si une **session admin**
-    est ouverte — un administrateur connecté accède directement aux écrans de
-    prêt sans avoir à activer le jeton. On teste l'admin d'abord (session en
-    mémoire, sans accès base).
+    est ouverte, OU si une **session bureau** l'est (série bureau : bureau ⊃
+    bénévole) — un administrateur ou un membre du bureau connecté accède
+    directement aux écrans de prêt sans avoir à activer le jeton.
+
+    Conséquence VOULUE : une session admin ou bureau garde les écrans
+    bénévole quand le jeton expire ou change. Le bureau doit pouvoir
+    rattraper un jeton échu sans dépendre du lien qu'il s'apprête à prolonger
+    ou à renouveler.
+
+    Ordre : l'admin d'abord (session en mémoire, sans accès base), puis le
+    bureau (aucun accès base sans cookie `bureau_session`), puis le jeton.
 
     Args:
         request: la requête entrante.
@@ -341,7 +349,9 @@ def peut_ecrire(request: Request) -> bool:
     Returns:
         True si l'accès est autorisé.
     """
-    return admin_auth.admin_connecte(request) or acces_valide(request)
+    return (admin_auth.admin_connecte(request)
+            or admin_auth.bureau_connecte(request)
+            or acces_valide(request))
 
 
 def exiger_jeton(request: Request) -> None:
@@ -349,11 +359,12 @@ def exiger_jeton(request: Request) -> None:
     Dépendance FastAPI protégeant un écran d'écriture/bénévole.
 
     À brancher via ``Depends(exiger_jeton)`` sur une route. Accès accordé au
-    bénévole (jeton) OU à l'admin connecté (voir `peut_ecrire`). Sinon, lève une
-    HTTPException 403 ; app/main.py affiche la page « accès réservé ».
+    bénévole (jeton), à l'admin ou au bureau connecté (voir `peut_ecrire`).
+    Sinon, lève une HTTPException 403 ; app/main.py affiche la page « accès
+    réservé ».
 
     Raises:
-        HTTPException: 403 si ni jeton bénévole ni session admin.
+        HTTPException: 403 si ni jeton bénévole ni session admin ou bureau.
     """
     if not peut_ecrire(request):
         raise HTTPException(status_code=403, detail="acces_reserve")

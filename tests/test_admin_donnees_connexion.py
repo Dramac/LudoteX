@@ -157,7 +157,9 @@ def test_connexion_bouton_principal_et_aucun_cadre(anonyme):
         if e.url.startswith("/admin/"):
             assert f'href="{e.url}"' not in r.text, e.url
     # Le champ garde son étiquette visible, son nom et son focus.
-    assert '<label for="mot_de_passe">Mot de passe administrateur</label>' in page
+    # « Mot de passe » dans tous les cas depuis le lot bureau-1 : le mot de
+    # passe saisi, admin ou bureau, décide du niveau.
+    assert '<label for="mot_de_passe">Mot de passe</label>' in page
     assert re.search(r'<input type="password" id="mot_de_passe" name="mot_de_passe" autofocus\b',
                      page)
 

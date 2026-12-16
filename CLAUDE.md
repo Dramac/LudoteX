@@ -196,7 +196,9 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
 - **Rangement**, **carnet de maintenance** (`/maintenance`,
   `/admin/signalements`), **tombola** (désactivée par défaut), **journal
   d'activité** (`/admin/journal`, `scripts/journal.py`).
-- **Administration** (`/admin`, mot de passe distinct du jeton) — jeton et
+- **Administration** (`/admin`, mot de passe distinct du jeton ; mot de
+  passe du **bureau** posé par l'admin, même écran, sessions durables en
+  base, droits d'un bénévole seulement à ce jour — série bureau) — jeton et
   appareils, fiches de jeux (correction, rattachement, retrait réversible),
   données **BoardGameGeek** (seul site appelé, vignettes copiées en WebP,
   CSP élargie dans la seule `location /admin/`), étiquettes, import/export,

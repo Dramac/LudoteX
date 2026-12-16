@@ -135,6 +135,7 @@
         <td><span class="cartes-libelle">Rôle</span>
           {% if a.benevole_actif %}<span class="badge badge-ok">Bénévole</span>{% endif %}
           {% if a.admin_actif %}<span class="badge badge-ok">Administration</span>{% endif %}
+          {% if a.bureau_actif %}<span class="badge badge-ok">Bureau</span>{% endif %}
         </td>
         <td><span class="cartes-libelle">Activé le</span> {{ a.active_le | dt_local }}</td>
         <td><span class="cartes-libelle">Valable jusqu'au</span>
@@ -190,7 +191,7 @@
         {% for a in registre.perimes %}
         <tr>
           <td class="cartes-titre">{{ a.appareil }}</td>
-          <td><span class="cartes-libelle">Rôle</span> {{ 'Administration' if a.role == 'admin' else 'Bénévole' }}</td>
+          <td><span class="cartes-libelle">Rôle</span> {{ {'admin': 'Administration', 'bureau': 'Bureau'}.get(a.role, 'Bénévole') }}</td>
           <td><span class="cartes-libelle">Activé le</span> {{ a.active_le | dt_local }}</td>
           <td><span class="cartes-libelle">Pourquoi</span>
             <span class="badge badge-attention">

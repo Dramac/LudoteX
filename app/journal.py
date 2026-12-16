@@ -64,6 +64,11 @@ ACTIONS = {
     "jeton_reinitialise",
     "jeton_prolonge",
     "motdepasse_change",
+    # Mot de passe du bureau (série bureau, lot 1), posé ou retiré par
+    # l'admin : même règle que `motdepasse_change` — ni mot de passe ni
+    # empreinte, seul le motif d'un refus en `detail`.
+    "motdepasse_bureau_change",
+    "motdepasse_bureau_retire",
     "connexion_reussie",
     "connexion_echouee",
     "import_csv",
@@ -430,13 +435,17 @@ def _avertir(message: str, *args) -> None:
 def _qui(request) -> str:
     """
     admin_auth.admin_connecte(request)  -> "admin"
+    admin_auth.bureau_connecte(request) -> "bureau"
     (mode ouvert : aucun jeton configuré) -> "indetermine"
     auth.acces_valide(request)          -> "benevole"
     sinon                               -> "visiteur"
 
-    L'ORDRE COMPTE : un administrateur connecté a aussi `acces_valide` vrai
-    (voir `auth.peut_ecrire`) ; le tester en premier étiquetterait toute
-    l'activité d'administration comme bénévole.
+    L'ORDRE COMPTE : un administrateur ou un membre du bureau connecté a
+    aussi accès aux écrans bénévole (voir `auth.peut_ecrire`) ; tester le
+    jeton en premier étiquetterait leur activité comme bénévole. Le bureau
+    passe AVANT « indéterminé » : en mode ouvert, une session bureau reste
+    « bureau ». Il passe APRÈS l'admin : un poste qui porte les deux sessions
+    agit en administrateur.
 
     Le mode ouvert doit être détecté explicitement (pas via `acces_valide`,
     qui renvoie vrai pour tout le monde dans ce cas) : sinon tout le trafic
@@ -444,6 +453,8 @@ def _qui(request) -> str:
     """
     if admin_auth.admin_connecte(request):
         return "admin"
+    if admin_auth.bureau_connecte(request):
+        return "bureau"
     conn = get_connection()
     try:
         jeton_configure = auth.jeton_actuel(conn) is not None
@@ -484,7 +495,8 @@ def journaliser(
         ref: clé technique stable (reference_titre, id_tournoi…).
         ok: True si l'action a abouti.
         detail: texte court, utile seulement quand ok est False.
-        qui, appareil: ÉCHAPPATOIRE, réservée à `POST /admin/login`.
+        qui, appareil: ÉCHAPPATOIRE, réservée à `POST /admin/login`
+            (« admin » ou « bureau », selon le mot de passe saisi).
 
     Ne lève JAMAIS : toute exception est avalée, au pire un avertissement est
     émis sur `uvicorn.error`.

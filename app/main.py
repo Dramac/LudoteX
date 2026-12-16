@@ -39,7 +39,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import auth, envois, journal, services
+from app import admin_auth, auth, envois, journal, services
 from app.db import get_connection, init_db
 from app.modules import ModuleDesactive, garde_module, garde_un_des_modules
 from app.routes import (acces, admin, catalogue, images, jeux_demandes, live,
@@ -137,8 +137,24 @@ async def rafraichir_cookie_benevole(request, call_next):
     en-tête de réponse, rien de plus.
 
     Ne touche pas une réponse qui pose déjà ce cookie (l'activation /acces).
+
+    MÊME MÉCANISME pour la session BUREAU (série bureau, lot 1) :
+    `admin_auth.bureau_connecte` marque la requête
+    (`admin_auth.ETAT_RAFRAICHIR_BUREAU`) quand il vient d'écrire le
+    glissement de l'échéance — au plus une fois par jour — et le cookie
+    `bureau_session` est reposé avec la durée pleine. Un second middleware
+    aurait refait la même lecture d'en-têtes ; un drapeau de plus suffit.
     """
     reponse = await call_next(request)
+    if getattr(request.state, admin_auth.ETAT_RAFRAICHIR_BUREAU, False):
+        sid = request.cookies.get(admin_auth.COOKIE_BUREAU)
+        deja_pose = any(
+            nom == b"set-cookie"
+            and valeur.startswith(admin_auth.COOKIE_BUREAU.encode() + b"=")
+            for nom, valeur in reponse.raw_headers
+        )
+        if sid and not deja_pose:
+            admin_auth.poser_cookie_bureau(reponse, request, sid)
     if getattr(request.state, auth.ETAT_RAFRAICHIR_COOKIE, False):
         jeton = request.cookies.get(auth.COOKIE_NAME)
         deja_pose = any(

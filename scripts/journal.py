@@ -172,7 +172,7 @@ def main() -> None:
     p.add_argument("--module", help="Ne montrer que ce module (pret, tournois, admin…).")
     p.add_argument("--qui",
                    help="Ne montrer que ce type de visiteur "
-                        "(visiteur, benevole, admin, indetermine).")
+                        "(visiteur, benevole, bureau, admin, indetermine).")
     p.add_argument("--depuis", metavar="HH:MM",
                    help="Ne montrer qu'à partir de cette heure du jour.")
     p.add_argument("--brut", action="store_true",

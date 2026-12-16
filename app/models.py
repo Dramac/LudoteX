@@ -364,7 +364,8 @@ CREATE TABLE IF NOT EXISTS pochettes (
 # parametres — réglages applicatifs (clé/valeur), ex. hash du mot de passe admin.
 # ---------------------------------------------------------------------------
 # Table générique pour stocker des réglages persistants modifiables depuis
-# l'application (sans toucher au .env ni au code). Aujourd'hui : "admin_hash".
+# l'application (sans toucher au .env ni au code). Ex. : "admin_hash",
+# "bureau_hash" (mot de passe du bureau, série bureau).
 SCHEMA_PARAMETRES = """
 CREATE TABLE IF NOT EXISTS parametres (
     cle     TEXT PRIMARY KEY,   -- ex. "admin_hash"
@@ -417,11 +418,40 @@ CREATE TABLE IF NOT EXISTS parametres (
 SCHEMA_APPAREILS = """
 CREATE TABLE IF NOT EXISTS appareils (
     appareil    TEXT PRIMARY KEY,   -- les 6 caractères hexadécimaux du cookie
-    role        TEXT NOT NULL,      -- 'benevole' | 'admin' (dernière activation)
+    role        TEXT NOT NULL,      -- 'benevole' | 'admin' | 'bureau' (dernière activation)
     active_le   TEXT NOT NULL,      -- UTC ISO, instant de la pose du cookie
-    expire_le   TEXT,               -- UTC ISO, échéance du jeton pour cet appareil (reportée par une prolongation) ; NULL pour un admin (la session en mémoire fait foi) ou un jeton sans échéance
-    generation  TEXT,               -- empreinte tronquée du jeton en vigueur ; NULL en mode ouvert et pour un admin
+    expire_le   TEXT,               -- UTC ISO, échéance du jeton pour cet appareil (reportée par une prolongation) ; NULL pour un admin ou un bureau (la session fait foi) ou un jeton sans échéance
+    generation  TEXT,               -- empreinte tronquée du jeton en vigueur ; NULL en mode ouvert et pour un admin ou un bureau
     libelle     TEXT                -- libellé libre saisi en admin : un POSTE (« comptoir 2 »), jamais une personne
+);
+"""
+
+# ---------------------------------------------------------------------------
+# sessions_bureau — sessions DURABLES du niveau « bureau » (série bureau, lot 1).
+# ---------------------------------------------------------------------------
+# POURQUOI EN BASE. La session admin vit en mémoire et meurt à chaque
+# redémarrage (`admin_auth._sessions`) ; celle du bureau doit durer
+# (`admin_auth.DUREE_SESSION_BUREAU`, échéance glissante), donc survivre à un
+# `update.sh`.
+#
+# CE QU'ELLE GARDE. L'EMPREINTE SHA-256 de l'identifiant de session, JAMAIS
+# l'identifiant : il ne vit que dans le cookie `bureau_session`, et une copie
+# de la base ou d'une sauvegarde ne donne pas de session valide. AUCUNE donnée
+# personnelle ni texte libre : `appareil` est l'identifiant tiré au hasard du
+# cookie d'appareil (voir `appareils`), qui dit « le même poste », jamais qui.
+#
+# ÉCRITURES : à la connexion bureau (avec balayage des sessions expirées), au
+# glissement de l'échéance (au plus une fois par jour et par session), à la
+# déconnexion, et quand l'admin change ou retire le mot de passe du bureau
+# (toutes les lignes, révocation). Seuls `admin_auth` et `services` la lisent.
+#
+# Table neuve : `CREATE TABLE IF NOT EXISTS` met une base d'avant à niveau au
+# démarrage, sans migration de colonne.
+SCHEMA_SESSIONS_BUREAU = """
+CREATE TABLE IF NOT EXISTS sessions_bureau (
+    empreinte  TEXT PRIMARY KEY,  -- SHA-256 hex de l'identifiant de session, JAMAIS l'identifiant
+    expire_le  TEXT NOT NULL,     -- UTC ISO, échéance glissante
+    appareil   TEXT               -- identifiant d'appareil (cookie `appareil`), s'il est connu
 );
 """
 
@@ -942,6 +972,7 @@ SCHEMA_STATEMENTS = (
     SCHEMA_POCHETTES,
     SCHEMA_PARAMETRES,
     SCHEMA_APPAREILS,
+    SCHEMA_SESSIONS_BUREAU,
     SCHEMA_FICHES_BGG,
     SCHEMA_ANNONCES_ECRAN,
     SCHEMA_TOMBOLA_EDITIONS,

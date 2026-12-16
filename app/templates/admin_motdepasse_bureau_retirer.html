@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{#- Confirmation sans JavaScript du retrait du mot de passe du bureau (lot
+    bureau-1), sur le patron de la réinitialisation du jeton
+    (admin_jeton_reinitialiser.html). Arriver ici n'écrit rien. Le POST exige
+    la case `confirmation=oui`, sans quoi cette page revient. -#}
+{% block titre %}Retirer le mot de passe du bureau — Administration — {{ nom_association }}{% endblock %}
+
+{% block contenu %}
+<section class="carte">
+  <h1>Retirer le mot de passe du bureau</h1>
+  <div class="resultat resultat-attention">
+    <p>La <strong>connexion bureau sera fermée</strong> : plus personne ne
+      pourra se connecter avec le mot de passe du bureau.</p>
+    <p><strong>Tous les appareils connectés avec ce mot de passe seront
+      déconnectés.</strong></p>
+  </div>
+  <p>Pour changer de mot de passe sans fermer la connexion bureau, ne retirez
+    pas : enregistrez-en un nouveau sur l'écran précédent.</p>
+
+  <form method="post" action="/admin/motdepasse/bureau/retirer" class="edition-supprimer">
+    <label class="case case-fiche">
+      <input type="checkbox" name="confirmation" value="oui" required
+             {%- if erreur %} aria-invalid="true" aria-describedby="confirmation-erreur" autofocus{% endif %}>
+      Je confirme vouloir retirer le mot de passe du bureau et déconnecter tous les appareils du bureau.
+    </label>
+    {% if erreur %}<p class="resultat resultat-attention" id="confirmation-erreur" role="alert">{{ erreur }}</p>{% endif %}
+    <button type="submit" class="bouton bouton-danger">Retirer le mot de passe du bureau</button>
+  </form>
+  <p class="lien-fiche"><a class="lien lien-cible" href="/admin/motdepasse">Annuler</a></p>
+</section>
+{% endblock %}

@@ -42,8 +42,9 @@ GARDE-FOUS
   ouverte en `mode=rw`, qui échoue au lieu de créer. Un chemin faux (mauvais
   dossier courant, `.env` introuvable) donne un message, jamais une base neuve
   à côté de la vraie.
-- Même règle de longueur que l'écran (`admin_auth.LONGUEUR_MIN_MDP`), et la
-  valeur d'exemple de `.env.example` est refusée.
+- Même règle que l'écran (`admin_auth.motif_refus_mdp_admin`) : longueur
+  (`admin_auth.LONGUEUR_MIN_MDP`), valeur d'exemple de `.env.example`
+  refusée, et mot de passe égal à celui du bureau refusé.
 
 QUELLE BASE EST VISÉE
 ---------------------
@@ -72,7 +73,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 # Codes de sortie, testés.
 OK = 0
-REFUS = 1          # saisie refusée (trop court, exemple, confirmation), abandon
+REFUS = 1          # saisie refusée (trop court, exemple, identique au bureau, confirmation), abandon
 BASE_ABSENTE = 2   # rien n'a été ouvert ni créé
 ERREUR = 3         # base illisible ou d'un autre format
 
@@ -183,7 +184,10 @@ def main(argv: list[str] | None = None) -> int:
             print("Les deux saisies ne correspondent pas. Rien n'a été modifié.",
                   file=sys.stderr)
             return REFUS
-        motif = admin_auth.motif_refus_mdp(nouveau)
+        # `motif_refus_mdp_admin` et non `motif_refus_mdp` (série bureau) : un
+        # mot de passe admin égal à celui du bureau rendrait la connexion
+        # ambiguë — tout le bureau entrerait en administrateur.
+        motif = admin_auth.motif_refus_mdp_admin(conn, nouveau)
         if motif == "trop_court":
             print(f"Mot de passe trop court ({admin_auth.LONGUEUR_MIN_MDP} caractères "
                   "minimum). Rien n'a été modifié.", file=sys.stderr)
@@ -191,6 +195,10 @@ def main(argv: list[str] | None = None) -> int:
         if motif == "exemple":
             print("Ce mot de passe est la valeur d'exemple de .env.example : refusé. "
                   "Rien n'a été modifié.", file=sys.stderr)
+            return REFUS
+        if motif == "identique_bureau":
+            print("Ce mot de passe est celui du bureau : choisissez-en un autre pour "
+                  "l'administrateur. Rien n'a été modifié.", file=sys.stderr)
             return REFUS
 
         # `set_admin_hash` committe lui-même.

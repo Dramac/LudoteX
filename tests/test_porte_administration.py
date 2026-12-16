@@ -274,7 +274,9 @@ def test_trop_court_journalise_avec_son_propre_detail(client, _journal_isole):
 def test_le_formulaire_porte_minlength(client):
     _connecter(client)
     page = client.get("/admin/motdepasse").text
-    assert page.count(f'minlength="{admin_auth.LONGUEUR_MIN_MDP}"') == 2
+    # Deux champs par formulaire : celui de l'admin et, depuis le lot
+    # bureau-1, celui du mot de passe du bureau.
+    assert page.count(f'minlength="{admin_auth.LONGUEUR_MIN_MDP}"') == 4
 
 
 # ===========================================================================

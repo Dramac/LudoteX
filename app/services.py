@@ -6086,8 +6086,9 @@ def enregistrer_appareil(
     `active_le` n'est PAS réécrit : la date qu'on veut lire est celle de la
     première activation de cet appareil, pas celle de sa dernière rotation.
 
-    Cette fonction n'est appelée QUE depuis /acces et POST /admin/login, jamais
-    depuis un chemin chaud (voir le commentaire de models.SCHEMA_APPAREILS).
+    Cette fonction n'est appelée QUE depuis /acces et POST /admin/login (rôle
+    « admin » ou « bureau »), jamais depuis un chemin chaud (voir le
+    commentaire de models.SCHEMA_APPAREILS).
     """
     conn.execute(
         "INSERT INTO appareils (appareil, role, active_le, expire_le, generation) "
@@ -6174,7 +6175,8 @@ def _motif_facette_benevole(ligne: dict, generation_courante: str | None,
 
 
 def _appareil_actif(ligne: dict, generation_courante: str | None,
-                    admins_ouverts: set[str], instant: str) -> str | None:
+                    admins_ouverts: set[str], instant: str,
+                    bureaux_ouverts: set[str] | None = None) -> str | None:
     """
     Motif pour lequel cet appareil N'EST PLUS actif, ou None s'il l'est encore.
 
@@ -6190,6 +6192,10 @@ def _appareil_actif(ligne: dict, generation_courante: str | None,
     - **Administration** — les sessions vivent dans un dictionnaire EN MÉMOIRE
       du process : un redémarrage les ferme toutes, et aucune colonne de base
       ne peut le savoir. La vérité est donc lue en mémoire (`admins_ouverts`).
+    - **Bureau** (série bureau, lot 1) — actif si une session bureau non
+      expirée porte cet appareil (`bureaux_ouverts`, lu en base par
+      `admin_auth.appareils_bureau_ouverts`, une requête pour toute la liste).
+      Sans session : « session fermée », comme l'admin.
 
     Quand aucune des deux facettes n'est active, le motif renvoyé est le plus
     parlant pour cette ligne : celui de la facette bénévole si elle est
@@ -6204,9 +6210,10 @@ def _appareil_actif(ligne: dict, generation_courante: str | None,
     seulement au-delà d'un an.
     """
     admin_actif = ligne["appareil"] in admins_ouverts
+    bureau_actif = ligne["appareil"] in (bureaux_ouverts or set())
     motif_benevole = _motif_facette_benevole(ligne, generation_courante, instant)
     benevole_actif = ligne["generation"] is not None and motif_benevole is None
-    if admin_actif or benevole_actif:
+    if admin_actif or bureau_actif or benevole_actif:
         return None
     return motif_benevole if ligne["generation"] is not None else "session_fermee"
 
@@ -6215,6 +6222,7 @@ def lister_appareils(
     conn: sqlite3.Connection,
     generation_courante: str | None,
     admins_ouverts: set[str] | None = None,
+    bureaux_ouverts: set[str] | None = None,
 ) -> dict:
     """
     Registre des appareils, trié par activation décroissante, séparé en deux.
@@ -6224,16 +6232,19 @@ def lister_appareils(
         generation_courante: empreinte du jeton EN VIGUEUR (`empreinte_jeton`).
         admins_ouverts: identifiants des appareils dont une session admin est
             encore ouverte (`admin_auth.appareils_admin_ouverts()`).
+        bureaux_ouverts: identifiants des appareils dont une session bureau
+            est encore ouverte (`admin_auth.appareils_bureau_ouverts(conn)`).
 
     Returns:
         {"actifs": [...], "perimes": [...], "nb_benevoles_actifs": int}. Chaque
         entrée est un dict portant en plus `motif` (None si actif, sinon
         "echeance" / "jeton_renouvele" / "session_fermee"), ainsi que
-        `benevole_actif`/`admin_actif` (bool, une facette chacun — au gabarit
+        `benevole_actif`/`admin_actif`/`bureau_actif` (bool, une facette chacun — au gabarit
         de les afficher, ex. deux badges pour un appareil qui porte les deux)
         — le service ne fabrique pas de phrase.
     """
     admins_ouverts = admins_ouverts or set()
+    bureaux_ouverts = bureaux_ouverts or set()
     instant = maintenant()
     actifs, perimes = [], []
     lignes = conn.execute(
@@ -6243,12 +6254,13 @@ def lister_appareils(
     for row in lignes:
         ligne = dict(row)
         ligne["admin_actif"] = ligne["appareil"] in admins_ouverts
+        ligne["bureau_actif"] = ligne["appareil"] in bureaux_ouverts
         ligne["benevole_actif"] = (
             ligne["generation"] is not None
             and _motif_facette_benevole(ligne, generation_courante, instant) is None
         )
         ligne["motif"] = _appareil_actif(
-            ligne, generation_courante, admins_ouverts, instant
+            ligne, generation_courante, admins_ouverts, instant, bureaux_ouverts
         )
         (actifs if ligne["motif"] is None else perimes).append(ligne)
     return {
@@ -6270,7 +6282,7 @@ def purger_appareils_anciens(conn: sqlite3.Connection,
     journal).
 
     On mesure sur `COALESCE(expire_le, active_le)` : `expire_le` est NULL pour
-    un appareil d'administration, où la session en mémoire fait foi — c'est
+    un appareil d'administration ou du bureau, où la session fait foi — c'est
     alors la date d'activation qui sert de repère.
 
     Ne committe pas : appelée depuis `cloturer_tous_les_prets`, à l'intérieur

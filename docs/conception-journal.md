@@ -167,7 +167,7 @@ ligne dans une valeur.
 | Champ | Obligatoire | Contenu |
 |---|---|---|
 | `t` | oui | Horodatage ISO 8601 **avec décalage local** (`+02:00`) |
-| `qui` | oui | `visiteur` \| `benevole` \| `admin` \| `indetermine` |
+| `qui` | oui | `visiteur` \| `benevole` \| `bureau` \| `admin` \| `indetermine` |
 | `appareil` | non | Identifiant d'appareil (§4). Absent pour un visiteur |
 | `module` | oui | `pret` \| `catalogue` \| `tournois` \| `programme` \| `planning` \| `rangement` \| `live` \| `stats` \| `admin` \| `tombola` \| `rendez_vous` |
 | `action` | oui | Verbe court, vocabulaire fermé (§3.2) |
@@ -264,7 +264,7 @@ table dans la **base de prêt** — là où vivent déjà `parametres` et le jet
 ```sql
 CREATE TABLE appareils (
     appareil    TEXT PRIMARY KEY,   -- les 6 caractères du cookie
-    role        TEXT NOT NULL,      -- 'benevole' | 'admin'
+    role        TEXT NOT NULL,      -- 'benevole' | 'admin' | 'bureau' (série bureau)
     active_le   TEXT NOT NULL,      -- UTC ISO, instant de la pose du cookie
     expire_le   TEXT,               -- UTC ISO, échéance du jeton pour cet appareil
     generation  TEXT                -- empreinte du jeton en vigueur (§4.5)
@@ -372,13 +372,16 @@ répartir sur plusieurs étapes (§11).
 
 ```
 admin_auth.admin_connecte(request)  → "admin"
+admin_auth.bureau_connecte(request) → "bureau"     (série bureau, lot 1)
 auth.acces_valide(request)          → "benevole"
 sinon                               → "visiteur"
 ```
 
 **L'ordre compte** : `auth.peut_ecrire` renvoie vrai pour un administrateur aussi
 (il teste `admin_connecte` en premier). Tester le jeton d'abord étiquetterait « bénévole »
-toute l'activité d'administration.
+toute l'activité d'administration. Le bureau (série bureau) se teste juste après
+l'admin et **avant** le mode ouvert : une session bureau reste « bureau » sur une
+installation sans jeton.
 
 **Le mode ouvert doit être détecté.** Si aucun jeton n'est configuré, `acces_valide`
 renvoie vrai pour tout le monde (mode développement, avertissement au démarrage dans

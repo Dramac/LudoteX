@@ -34,6 +34,23 @@ SÉCURITÉ
 - Limitation de débit du login : `app/auth.trop_de_tentatives`, mais sur un
   compteur et un seuil PROPRES (`LIMITE_CONNEXION`, `cle_debit_connexion`),
   distincts de ceux de `/acces` (`SEC-03`).
+
+NIVEAU « BUREAU » (série bureau, lot 1)
+---------------------------------------
+Un second mot de passe, celui du BUREAU, posé par l'admin seul depuis
+`/admin/motdepasse` (clé `bureau_hash`, même format ; AUCUN amorçage par
+variable d'environnement). Même écran de connexion : le mot de passe saisi
+décide du niveau. Les deux mots de passe ne peuvent pas être égaux
+(`motif_refus_mdp_bureau`, `motif_refus_mdp_admin`) : sans quoi la connexion
+deviendrait ambiguë.
+
+La session bureau, elle, est DURABLE : persistée en base de prêt (table
+`sessions_bureau`, empreinte SHA-256 de l'identifiant seulement), échéance
+glissante de `DUREE_SESSION_BUREAU`, cookie séparé `bureau_session`. Elle
+survit donc aux redémarrages, contrairement à la session admin, inchangée.
+Une session bureau donne les droits d'un bénévole (`auth.peut_ecrire`) et
+ne passe AUCUNE garde d'administration : `admin_connecte` ne lit jamais le
+cookie du bureau.
 """
 
 from __future__ import annotations
@@ -44,12 +61,35 @@ import os
 import secrets
 import sqlite3
 import time
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Request
+
+from app.db import get_connection
 
 # Cookie de session admin et durée de vie d'une session (8 h).
 COOKIE_ADMIN = "admin_session"
 DUREE_SESSION = 8 * 60 * 60
+
+# Cookie de session BUREAU et durée de vie d'une session bureau (90 jours),
+# échéance GLISSANTE (voir `bureau_connecte`). SEUL domicile de la durée : le
+# cookie, l'échéance en base et les tests la lisent ici.
+COOKIE_BUREAU = "bureau_session"
+DUREE_SESSION_BUREAU = 90 * 86400
+
+# Le glissement n'est ÉCRIT qu'au plus une fois par cet intervalle et par
+# session : sans ce seuil, chaque requête d'un membre du bureau ajouterait un
+# écrivain SQLite au chemin des requêtes.
+INTERVALLE_GLISSEMENT_S = 86400
+
+# Clé posée sur `request.state` : résultat de `bureau_connecte` pour la durée
+# de la requête (le journal et `auth.peut_ecrire` le demandent tous deux).
+_ETAT_BUREAU = "_bureau_connecte"
+
+# Clé posée sur `request.state` quand le glissement vient d'être écrit : le
+# middleware de `app/main.py` repose alors le cookie avec la nouvelle durée,
+# sur le patron de `auth.ETAT_RAFRAICHIR_COOKIE`.
+ETAT_RAFRAICHIR_BUREAU = "rafraichir_cookie_bureau"
 
 # Paramètres du hachage pbkdf2.
 _ALGO = "pbkdf2_sha256"
@@ -190,6 +230,27 @@ def verifier_identifiants(conn: sqlite3.Connection, mot_de_passe: str) -> bool:
     return h is not None and verifier_mdp(mot_de_passe, h)
 
 
+def motif_refus_mdp_admin(conn: sqlite3.Connection,
+                          mot_de_passe: str | None) -> str | None:
+    """
+    Règle d'un NOUVEAU mot de passe ADMIN : `motif_refus_mdp`, plus
+    "identique_bureau" s'il égale le mot de passe du bureau en vigueur (la
+    connexion ne saurait plus quel niveau ouvrir : l'admin passant en premier,
+    tout le bureau entrerait en administrateur).
+
+    Appliquée par `changer_mot_de_passe` ET par
+    `scripts/reinitialiser_mot_de_passe.py`, qui remplace le mot de passe
+    admin depuis le serveur et ne doit pas rouvrir la même ambiguïté.
+    """
+    motif = motif_refus_mdp(mot_de_passe)
+    if motif:
+        return motif
+    h = get_bureau_hash(conn)
+    if h and verifier_mdp(mot_de_passe, h):
+        return "identique_bureau"
+    return None
+
+
 def changer_mot_de_passe(conn: sqlite3.Connection, ancien: str,
                          nouveau: str) -> str | None:
     """
@@ -200,16 +261,95 @@ def changer_mot_de_passe(conn: sqlite3.Connection, ancien: str,
 
     Returns:
         None si le changement a eu lieu ; sinon le motif du refus :
-        "ancien_incorrect", ou celui de `motif_refus_mdp` ("trop_court",
-        "exemple"). Un motif par cause, pour que l'écran dise laquelle.
+        "ancien_incorrect", ou celui de `motif_refus_mdp_admin` ("trop_court",
+        "exemple", "identique_bureau"). Un motif par cause, pour que l'écran
+        dise laquelle.
     """
     if not verifier_identifiants(conn, ancien):
         return "ancien_incorrect"
-    motif = motif_refus_mdp(nouveau)
+    motif = motif_refus_mdp_admin(conn, nouveau)
     if motif:
         return motif
     set_admin_hash(conn, hacher_mdp(nouveau))
     return None
+
+
+# ---------------------------------------------------------------------------
+# Mot de passe du BUREAU (série bureau, lot 1)
+# ---------------------------------------------------------------------------
+def get_bureau_hash(conn: sqlite3.Connection) -> str | None:
+    """Renvoie le hash du mot de passe du bureau, ou None (connexion bureau fermée)."""
+    row = conn.execute(
+        "SELECT valeur FROM parametres WHERE cle = 'bureau_hash'"
+    ).fetchone()
+    return row[0] if row and row[0] else None
+
+
+def bureau_configure(conn: sqlite3.Connection) -> bool:
+    """True si un mot de passe du bureau est défini."""
+    return get_bureau_hash(conn) is not None
+
+
+def verifier_bureau(conn: sqlite3.Connection, mot_de_passe: str) -> bool:
+    """Vérifie le mot de passe du bureau saisi au login (False s'il n'y en a pas)."""
+    h = get_bureau_hash(conn)
+    return h is not None and verifier_mdp(mot_de_passe, h)
+
+
+def motif_refus_mdp_bureau(conn: sqlite3.Connection,
+                           mot_de_passe: str | None) -> str | None:
+    """
+    Règle d'un NOUVEAU mot de passe du bureau : `motif_refus_mdp` (réutilisée,
+    pas recopiée), plus "identique_admin" s'il égale le mot de passe admin en
+    vigueur. Pendant de `motif_refus_mdp_admin`.
+    """
+    motif = motif_refus_mdp(mot_de_passe)
+    if motif:
+        return motif
+    h = assurer_admin_hash(conn)
+    if h and verifier_mdp(mot_de_passe, h):
+        return "identique_admin"
+    return None
+
+
+def definir_mot_de_passe_bureau(conn: sqlite3.Connection,
+                                nouveau: str) -> str | None:
+    """
+    Pose (ou remplace) le mot de passe du bureau, et FERME toutes les sessions
+    bureau dans la même transaction : changer le mot de passe est le seul
+    geste de révocation (arbitrage 1 de la série).
+
+    L'ancien mot de passe du bureau n'est pas demandé : c'est l'admin, déjà
+    connecté, qui le pose (la route porte la garde).
+
+    Returns:
+        None si c'est fait ; sinon le motif de `motif_refus_mdp_bureau`.
+        Rien n'est écrit en cas de refus.
+    """
+    motif = motif_refus_mdp_bureau(conn, nouveau)
+    if motif:
+        return motif
+    # Deux écritures, un seul commit : la première ouvre la transaction
+    # implicite du module sqlite3, la seconde s'y greffe.
+    conn.execute(
+        "INSERT INTO parametres (cle, valeur) VALUES ('bureau_hash', ?) "
+        "ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur",
+        (hacher_mdp(nouveau),),
+    )
+    conn.execute("DELETE FROM sessions_bureau")
+    conn.commit()
+    return None
+
+
+def retirer_mot_de_passe_bureau(conn: sqlite3.Connection) -> None:
+    """
+    Retire le mot de passe du bureau (la connexion bureau se ferme) et toutes
+    les sessions bureau, dans la même transaction. `secure_delete` (posé sur
+    toute connexion, `models.PRAGMAS`) écrase les octets effacés.
+    """
+    conn.execute("DELETE FROM parametres WHERE cle = 'bureau_hash'")
+    conn.execute("DELETE FROM sessions_bureau")
+    conn.commit()
 
 
 # ---------------------------------------------------------------------------
@@ -359,5 +499,168 @@ def suite_sure(valeur: str | None) -> str | None:
 
 
 def admin_connecte(request: Request) -> bool:
-    """Raccourci : la requête porte-t-elle un cookie de session admin valide ?"""
+    """
+    Raccourci : la requête porte-t-elle un cookie de session admin valide ?
+
+    Ne lit JAMAIS le cookie du bureau : une session bureau ne passe aucune
+    garde d'administration (série bureau, lot 1 ; bureau-2 ouvrira route par
+    route, ailleurs qu'ici).
+    """
     return session_valide(request.cookies.get(COOKIE_ADMIN))
+
+
+# ---------------------------------------------------------------------------
+# Sessions BUREAU (en base de prêt, table `sessions_bureau`)
+# ---------------------------------------------------------------------------
+def _maintenant_utc() -> datetime:
+    """Instant présent (UTC). Isolé pour que les tests puissent avancer l'horloge."""
+    return datetime.now(timezone.utc)
+
+
+def _iso(instant: datetime) -> str:
+    return instant.isoformat(timespec="seconds")
+
+
+def empreinte_session(sid: str) -> str:
+    """
+    Empreinte SHA-256 (hexadécimale) d'un identifiant de session bureau.
+
+    Seule l'empreinte va en base : une copie de la base ou d'une sauvegarde ne
+    donne pas de session valide. L'identifiant tiré par `secrets` est assez
+    long (32 octets) pour qu'un hachage simple, sans sel, suffise.
+    """
+    return hashlib.sha256(sid.encode("utf-8")).hexdigest()
+
+
+def ouvrir_session_bureau(conn: sqlite3.Connection,
+                          appareil: str | None = None) -> str:
+    """
+    Ouvre une session bureau et renvoie son identifiant (à poser en cookie).
+
+    Balayage paresseux : les sessions expirées sont supprimées ici, à la
+    connexion d'un membre du bureau — pas de tâche de fond.
+    """
+    sid = secrets.token_urlsafe(32)
+    maintenant = _maintenant_utc()
+    conn.execute("DELETE FROM sessions_bureau WHERE expire_le <= ?",
+                 (_iso(maintenant),))
+    conn.execute(
+        "INSERT INTO sessions_bureau (empreinte, expire_le, appareil) VALUES (?, ?, ?)",
+        (empreinte_session(sid),
+         _iso(maintenant + timedelta(seconds=DUREE_SESSION_BUREAU)), appareil),
+    )
+    conn.commit()
+    return sid
+
+
+def fermer_session_bureau(sid: str | None) -> None:
+    """Supprime la session bureau `sid` (déconnexion). Sans effet si inconnue."""
+    if not sid:
+        return
+    conn = get_connection()
+    try:
+        conn.execute("DELETE FROM sessions_bureau WHERE empreinte = ?",
+                     (empreinte_session(sid),))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def appareils_bureau_ouverts(conn: sqlite3.Connection) -> set[str]:
+    """
+    Identifiants des appareils dont une session bureau est encore ouverte.
+    Une seule requête pour toute la liste des appareils (`/admin/jeton`).
+    """
+    lignes = conn.execute(
+        "SELECT DISTINCT appareil FROM sessions_bureau "
+        "WHERE appareil IS NOT NULL AND expire_le > ?",
+        (_iso(_maintenant_utc()),),
+    ).fetchall()
+    return {ligne[0] for ligne in lignes}
+
+
+def _lire_session_bureau(sid: str) -> tuple[bool, bool]:
+    """
+    (reconnue, glissement_ecrit) pour l'identifiant `sid`.
+
+    Un seul SELECT. Si la session est reconnue et que sa dernière écriture
+    remonte à plus d'`INTERVALLE_GLISSEMENT_S`, l'échéance est repoussée à
+    « maintenant + DUREE_SESSION_BUREAU ». L'échéance stockée suffit à le
+    savoir : elle vaut « dernière écriture + durée », aucune colonne de plus.
+
+    NE JAMAIS BLOQUER : si l'écriture échoue (base occupée), la session reste
+    reconnue et la requête continue ; on réessaiera à la suivante. D'où un
+    délai d'attente du verrou court pour cette seule écriture.
+    """
+    empreinte = empreinte_session(sid)
+    maintenant = _maintenant_utc()
+    conn = get_connection()
+    try:
+        try:
+            row = conn.execute(
+                "SELECT expire_le FROM sessions_bureau WHERE empreinte = ?",
+                (empreinte,),
+            ).fetchone()
+        except sqlite3.OperationalError:
+            # Base d'avant (table absente) ou illisible : pas de session.
+            return False, False
+        if row is None:
+            return False, False
+        try:
+            echeance = datetime.fromisoformat(row[0])
+        except (TypeError, ValueError):
+            return False, False
+        if maintenant >= echeance:
+            return False, False
+        duree = timedelta(seconds=DUREE_SESSION_BUREAU)
+        if echeance - maintenant > duree - timedelta(seconds=INTERVALLE_GLISSEMENT_S):
+            return True, False
+        try:
+            conn.execute("PRAGMA busy_timeout = 250")
+            conn.execute(
+                "UPDATE sessions_bureau SET expire_le = ? WHERE empreinte = ?",
+                (_iso(maintenant + duree), empreinte),
+            )
+            conn.commit()
+        except sqlite3.OperationalError:
+            return True, False
+        return True, True
+    finally:
+        conn.close()
+
+
+def bureau_connecte(request) -> bool:
+    """
+    La requête porte-t-elle un cookie de session BUREAU valide ?
+
+    - Sans cookie `bureau_session` : False, SANS toucher à la base.
+    - Avec : un seul SELECT (et, au plus une fois par jour, l'écriture du
+      glissement — voir `_lire_session_bureau`).
+
+    Le résultat est mémorisé sur `request.state` pour la durée de la requête.
+    `request` peut être un objet qui ne porte que `.cookies` (le journal le
+    permet) : `state` est alors simplement ignoré.
+    """
+    etat = getattr(request, "state", None)
+    if etat is not None:
+        deja = getattr(etat, _ETAT_BUREAU, None)
+        if deja is not None:
+            return deja
+    sid = request.cookies.get(COOKIE_BUREAU)
+    if not sid:
+        return False
+    reconnue, glisse = _lire_session_bureau(sid)
+    if etat is not None:
+        setattr(etat, _ETAT_BUREAU, reconnue)
+        if glisse:
+            setattr(etat, ETAT_RAFRAICHIR_BUREAU, True)
+    return reconnue
+
+
+def poser_cookie_bureau(reponse, request, sid: str) -> None:
+    """Pose le cookie de session bureau (connexion, puis glissement)."""
+    reponse.set_cookie(
+        COOKIE_BUREAU, sid,
+        max_age=DUREE_SESSION_BUREAU, httponly=True, samesite="lax",
+        secure=(request.url.scheme == "https"),
+    )

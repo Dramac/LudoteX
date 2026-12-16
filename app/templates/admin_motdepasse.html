@@ -34,4 +34,44 @@
     <div><button type="submit" class="bouton bouton-principal">Changer le mot de passe</button></div>
   </form>
 </section>
+
+{#- Mot de passe du BUREAU (lot bureau-1) : posé, remplacé ou retiré par
+    l'admin, déjà connecté — l'ancien n'est pas demandé. Ni le mot de passe
+    ni son empreinte ne s'affichent jamais : seul l'état est dit. Le résultat
+    s'affiche dans la zone de message de la page, en tête. -#}
+<section class="carte" aria-labelledby="mdp-bureau">
+  <h2 id="mdp-bureau">Mot de passe du bureau</h2>
+  {% if bureau_defini %}
+    <p>Un mot de passe du bureau est défini.</p>
+  {% else %}
+    <p>Aucun mot de passe du bureau : la connexion bureau est fermée.</p>
+  {% endif %}
+  <p class="stats-note">Le bureau se connecte sur le même écran que
+    l'administrateur, avec ce mot de passe. L'enregistrer ou le retirer
+    déconnecte tous les appareils du bureau.</p>
+
+  <form method="post" action="/admin/motdepasse/bureau" class="recherche-form">
+    <div class="champ">
+      <label for="nouveau_bureau">Nouveau mot de passe du bureau</label>
+      <input type="password" id="nouveau_bureau" name="nouveau_bureau"
+             autocomplete="new-password" required minlength="{{ longueur_min }}"
+             aria-describedby="nouveau-bureau-aide">
+      <small id="nouveau-bureau-aide" class="stats-note">Au moins {{ longueur_min }} caractères,
+        et différent du mot de passe administrateur.</small>
+    </div>
+    <div class="champ">
+      <label for="confirmation_bureau">Confirmer</label>
+      <input type="password" id="confirmation_bureau" name="confirmation_bureau"
+             autocomplete="new-password" required minlength="{{ longueur_min }}">
+    </div>
+    <div><button type="submit" class="bouton bouton-principal">Enregistrer le mot de passe du bureau</button></div>
+  </form>
+
+  {% if bureau_defini %}
+    <p class="stats-note">Retirer ferme la connexion bureau et
+      <strong>déconnecte tous les appareils du bureau</strong>. Une page de
+      confirmation vous le redemande.</p>
+    <p><a class="adm-bouton-danger" href="/admin/motdepasse/bureau/retirer">Retirer le mot de passe du bureau…</a></p>
+  {% endif %}
+</section>
 {% endblock %}
