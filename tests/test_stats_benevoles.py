@@ -155,7 +155,7 @@ def test_menu_visiteur_par_defaut_sans_statistiques(visiteur):
 # ---------------------------------------------------------------------------
 def _sections_apropos(html):
     visiteur_ = html.split("<h3>Visiteur</h3>")[1].split("<h3>Bénévole</h3>")[0]
-    benevole_ = html.split("<h3>Bénévole</h3>")[1].split("<h3>Administrateur</h3>")[0]
+    benevole_ = html.split("<h3>Bénévole</h3>")[1].split("<h3>Bureau</h3>")[0]
     return visiteur_, benevole_
 
 
