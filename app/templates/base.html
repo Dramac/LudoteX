@@ -102,10 +102,12 @@
      appartient à une section ET que le niveau du visiteur atteint celui de
      son accueil (bureau pour l'administration, app/admin_menu.py ;
      bénévole pour « Jeux et boîtes », app/section_jeux.py, dont le
-     catalogue est l'accueil : le visiteur n'y a pas de cadre) — aucun
-     gabarit n'a à le demander. Chaque niveau n'y voit que ses entrées. Une
-     page partagée (/programme/gestion, /planning/admin) ne le prend que pour
-     le bureau et l'administrateur ; la page de connexion n'en a pas.
+     catalogue est l'accueil, et pour « Tournois et programme »,
+     app/section_tournois.py, dont la liste des tournois est l'accueil : le
+     visiteur n'y a pas de cadre) — aucun gabarit n'a à le demander. Chaque
+     niveau n'y voit que ses entrées. Une page partagée de l'administration
+     (/planning/admin, /tombola/gestion) ne le prend que pour le bureau et
+     l'administrateur ; la page de connexion n'en a pas.
      Le bandeau latéral précède <main> (ordre de lecture : le lien
      d'évitement « Aller au contenu » le saute) ; le fil et le bandeau
      d'ordinateur ouvrent <main>. Le tableau de bord vide le bloc `fil_admin`.

@@ -29,7 +29,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import admin_menu, auth, section_jeux, sections
+from app import admin_menu, auth, section_jeux, section_tournois, sections
 from app.sections import EntreeSection, Niveau, Section
 from tests.test_acces_bureau import (  # noqa: F401 — fixtures partagées
     JETON, _client, admin, bases, bureau,
@@ -238,7 +238,8 @@ def test_le_cadre_ne_coute_aucune_lecture(niveau, chemin, avec_essai, request, m
 # ---------------------------------------------------------------------------
 def test_registre_coherent():
     assert sections.problemes() == []
-    assert [s.nom for s in sections.inscrites()] == ["Administration", "Jeux et boîtes"]
+    assert [s.nom for s in sections.inscrites()] == [
+        "Administration", "Jeux et boîtes", "Tournois et programme"]
 
 
 def test_deux_sections_pour_un_meme_debut_d_adresse():
@@ -247,10 +248,13 @@ def test_deux_sections_pour_un_meme_debut_d_adresse():
         {"programme": EntreeSection("Programme", "🗓️", "/programme/gestion/",
                                     niveau=Niveau.BENEVOLE)},
         [("Groupe", ["programme"])])
-    # Les deux sections réelles, plus la rivale : les renvois de
-    # l'administration vers « Jeux et boîtes » trouvent leur cible.
-    erreurs = sections.problemes((admin_menu.SECTION, section_jeux.SECTION, rivale))
-    assert erreurs == ["« /programme/gestion » est revendiqué par « Administration » et « Rivale »."]
+    # Les sections réelles, plus la rivale : les renvois de l'administration
+    # trouvent leur cible. `/programme/gestion` est à « Tournois et
+    # programme » depuis le lot grand-ecran-4.
+    erreurs = sections.problemes((admin_menu.SECTION, section_jeux.SECTION,
+                                  section_tournois.SECTION, rivale))
+    assert erreurs == [
+        "« /programme/gestion » est revendiqué par « Tournois et programme » et « Rivale »."]
 
 
 def test_section_d_essai_coherente_et_rattachee(essai):

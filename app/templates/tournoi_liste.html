@@ -61,7 +61,15 @@
   {% endif %}
 </section>
 
-{% set a_venir = tournois | selectattr('phase', 'equalto', 'a_venir') | list %}
+{# Lot grand-ecran-4 (arbitrage B) : les brouillons ont leur section, à la
+   suite d'« À venir », avec leur nombre. Ce sont des parties de cette page,
+   pas des pages : aucune entrée ni ancre dans la colonne. Le public ne
+   reçoit aucun brouillon (`lister_tournois`) : la section ne paraît jamais
+   pour lui, et sa page est celle d'avant, à l'octet (les sauts de ligne de
+   ces trois balises sont dans les commentaires). Aucune lecture de plus :
+   le tri se fait ici, sur la liste déjà lue.
+#}{% set brouillons = tournois | selectattr('etat', 'equalto', 'brouillon') | list %}{#
+#}{% set a_venir = tournois | selectattr('phase', 'equalto', 'a_venir') | rejectattr('etat', 'equalto', 'brouillon') | list %}
 {% set en_cours = tournois | selectattr('phase', 'equalto', 'en_cours') | list %}
 {% set termines = tournois | selectattr('phase', 'equalto', 'termine') | list %}
 {# Vide pour le public : la liste qu'il reçoit n'en porte aucun. #}
@@ -74,6 +82,9 @@
 {% if a_venir %}
   <h2 class="dispo-titre">À venir</h2>
   <ul class="catalogue-liste">{% for t in a_venir %}{{ carte_tournoi(t) }}{% endfor %}</ul>
+{% endif %}{% if brouillons %}
+  <h2 class="dispo-titre">Brouillons ({{ brouillons | length }})</h2>
+  <ul class="catalogue-liste">{% for t in brouillons %}{{ carte_tournoi(t) }}{% endfor %}</ul>
 {% endif %}
 {% if termines %}
   <h2 class="dispo-titre">Terminés</h2>

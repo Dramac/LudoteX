@@ -23,13 +23,20 @@ renvoi`), mêmes libellés et mêmes icônes, à la même place : son bandeau et
 les tuiles du tableau de bord sont inchangés, et le bureau garde sur
 téléphone son seul chemin vers ses outils.
 
+Depuis le lot grand-ecran-4, de même, « Programme et tournois »
+(`/programme/gestion`, page bénévole) et les quatre réglages du programme
+(importer, types de séance, publics, lieux et tables) relèvent de la section
+« Tournois et programme » (`app/section_tournois.py`, leur seul domicile) ;
+l'administration les garde en renvois, à leur place dans « L'événement ».
+
 Le cadre est posé par `base.html` lui-même, sans qu'aucun gabarit
 `admin_*.html` ait à le demander (arbitrage de Simon, 2026-12-04) : il
 apparaît quand un administrateur OU LE BUREAU est connecté ET que la page
 appartient à une entrée d'ici. Une page partagée avec les bénévoles
-(`/programme/gestion`, `/planning/admin`, `/tombola/gestion`) ne le prend donc
-que pour eux : l'accueil, et toutes les entrées, sont au niveau bureau au
-moins.
+(`/planning/admin`, `/tombola/gestion`) ne le prend donc que pour eux :
+l'accueil, et toutes les entrées, sont au niveau bureau au moins.
+`/programme/gestion` a quitté l'administration au lot grand-ecran-4 : elle
+prend la colonne « Tournois et programme », bénévole compris.
 
 NIVEAUX (lot bureau-2 ; `niveau` depuis le lot grand-ecran-2)
 --------------------------------------------------------------
@@ -70,7 +77,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from app import section_jeux, sections
+from app import section_jeux, section_tournois, sections
 from app.sections import EntreeSection, Niveau, Section
 
 # Nom gardé (lot grand-ecran-2) : les déclarations ci-dessous et leurs
@@ -94,14 +101,15 @@ ENTREES: dict[str, EntreeAdmin] = {
     **{c: replace(section_jeux.ENTREES[c], renvoi=True) for c in section_jeux.OUTILS_DU_BUREAU},
     # --- L'événement --------------------------------------------------------
     "evenement": EntreeAdmin("Nom, date, éditions", "📅", "/admin/evenement", niveau=BUREAU),
-    # Page partagée avec les bénévoles : le cadre n'y apparaît que pour le
-    # bureau et l'administrateur (niveau de l'accueil, base.html).
-    "programme": EntreeAdmin("Programme et tournois", "🗓️", "/programme/gestion", niveau=BUREAU),
-    "importer": EntreeAdmin("Importer le programme", "📥", "/admin/creneaux/importer",
-                            ordinateur=True, niveau=BUREAU, aussi=("/admin/creneaux/",)),
-    "types": EntreeAdmin("Types de séance", "🎪", "/admin/programme-types", niveau=BUREAU),
-    "publics": EntreeAdmin("Publics", "👪", "/admin/programme-publics", niveau=BUREAU),
-    "lieux": EntreeAdmin("Lieux et tables", "📍", "/admin/programme-lieux", niveau=BUREAU),
+    # --- … dont des RENVOIS (lot grand-ecran-4, même recette qu'au lot 3) ---
+    # « Programme et tournois » et les quatre réglages du programme relèvent
+    # de « Tournois et programme » (`app/section_tournois.py`, leur seul
+    # domicile). Même place, même libellé, même icône, même marque 💻 : le
+    # bandeau et les tuiles du tableau de bord ne changent pas. Un renvoi de
+    # l'administration est au niveau bureau et ne suit jamais le menu (« Programme
+    # et tournois » est une entrée bénévole dans sa section).
+    **{c: replace(section_tournois.ENTREES[c], renvoi=True, niveau=BUREAU, menu=None)
+       for c in section_tournois.RENVOYEES},
     "ecran": EntreeAdmin("Écran de salle", "📺", "/admin/ecran-salle", niveau=BUREAU),
     # Page bénévole (jeton), sous la garde du module : module désactivé, elle
     # répond « Module indisponible », qui mène l'administrateur à

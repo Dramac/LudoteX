@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from app.admin_menu import ENTREES
+from app.section_tournois import ENTREES        # seul domicile depuis le lot grand-ecran-4
 from app.services import FUSEAU_LOCAL, local_vers_utc_iso
 from app.tournoi import interne, programme, services
 from tests.conftest import ouvrir_tournois_du_jour
@@ -140,7 +140,9 @@ def test_liste_en_cartes_et_titre_du_menu(benevole, client, conn):  # noqa: F811
         assert "admin-table admin-table--cartes" in page
         assert 'class="cartes-libelle">État</span>' in page
         assert 'href="/tournois"' in page                   # le titre dit vrai
-    # Le bénévole n'a pas le cadre d'administration ; l'administrateur, si.
+    # Le bénévole n'a pas de fil ; l'administrateur garde « ← Administration »
+    # (lot grand-ecran-4 : la page est dans « Tournois et programme », et le
+    # fil y paraît pour le bureau et l'administrateur, `Fil.aussi`).
     assert "adm-fil" not in benevole.get("/programme/gestion").text
     assert "adm-fil" in client.get("/programme/gestion").text
 

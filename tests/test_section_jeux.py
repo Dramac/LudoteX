@@ -30,7 +30,7 @@ import sqlite3
 
 import pytest
 
-from app import admin_menu, section_jeux, sections, services
+from app import admin_menu, section_jeux, section_tournois, sections, services
 from app.sections import Niveau
 from tests.test_acces_bureau import (  # noqa: F401 — fixtures partagées
     JETON, _client, _connexion, admin, bases, bureau,
@@ -95,7 +95,8 @@ def _routes_get():
 # 1. Structure
 # ---------------------------------------------------------------------------
 def test_section_inscrite_et_coherente():
-    assert [s.nom for s in sections.inscrites()] == ["Administration", "Jeux et boîtes"]
+    assert [s.nom for s in sections.inscrites()] == [
+        "Administration", "Jeux et boîtes", "Tournois et programme"]
     assert sections.problemes() == []
     assert JEUX.accueil.url == "/catalogue" and JEUX.niveau is Niveau.BENEVOLE
 
@@ -131,7 +132,9 @@ def test_l_administration_ne_garde_que_des_renvois():
         assert a.renvoi and not j.renvoi, c
         assert (a.libelle, a.icone, a.url, a.ordinateur, a.niveau, a.aussi) == (
             j.libelle, j.icone, j.url, j.ordinateur, j.niveau, j.aussi), c
-    assert [c for c, e in admin_menu.ENTREES.items() if e.renvoi] == OUTILS
+    # … et, depuis le lot grand-ecran-4, ceux de « Tournois et programme ».
+    assert [c for c, e in admin_menu.ENTREES.items() if e.renvoi] == (
+        OUTILS + section_tournois.RENVOYEES)
 
 
 @pytest.mark.parametrize("chemin,section,cle", [
@@ -262,7 +265,7 @@ def test_renvoi_sans_cible_signale():
                  "y": EntreeSection("Vers soi", "🧪", "/isolee/y", niveau=Niveau.BUREAU,
                                     renvoi=True)},
                 [("G", ["x", "y"])])
-    erreurs = sections.problemes((admin_menu.SECTION, JEUX, s))
+    erreurs = sections.problemes((admin_menu.SECTION, JEUX, section_tournois.SECTION, s))
     assert erreurs == ["« Isolée » : le renvoi « x » ne mène à aucune autre section.",
                        "« Isolée » : le renvoi « y » ne mène à aucune autre section."]
 

@@ -61,7 +61,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app import auth, journal
-from app.admin_menu import ENTREES
+from app.section_tournois import ENTREES
 from app.auth import exiger_jeton
 from app.menu import menu_navigation
 from app.db import get_connection as get_pret_connection

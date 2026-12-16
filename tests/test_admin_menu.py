@@ -109,7 +109,10 @@ def test_aucun_compteur_dans_les_libelles():
 # Lot grand-ecran-3 : les outils de « Jeux et boîtes » relèvent d'une autre
 # section (app/section_jeux.py) ; l'attendu est le couple (section, clé), lu
 # par `sections.page_de`, et `admin_menu.entree_de` ne les rattache plus.
+# Lot grand-ecran-4 : de même pour « Programme et tournois » et les quatre
+# réglages du programme, dans « Tournois et programme ».
 JEUX = "Jeux et boîtes"
+TOURNOIS = "Tournois et programme"
 
 
 @pytest.mark.parametrize("chemin,attendu", [
@@ -126,12 +129,12 @@ JEUX = "Jeux et boîtes"
     ("/admin/rendez-vous/bilan", "bilan"),
     ("/admin/rendez-vous/publier", "publier"),                # programme du mois
     ("/admin/rendez-vous/publier/programme.png", "publier"),
-    ("/admin/creneaux/importer/coller", "importer"),
+    ("/admin/creneaux/importer/coller", (TOURNOIS, "importer")),
     ("/admin/jeux-demandes/purger", (JEUX, "demandes")),
     ("/admin/palmares/purger", "palmares"),
     ("/admin/organisation-interne/purger", "interne"),
     ("/admin/rangement/ranger", (JEUX, "rangement")),
-    ("/programme/gestion/en-lot", "programme"),
+    ("/programme/gestion/en-lot", (TOURNOIS, "programme")),
     ("/planning/admin/3/case/1/2", "planning"),
     ("/admin/cloturer-prets", "accueil"),                     # confirmation : tableau de bord
     ("/admin/formation/reinitialiser", "accueil"),
@@ -165,8 +168,10 @@ def test_chaque_page_d_administration_rend_le_cadre(admin):
         servi = r.url.path
         # Lot grand-ecran-3 : une page `/admin/…` relève de l'administration
         # OU de « Jeux et boîtes » (ses outils du bureau) ; chacune son cadre.
+        # Lot grand-ecran-4 : ou de « Tournois et programme » (réglages du
+        # programme, et `/programme/gestion`).
         section, cle = sections.page_de(servi)
-        assert section.nom in ("Administration", "Jeux et boîtes"), servi
+        assert section.nom in ("Administration", JEUX, TOURNOIS), servi
         assert (admin_menu.entree_de(servi) is not None) == (section is admin_menu.SECTION)
         nav = _lateral(r.text)
         assert nav is not None, servi
@@ -179,16 +184,18 @@ def test_chaque_page_d_administration_rend_le_cadre(admin):
             assert fil is None                                # pas de fil sur le tableau de bord
         else:
             # « ← Administration · groupe » ; sur un outil de « Jeux et
-            # boîtes », « ← Administration · Jeux et boîtes » (arbitrage B).
+            # boîtes », « ← Administration · Jeux et boîtes » (arbitrage B du
+            # lot 3) ; sur une page de « Tournois et programme », le groupe
+            # d'avant, « L'événement » (`Fil.lieu`, lot grand-ecran-4).
             assert fil is not None and "Administration" in fil, servi
             if section is admin_menu.SECTION:
                 groupe = next((t for t, cles in admin_menu.GROUPES if cle in cles), None)
             else:
-                groupe = section.nom
+                groupe = section.fil.lieu or section.nom
             if groupe:
                 assert groupe in fil, (servi, fil)
         # Deux <nav> de noms distincts ; « Se déconnecter » en dernier dans
-        # l'administration, le renvoi vers elle en dernier dans « Jeux et boîtes ».
+        # l'administration, le renvoi vers elle en dernier dans les autres.
         assert f'aria-label="{section.nom}"' in r.text.replace("&#39;", "'")
         assert 'aria-label="Menu principal"' in r.text
         if section is admin_menu.SECTION:
@@ -238,13 +245,27 @@ def test_lien_du_site_de_formation_sous_sa_condition(admin, monkeypatch):
 # ---------------------------------------------------------------------------
 # 3. Ni cadre ni fil hors session d'administration
 # ---------------------------------------------------------------------------
-@pytest.mark.parametrize("chemin", ["/programme/gestion", "/planning/admin"])
+# `/programme/gestion` a quitté cette liste au lot grand-ecran-4 : elle prend
+# la colonne « Tournois et programme », bénévole compris (test suivant).
+@pytest.mark.parametrize("chemin", ["/planning/admin"])
 def test_page_partagee_sans_cadre_pour_le_benevole(benevole, visiteur, chemin):
     for client in (benevole, visiteur):
         html = client.get(chemin).text
         assert 'class="adm-lateral"' not in html
         assert 'class="adm-fil"' not in html
         assert 'class="adm-cadre"' not in html
+
+
+def test_programme_et_tournois_colonne_pour_le_benevole_sans_fil(benevole, visiteur):
+    """Lot grand-ecran-4 : la page passe à « Tournois et programme », au
+    niveau bénévole. Le bénévole y a la colonne, sans fil (sa barre du bas
+    suffit) ; le visiteur reste refusé, sans cadre."""
+    html = benevole.get("/programme/gestion").text
+    assert html.count('class="adm-lateral"') == 1
+    assert 'aria-label="Tournois et programme"' in html
+    assert 'class="adm-fil"' not in html
+    html = visiteur.get("/programme/gestion").text
+    assert 'class="adm-lateral"' not in html and 'class="adm-cadre"' not in html
 
 
 def test_connexion_sans_cadre(visiteur):

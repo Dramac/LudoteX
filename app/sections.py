@@ -16,8 +16,9 @@ ordinateur. Elle déclare, avec les types de ce module :
   lien sous les groupes, « Se déconnecter » pour l'administration).
 
 La première section est l'administration (`app/admin_menu.py`), la deuxième
-« Jeux et boîtes » (`app/section_jeux.py`, lot grand-ecran-3). Une section
-s'INSCRIT dans `inscrites()` ci-dessous, et nulle part ailleurs.
+« Jeux et boîtes » (`app/section_jeux.py`, lot grand-ecran-3), la troisième
+« Tournois et programme » (`app/section_tournois.py`, lot grand-ecran-4).
+Une section s'INSCRIT dans `inscrites()` ci-dessous, et nulle part ailleurs.
 
 RENVOIS (lot grand-ecran-3)
 ---------------------------
@@ -38,15 +39,26 @@ niveau d'ENTRÉE il paraît. Un fil qui mène hors de la section nomme la
 section, pas le groupe : « ← Administration · Jeux et boîtes » sur un outil
 du bureau, comme avant que ces outils ne quittent l'administration.
 
+Lot grand-ecran-4 : un `Fil` peut nommer un autre lieu que la section
+(`lieu`), quand le fil d'avant le déplacement disait autre chose (« ←
+Administration · L'événement » pour les réglages du programme) ; et paraître
+AUSSI sur les pages de quelques entrées plus basses (`aussi`, des clés),
+mais alors seulement pour un visiteur qui atteint lui-même le niveau du fil :
+« Programme et tournois », page bénévole, garde pour le bureau le fil qu'il
+avait dans l'administration, et le bénévole n'en voit aucun.
+
 VISIBILITÉ DES ENTRÉES BÉNÉVOLES (lot grand-ecran-3)
 ----------------------------------------------------
 Le cadre ne lit pas `module_visible`. Une entrée de niveau bénévole qui mène
 à une page d'un module réglable porte la clé de l'entrée du MENU dont elle
 suit la visibilité (`menu="carnet"`) : le cadre la masque quand le menu la
 masque, en relisant le menu de la requête (`menu.menu_navigation`, déjà
-calculé et mémorisé par `base.html`) — aucune lecture de plus. Une entrée du
-bureau ne suit jamais le menu (`problemes()`) : le bureau prépare un module
-avant de l'ouvrir.
+calculé et mémorisé par `base.html`) — aucune lecture de plus. Sa page doit
+être une page de cette entrée du menu (son adresse ou l'un de ses débuts
+`aussi`, règle de la page courante) : `/tournoi/aide` suit « Tournois », dont
+`/tournoi/` est un début (lot grand-ecran-4 ; au lot 3, l'adresse devait être
+la même). Une entrée du bureau ne suit jamais le menu (`problemes()`) : le
+bureau prépare un module avant de l'ouvrir.
 
 NIVEAUX
 -------
@@ -146,6 +158,12 @@ class Fil:
     adresse: str | None = None
     # Il ne paraît que sur les pages des entrées de ce niveau et au-dessus.
     niveau: Niveau = Niveau.BENEVOLE
+    # Ce qu'il nomme après « · » quand il mène hors de la section ; None : le
+    # nom de la section.
+    lieu: str | None = None
+    # Clés d'entrées plus basses où il paraît aussi, pour un visiteur de son
+    # niveau au moins (voir l'en-tête).
+    aussi: tuple[str, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True)
@@ -176,8 +194,8 @@ def inscrites() -> tuple[Section, ...]:
     Le registre des sections, SEUL endroit où l'on en inscrit une. Import
     différé : chaque module qui déclare une section importe celui-ci.
     """
-    from app import admin_menu, section_jeux
-    return (admin_menu.SECTION, section_jeux.SECTION)
+    from app import admin_menu, section_jeux, section_tournois
+    return (admin_menu.SECTION, section_jeux.SECTION, section_tournois.SECTION)
 
 
 def _candidates(section: Section) -> list[tuple[str, EntreeSection]]:
@@ -228,8 +246,10 @@ def problemes(sections: tuple[Section, ...] | None = None) -> list[str]:
       s'afficherait jamais à ce niveau) ;
     - une clé de groupe inconnue, ou une entrée hors de tout groupe ;
     - un renvoi qui ne mène pas à une page d'une autre section ;
-    - une entrée qui suit une clé inconnue du menu, ou une entrée d'un menu
-      d'une autre adresse, ou une entrée du bureau qui suit le menu.
+    - une entrée qui suit une clé inconnue du menu, ou une entrée du menu
+      dont sa page n'est pas une page, ou une entrée du bureau qui suit le
+      menu ;
+    - un fil qui paraît aussi sur une clé inconnue de la section.
     """
     sections = inscrites() if sections is None else sections
     erreurs = []
@@ -254,7 +274,7 @@ def problemes(sections: tuple[Section, ...] | None = None) -> list[str]:
                     erreurs.append(f"« {s.nom} » : le renvoi « {cle} » ne mène à aucune autre section.")
             if e.menu is not None:
                 suivie = menu.ENTREES.get(e.menu)
-                if suivie is None or suivie.url != e.url:
+                if suivie is None or _page_courante(e.url, [(e.menu, suivie)]) is None:
                     erreurs.append(f"« {s.nom} » : l'entrée « {cle} » suit une entrée du menu "
                                    f"inconnue ou d'une autre adresse (« {e.menu} »).")
                 if e.niveau > Niveau.BENEVOLE:
@@ -267,6 +287,10 @@ def problemes(sections: tuple[Section, ...] | None = None) -> list[str]:
         for c in s.entrees:
             if dans_groupes.count(c) != 1:
                 erreurs.append(f"« {s.nom} » : l'entrée « {c} » doit être dans un groupe et un seul.")
+        if s.fil is not None:
+            for c in s.fil.aussi:
+                if c != "accueil" and c not in s.entrees:
+                    erreurs.append(f"« {s.nom} » : le fil paraît aussi sur une clé inconnue « {c} ».")
     return erreurs
 
 
@@ -314,6 +338,7 @@ class Cadre:
     groupes: list[tuple[str, list[tuple[str, EntreeSection]]]]
     courante: str                       # clé de l'entrée courante, "accueil" compris
     groupe: str | None                  # titre du groupe de la page (None : accueil)
+    niveau: Niveau | None = None        # celui du visiteur (le fil `aussi` le lit)
 
     @property
     def accueil(self) -> EntreeSection:
@@ -330,13 +355,17 @@ class Cadre:
     @property
     def fil(self) -> dict | None:
         """Le fil de cette page (libellé, adresse, lieu), ou None : section
-        sans fil, ou entrée sous le niveau du fil."""
+        sans fil, ou entrée sous le niveau du fil (sauf `Fil.aussi`, pour un
+        visiteur de ce niveau)."""
         f = self.section.fil
-        if f is None or self.entree.niveau < f.niveau:
+        if f is None:
+            return None
+        if self.entree.niveau < f.niveau and not (
+                self.courante in f.aussi and self.niveau is not None and self.niveau >= f.niveau):
             return None
         if f.adresse is None:
             return {"libelle": f.libelle, "adresse": self.accueil.url, "lieu": self.groupe}
-        return {"libelle": f.libelle, "adresse": f.adresse, "lieu": self.section.nom}
+        return {"libelle": f.libelle, "adresse": f.adresse, "lieu": f.lieu or self.section.nom}
 
 
 def cadre(request: Request, formation_url: str | None = None) -> Cadre | None:
@@ -380,6 +409,6 @@ def cadre(request: Request, formation_url: str | None = None) -> Cadre | None:
                     groupes.append((titre, entrees))
                 if courante in cles:
                     groupe = titre
-            resultat = Cadre(section, groupes, courante, groupe)
+            resultat = Cadre(section, groupes, courante, groupe, niveau)
     setattr(request.state, _ETAT_CADRE, resultat)
     return resultat

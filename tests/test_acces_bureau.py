@@ -526,7 +526,8 @@ def test_menu_et_gardes_alignes(bureau):
     """Toute entrée ouverte au bureau (niveau bureau ou en dessous) mène à une
     route du périmètre ; toute entrée administrateur seul, à une route qui n'y
     est pas. Les entrées qui mènent à une page BÉNÉVOLE (`/programme/gestion`,
-    `/tombola/gestion`, les pages du comptoir de « Jeux et boîtes ») ne
+    `/tombola/gestion`, les pages du comptoir de « Jeux et boîtes », celles
+    des bénévoles de « Tournois et programme ») ne
     relèvent pas de la liste : le bureau les ouvre comme un bénévole. Le
     niveau se compare aux valeurs d'`app/sections.py` (lot grand-ecran-2),
     jamais à un littéral.
@@ -565,7 +566,9 @@ def test_menu_et_gardes_alignes(bureau):
                 assert au_bureau, cle
                 r = bureau.get(e.url, follow_redirects=False)
                 assert r.status_code != 403 and "location" not in r.headers, cle
-    assert vues == 44          # 32 + 12 (accueils et renvois compris), externe exclu
+    # 32 (administration) + 12 (« Jeux et boîtes ») + 14 (« Tournois et
+    # programme », lot grand-ecran-4), accueils et renvois compris, externe exclu.
+    assert vues == 58
     admin_seul = {c for c, e in admin_menu.ENTREES.items() if e.niveau > Niveau.BUREAU}
     assert admin_seul == {"motdepasse", "journal", "supervision", "donnees",
                           "identite", "fonctionnalites"}

@@ -1000,7 +1000,7 @@ garde 68 px de marge basse pour ne pas finir sous le bouton.
 
 ---
 
-## 28. Cadre de section — l'administration, « Jeux et boîtes », bandeau latéral, fil, tableau de bord (lot admin-1, générique depuis le lot grand-ecran-2)
+## 28. Cadre de section — l'administration, « Jeux et boîtes », « Tournois et programme », bandeau latéral, fil, tableau de bord (lot admin-1, générique depuis le lot grand-ecran-2)
 
 Une **section** est un ensemble de pages qui partagent une colonne gauche
 sur ordinateur. Le mécanisme vit dans `app/sections.py` (`Section`,
@@ -1010,9 +1010,11 @@ donne : son **nom** (obligatoire : `aria-label` du bandeau, distinct de tout
 autre), son **accueil** (libellé, icône, adresse), ses entrées et ses groupes,
 et, en paramètres, ce que son cadre a en plus : un **fil** et un **lien de
 sortie** sous les groupes. Le fil est un libellé (« ← *fil* · *groupe* »
-vers l'accueil) ou un `Fil(libellé, adresse, niveau)` : un fil qui mène
-**hors** de la section nomme la section au lieu du groupe, et ne paraît que
-sur les pages des entrées du niveau donné et au-dessus. Les gabarits ne
+vers l'accueil) ou un `Fil(libellé, adresse, niveau, lieu, aussi)` : un fil
+qui mène **hors** de la section nomme la section au lieu du groupe (ou
+`lieu`, s'il est donné), et ne paraît que sur les pages des entrées du
+niveau donné et au-dessus — plus, pour un visiteur de ce niveau seulement,
+sur les pages des entrées listées dans `aussi`. Les gabarits ne
 testent jamais le nom d'une section. Chaque entrée : libellé, icône,
 adresse, débuts `aussi` (fiches et sous-pages), marque `ordinateur`,
 **niveau**, et au besoin `renvoi` et `menu` (plus bas). `cadre_section(request)` calcule le cadre **une fois par requête** ;
@@ -1043,15 +1045,46 @@ acquisitions » sont des paramètres d'une même page ; la page courante se
 décide par l'adresse), la fiche d'un exemplaire (`/jeu/…`, comptoir) et le
 scanner.
 
+**« Tournois et programme »** est la troisième (lot grand-ecran-4,
+`app/section_tournois.py`) : accueil **« Tournois »** (`/tournois`, et
+`/tournoi/…` : la fiche d'un tournoi et ses pages de gestion), au niveau
+**bénévole**. Le bénévole y a l'accueil, **« Préparer »** (« Nouveau
+tournoi », vers la fiche neuve `?tournoi=1` ; « Programme et tournois »,
+`/programme/gestion`, et les fiches des séances `/creneaux/<id>/…` ;
+« Publier le programme »), **« Pendant l'événement »** (« Ouvrir les tournois
+du jour », « Grille par lieu », « Palmarès ») et **« Aide »** (« Aide des
+tournois », « Aide du programme » : deux aides, deux libellés). Le bureau et
+l'administrateur ont en plus **« Outils du bureau »** : « Importer le
+programme » 💻, « Types de séance », « Publics », « Lieux et tables », et le
+renvoi « Administration ». « Programme et tournois » et ces quatre réglages
+vivaient dans le groupe « L'événement » de l'administration : ce module est
+leur seul domicile, l'administration en garde les renvois. Le visiteur garde
+ses pages publiques (liste, fiche d'un tournoi, grille, palmarès, aides) sans
+colonne. Fil `Fil("Administration", "/admin", niveau=BUREAU,
+lieu="L'événement", aussi=("programme",))` : « ← Administration ·
+L'événement », le fil d'avant mot pour mot, sur les outils du bureau et,
+pour le bureau seulement, sur « Programme et tournois » ; aucun fil pour le
+bénévole. N'y sont pas, à dessein : les parties de la liste des tournois
+(« En cours », « Brouillons »… : des sections de la page, pas des pages ;
+la liste a sa section **« Brouillons (N) »**, à la suite d'« À venir »,
+que le visiteur ne voit jamais), la liste publique du programme et la fiche
+d'un élément (`/programme`, `/programme/<id>`), l'écran de salle, la tombola,
+le planning, et les deux purges du groupe « Données » (« Gagnants des
+tournois », « Responsables et consignes »).
+
 **Renvois.** Une entrée `renvoi=True` mène à une page d'**une autre**
 section sans la revendiquer : jamais page courante (`aria-current`), jamais
 comptée parmi les débuts d'adresse, même onglet (ce n'est pas un lien
 `externe`). `problemes()` vérifie qu'elle mène bien à une page d'une autre
 section. L'administration garde les sept outils de « Jeux et boîtes » en
-renvois, à leur place (groupe « Jeux et boîtes », en tête) : son bandeau et
-les tuiles du tableau de bord sont ceux d'avant, et sur téléphone ces
-tuiles restent le chemin du bureau vers ses outils. Dans l'autre sens,
-« Jeux et boîtes » renvoie au tableau de bord (« Administration »).
+renvois, à leur place (groupe « Jeux et boîtes », en tête), et de même les
+cinq entrées de « Tournois et programme » (groupe « L'événement ») : son
+bandeau et les tuiles du tableau de bord sont ceux d'avant, et sur
+téléphone ces tuiles restent le chemin du bureau vers ses outils. Un
+renvoi de l'administration est au niveau bureau et ne suit jamais le menu,
+même quand l'entrée qu'il copie est bénévole (« Programme et tournois »).
+Dans l'autre sens, chaque section renvoie au tableau de bord
+(« Administration »).
 
 **Niveaux.** Trois, ordonnés : bénévole (jeton) ⊂ bureau ⊂ administrateur
 (`Niveau`) ; un visiteur n'en a aucun et ne voit jamais de cadre. Une entrée
@@ -1061,8 +1094,8 @@ l'accueil est celui de la section : en dessous, pas de cadre ; aucune entrée
 n'est plus basse que l'accueil. Un groupe sans entrée pour ce niveau est omis.
 Le cadre suit les gardes, il ne les remplace pas : une entrée bénévole ne rend
 aucune route accessible. Toutes les entrées de l'administration sont au
-niveau bureau ou administrateur ; « Jeux et boîtes » n'a aucune entrée
-administrateur seul. `tests/test_acces_bureau.py` aligne les entrées de
+niveau bureau ou administrateur ; « Jeux et boîtes » et « Tournois et
+programme » n'ont aucune entrée administrateur seul. `tests/test_acces_bureau.py` aligne les entrées de
 **toutes** les sections sur les gardes : une entrée bénévole mène à une
 route que le seul jeton ouvre, une entrée du bureau à une route de
 `OUVERTES_AU_BUREAU` (ou à une page bénévole), une entrée administrateur à
@@ -1073,18 +1106,22 @@ la page courante du § 27, `menu._page_courante`, réutilisée telle quelle),
 appliqué à **toutes les sections à la fois**. Pas de priorité entre
 sections : deux sections qui revendiquent le même début d'adresse sont une
 erreur, signalée par `sections.problemes()` et `tests/test_sections.py`.
-Pour faire passer une page d'une section à une autre (`/programme/gestion`,
-par exemple), on **déplace** son entrée.
+Pour faire passer une page d'une section à une autre, on **déplace** son
+entrée (`/programme/gestion`, de l'administration à « Tournois et
+programme », au lot grand-ecran-4).
 
 **Où vit le cadre.** `base.html` le pose de lui-même quand la page appartient
 à une section **et** que le niveau du visiteur atteint celui de son accueil.
 `/admin` étant le début le plus court, une page `/admin/…` sans entrée propre
 se rattache au tableau de bord ; celles des outils de « Jeux et boîtes »
 (`/admin/jeux`, `/admin/jeu/…`, `/admin/etiquettes`…) ont un début plus long
-dans cette section, et en prennent la colonne. Aucun gabarit ne le demande. Une page
-partagée (`/programme/gestion`, `/planning/admin`, `/tombola/gestion`) ne
-prend le cadre de l'administration que pour le bureau et l'administrateur ;
-un bénévole la voit comme avant. La connexion n'en a pas.
+dans cette section, et en prennent la colonne ; de même les réglages du
+programme (`/admin/creneaux/…`, `/admin/programme-…`) dans « Tournois et
+programme ». Aucun gabarit ne le demande. Une page partagée de
+l'administration (`/planning/admin`, `/tombola/gestion`) ne prend son cadre
+que pour le bureau et l'administrateur ; un bénévole la voit comme avant.
+`/programme/gestion` n'en est plus une : elle est dans « Tournois et
+programme », colonne comprise pour le bénévole. La connexion n'en a pas.
 
 **Coût.** Une page hors de toute section ne lit rien de plus. Une section
 sans entrée bénévole lit le niveau dans les sessions (administrateur en
@@ -1099,8 +1136,10 @@ avec et sans cadre).
 bureau prépare un module avant de l'ouvrir. **Visibilité des entrées
 bénévoles** (lot grand-ecran-3) : le cadre ne lit pas les modules ; une
 entrée de niveau bénévole qui mène à un module réglable porte la clé de
-l'entrée du menu dont elle suit la visibilité (`menu="carnet"`), et le cadre
-la masque quand le menu la masque — un bénévole ne reçoit pas de lien vers
+l'entrée du menu dont elle suit la visibilité (`menu="carnet"`), dont sa
+page doit être une page (son adresse ou un début `aussi` : « Aide des
+tournois », `/tournoi/aide`, suit « Tournois », début `/tournoi/` ; lot
+grand-ecran-4), et le cadre la masque quand le menu la masque — un bénévole ne reçoit pas de lien vers
 une page qui lui répondrait 404. Le menu de la requête est déjà calculé et
 mémorisé (`base.html` l'appelle avant le cadre) : aucune lecture de plus.
 Une entrée du bureau ne suit **jamais** le menu (`problemes()`), même dans
@@ -1113,9 +1152,9 @@ dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, au
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
 | `.adm-cadre` | Enveloppe du bandeau latéral et de `<main>`, pour **toute section** (préfixe `adm-` gardé). | Sous 1024 px, un simple bloc : la page est celle d'avant. À partir de 1024 px, flex centré : bandeau de 15 rem puis le contenu, qui garde sa largeur (`.contenu` 540 px ou `.contenu-large`, § 17) ; mesuré sans débordement à 1024 et 1280 px. Ne s'imprime pas comme cadre (bloc simple à l'impression). |
-| `.adm-lateral` (`<nav aria-label="…">`, nom de la section : « Administration », « Jeux et boîtes ») | Bandeau latéral, **à partir de 1024 px** — même seuil que le menu (§ 27). | Avant `<main>` (« Aller au contenu » le saute). L'accueil en tête, les groupes, le lien de sortie de la section en dernier (administration : « Tableau de bord », six groupes, « Se déconnecter »). **Pas collant** : il défile avec la page (plus de 1 400 px de haut ; collé, il cachait quatre groupes sur six derrière un défilement interne sans barre visible). Fond blanc. Liens de 36 px ; page courante : `aria-current="page"`, fond `--primaire-fond` **et** filet vertical de 4 px `--primaire-lisible` (13,1:1 sur le thème par défaut, 4,53:1 au pire des trois thèmes extrêmes) ; survol `--primaire-fond-leger` souligné. Focus **rentré** (`outline-offset: -3px`) : dehors, il mordrait sur le titre de groupe voisin. Ne s'imprime pas. |
+| `.adm-lateral` (`<nav aria-label="…">`, nom de la section : « Administration », « Jeux et boîtes », « Tournois et programme ») | Bandeau latéral, **à partir de 1024 px** — même seuil que le menu (§ 27). | Avant `<main>` (« Aller au contenu » le saute). L'accueil en tête, les groupes, le lien de sortie de la section en dernier (administration : « Tableau de bord », six groupes, « Se déconnecter »). **Pas collant** : il défile avec la page (plus de 1 400 px de haut ; collé, il cachait quatre groupes sur six derrière un défilement interne sans barre visible). Fond blanc. Liens de 36 px ; page courante : `aria-current="page"`, fond `--primaire-fond` **et** filet vertical de 4 px `--primaire-lisible` (13,1:1 sur le thème par défaut, 4,53:1 au pire des trois thèmes extrêmes) ; survol `--primaire-fond-leger` souligné. Focus **rentré** (`outline-offset: -3px`) : dehors, il mordrait sur le titre de groupe voisin. Ne s'imprime pas. |
 | `.adm-lateral-titre` | Intitulé d'un groupe du bandeau. | **Pas un titre** `<h2>` (même raison qu'au § 27) ; la liste le prend pour nom. Bandeau `--primaire` / `--primaire-texte` (4,5:1 garanti par le thème), 14 px entre groupes, souligné d'un filet horizontal `--primaire-lisible` qui le détache du blanc sur un thème très clair. Jamais confondu avec la page courante (filet vertical, fond clair). |
-| `.adm-fil` | « ← *fil* · *groupe* » (« ← Administration · *groupe* »), en tête de `<main>` sur chaque page d'une section qui déclare un fil ; « ← Administration · Jeux et boîtes » sur les outils du bureau de « Jeux et boîtes ». | Absent du tableau de bord (qui vide le bloc `fil_admin`), et des pages dont l'entrée est sous le niveau du fil (catalogue et pages du comptoir). Lien de 44 px de haut, `--bleu` sur le gris de la page (4,82:1). Remplace à terme les « ← Tableau de bord » propres à chaque page, retirés famille par famille. Ne s'imprime pas. |
+| `.adm-fil` | « ← *fil* · *groupe* » (« ← Administration · *groupe* »), en tête de `<main>` sur chaque page d'une section qui déclare un fil ; « ← Administration · Jeux et boîtes » sur les outils du bureau de « Jeux et boîtes » ; « ← Administration · L'événement » sur ceux de « Tournois et programme » et, pour le bureau, sur « Programme et tournois ». | Absent du tableau de bord (qui vide le bloc `fil_admin`), et des pages dont l'entrée est sous le niveau du fil (catalogue, pages du comptoir, liste et gestion des tournois), sauf `Fil.aussi` pour un visiteur du niveau du fil. Lien de 44 px de haut, `--bleu` sur le gris de la page (4,82:1). Remplace à terme les « ← Tableau de bord » propres à chaque page, retirés famille par famille. Ne s'imprime pas. |
 | `.adm-ordinateur` | Bandeau « Écran fortement conseillé sur ordinateur », sur les pages marquées `ordinateur`. | **Sous 640 px seulement** ; on prévient, on ne bloque rien (arbitrage 5 de la série admin). Habit `.resultat-info`, une phrase sur ce qui reste faisable au téléphone. |
 | `.adm-a-traiter` | « À traiter », en tête du tableau de bord : une ligne par sujet, chacune avec son geste (`.bouton-filtrer`, 44 px). | **Absent quand il n'y a rien à traiter.** Sujets : accès bénévole expiré ou bientôt expiré, signalements ouverts, QR éphémères encore nommés (après la clôture seulement : pendant l'événement, un QR nommé est normal). Habit de `.resultat-attention` : `--orange` sur `--orange-clair`, 5,44:1. |
 | `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27) ; « Jeux et boîtes » en tête, tuiles des renvois vers les outils du bureau. | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
@@ -1154,9 +1193,12 @@ domicile du rendu**, le fragment `_liste_reglable.html`, trois macros :
 adresse de retour, clé, intitulé, libellés d'état accordés, libellés
 d'usage, libellé du bouton de modification, colonnes icône et tables), fourni
 par la route ; la macro ne teste jamais le nom de la liste. Le titre d'une
-page de liste est lu dans `admin_menu.ENTREES` (dans `section_jeux.ENTREES`
-pour les catégories de signalement, depuis le lot grand-ecran-3) : le `<h1>`
-et le menu ne divergent plus.
+page de liste est lu dans le domicile de son entrée : `section_jeux.ENTREES`
+pour les catégories de signalement (lot grand-ecran-3),
+`section_tournois.ENTREES` pour les types de séance, les publics et les
+lieux (lot grand-ecran-4) ; les emplacements du local n'ont pas de page à
+eux (ils vivent dans « Rangement ») : le `<h1>` et le menu ne divergent
+plus.
 
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
@@ -1594,7 +1636,7 @@ bénévoles prennent `.lien-cible` un par un).
 
 | Écran | Règle |
 | --- | --- |
-| Liste du programme | Titre lu dans `ENTREES["programme"]` (« Programme et tournois ») ; le lien « Gérer les tournois » (vers `/tournois`) rend le titre vrai. Liens d'en-tête en `.prog-liens` (cibles `.lien-cible`, sans « · »). Tableau `.admin-table--cartes` (`.prog-gestion`) : une carte par élément sous 640 px, intitulé en tête (`.cartes-titre`), type, quand, lieu, état avec `.cartes-libelle`. **Une action visible**, « Modifier » (même geste, même place, quel que soit l'état) ; « Autres actions » (`.adm-plus`, nommé par l'intitulé en `.sr-only`) : « Page publique » (absente d'un brouillon, 404 pour le public), « Publier » ou « Repasser en brouillon », « Dupliquer », « Annuler », puis « Supprimer… » (`li.adm-plus-danger`, lien vers la confirmation). Les responsables et la consigne interne restent sous l'intitulé (lot creneaux-7 : page derrière le jeton, `Cache-Control: no-store`), jamais dans un nom de geste, une adresse ni la page publique. |
+| Liste du programme | Titre lu dans `section_tournois.ENTREES["programme"]` (« Programme et tournois », lu dans l'administration jusqu'au lot grand-ecran-4) ; le lien « Gérer les tournois » (vers `/tournois`) rend le titre vrai. Liens d'en-tête en `.prog-liens` (cibles `.lien-cible`, sans « · »). Tableau `.admin-table--cartes` (`.prog-gestion`) : une carte par élément sous 640 px, intitulé en tête (`.cartes-titre`), type, quand, lieu, état avec `.cartes-libelle`. **Une action visible**, « Modifier » (même geste, même place, quel que soit l'état) ; « Autres actions » (`.adm-plus`, nommé par l'intitulé en `.sr-only`) : « Page publique » (absente d'un brouillon, 404 pour le public), « Publier » ou « Repasser en brouillon », « Dupliquer », « Annuler », puis « Supprimer… » (`li.adm-plus-danger`, lien vers la confirmation). Les responsables et la consigne interne restent sous l'intitulé (lot creneaux-7 : page derrière le jeton, `Cache-Control: no-store`), jamais dans un nom de geste, une adresse ni la page publique. |
 | « Annuler » un élément | **Immédiat**, sans page : réversible (« Publier », « Repasser en brouillon »), sans motif. La liste revient avec `annule=<id>` et un message `role="status"` qui nomme l'élément et dit comment le rétablir. Journal inchangé (`programme_etat_change`). |
 | « Ouvrir tous les tournois du jour » | Lien vers `GET /tournoi/ouvrir-aujourdhui`, page qui **liste** les tournois concernés (heure, « deviendra public » pour un brouillon) sans rien écrire ni journaliser ; bouton **vert** « Ouvrir N tournois » qui envoie leurs identifiants (ce qui s'ouvre est ce qui a été montré, patron de « Tout publier »). Un `POST` sans identifiant revient à la page. Sans tournoi à ouvrir : une phrase, pas de formulaire. |
 | Gestion d'un tournoi | Liens d'en-tête à 44 px (`.prog-liens`). Gestes d'état : **un seul bouton principal** selon l'état (annoncé avec des inscrits : « Lancer » ; ouvert sans inscrit : aucun, le geste du moment est « Inscrire »). « Annuler le tournoi » reste un geste d'état, réversible, avec sa page. Zone `.carte.adm-sensible` « Actions définitives » (`#actions-definitives`, `aria-labelledby`) **en dernier** : lien `.adm-bouton-danger` « Supprimer ce tournoi… ». |

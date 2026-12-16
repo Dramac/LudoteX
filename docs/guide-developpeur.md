@@ -325,15 +325,20 @@ donnent pas exactement les mêmes octets pour ces images-là.
   autre section (`/programme/gestion`), retirer son entrée de l'une et la
   déclarer dans l'autre. `tests/test_sections.py` vérifie le registre
   (`sections.problemes()`) ; rien à écrire dans les gabarits
-  (`docs/ui-composants.md` § 28). Exemple complet : `app/section_jeux.py`
-  (lot grand-ecran-3). Ce qu'un déplacement entraîne : laisser à l'ancienne
+  (`docs/ui-composants.md` § 28). Exemples complets : `app/section_jeux.py`
+  (lot grand-ecran-3) et `app/section_tournois.py` (lot grand-ecran-4, qui
+  reprend aussi une page bénévole de l'administration). Ce qu'un déplacement entraîne : laisser à l'ancienne
   section un **renvoi** (`replace(entree, renvoi=True)`, pour garder son
   bandeau et ses tuiles), faire lire les titres de page dans le nouveau
   domicile, adapter les tests qui rattachaient la page à l'ancienne
   section ; une entrée bénévole vers un module réglable porte `menu=` (la
-  clé de l'entrée du menu dont elle suit la visibilité) ; le fil d'une
-  section ouverte aux bénévoles se borne souvent aux pages du bureau
-  (`Fil(libellé, adresse, niveau=BUREAU)`). `tests/test_acces_bureau.py::
+  clé de l'entrée du menu dont elle suit la visibilité, et dont sa page est
+  une page : `/tournoi/aide` suit « tournois », début `/tournoi/`) ; le fil
+  d'une section ouverte aux bénévoles se borne souvent aux pages du bureau
+  (`Fil(libellé, adresse, niveau=BUREAU)`), avec au besoin le groupe d'avant
+  (`lieu=`) et une page bénévole où le bureau le garde (`aussi=`). Un renvoi
+  de l'administration vers une entrée bénévole se met au niveau bureau sans
+  suivre le menu (`replace(e, renvoi=True, niveau=BUREAU, menu=None)`). `tests/test_acces_bureau.py::
   test_menu_et_gardes_alignes` parcourt toutes les sections inscrites.
 - **Ajouter une liste réglable** (une liste de noms que le bureau ajoute,
   renomme, archive, réordonne et supprime, comme les types de séance ou les

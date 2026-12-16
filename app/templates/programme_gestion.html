@@ -3,10 +3,12 @@
 {% block conteneur_extra %}contenu-large page-cibles{% endblock %}
 
 {% block contenu %}
-{#- Série admin, lot 13 : titre lu dans `admin_menu.ENTREES["programme"]` (la
-    route le passe) ; « Gérer les tournois » rend le titre vrai — l'entrée du
-    menu est la seule de l'administration vers les tournois. Page partagée avec
-    les bénévoles (jeton) : elle se suffit sans le cadre d'administration. -#}
+{#- Série admin, lot 13 : titre lu dans l'entrée « programme » du menu (la
+    route le passe ; `section_tournois.ENTREES["programme"]` depuis le lot
+    grand-ecran-4) ; « Gérer les tournois » rend le titre vrai. Page des
+    bénévoles (jeton), dans la section « Tournois et programme » : sur
+    ordinateur, sa colonne ; le bureau garde le fil « ← Administration ·
+    L'événement » qu'il avait. Elle se suffit sans colonne (téléphone). -#}
 <section class="carte">
   <h1>{{ titre_page }}</h1>
   <p class="stats-note">

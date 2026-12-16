@@ -36,8 +36,8 @@ from fastapi.routing import APIRoute
 
 from app import (admin_auth, admin_menu, auth, bgg, bgg_api, bgg_recherche, carnet,
                  categories_jeu, classement, editions, envois, exports, formation,
-                 jeux_rendez_vous, journal, logo, sauvegarde, section_jeux, services,
-                 supervision, vignettes)
+                 jeux_rendez_vous, journal, logo, sauvegarde, section_jeux, section_tournois,
+                 services, supervision, vignettes)
 from app.auth import secondes_avant_essai, trop_de_tentatives  # limite de débit
 from app.config import MODE_FORMATION
 from app.db import get_connection
@@ -4861,8 +4861,9 @@ async def fonctionnalites_enregistrer(request: Request):
 #
 # Le TITRE d'une liste qui a sa propre page est lu dans `admin_menu.ENTREES`
 # (seul domicile du libellé du menu) — dans `section_jeux.ENTREES` pour les
-# outils de « Jeux et boîtes », depuis le lot grand-ecran-3 : le `<h1>` et
-# l'entrée du menu ne peuvent plus diverger.
+# outils de « Jeux et boîtes », depuis le lot grand-ecran-3, et dans
+# `section_tournois.ENTREES` pour les listes du programme, depuis le lot
+# grand-ecran-4 : le `<h1>` et l'entrée du menu ne peuvent plus diverger.
 # ---------------------------------------------------------------------------
 MESSAGE_SUPPRESSION_NON_CONFIRMEE = (
     "Cochez la case pour confirmer la suppression : rien n'a été supprimé."
@@ -5135,7 +5136,7 @@ def rangement_emplacement_descendre(request: Request, id_emplacement: int):
 # ---------------------------------------------------------------------------
 _LISTES_PROGRAMME = {
     "types": {
-        "chemin": "/programme-types", "titre": admin_menu.ENTREES["types"].libelle,
+        "chemin": "/programme-types", "titre": section_tournois.ENTREES["types"].libelle,
         "intitule": "Types", "un": "Type", "ajouter": "un type", "icone": True, "tables": False,
         "suggestions": False, "action": "programme_type",
         "usage_titre": "Éléments", "usage_un": "élément", "usage_des": "éléments",
@@ -5144,7 +5145,7 @@ _LISTES_PROGRAMME = {
                   "week-end (animations, ateliers, initiations…)."),
     },
     "publics": {
-        "chemin": "/programme-publics", "titre": admin_menu.ENTREES["publics"].libelle,
+        "chemin": "/programme-publics", "titre": section_tournois.ENTREES["publics"].libelle,
         "intitule": "Publics", "un": "Public", "ajouter": "un public", "icone": False, "tables": False,
         "suggestions": False, "action": "programme_public",
         "usage_titre": "Éléments", "usage_un": "élément", "usage_des": "éléments",
@@ -5157,7 +5158,7 @@ _LISTES_PROGRAMME = {
     # (un créneau porte la clé du lieu) ; le compte d'usage les compte tous,
     # et la suppression d'un lieu utilisé est refusée comme pour les types.
     "lieux": {
-        "chemin": "/programme-lieux", "titre": admin_menu.ENTREES["lieux"].libelle,
+        "chemin": "/programme-lieux", "titre": section_tournois.ENTREES["lieux"].libelle,
         "intitule": "Lieux", "un": "Lieu", "ajouter": "un lieu", "icone": False, "tables": True,
         "suggestions": True, "action": "programme_lieu",
         "usage_titre": "Utilisé par", "usage_un": "tournoi ou élément",
