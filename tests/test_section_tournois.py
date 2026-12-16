@@ -346,6 +346,14 @@ def test_brouillons_a_part_pour_le_benevole(benevole, tournois):
     assert "Brouillons" not in _lateral(html)[1]      # une partie de page, pas une entrée
 
 
+@pytest.mark.parametrize("niveau", ["bureau", "admin"])
+def test_le_bureau_et_l_administrateur_voient_les_brouillons(niveau, request, tournois):
+    """Sans jeton sur l'appareil, la session suffit : la liste suit la même
+    règle que les liens de gestion du gabarit (écart relevé au lot 4)."""
+    main = request.getfixturevalue(niveau).get("/tournois").text.split("<main")[1]
+    assert "Brouillons (1)" in main and "Tournoi en préparation" in main
+
+
 def test_le_visiteur_ne_voit_jamais_de_brouillon(visiteur, tournois):
     html = visiteur.get("/tournois").text
     assert "Brouillons" not in html and "Tournoi en préparation" not in html

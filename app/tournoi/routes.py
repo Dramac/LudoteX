@@ -180,9 +180,11 @@ def _journaliser_etat(request: Request, t: dict, etat: str) -> None:
 def liste(request: Request):
     """
     Liste des tournois. Le public ne voit pas les brouillons ; un bénévole
-    connecté les voit (pour les gérer).
+    connecté les voit (pour les gérer), le bureau et l'administrateur aussi,
+    même sans jeton sur l'appareil : `peut_ecrire`, la règle que le gabarit
+    applique déjà à ses liens de gestion (`est_benevole`).
     """
-    benevole = auth.acces_valide(request)
+    benevole = auth.peut_ecrire(request)
     conn = get_connection()
     try:
         tournois = services.lister_tournois(conn, inclure_brouillons=benevole)
