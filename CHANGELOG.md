@@ -6,6 +6,14 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.4.0 — 2026-12-16
+
+- **Mot de passe du bureau** : le bureau peut avoir son propre mot de passe, distinct de celui de l'administrateur. L'administrateur le pose dans **Mot de passe** → **Mot de passe du bureau**. Le bureau se connecte sur le même écran ; son téléphone reste connecté d'un jour sur l'autre et ouvre les écrans bénévole sans le lien d'activation. Changer ce mot de passe, ou le retirer, déconnecte tous les appareils du bureau.
+- **Le bureau a son espace d'administration** : un tableau de bord avec **À traiter** et les pages de la gestion courante (jeux et boîtes, événement et programme, écran de salle, planning bénévole, rendez-vous), ainsi que la prolongation de l'accès bénévole.
+- Restent à l'administrateur : les mots de passe, le journal, la supervision, la liste des appareils et la réinitialisation de l'accès bénévole, l'identité et les fonctionnalités, le catalogue et les sauvegardes, la clôture des prêts, la suppression d'une édition et les purges. Le bureau qui ouvre une de ces pages revient à son tableau de bord avec « Cette page est réservée à l'administrateur. »
+- À l'écran : la connexion demande **Mot de passe** ; l'entrée **Administration** du menu et les liens **Gérer cette boîte** apparaissent aussi pour le bureau ; dans **Rangement**, le troisième niveau de visibilité s'appelle **Bureau et administrateur** ; la liste des appareils d'**Accès bénévole** montre le rôle **Bureau**.
+- Les textes qui disaient « le bureau » pour un geste réservé disent désormais « l'administrateur », par exemple pour l'effacement des réponses au planning. La page **À propos** précise que l'association peut choisir de montrer les statistiques à tous.
+
 ## 2.3.1 — 2026-12-15
 
 - **Nos rendez-vous** : les filtres **Lieu :** et **Type :** deviennent des pastilles, avec **Tous** en tête ; le choix en cours est la pastille pleine et cochée. Même présentation pour **Jeux rangés à :** au catalogue et pour les filtres du **Calendrier des rendez-vous**.
