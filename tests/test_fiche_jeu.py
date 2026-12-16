@@ -348,6 +348,20 @@ def test_titre_inconnu_404_propre(client):
         assert "Jeu inconnu" in r.text
 
 
+def test_ajouter_une_boite_a_un_jeu_inconnu_404_propre(client, _journal_isole):
+    """
+    « Ajouter un exemplaire » depuis un onglet resté ouvert sur un jeu
+    rattaché ailleurs puis effacé : la fiche « Jeu inconnu », pas la page
+    500 ; aucune boîte créée, rien au journal. Elle répondait 500.
+    """
+    avant = _instantane()
+    r = client.post("/admin/jeu/INCONNU/exemplaire")
+    assert r.status_code == 404
+    assert "Jeu inconnu" in r.text
+    assert _instantane() == avant
+    assert _journal(_journal_isole, "exemplaire_ajoute") == []
+
+
 def test_titre_sans_exemplaire_la_fiche_s_ouvre(client):
     """
     Un titre sans aucune boîte (toutes passées sous un autre nom par un import

@@ -1760,12 +1760,21 @@ def remettre_en_service(request: Request, reference_titre: str, id_exemplaire: s
 
 @router.post("/jeu/{reference_titre}/exemplaire")
 def ajouter_exemplaire(request: Request, reference_titre: str):
-    """Ajoute un exemplaire (id auto) au titre, puis revient à sa fiche."""
+    """
+    Ajoute un exemplaire (id auto) au titre, puis revient à sa fiche.
+
+    Titre inconnu (onglet resté ouvert sur un jeu rattaché ailleurs ou
+    effacé entre-temps) : la fiche « Jeu inconnu » (404), comme les autres
+    gestes de la fiche, rien d'écrit ni de journalisé. Elle répondait 500.
+    """
     if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
-        id_exemplaire = services.ajouter_exemplaire(conn, reference_titre)
+        try:
+            id_exemplaire = services.ajouter_exemplaire(conn, reference_titre)
+        except ValueError:
+            return _rendre_fiche(request, reference_titre)
         titre = services.get_titre(conn, reference_titre)
     finally:
         conn.close()
