@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from app import admin_menu, journal, services, supervision
+from app import admin_menu, journal, sections, services, supervision
 from tests.test_tombola import (  # noqa: F401 — fixtures partagées
     _conn, admin, bases, benevole, visiteur,
 )
@@ -106,13 +106,19 @@ def test_aucun_compteur_dans_les_libelles():
         assert not re.search(r"\d", e.libelle)
 
 
+# Lot grand-ecran-3 : les outils de « Jeux et boîtes » relèvent d'une autre
+# section (app/section_jeux.py) ; l'attendu est le couple (section, clé), lu
+# par `sections.page_de`, et `admin_menu.entree_de` ne les rattache plus.
+JEUX = "Jeux et boîtes"
+
+
 @pytest.mark.parametrize("chemin,attendu", [
     ("/admin", "accueil"),
-    ("/admin/jeu/KINGDOMINO", "jeux"),                        # fiche d'un jeu
-    ("/admin/jeu/KINGDOMINO/rattacher", "jeux"),
-    ("/admin/jeu/K/exemplaire/001/retirer", "jeux"),
-    ("/admin/jeu-nouveau", "jeu_nouveau"),                    # pas « /admin/jeu/ »
-    ("/admin/etiquettes/ephemeres/liberer", "etiquettes"),
+    ("/admin/jeu/KINGDOMINO", (JEUX, "jeux")),                # fiche d'un jeu
+    ("/admin/jeu/KINGDOMINO/rattacher", (JEUX, "jeux")),
+    ("/admin/jeu/K/exemplaire/001/retirer", (JEUX, "jeux")),
+    ("/admin/jeu-nouveau", (JEUX, "jeu_nouveau")),            # pas « /admin/jeu/ »
+    ("/admin/etiquettes/ephemeres/liberer", (JEUX, "etiquettes")),
     ("/admin/sauvegarde/archives/x.zip", "donnees"),
     ("/admin/evenement/editions/3/supprimer", "evenement"),
     ("/admin/rendez-vous/12", "rdv"),
@@ -121,10 +127,10 @@ def test_aucun_compteur_dans_les_libelles():
     ("/admin/rendez-vous/publier", "publier"),                # programme du mois
     ("/admin/rendez-vous/publier/programme.png", "publier"),
     ("/admin/creneaux/importer/coller", "importer"),
-    ("/admin/jeux-demandes/purger", "demandes"),
+    ("/admin/jeux-demandes/purger", (JEUX, "demandes")),
     ("/admin/palmares/purger", "palmares"),
     ("/admin/organisation-interne/purger", "interne"),
-    ("/admin/rangement/ranger", "rangement"),
+    ("/admin/rangement/ranger", (JEUX, "rangement")),
     ("/programme/gestion/en-lot", "programme"),
     ("/planning/admin/3/case/1/2", "planning"),
     ("/admin/cloturer-prets", "accueil"),                     # confirmation : tableau de bord
@@ -134,7 +140,12 @@ def test_aucun_compteur_dans_les_libelles():
     ("/adminx", None),
 ])
 def test_rattachement_des_pages(chemin, attendu):
-    assert admin_menu.entree_de(chemin) == attendu
+    if isinstance(attendu, tuple):
+        section, cle = sections.page_de(chemin)
+        assert (section.nom, cle) == attendu
+        assert admin_menu.entree_de(chemin) is None
+    else:
+        assert admin_menu.entree_de(chemin) == attendu
 
 
 # ---------------------------------------------------------------------------
@@ -152,25 +163,38 @@ def test_chaque_page_d_administration_rend_le_cadre(admin):
         # Une redirection mène ailleurs (confirmation sans paramètre) : on juge
         # la page servie.
         servi = r.url.path
-        cle = admin_menu.entree_de(servi)
-        assert cle is not None, servi
+        # Lot grand-ecran-3 : une page `/admin/…` relève de l'administration
+        # OU de « Jeux et boîtes » (ses outils du bureau) ; chacune son cadre.
+        section, cle = sections.page_de(servi)
+        assert section.nom in ("Administration", "Jeux et boîtes"), servi
+        assert (admin_menu.entree_de(servi) is not None) == (section is admin_menu.SECTION)
         nav = _lateral(r.text)
         assert nav is not None, servi
         assert r.text.count('class="adm-lateral"') == 1, servi
         courantes = _courantes(nav)
-        attendue = admin_menu.ACCUEIL if cle == "accueil" else admin_menu.ENTREES[cle]
+        attendue = section.accueil if cle == "accueil" else section.entrees[cle]
         assert courantes == [attendue.url], (servi, courantes)
         fil = _fil(r.text)
         if cle == "accueil" and servi == "/admin":
             assert fil is None                                # pas de fil sur le tableau de bord
         else:
+            # « ← Administration · groupe » ; sur un outil de « Jeux et
+            # boîtes », « ← Administration · Jeux et boîtes » (arbitrage B).
             assert fil is not None and "Administration" in fil, servi
-            groupe = next((t for t, cles in admin_menu.GROUPES if cle in cles), None)
+            if section is admin_menu.SECTION:
+                groupe = next((t for t, cles in admin_menu.GROUPES if cle in cles), None)
+            else:
+                groupe = section.nom
             if groupe:
                 assert groupe in fil, (servi, fil)
-        # Deux <nav> de noms distincts ; « Se déconnecter » en dernier.
-        assert 'aria-label="Administration"' in r.text and 'aria-label="Menu principal"' in r.text
-        assert nav.rstrip().endswith('<a href="/admin/logout">Se déconnecter</a></p>')
+        # Deux <nav> de noms distincts ; « Se déconnecter » en dernier dans
+        # l'administration, le renvoi vers elle en dernier dans « Jeux et boîtes ».
+        assert f'aria-label="{section.nom}"' in r.text.replace("&#39;", "'")
+        assert 'aria-label="Menu principal"' in r.text
+        if section is admin_menu.SECTION:
+            assert nav.rstrip().endswith('<a href="/admin/logout">Se déconnecter</a></p>')
+        else:
+            assert re.findall(r'href="([^"]*)"', nav)[-1] == "/admin", servi
         vues += 1
     assert vues >= 30
 
@@ -188,8 +212,10 @@ def test_une_fiche_de_jeu_se_rattache_a_rechercher_un_jeu(admin):
 
 
 def test_le_bandeau_lateral_ne_lit_pas_les_modules(admin, monkeypatch):
-    """L'administration montre toutes les entrées, module désactivé compris."""
-    html = admin.get("/admin/jeux").text
+    """L'administration montre toutes les entrées, module désactivé compris.
+    Page de l'administration elle-même : `/admin/jeux` relève de « Jeux et
+    boîtes » depuis le lot grand-ecran-3."""
+    html = admin.get("/admin/evenement").text
     nav = _lateral(html)
     for e in admin_menu.ENTREES.values():
         if not e.externe:
@@ -198,12 +224,15 @@ def test_le_bandeau_lateral_ne_lit_pas_les_modules(admin, monkeypatch):
 
 def test_lien_du_site_de_formation_sous_sa_condition(admin, monkeypatch):
     from app.templating import templates
-    assert "Site de formation" not in _lateral(admin.get("/admin/jeux").text)
+    # `/admin/evenement` : une page de l'administration (lot grand-ecran-3).
+    assert "Site de formation" not in _lateral(admin.get("/admin/evenement").text)
     monkeypatch.setitem(templates.env.globals, "formation_url", "https://formation.example.fr")
-    nav = _lateral(admin.get("/admin/jeux").text)
+    nav = _lateral(admin.get("/admin/evenement").text)
     assert 'href="https://formation.example.fr" target="_blank" rel="noopener"' in nav
-    monkeypatch.setitem(templates.env.globals, "mode_formation", True)
+    # Le lien de formation reste à l'administration : rien dans « Jeux et boîtes ».
     assert "Site de formation" not in _lateral(admin.get("/admin/jeux").text)
+    monkeypatch.setitem(templates.env.globals, "mode_formation", True)
+    assert "Site de formation" not in _lateral(admin.get("/admin/evenement").text)
 
 
 # ---------------------------------------------------------------------------
@@ -225,9 +254,15 @@ def test_connexion_sans_cadre(visiteur):
 
 
 def test_page_hors_administration_sans_cadre(admin):
-    for chemin in ("/catalogue", "/programme", "/stats"):
+    for chemin in ("/programme", "/stats"):
         html = admin.get(chemin).text
         assert 'class="adm-lateral"' not in html and 'class="adm-fil"' not in html
+    # Lot grand-ecran-3 : le catalogue est l'accueil de « Jeux et boîtes » ;
+    # il porte le cadre de cette section, jamais celui de l'administration,
+    # et pas de fil (accueil).
+    html = admin.get("/catalogue").text
+    assert 'aria-label="Administration"' not in html and 'class="adm-fil"' not in html
+    assert html.count('class="adm-lateral"') == 1
 
 
 # ---------------------------------------------------------------------------
@@ -238,8 +273,8 @@ def test_bandeau_ordinateur_sur_les_pages_marquees_seulement(admin):
         r = admin.get(chemin)
         if r.status_code != 200:
             continue
-        cle = admin_menu.entree_de(r.url.path)
-        attendu = cle != "accueil" and admin_menu.ENTREES[cle].ordinateur
+        section, cle = sections.page_de(r.url.path)          # lot grand-ecran-3
+        attendu = cle != "accueil" and section.entrees[cle].ordinateur
         assert ('adm-ordinateur' in _main(r.text)) is attendu, r.url.path
         if attendu:
             assert "Écran fortement conseillé sur ordinateur" in r.text

@@ -14,6 +14,15 @@ chaque entrée décrite ICI une seule fois (libellé, icône, adresse, marque
 - le bandeau « page d'ordinateur », sur téléphone, sur les pages marquées ;
 - les tuiles du tableau de bord, sur téléphone et tablette.
 
+Depuis le lot grand-ecran-3, les sept outils du groupe « Jeux et boîtes »
+(rechercher et créer un jeu, étiquettes, rangement, carnet de maintenance,
+catégories de signalement, jeux demandés) relèvent de la section « Jeux et
+boîtes » (`app/section_jeux.py`, leur seul domicile) : leurs pages prennent sa
+colonne. L'administration en garde des RENVOIS (`sections.EntreeSection.
+renvoi`), mêmes libellés et mêmes icônes, à la même place : son bandeau et
+les tuiles du tableau de bord sont inchangés, et le bureau garde sur
+téléphone son seul chemin vers ses outils.
+
 Le cadre est posé par `base.html` lui-même, sans qu'aucun gabarit
 `admin_*.html` ait à le demander (arbitrage de Simon, 2026-12-04) : il
 apparaît quand un administrateur OU LE BUREAU est connecté ET que la page
@@ -59,7 +68,9 @@ RÈGLES
 
 from __future__ import annotations
 
-from app import sections
+from dataclasses import replace
+
+from app import section_jeux, sections
 from app.sections import EntreeSection, Niveau, Section
 
 # Nom gardé (lot grand-ecran-2) : les déclarations ci-dessous et leurs
@@ -73,16 +84,14 @@ BUREAU = Niveau.BUREAU
 ACCUEIL = EntreeAdmin("Tableau de bord", "🏠", "/admin", niveau=BUREAU)
 
 ENTREES: dict[str, EntreeAdmin] = {
-    # --- Jeux et boîtes -----------------------------------------------------
-    "jeux": EntreeAdmin("Rechercher un jeu", "🔎", "/admin/jeux", aussi=("/admin/jeu/",), niveau=BUREAU),
-    "jeu_nouveau": EntreeAdmin("Créer un jeu", "➕", "/admin/jeu-nouveau", niveau=BUREAU),
-    "etiquettes": EntreeAdmin("Étiquettes", "🖨️", "/admin/etiquettes", ordinateur=True, niveau=BUREAU,
-                              aussi=("/admin/etiquette/",)),
-    "rangement": EntreeAdmin("Rangement", "🗄️", "/admin/rangement", niveau=BUREAU),
-    # Pas de compteur « (3) » : voir l'en-tête du module.
-    "carnet": EntreeAdmin("Carnet de maintenance", "⚠️", "/admin/signalements", niveau=BUREAU),
-    "categories": EntreeAdmin("Catégories de signalement", "🏷️", "/admin/categories-signalement", niveau=BUREAU),
-    "demandes": EntreeAdmin("Jeux demandés", "🙋", "/admin/jeux-demandes", niveau=BUREAU),
+    # --- Jeux et boîtes : RENVOIS (lot grand-ecran-3, arbitrage A) -----------
+    # Les sept outils ont quitté l'administration pour la section « Jeux et
+    # boîtes » (`app/section_jeux.py`, leur seul domicile) : leurs pages y
+    # prennent sa colonne. Ils restent ICI en renvois, mêmes libellés, mêmes
+    # icônes, même marque 💻 : le bandeau latéral garde son groupe, et le
+    # tableau de bord ses tuiles — sur téléphone, c'est le seul chemin du
+    # bureau vers ses outils. Un renvoi n'est jamais page courante.
+    **{c: replace(section_jeux.ENTREES[c], renvoi=True) for c in section_jeux.OUTILS_DU_BUREAU},
     # --- L'événement --------------------------------------------------------
     "evenement": EntreeAdmin("Nom, date, éditions", "📅", "/admin/evenement", niveau=BUREAU),
     # Page partagée avec les bénévoles : le cadre n'y apparaît que pour le
@@ -160,7 +169,9 @@ SECTION = Section(
 def entree_de(chemin: str) -> str | None:
     """
     Clé de l'entrée d'administration à laquelle appartient `chemin`
-    ("accueil" pour le tableau de bord), ou None hors administration.
-    Sans requête : sert aussi aux tests.
+    ("accueil" pour le tableau de bord), ou None hors administration — y
+    compris pour une page `/admin/…` qu'une autre section revendique (les
+    outils de « Jeux et boîtes »). Sans requête : sert aussi aux tests.
     """
-    return sections.entree_dans(SECTION, chemin)
+    trouve = sections.page_de(chemin)
+    return trouve[1] if trouve is not None and trouve[0] is SECTION else None

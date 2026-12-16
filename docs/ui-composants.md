@@ -1000,7 +1000,7 @@ garde 68 px de marge basse pour ne pas finir sous le bouton.
 
 ---
 
-## 28. Cadre de section — l'administration, bandeau latéral, fil, tableau de bord (lot admin-1, générique depuis le lot grand-ecran-2)
+## 28. Cadre de section — l'administration, « Jeux et boîtes », bandeau latéral, fil, tableau de bord (lot admin-1, générique depuis le lot grand-ecran-2)
 
 Une **section** est un ensemble de pages qui partagent une colonne gauche
 sur ordinateur. Le mécanisme vit dans `app/sections.py` (`Section`,
@@ -1008,11 +1008,14 @@ sur ordinateur. Le mécanisme vit dans `app/sections.py` (`Section`,
 module et **inscrite** dans `sections.inscrites()`, seul registre. Une section
 donne : son **nom** (obligatoire : `aria-label` du bandeau, distinct de tout
 autre), son **accueil** (libellé, icône, adresse), ses entrées et ses groupes,
-et, en paramètres, ce que son cadre a en plus : un **fil** (« ← *fil* ·
-*groupe* » vers l'accueil) et un **lien de sortie** sous les groupes. Les
-gabarits ne testent jamais le nom d'une section. Chaque entrée : libellé,
-icône, adresse, débuts `aussi` (fiches et sous-pages), marque `ordinateur`,
-**niveau**. `cadre_section(request)` calcule le cadre **une fois par requête** ;
+et, en paramètres, ce que son cadre a en plus : un **fil** et un **lien de
+sortie** sous les groupes. Le fil est un libellé (« ← *fil* · *groupe* »
+vers l'accueil) ou un `Fil(libellé, adresse, niveau)` : un fil qui mène
+**hors** de la section nomme la section au lieu du groupe, et ne paraît que
+sur les pages des entrées du niveau donné et au-dessus. Les gabarits ne
+testent jamais le nom d'une section. Chaque entrée : libellé, icône,
+adresse, débuts `aussi` (fiches et sous-pages), marque `ordinateur`,
+**niveau**, et au besoin `renvoi` et `menu` (plus bas). `cadre_section(request)` calcule le cadre **une fois par requête** ;
 `_admin_menu.html` n'a que des macros qui le parcourent.
 
 L'**administration** est la première section : `app/admin_menu.py`
@@ -1020,6 +1023,35 @@ L'**administration** est la première section : `app/admin_menu.py`
 bord), fil « Administration », sortie « Se déconnecter ». Pour ajouter une
 page d'administration : une entrée dans `ENTREES`, sa clé dans un groupe ;
 rien à écrire dans son gabarit.
+
+**« Jeux et boîtes »** est la deuxième (lot grand-ecran-3,
+`app/section_jeux.py`) : accueil **« Catalogue »** (`/catalogue`), au niveau
+**bénévole**. Le bénévole y a l'accueil et **« Au comptoir »** (« Jeux
+sortis », « Carnet », « Noter un jeu demandé ») ; le bureau et
+l'administrateur, en plus, **« Outils du bureau »** : les sept outils qui
+formaient le groupe « Jeux et boîtes » de l'administration (« Rechercher un
+jeu », « Créer un jeu », « Étiquettes » 💻, « Rangement », « Carnet de
+maintenance », « Catégories de signalement », « Jeux demandés »), dont ce
+module est le seul domicile, et le renvoi **« Administration »**. Le
+visiteur garde le catalogue sans colonne. Fil `Fil("Administration",
+"/admin", niveau=BUREAU)` : « ← Administration · Jeux et boîtes » sur les
+outils du bureau seulement, comme avant leur déplacement (le bureau les
+ouvre depuis le tableau de bord sur téléphone) ; aucun fil sur les pages du
+comptoir ni sur le catalogue. Pas de lien de sortie. N'y sont pas, à
+dessein : les filtres du catalogue (lieu, recherche, « Dernières
+acquisitions » sont des paramètres d'une même page ; la page courante se
+décide par l'adresse), la fiche d'un exemplaire (`/jeu/…`, comptoir) et le
+scanner.
+
+**Renvois.** Une entrée `renvoi=True` mène à une page d'**une autre**
+section sans la revendiquer : jamais page courante (`aria-current`), jamais
+comptée parmi les débuts d'adresse, même onglet (ce n'est pas un lien
+`externe`). `problemes()` vérifie qu'elle mène bien à une page d'une autre
+section. L'administration garde les sept outils de « Jeux et boîtes » en
+renvois, à leur place (groupe « Jeux et boîtes », en tête) : son bandeau et
+les tuiles du tableau de bord sont ceux d'avant, et sur téléphone ces
+tuiles restent le chemin du bureau vers ses outils. Dans l'autre sens,
+« Jeux et boîtes » renvoie au tableau de bord (« Administration »).
 
 **Niveaux.** Trois, ordonnés : bénévole (jeton) ⊂ bureau ⊂ administrateur
 (`Niveau`) ; un visiteur n'en a aucun et ne voit jamais de cadre. Une entrée
@@ -1029,7 +1061,12 @@ l'accueil est celui de la section : en dessous, pas de cadre ; aucune entrée
 n'est plus basse que l'accueil. Un groupe sans entrée pour ce niveau est omis.
 Le cadre suit les gardes, il ne les remplace pas : une entrée bénévole ne rend
 aucune route accessible. Toutes les entrées de l'administration sont au
-niveau bureau ou administrateur.
+niveau bureau ou administrateur ; « Jeux et boîtes » n'a aucune entrée
+administrateur seul. `tests/test_acces_bureau.py` aligne les entrées de
+**toutes** les sections sur les gardes : une entrée bénévole mène à une
+route que le seul jeton ouvre, une entrée du bureau à une route de
+`OUVERTES_AU_BUREAU` (ou à une page bénévole), une entrée administrateur à
+une route qui n'y est pas.
 
 **Une page, une section.** Le plus long début d'adresse l'emporte (règle de
 la page courante du § 27, `menu._page_courante`, réutilisée telle quelle),
@@ -1042,7 +1079,9 @@ par exemple), on **déplace** son entrée.
 **Où vit le cadre.** `base.html` le pose de lui-même quand la page appartient
 à une section **et** que le niveau du visiteur atteint celui de son accueil.
 `/admin` étant le début le plus court, une page `/admin/…` sans entrée propre
-se rattache au tableau de bord. Aucun gabarit ne le demande. Une page
+se rattache au tableau de bord ; celles des outils de « Jeux et boîtes »
+(`/admin/jeux`, `/admin/jeu/…`, `/admin/etiquettes`…) ont un début plus long
+dans cette section, et en prennent la colonne. Aucun gabarit ne le demande. Une page
 partagée (`/programme/gestion`, `/planning/admin`, `/tombola/gestion`) ne
 prend le cadre de l'administration que pour le bureau et l'administrateur ;
 un bénévole la voit comme avant. La connexion n'en a pas.
@@ -1057,8 +1096,16 @@ dans `tests/test_sections.py` (mêmes ouvertures et mêmes instructions SQL,
 avec et sans cadre).
 
 **Règles.** L'administration n'est **pas** filtrée par `module_visible` : le
-bureau prépare un module avant de l'ouvrir (une autre section en décidera
-pour elle-même). Aucun compteur dans les libellés
+bureau prépare un module avant de l'ouvrir. **Visibilité des entrées
+bénévoles** (lot grand-ecran-3) : le cadre ne lit pas les modules ; une
+entrée de niveau bénévole qui mène à un module réglable porte la clé de
+l'entrée du menu dont elle suit la visibilité (`menu="carnet"`), et le cadre
+la masque quand le menu la masque — un bénévole ne reçoit pas de lien vers
+une page qui lui répondrait 404. Le menu de la requête est déjà calculé et
+mémorisé (`base.html` l'appelle avant le cadre) : aucune lecture de plus.
+Une entrée du bureau ne suit **jamais** le menu (`problemes()`), même dans
+« Jeux et boîtes » : « Carnet de maintenance » reste au bureau quand le
+module du carnet est désactivé. Aucun compteur dans les libellés
 (une requête sur chaque page) : le nombre de signalements ouverts ne figure que
 dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, aucun
 `<button>` (le script anti double-appui n'y touche pas), aucune animation.
@@ -1066,12 +1113,12 @@ dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, au
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
 | `.adm-cadre` | Enveloppe du bandeau latéral et de `<main>`, pour **toute section** (préfixe `adm-` gardé). | Sous 1024 px, un simple bloc : la page est celle d'avant. À partir de 1024 px, flex centré : bandeau de 15 rem puis le contenu, qui garde sa largeur (`.contenu` 540 px ou `.contenu-large`, § 17) ; mesuré sans débordement à 1024 et 1280 px. Ne s'imprime pas comme cadre (bloc simple à l'impression). |
-| `.adm-lateral` (`<nav aria-label="…">`, nom de la section : « Administration ») | Bandeau latéral, **à partir de 1024 px** — même seuil que le menu (§ 27). | Avant `<main>` (« Aller au contenu » le saute). L'accueil en tête, les groupes, le lien de sortie de la section en dernier (administration : « Tableau de bord », six groupes, « Se déconnecter »). **Pas collant** : il défile avec la page (plus de 1 400 px de haut ; collé, il cachait quatre groupes sur six derrière un défilement interne sans barre visible). Fond blanc. Liens de 36 px ; page courante : `aria-current="page"`, fond `--primaire-fond` **et** filet vertical de 4 px `--primaire-lisible` (13,1:1 sur le thème par défaut, 4,53:1 au pire des trois thèmes extrêmes) ; survol `--primaire-fond-leger` souligné. Focus **rentré** (`outline-offset: -3px`) : dehors, il mordrait sur le titre de groupe voisin. Ne s'imprime pas. |
+| `.adm-lateral` (`<nav aria-label="…">`, nom de la section : « Administration », « Jeux et boîtes ») | Bandeau latéral, **à partir de 1024 px** — même seuil que le menu (§ 27). | Avant `<main>` (« Aller au contenu » le saute). L'accueil en tête, les groupes, le lien de sortie de la section en dernier (administration : « Tableau de bord », six groupes, « Se déconnecter »). **Pas collant** : il défile avec la page (plus de 1 400 px de haut ; collé, il cachait quatre groupes sur six derrière un défilement interne sans barre visible). Fond blanc. Liens de 36 px ; page courante : `aria-current="page"`, fond `--primaire-fond` **et** filet vertical de 4 px `--primaire-lisible` (13,1:1 sur le thème par défaut, 4,53:1 au pire des trois thèmes extrêmes) ; survol `--primaire-fond-leger` souligné. Focus **rentré** (`outline-offset: -3px`) : dehors, il mordrait sur le titre de groupe voisin. Ne s'imprime pas. |
 | `.adm-lateral-titre` | Intitulé d'un groupe du bandeau. | **Pas un titre** `<h2>` (même raison qu'au § 27) ; la liste le prend pour nom. Bandeau `--primaire` / `--primaire-texte` (4,5:1 garanti par le thème), 14 px entre groupes, souligné d'un filet horizontal `--primaire-lisible` qui le détache du blanc sur un thème très clair. Jamais confondu avec la page courante (filet vertical, fond clair). |
-| `.adm-fil` | « ← *fil* · *groupe* » (« ← Administration · *groupe* »), en tête de `<main>` sur chaque page d'une section qui déclare un fil. | Absent de l'accueil de la section (le tableau de bord vide le bloc `fil_admin`). Lien de 44 px de haut, `--bleu` sur le gris de la page (4,82:1). Remplace à terme les « ← Tableau de bord » propres à chaque page, retirés famille par famille. Ne s'imprime pas. |
+| `.adm-fil` | « ← *fil* · *groupe* » (« ← Administration · *groupe* »), en tête de `<main>` sur chaque page d'une section qui déclare un fil ; « ← Administration · Jeux et boîtes » sur les outils du bureau de « Jeux et boîtes ». | Absent du tableau de bord (qui vide le bloc `fil_admin`), et des pages dont l'entrée est sous le niveau du fil (catalogue et pages du comptoir). Lien de 44 px de haut, `--bleu` sur le gris de la page (4,82:1). Remplace à terme les « ← Tableau de bord » propres à chaque page, retirés famille par famille. Ne s'imprime pas. |
 | `.adm-ordinateur` | Bandeau « Écran fortement conseillé sur ordinateur », sur les pages marquées `ordinateur`. | **Sous 640 px seulement** ; on prévient, on ne bloque rien (arbitrage 5 de la série admin). Habit `.resultat-info`, une phrase sur ce qui reste faisable au téléphone. |
 | `.adm-a-traiter` | « À traiter », en tête du tableau de bord : une ligne par sujet, chacune avec son geste (`.bouton-filtrer`, 44 px). | **Absent quand il n'y a rien à traiter.** Sujets : accès bénévole expiré ou bientôt expiré, signalements ouverts, QR éphémères encore nommés (après la clôture seulement : pendant l'événement, un QR nommé est normal). Habit de `.resultat-attention` : `--orange` sur `--orange-clair`, 5,44:1. |
-| `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27). | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
+| `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27) ; « Jeux et boîtes » en tête, tuiles des renvois vers les outils du bureau. | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
 | `.tuile-pc` | Marque 💻 en coin d'une tuile d'ordinateur. | L'émoji est muet ; le texte « (conseillé sur ordinateur) » est en `.sr-only`. Légende sous les tuiles. `--gris` sur blanc, 6,05:1. |
 | `.adm-etat` | « État du serveur » du tableau de bord, en résumé. | Une ligne par bloc (sauvegarde, disque, bases, accès bénévole, annonces affichées s'il y en a, version), l'état **dit en texte** dans une `.badge`. Le détail reste sur `/admin/supervision` (`admin_supervision.html`, qui a absorbé l'ancien fragment au lot admin-3). |
 | `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord (et de l'accès bénévole, de la fiche d'un jeu, des jeux demandés, des gagnants des tournois, des responsables et consignes). | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Sélecteur `.carte.adm-sensible` : `.carte`, plus bas dans la feuille, reprenait la bordure grise (1,23:1) jusqu'au lot admin-5. Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
@@ -1107,8 +1154,9 @@ domicile du rendu**, le fragment `_liste_reglable.html`, trois macros :
 adresse de retour, clé, intitulé, libellés d'état accordés, libellés
 d'usage, libellé du bouton de modification, colonnes icône et tables), fourni
 par la route ; la macro ne teste jamais le nom de la liste. Le titre d'une
-page de liste est lu dans `admin_menu.ENTREES` : le `<h1>` et le menu ne
-divergent plus.
+page de liste est lu dans `admin_menu.ENTREES` (dans `section_jeux.ENTREES`
+pour les catégories de signalement, depuis le lot grand-ecran-3) : le `<h1>`
+et le menu ne divergent plus.
 
 | Classe | Rôle | Règle d'emploi |
 | --- | --- | --- |
@@ -1278,7 +1326,7 @@ le geste se défait par « Remettre en service ». Sur les deux pages, le retour
 
 Les trois pages prennent `.page-cibles` et leur titre dans
 `admin_menu.ENTREES` (« Rechercher un jeu », « Créer un jeu »,
-« Étiquettes ») ; le champ de recherche s'intitule « Nom du jeu ». La liste
+« Étiquettes » ; dans `section_jeux.ENTREES` depuis le lot grand-ecran-3) ; le champ de recherche s'intitule « Nom du jeu ». La liste
 des jeux reste **entière** (composant du catalogue, une tuile par jeu) :
 mesurée à 710 jeux, 85 écrans au téléphone, mais une lecture qu'on ne
 parcourt pas, la recherche étant au premier écran. « Créer le jeu » et
@@ -1293,7 +1341,9 @@ boutons JavaScript : sans lui, on coche case par case.
 
 ### Ranger les jeux, carnet de maintenance, jeux demandés (lot admin-7)
 
-Les trois pages qui terminent le groupe « Jeux et boîtes » prennent
+Les trois pages qui terminaient le groupe « Jeux et boîtes » de
+l'administration (outils du bureau de la section « Jeux et boîtes » depuis
+le lot grand-ecran-3) prennent
 `.page-cibles` et perdent leurs liens de retour en doublon du fil
 (« ← Tableau de bord », « ← Retour à l'administration »). « ← Retour au
 rangement » reste sur « Ranger les jeux » (`.lien-cible`) : le fil mène à

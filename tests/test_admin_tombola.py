@@ -142,8 +142,10 @@ def test_module_desactive_un_benevole_ne_voit_pas_le_lien(benevole):
 
 
 def test_le_bandeau_lateral_montre_la_tombola_module_desactive(admin):
-    """L'administration n'est pas filtrée par `module_visible`."""
-    assert 'href="/tombola/gestion"' in _lateral(admin.get("/admin/jeux").text)
+    """L'administration n'est pas filtrée par `module_visible`. Page de
+    l'administration : `/admin/jeux` relève de « Jeux et boîtes » depuis le
+    lot grand-ecran-3."""
+    assert 'href="/tombola/gestion"' in _lateral(admin.get("/admin/evenement").text)
 
 
 # ---------------------------------------------------------------------------

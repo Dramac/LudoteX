@@ -15,8 +15,38 @@ ordinateur. Elle déclare, avec les types de ce module :
   chaque page, vers l'accueil ; None : pas de fil) et `sortie` (un dernier
   lien sous les groupes, « Se déconnecter » pour l'administration).
 
-La première section est l'administration (`app/admin_menu.py`). Une section
+La première section est l'administration (`app/admin_menu.py`), la deuxième
+« Jeux et boîtes » (`app/section_jeux.py`, lot grand-ecran-3). Une section
 s'INSCRIT dans `inscrites()` ci-dessous, et nulle part ailleurs.
+
+RENVOIS (lot grand-ecran-3)
+---------------------------
+Un RENVOI est une entrée qui mène à une page d'UNE AUTRE section, sans la
+revendiquer (`renvoi=True`) : il ne fait pas de son adresse une page de la
+section, il n'est donc jamais page courante (`aria-current`), `problemes()`
+ne le compte pas parmi les débuts d'adresse, et il s'ouvre dans le même
+onglet (ce n'est pas un lien `externe`). `problemes()` vérifie en revanche
+qu'il mène bien à une page d'une autre section. C'est le chemin d'une
+colonne à l'autre : l'administration renvoie vers les outils de « Jeux et
+boîtes », qui renvoie vers le tableau de bord.
+
+FIL
+---
+`fil` : un libellé (le fil mène alors à l'accueil de la section et nomme le
+groupe de la page) ou un `Fil` qui précise où il mène et à partir de quel
+niveau d'ENTRÉE il paraît. Un fil qui mène hors de la section nomme la
+section, pas le groupe : « ← Administration · Jeux et boîtes » sur un outil
+du bureau, comme avant que ces outils ne quittent l'administration.
+
+VISIBILITÉ DES ENTRÉES BÉNÉVOLES (lot grand-ecran-3)
+----------------------------------------------------
+Le cadre ne lit pas `module_visible`. Une entrée de niveau bénévole qui mène
+à une page d'un module réglable porte la clé de l'entrée du MENU dont elle
+suit la visibilité (`menu="carnet"`) : le cadre la masque quand le menu la
+masque, en relisant le menu de la requête (`menu.menu_navigation`, déjà
+calculé et mémorisé par `base.html`) — aucune lecture de plus. Une entrée du
+bureau ne suit jamais le menu (`problemes()`) : le bureau prépare un module
+avant de l'ouvrir.
 
 NIVEAUX
 -------
@@ -60,7 +90,7 @@ from enum import IntEnum
 
 from starlette.requests import Request
 
-from app import admin_auth, auth
+from app import admin_auth, auth, menu
 from app.menu import _page_courante
 
 
@@ -98,6 +128,24 @@ class EntreeSection:
     # une entrée ajoutée demain reste à l'administrateur tant qu'on ne
     # l'ouvre pas.
     niveau: Niveau = Niveau.ADMIN
+    # Renvoi vers une page d'une autre section (voir l'en-tête) : jamais page
+    # courante, jamais revendiqué, même onglet.
+    renvoi: bool = False
+    # Clé de l'entrée du menu (`app/menu.py`) dont celle-ci suit la
+    # visibilité ; entrées de niveau bénévole seulement (voir l'en-tête).
+    menu: str | None = None
+
+
+@dataclass(frozen=True)
+class Fil:
+    """Le fil « ← libellé · lieu » en tête des pages d'une section."""
+
+    libelle: str
+    # Où il mène ; None : l'accueil de la section (le lieu est alors le groupe
+    # de la page), sinon le lieu est le nom de la section.
+    adresse: str | None = None
+    # Il ne paraît que sur les pages des entrées de ce niveau et au-dessus.
+    niveau: Niveau = Niveau.BENEVOLE
 
 
 @dataclass(frozen=True)
@@ -108,12 +156,14 @@ class Section:
     accueil: EntreeSection
     entrees: dict[str, EntreeSection]
     groupes: list[tuple[str, list[str]]]
-    fil: str | None = None
+    fil: Fil | str | None = None             # un libellé vaut `Fil(libellé)`
     sortie: tuple[str, str] | None = None     # (libellé, adresse)
 
     def __post_init__(self):
         if not self.nom.strip():
             raise ValueError("Une section doit avoir un nom (aria-label du bandeau).")
+        if isinstance(self.fil, str):
+            object.__setattr__(self, "fil", Fil(self.fil))
 
     @property
     def niveau(self) -> Niveau:
@@ -126,13 +176,15 @@ def inscrites() -> tuple[Section, ...]:
     Le registre des sections, SEUL endroit où l'on en inscrit une. Import
     différé : chaque module qui déclare une section importe celui-ci.
     """
-    from app import admin_menu
-    return (admin_menu.SECTION,)
+    from app import admin_menu, section_jeux
+    return (admin_menu.SECTION, section_jeux.SECTION)
 
 
 def _candidates(section: Section) -> list[tuple[str, EntreeSection]]:
+    """Les entrées qui font d'une adresse une page de la section : ni lien
+    externe, ni renvoi."""
     return [("accueil", section.accueil)] + [
-        (cle, e) for cle, e in section.entrees.items() if not e.externe]
+        (cle, e) for cle, e in section.entrees.items() if not (e.externe or e.renvoi)]
 
 
 def entree_dans(section: Section, chemin: str) -> str | None:
@@ -148,7 +200,15 @@ def page_de(chemin: str) -> tuple[Section, str] | None:
     égalité (interdite par `problemes()`), aucune préférence n'est garantie.
     Sans requête, sans lecture en base.
     """
-    registre = inscrites()
+    return _page_parmi(inscrites(), chemin)
+
+
+def _page_dans(registre: tuple[Section, ...], chemin: str) -> Section | None:
+    trouve = _page_parmi(registre, chemin)
+    return trouve[0] if trouve is not None else None
+
+
+def _page_parmi(registre: tuple[Section, ...], chemin: str) -> tuple[Section, str] | None:
     toutes = [((i, cle), e) for i, s in enumerate(registre) for cle, e in _candidates(s)]
     trouve = _page_courante(chemin, toutes)
     if trouve is None:
@@ -166,7 +226,10 @@ def problemes(sections: tuple[Section, ...] | None = None) -> list[str]:
       section) ;
     - une entrée d'un niveau plus bas que l'accueil de sa section (elle ne
       s'afficherait jamais à ce niveau) ;
-    - une clé de groupe inconnue, ou une entrée hors de tout groupe.
+    - une clé de groupe inconnue, ou une entrée hors de tout groupe ;
+    - un renvoi qui ne mène pas à une page d'une autre section ;
+    - une entrée qui suit une clé inconnue du menu, ou une entrée d'un menu
+      d'une autre adresse, ou une entrée du bureau qui suit le menu.
     """
     sections = inscrites() if sections is None else sections
     erreurs = []
@@ -185,6 +248,18 @@ def problemes(sections: tuple[Section, ...] | None = None) -> list[str]:
         for cle, e in s.entrees.items():
             if e.niveau < s.niveau:
                 erreurs.append(f"« {s.nom} » : l'entrée « {cle} » est sous le niveau de l'accueil.")
+            if e.renvoi:
+                cible = _page_dans(sections, e.url)
+                if cible is None or cible is s:
+                    erreurs.append(f"« {s.nom} » : le renvoi « {cle} » ne mène à aucune autre section.")
+            if e.menu is not None:
+                suivie = menu.ENTREES.get(e.menu)
+                if suivie is None or suivie.url != e.url:
+                    erreurs.append(f"« {s.nom} » : l'entrée « {cle} » suit une entrée du menu "
+                                   f"inconnue ou d'une autre adresse (« {e.menu} »).")
+                if e.niveau > Niveau.BENEVOLE:
+                    erreurs.append(f"« {s.nom} » : l'entrée « {cle} » est au bureau ; "
+                                   "elle ne suit pas le menu.")
         dans_groupes = [c for _, cles in s.groupes for c in cles]
         for c in dans_groupes:
             if c not in s.entrees:
@@ -209,8 +284,8 @@ def _est_benevole(request: Request) -> bool:
     deja = getattr(request.state, _ETAT_BENEVOLE, None)
     if deja is not None:
         return deja
-    menu = getattr(request.state, "_menu_navigation", None)
-    benevole = menu.public == "benevole" if menu is not None else auth.peut_ecrire(request)
+    calcule = getattr(request.state, "_menu_navigation", None)
+    benevole = calcule.public == "benevole" if calcule is not None else auth.peut_ecrire(request)
     setattr(request.state, _ETAT_BENEVOLE, benevole)
     return benevole
 
@@ -252,6 +327,17 @@ class Cadre:
     def ordinateur(self) -> bool:
         return self.entree.ordinateur
 
+    @property
+    def fil(self) -> dict | None:
+        """Le fil de cette page (libellé, adresse, lieu), ou None : section
+        sans fil, ou entrée sous le niveau du fil."""
+        f = self.section.fil
+        if f is None or self.entree.niveau < f.niveau:
+            return None
+        if f.adresse is None:
+            return {"libelle": f.libelle, "adresse": self.accueil.url, "lieu": self.groupe}
+        return {"libelle": f.libelle, "adresse": f.adresse, "lieu": self.section.nom}
+
 
 def cadre(request: Request, formation_url: str | None = None) -> Cadre | None:
     """
@@ -280,6 +366,10 @@ def cadre(request: Request, formation_url: str | None = None) -> Cadre | None:
                 for c in cles:
                     e = section.entrees[c]
                     if e.niveau > niveau:
+                        continue
+                    # Arbitrage C : masquée quand le menu la masque. Le menu
+                    # de la requête est déjà calculé (base.html) et mémorisé.
+                    if e.menu is not None and not menu.menu_navigation(request).montre(e.menu):
                         continue
                     if e.condition == "formation":
                         if not formation_url:

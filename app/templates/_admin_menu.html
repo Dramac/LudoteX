@@ -7,8 +7,10 @@
    l'une (fil, lien de sortie) est un paramètre de la section. Quatre rendus :
    - `lateral`    : le bandeau latéral (>= 1024 px), posé par base.html,
                     nommé par le nom de la section (`aria-label`) ;
-   - `fil`        : « ← <fil> · groupe », en tête de chaque page de la
-                    section sauf son accueil, si la section a un fil ;
+   - `fil`        : « ← <fil> · lieu », en tête des pages de la section,
+                    si la section a un fil (`Cadre.fil` : où il mène, le
+                    groupe ou le nom de la section, à partir de quel
+                    niveau d'entrée ; le tableau de bord le vide) ;
    - `ordinateur` : le bandeau « page d'ordinateur », sous 640 px, sur les
                     pages marquées ;
    - `tuiles`     : les tuiles par thème du tableau de bord (< 1024 px).
@@ -45,8 +47,9 @@
 {% endmacro %}
 
 {% macro fil(c) %}
-{%- if c.section.fil %}
-<p class="adm-fil"><a href="{{ c.accueil.url }}"><span aria-hidden="true">←&nbsp;</span>{{ c.section.fil }}</a>{% if c.groupe %}<span aria-hidden="true">·</span><span>{{ c.groupe }}</span>{% endif %}</p>
+{%- set f = c.fil %}
+{%- if f %}
+<p class="adm-fil"><a href="{{ f.adresse }}"><span aria-hidden="true">←&nbsp;</span>{{ f.libelle }}</a>{% if f.lieu %}<span aria-hidden="true">·</span><span>{{ f.lieu }}</span>{% endif %}</p>
 {%- endif %}
 {% endmacro %}
 

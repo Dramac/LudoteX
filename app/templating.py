@@ -134,7 +134,8 @@ templates.env.globals["menu_navigation"] = menu.menu_navigation
 # Le cadre de section (série admin, lot 1 ; générique depuis le lot
 # grand-ecran-2) : bandeau latéral, fil « ← … · groupe », bandeau « page
 # d'ordinateur », tuiles. Mécanisme dans app/sections.py, sections déclarées
-# chacune dans son module (app/admin_menu.py pour l'administration) ;
+# chacune dans son module (app/admin_menu.py pour l'administration,
+# app/section_jeux.py pour « Jeux et boîtes ») ;
 # base.html le pose de lui-même quand la page appartient à une section et que
 # le niveau du visiteur l'ouvre. L'adresse du site de formation est lue ICI,
 # dans les mêmes globales que le reste des gabarits, au moment du rendu (un

@@ -525,33 +525,62 @@ def test_envoi_de_fichier_refuse_au_bureau_avant_lecture_du_corps(bureau, monkey
 def test_menu_et_gardes_alignes(bureau):
     """Toute entrée ouverte au bureau (niveau bureau ou en dessous) mène à une
     route du périmètre ; toute entrée administrateur seul, à une route qui n'y
-    est pas. Les deux entrées qui mènent à une page BÉNÉVOLE
-    (`/programme/gestion`, `/tombola/gestion`) ne relèvent pas de la liste :
-    le bureau les ouvre comme un bénévole. Le niveau se compare aux valeurs
-    d'`app/sections.py` (lot grand-ecran-2), jamais à un littéral."""
-    from app import admin_menu
+    est pas. Les entrées qui mènent à une page BÉNÉVOLE (`/programme/gestion`,
+    `/tombola/gestion`, les pages du comptoir de « Jeux et boîtes ») ne
+    relèvent pas de la liste : le bureau les ouvre comme un bénévole. Le
+    niveau se compare aux valeurs d'`app/sections.py` (lot grand-ecran-2),
+    jamais à un littéral.
+
+    Lot grand-ecran-3 : TOUTES les sections inscrites, accueils et renvois
+    compris, pas seulement l'administration ; et toute entrée de niveau
+    BÉNÉVOLE mène à une route que le seul jeton ouvre (client sans session
+    d'administration ni du bureau)."""
+    from app import admin_menu, sections
     from app.sections import Niveau
     ouvertes_get = {p for m, p in OUVERTES_AU_BUREAU if m == "GET"}
-    for cle, e in admin_menu.ENTREES.items():
-        au_bureau = e.niveau <= Niveau.BUREAU
-        if e.externe:
-            assert au_bureau, cle                # site de formation : un lien
-            continue
-        if e.url.startswith(PREFIXES_ADMIN):
-            assert (e.url in ouvertes_get) == au_bureau, cle
-        else:
-            assert au_bureau, cle
-            r = bureau.get(e.url, follow_redirects=False)
-            assert r.status_code != 403 and "location" not in r.headers, cle
+    benevole = _client()
+    assert benevole.get(f"/acces?jeton={JETON}", follow_redirects=False).status_code in (302, 303, 307)
+    vues = 0
+    for section in sections.inscrites():
+        for cle, e in [("accueil", section.accueil), *section.entrees.items()]:
+            cle = f"{section.nom} : {cle}"
+            au_bureau = e.niveau <= Niveau.BUREAU
+            if e.externe:
+                assert au_bureau, cle                # site de formation : un lien
+                continue
+            vues += 1
+            if e.niveau <= Niveau.BENEVOLE:
+                assert not e.url.startswith(PREFIXES_ADMIN), cle
+                r = benevole.get(e.url, follow_redirects=False)
+                assert r.status_code == 200 and "location" not in r.headers, cle
+            elif e.url == "/admin":
+                # Le tableau de bord (accueil, renvoi) : sans garde propre, il
+                # rend la connexion ou le tableau de bord ; le bureau a le sien.
+                assert au_bureau, cle
+                r = bureau.get(e.url, follow_redirects=False)
+                assert r.status_code == 200 and 'name="mot_de_passe"' not in r.text, cle
+            elif e.url.startswith(PREFIXES_ADMIN):
+                assert (e.url in ouvertes_get) == au_bureau, cle
+            else:
+                assert au_bureau, cle
+                r = bureau.get(e.url, follow_redirects=False)
+                assert r.status_code != 403 and "location" not in r.headers, cle
+    assert vues == 44          # 32 + 12 (accueils et renvois compris), externe exclu
     admin_seul = {c for c, e in admin_menu.ENTREES.items() if e.niveau > Niveau.BUREAU}
     assert admin_seul == {"motdepasse", "journal", "supervision", "donnees",
                           "identite", "fonctionnalites"}
+    # Aucune entrée administrateur seul hors de l'administration.
+    for section in sections.inscrites():
+        if section is not admin_menu.SECTION:
+            assert all(e.niveau <= Niveau.BUREAU for e in section.entrees.values()), section.nom
 
 
 def test_le_cadre_du_bureau_ne_montre_que_ses_entrees(bureau, admin):
+    """Sur une page de l'administration (`/admin/evenement` : `/admin/jeux`
+    relève de « Jeux et boîtes » depuis le lot grand-ecran-3)."""
     from app import admin_menu
     from app.sections import Niveau
-    page = bureau.get("/admin/jeux").text
+    page = bureau.get("/admin/evenement").text
     for cle, e in admin_menu.ENTREES.items():
         if e.externe:
             continue
@@ -559,7 +588,7 @@ def test_le_cadre_du_bureau_ne_montre_que_ses_entrees(bureau, admin):
     # Groupe vide : pas de titre orphelin (« Accès et sécurité » garde
     # « Accès bénévole » ; « Réglages » garde « Aide »).
     assert "Accès et sécurité" in page
-    page_admin = admin.get("/admin/jeux").text
+    page_admin = admin.get("/admin/evenement").text
     for e in admin_menu.ENTREES.values():
         if not e.externe:
             assert f'href="{e.url}"' in page_admin

@@ -36,8 +36,8 @@ from fastapi.routing import APIRoute
 
 from app import (admin_auth, admin_menu, auth, bgg, bgg_api, bgg_recherche, carnet,
                  categories_jeu, classement, editions, envois, exports, formation,
-                 jeux_rendez_vous, journal, logo, sauvegarde, services, supervision,
-                 vignettes)
+                 jeux_rendez_vous, journal, logo, sauvegarde, section_jeux, services,
+                 supervision, vignettes)
 from app.auth import secondes_avant_essai, trop_de_tentatives  # limite de débit
 from app.config import MODE_FORMATION
 from app.db import get_connection
@@ -492,7 +492,7 @@ def liste_jeux(request: Request, q: str | None = None,
     return templates.TemplateResponse(
         request, "admin_jeux.html",
         # Titre lu dans le menu (lot admin-6, comme les listes d'admin-2).
-        {"titre_page": admin_menu.ENTREES["jeux"].libelle,
+        {"titre_page": section_jeux.ENTREES["jeux"].libelle,
          "jeux": jeux, "q": q, "sans_bgg": filtre_bgg,
          "cases_categories": categories_jeu.cases_a_cocher(vocabulaire, cles),
          "nb_categories": len(cles),
@@ -1931,7 +1931,7 @@ def etiquettes_selection(request: Request, categorie: str | None = None,
         conn.close()
     return templates.TemplateResponse(
         request, "admin_etiquettes.html",
-        {"titre_page": admin_menu.ENTREES["etiquettes"].libelle,
+        {"titre_page": section_jeux.ENTREES["etiquettes"].libelle,
          "jeux": jeux, "categories": categories, "filtre": filtre,
          # Feuille de QR éphémères (lot comptoir-8a) : les codes déjà nommés,
          # pour choisir les numéros d'une nouvelle feuille, et la saisie
@@ -2691,7 +2691,7 @@ def _contexte_creation(valeurs: dict | None = None, erreurs: dict | None = None)
     finally:
         conn.close()
     valeurs = valeurs or {}
-    return {"titre_page": admin_menu.ENTREES["jeu_nouveau"].libelle,
+    return {"titre_page": section_jeux.ENTREES["jeu_nouveau"].libelle,
             "valeurs": valeurs, "erreurs": erreurs or {},
             "cases_categories": categories_jeu.cases_a_cocher(
                 vocabulaire, valeurs.get("categories_cochees") or [])}
@@ -4860,8 +4860,9 @@ async def fonctionnalites_enregistrer(request: Request):
 # autre base, et un service ne traverse jamais une autre base.
 #
 # Le TITRE d'une liste qui a sa propre page est lu dans `admin_menu.ENTREES`
-# (seul domicile du libellé du menu) : le `<h1>` et l'entrée du menu ne
-# peuvent plus diverger.
+# (seul domicile du libellé du menu) — dans `section_jeux.ENTREES` pour les
+# outils de « Jeux et boîtes », depuis le lot grand-ecran-3 : le `<h1>` et
+# l'entrée du menu ne peuvent plus diverger.
 # ---------------------------------------------------------------------------
 MESSAGE_SUPPRESSION_NON_CONFIRMEE = (
     "Cochez la case pour confirmer la suppression : rien n'a été supprimé."
@@ -5369,7 +5370,7 @@ _routes_liste_programme("lieux")
 # ---------------------------------------------------------------------------
 _LISTE_CATEGORIES = {
     "base": "/admin/categories-signalement", "retour": "/admin/categories-signalement",
-    "cle": "id_categorie", "titre": admin_menu.ENTREES["categories"].libelle,
+    "cle": "id_categorie", "titre": section_jeux.ENTREES["categories"].libelle,
     "intitule": "Catégories", "ajouter": "une catégorie",
     "exemple": "ex. Jeton manquant", "etat_actif": "Active", "etat_archive": "Archivée",
     "usage_titre": "Signalements", "usage_un": "signalement", "usage_des": "signalements",

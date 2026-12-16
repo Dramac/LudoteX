@@ -2,9 +2,11 @@
 Le cadre de section (lot grand-ecran-2 ; app/sections.py, _admin_menu.html,
 base.html).
 
-Aucune section bénévole n'existe encore : le niveau bénévole se prouve ici
-avec une SECTION D'ESSAI, inscrite par une fixture (`monkeypatch` sur
-`sections.inscrites`) et retirée après chaque test. Ce fichier verrouille :
+Le niveau bénévole se prouve ici avec une SECTION D'ESSAI, inscrite par une
+fixture (`monkeypatch` sur `sections.inscrites`) à côté des sections réelles
+et retirée après chaque test ; son accueil est l'aide (`/aide`), le catalogue
+étant depuis le lot grand-ecran-3 l'accueil de « Jeux et boîtes »
+(`tests/test_section_jeux.py`). Ce fichier verrouille :
 
 1. les niveaux : visiteur sans cadre ; bénévole, bureau et administrateur
    voient chacun leurs entrées, un groupe vide est omis ;
@@ -27,7 +29,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import admin_menu, auth, sections
+from app import admin_menu, auth, section_jeux, sections
 from app.sections import EntreeSection, Niveau, Section
 from tests.test_acces_bureau import (  # noqa: F401 — fixtures partagées
     JETON, _client, admin, bases, bureau,
@@ -47,12 +49,13 @@ def benevole(bases):
     return c
 
 
-# Section d'essai : son accueil est le catalogue (une page publique rendue
-# par base.html), ses entrées mènent à des adresses qui n'existent pas : le
-# cadre n'en lit que le libellé et l'adresse.
+# Section d'essai : son accueil est l'aide (une page publique rendue par
+# base.html, hors de toute section réelle), ses entrées mènent à des adresses
+# qui n'existent pas : le cadre n'en lit que le libellé et l'adresse.
+ESSAI_ACCUEIL = "/aide"
 ESSAI = Section(
     "Section d'essai",
-    EntreeSection("Accueil d'essai", "🧪", "/catalogue", niveau=Niveau.BENEVOLE),
+    EntreeSection("Accueil d'essai", "🧪", ESSAI_ACCUEIL, niveau=Niveau.BENEVOLE),
     {
         "pour_benevole": EntreeSection("Entrée bénévole", "🅰", "/essai/benevole",
                                        niveau=Niveau.BENEVOLE),
@@ -68,8 +71,9 @@ ESSAI = Section(
 
 @pytest.fixture
 def essai(monkeypatch):
-    """Inscrit la section d'essai à côté de l'administration, le temps d'un test."""
-    monkeypatch.setattr(sections, "inscrites", lambda: (admin_menu.SECTION, ESSAI))
+    """Inscrit la section d'essai à côté des sections réelles, le temps d'un test."""
+    reelles = sections.inscrites()
+    monkeypatch.setattr(sections, "inscrites", lambda: (*reelles, ESSAI))
     return ESSAI
 
 
@@ -82,7 +86,7 @@ def _lateral(html):
 # 1. Niveaux
 # ---------------------------------------------------------------------------
 def test_visiteur_aucun_cadre(essai, visiteur):
-    html = visiteur.get("/catalogue").text
+    html = visiteur.get(ESSAI_ACCUEIL).text
     assert _lateral(html) is None
     assert "adm-cadre" not in html
 
@@ -94,10 +98,10 @@ def test_visiteur_aucun_cadre(essai, visiteur):
 ])
 def test_chaque_niveau_ses_entrees(essai, niveau, attendues, request):
     client = request.getfixturevalue(niveau)
-    html = client.get("/catalogue").text
+    html = client.get(ESSAI_ACCUEIL).text
     nom, lateral = _lateral(html)
     assert nom == "Section d'essai"
-    assert 'href="/catalogue" aria-current="page"' in lateral    # l'accueil, page courante
+    assert f'href="{ESSAI_ACCUEIL}" aria-current="page"' in lateral    # l'accueil, page courante
     for cle, e in ESSAI.entrees.items():
         assert (f'href="{e.url}"' in lateral) == (cle in attendues), cle
     # Un groupe sans entrée pour ce niveau est omis, titre compris.
@@ -109,7 +113,7 @@ def test_chaque_niveau_ses_entrees(essai, niveau, attendues, request):
 
 
 def test_la_section_d_essai_ne_touche_pas_l_administration(essai, admin):
-    nom, lateral = _lateral(admin.get("/admin/jeux").text)
+    nom, lateral = _lateral(admin.get("/admin/evenement").text)
     assert nom == "Administration"
     assert "/essai/" not in lateral
 
@@ -143,12 +147,14 @@ def test_hors_section_aucune_lecture_du_jeton(essai, bases, lectures_du_jeton):
 
 
 def test_section_sans_entree_benevole_aucune_lecture_du_jeton(essai, bases, lectures_du_jeton):
-    assert sections.cadre(_requete("/admin/jeux")) is None
+    # `/admin/evenement` : l'administration, sans entrée bénévole (`/admin/jeux`
+    # relève de « Jeux et boîtes », section bénévole, depuis le lot grand-ecran-3).
+    assert sections.cadre(_requete("/admin/evenement")) is None
     assert lectures_du_jeton["n"] == 0
 
 
 def test_section_benevole_une_lecture_au_plus(essai, bases, lectures_du_jeton):
-    requete = _requete("/catalogue")
+    requete = _requete(ESSAI_ACCUEIL)
     sections.cadre(requete)
     sections.cadre(requete)          # mémorisé : pas de seconde lecture
     assert sections.niveau_visiteur(requete, Niveau.BENEVOLE) is None
@@ -159,33 +165,34 @@ def test_section_benevole_reutilise_le_menu(essai, bases, lectures_du_jeton):
     """Le menu a déjà lu le jeton (`menu_navigation`, plus haut dans base.html) :
     le cadre réutilise son public, sans relire."""
     menu = SimpleNamespace(public="benevole")
-    c = sections.cadre(_requete("/catalogue", _menu_navigation=menu))
+    c = sections.cadre(_requete(ESSAI_ACCUEIL, _menu_navigation=menu))
     assert c is not None and c.section is ESSAI
     assert [cle for _, ee in c.groupes for cle, _ in ee] == ["pour_benevole"]
     assert lectures_du_jeton["n"] == 0
 
 
 @pytest.mark.parametrize("niveau,chemin", [
-    ("visiteur", "/catalogue"), ("benevole", "/catalogue"), ("visiteur", "/apropos"),
+    ("visiteur", ESSAI_ACCUEIL), ("benevole", ESSAI_ACCUEIL), ("visiteur", "/apropos"),
     ("benevole", "/apropos"),
 ])
 def test_la_section_benevole_ne_relit_pas_le_jeton(niveau, chemin, request, monkeypatch,
                                                    lectures_du_jeton):
     """Sur une page entière, le jeton est lu autant de fois avec la section
-    d'essai inscrite que sans elle : dans la section (/catalogue), le cadre
+    d'essai inscrite que sans elle : dans la section (/aide), le cadre
     reprend ce que le menu a lu ; hors section (/apropos), il ne lit rien."""
     client = request.getfixturevalue(niveau)
     client.get(chemin)
     lectures_du_jeton["n"] = 0
     assert client.get(chemin).status_code == 200
     sans = lectures_du_jeton["n"]
+    reelles = sections.inscrites()
     with monkeypatch.context() as m:
-        m.setattr(sections, "inscrites", lambda: (admin_menu.SECTION, ESSAI))
+        m.setattr(sections, "inscrites", lambda: (*reelles, ESSAI))
         lectures_du_jeton["n"] = 0
         html = client.get(chemin).text
         avec = lectures_du_jeton["n"]
     assert sans >= 1 and avec == sans
-    assert (_lateral(html) is not None) == (niveau == "benevole" and chemin == "/catalogue")
+    assert (_lateral(html) is not None) == (niveau == "benevole" and chemin == ESSAI_ACCUEIL)
 
 
 def _compter(monkeypatch, client, chemin):
@@ -211,7 +218,7 @@ def _compter(monkeypatch, client, chemin):
 @pytest.mark.parametrize("niveau,chemin,avec_essai", [
     ("visiteur", "/catalogue", False), ("benevole", "/catalogue", False),
     ("admin", "/admin", False), ("bureau", "/admin/jeux", False),
-    ("visiteur", "/catalogue", True), ("benevole", "/catalogue", True),
+    ("visiteur", ESSAI_ACCUEIL, True), ("benevole", ESSAI_ACCUEIL, True),
 ])
 def test_le_cadre_ne_coute_aucune_lecture(niveau, chemin, avec_essai, request, monkeypatch):
     """La même page, avec et sans cadre (`sections.cadre` neutralisé) : mêmes
@@ -231,7 +238,7 @@ def test_le_cadre_ne_coute_aucune_lecture(niveau, chemin, avec_essai, request, m
 # ---------------------------------------------------------------------------
 def test_registre_coherent():
     assert sections.problemes() == []
-    assert [s.nom for s in sections.inscrites()] == ["Administration"]
+    assert [s.nom for s in sections.inscrites()] == ["Administration", "Jeux et boîtes"]
 
 
 def test_deux_sections_pour_un_meme_debut_d_adresse():
@@ -240,14 +247,17 @@ def test_deux_sections_pour_un_meme_debut_d_adresse():
         {"programme": EntreeSection("Programme", "🗓️", "/programme/gestion/",
                                     niveau=Niveau.BENEVOLE)},
         [("Groupe", ["programme"])])
-    erreurs = sections.problemes((admin_menu.SECTION, rivale))
+    # Les deux sections réelles, plus la rivale : les renvois de
+    # l'administration vers « Jeux et boîtes » trouvent leur cible.
+    erreurs = sections.problemes((admin_menu.SECTION, section_jeux.SECTION, rivale))
     assert erreurs == ["« /programme/gestion » est revendiqué par « Administration » et « Rivale »."]
 
 
 def test_section_d_essai_coherente_et_rattachee(essai):
     assert sections.problemes() == []
-    assert sections.page_de("/catalogue") == (ESSAI, "accueil")
-    assert sections.page_de("/admin/jeu/X") == (admin_menu.SECTION, "jeux")
+    assert sections.page_de(ESSAI_ACCUEIL) == (ESSAI, "accueil")
+    assert sections.page_de("/catalogue") == (section_jeux.SECTION, "accueil")
+    assert sections.page_de("/admin/jeu/X") == (section_jeux.SECTION, "jeux")
     assert sections.page_de("/apropos") is None
 
 
@@ -270,7 +280,7 @@ def test_nom_obligatoire_et_distinct():
         Section("  ", accueil, {}, [])
     homonyme = Section("Administration", accueil, {}, [])
     assert "Deux sections s'appellent « Administration »." in sections.problemes(
-        (admin_menu.SECTION, homonyme))
+        (admin_menu.SECTION, section_jeux.SECTION, homonyme))
 
 
 def test_niveau_par_defaut_administrateur():
