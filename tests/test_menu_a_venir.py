@@ -17,8 +17,9 @@ Ce que ce fichier verrouille :
 5. `/programme` et `/grille` sans rien à venir : message et lien, partagés ;
    « Programme en liste » en tête de la grille ;
 6. le coût : une ouverture de chaque base au plus pour un visiteur (une
-   seule lecture dans la base de prêt), aucune pour un bénévole ni sans
-   module de la grille visible.
+   seule lecture dans la base de prêt), de même pour un bénévole quand
+   « Nos rendez-vous » est visible (sa case de la barre, correctif après
+   la 2.5.0), aucune sinon ni sans module de la grille visible.
 """
 
 import html
@@ -164,7 +165,11 @@ def test_sans_date_d_evenement_l_entree_disparait(visiteur, benevole):
     mv = menu(visiteur.get("/catalogue").text)
     assert "/programme" not in mv.mobile() + mv.hrefs("large")
     assert "/grille" not in mv.mobile() + mv.hrefs("large")
-    assert "/grille" in menu(benevole.get("/catalogue").text).hrefs("barre")
+    # Le bénévole garde « Programme », dans « Plus » : sa case de la barre
+    # est à « Nos rendez-vous » quand rien n'est à venir (`HORS_EDITION`).
+    mb = menu(benevole.get("/catalogue").text)
+    assert "/grille" in mb.hrefs("plus")
+    assert mb.hrefs("barre") == ["/scanner", "/catalogue", "/rendez-vous"]
 
 
 # ---------------------------------------------------------------------------
@@ -266,14 +271,27 @@ def test_quatre_etats_visiteur(visiteur, programme, rdv):
     assert "/tournois" in tout and "/palmares" in tout
 
 
+# La barre du bénévole (correctif après la 2.5.0, `menu.HORS_EDITION`) :
+# « Programme » tant qu'une séance est à venir, « Nos rendez-vous » sinon,
+# s'il est visible ; sans lui, « Programme » reste.
+BENEVOLE_BARRE = {
+    (True, True): ["/scanner", "/catalogue", "/grille"],
+    (True, False): ["/scanner", "/catalogue", "/grille"],
+    (False, True): ["/scanner", "/catalogue", "/rendez-vous"],
+    (False, False): ["/scanner", "/catalogue", "/grille"],
+}
+
+
 @pytest.mark.parametrize("programme,rdv", ETATS, ids=IDS_ETATS)
-def test_quatre_etats_benevole_inchange(benevole, programme, rdv):
+def test_quatre_etats_benevole(benevole, programme, rdv):
     _tous()
     _poser_etat(programme, rdv)
     m = menu(benevole.get("/catalogue").text)
-    assert m.hrefs("barre") == ["/scanner", "/catalogue", "/grille"]
+    assert m.hrefs("barre") == BENEVOLE_BARRE[(programme, rdv)]
+    assert "/grille" in m.mobile()                            # jamais perdu
+    assert not set(m.hrefs("barre")) & set(m.hrefs("plus"))  # aucun doublon
     assert m.a_plat() == ["/scanner", "/catalogue", "/sortis", "/maintenance", "/tournois"]
-    assert ("/rendez-vous" in m.hrefs("plus")) is rdv
+    assert ("/rendez-vous" in m.mobile()) is rdv
     assert "/programme" not in m.mobile()
     assert sorted(m.mobile()) == sorted(m.hrefs("large"))
 
@@ -454,12 +472,47 @@ def test_visiteur_une_ouverture_par_base_au_plus(visiteur, monkeypatch):
     assert compte["instr_tournoi"] <= 1
 
 
-def test_benevole_aucune_lecture_de_plus(benevole, monkeypatch):
+def test_benevole_une_ouverture_par_base_au_plus(benevole, monkeypatch):
+    """Correctif après la 2.5.0 : le bénévole lit ce que lit le visiteur,
+    pour sa case « Programme » / « Nos rendez-vous »."""
     _tous()
     _poser_etat(True, True)
     compte = _espionner(monkeypatch)
     assert benevole.get("/catalogue").status_code == 200
+    assert compte["pret"] == 1 and compte["tournoi"] == 1
+    assert compte["instr_pret"] <= 1 and compte["instr_tournoi"] <= 1
+
+
+@pytest.mark.parametrize("module", ["rendez_vous", "programme_et_tournois"])
+def test_benevole_aucune_lecture_sans_remplacant_possible(benevole, monkeypatch, module):
+    """Sans « Nos rendez-vous » visible, rien à mettre à la place : aucune
+    lecture, comme avant. Sans module de la grille, rien à remplacer."""
+    _tous()
+    _poser_etat(True, True)
+    for nom in (["rendez_vous"] if module == "rendez_vous" else ["programme", "tournois"]):
+        _etat(nom, "desactive")
+    compte = _espionner(monkeypatch)
+    r = benevole.get("/catalogue")
+    assert r.status_code == 200
     assert compte["pret"] == compte["tournoi"] == 0
+    # Règle du lot menu-1 intacte : un module désactivé n'a pas de remplaçant.
+    assert menu(r.text).hrefs("barre")[:2] == ["/scanner", "/catalogue"]
+    if module == "programme_et_tournois":
+        assert menu(r.text).hrefs("barre") == ["/scanner", "/catalogue"]
+
+
+def test_benevole_base_en_panne_garde_programme(benevole, monkeypatch):
+    """Ne jamais bloquer : base des tournois en panne, la page s'affiche et
+    la barre du bénévole est celle d'avant le correctif."""
+    _tous()
+    _poser_etat(False, True)
+
+    def panne():
+        raise sqlite3.OperationalError("base indisponible")
+    monkeypatch.setattr(menu_mod, "get_tournoi_connection", panne)
+    r = benevole.get("/catalogue")
+    assert r.status_code == 200
+    assert menu(r.text).hrefs("barre") == ["/scanner", "/catalogue", "/grille"]
 
 
 def test_sans_module_visible_aucune_lecture(visiteur, monkeypatch):

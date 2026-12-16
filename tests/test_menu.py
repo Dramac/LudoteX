@@ -290,10 +290,13 @@ def test_rendez_vous_permanent_au_libelle_court(visiteur, benevole):
     barre = barre[:barre.index("</nav>")]
     (case,) = re.findall(r'<a [^>]*href="/rendez-vous"[^>]*>', barre)
     assert "aria-label" not in case
-    # Le bénévole : barre pleine, l'entrée reste une tuile de « Plus ».
+    # Le bénévole, rien à venir (correctif après la 2.5.0, `HORS_EDITION`) :
+    # l'entrée prend la case de « Programme », au même libellé court, et
+    # « Programme » passe dans « Plus ».
     mb = menu(benevole.get("/catalogue").text)
-    assert "/rendez-vous" not in mb.hrefs("barre")
-    assert dict(zip(mb.hrefs("plus"), mb.textes("plus")))["/rendez-vous"] == "Nos rendez-vous"
+    assert mb.hrefs("barre") == ["/scanner", "/catalogue", "/rendez-vous"]
+    assert dict(zip(mb.hrefs("barre"), mb.textes("barre")))["/rendez-vous"] == "Rendez-vous"
+    assert "/grille" in mb.hrefs("plus")
 
 
 @pytest.mark.parametrize("etat", ["benevoles", "discret", "desactive"])
@@ -304,7 +307,9 @@ def test_rendez_vous_absent_pour_le_visiteur_hors_de_tous(visiteur, benevole, et
     assert "/rendez-vous" not in mv.mobile() + mv.hrefs("large")
     assert mv.hrefs("barre") == ["/catalogue"]       # sans séance à venir
     mb = menu(benevole.get("/catalogue").text)
-    assert ("/rendez-vous" in mb.hrefs("plus")) is (etat != "desactive")
+    # Sans séance à venir, l'entrée du bénévole est dans sa barre (`HORS_EDITION`).
+    assert ("/rendez-vous" in mb.hrefs("barre")) is (etat != "desactive")
+    assert mb.hrefs("barre")[:2] == ["/scanner", "/catalogue"]
 
 
 def _e(cle):

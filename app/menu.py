@@ -156,6 +156,19 @@ BARRE: dict[str, list[str]] = {
     "visiteur": ["catalogue", "programme", "rendez_vous"],
 }
 
+# Hors édition, la case « Programme » du BÉNÉVOLE devient « Nos rendez-vous »
+# (correctif après la 2.5.0) : entre deux éditions, les bénévoles servent aux
+# rendez-vous, et la grille ne dit plus que « Cette édition est terminée ».
+# Le visiteur obtient le même effet autrement : son « Programme » quitte tout
+# le menu (`programme_a_venir`) et « Nos rendez-vous » est déjà dans sa barre.
+# Le bénévole, lui, garde « Programme » dans « Plus ». Seule exception à la
+# règle « sans remplaçant » du lot menu-1, et bornée : elle ne joue que si le
+# programme est visible et que rien n'est à venir ; un module désactivé
+# laisse toujours sa case vide.
+HORS_EDITION: dict[str, dict[str, str]] = {
+    "benevole": {"programme": "rendez_vous"},
+}
+
 # Le bandeau sur ordinateur (>= 1024 px) : les entrées à plat, le reste dans un
 # « Plus » déroulant, comme sur téléphone. Il remplace le menu à plat groupé,
 # dont les intitulés de groupe (« Au comptoir »…) se lisaient comme des liens
@@ -279,7 +292,9 @@ def menu_navigation(request: Request) -> Menu:
     un bénévole dont l'écran de salle est visible. Pour un visiteur, en plus
     (lot agenda-3, `_programme_a_venir`) : une ouverture de la base de prêt
     (date d'événement) et une de la base des tournois (séance à venir),
-    seulement si le programme ou les tournois sont visibles.
+    seulement si le programme ou les tournois sont visibles. Pour un
+    bénévole, les mêmes lectures, seulement si « Nos rendez-vous » est
+    visible en plus (`HORS_EDITION`) : sans lui, rien à mettre à la place.
     """
     deja = getattr(request.state, "_menu_navigation", None)
     if deja is not None:
@@ -293,8 +308,10 @@ def menu_navigation(request: Request) -> Menu:
             vus[nom] = modules.module_visible(request, nom)
         return vus[nom]
 
-    a_venir = (_programme_a_venir(visible("programme"), visible("tournois"))
-               if public == "visiteur" else True)
+    if public == "visiteur" or (HORS_EDITION.get(public) and visible("rendez_vous")):
+        a_venir = _programme_a_venir(visible("programme"), visible("tournois"))
+    else:
+        a_venir = True
 
     def condition(c) -> bool:
         if c is None:
@@ -308,7 +325,10 @@ def menu_navigation(request: Request) -> Menu:
         if c == "annonce":
             return visible("live") and services.annonce_benevoles_ouverte()
         if c == "programme_a_venir":
-            return (visible("programme") or visible("tournois")) and a_venir
+            # Le bénévole garde « Programme » au menu hors édition : seule
+            # sa case de la barre change (`HORS_EDITION`).
+            return (visible("programme") or visible("tournois")) and (
+                a_venir or public != "visiteur")
         return visible(c)
 
     groupes = []
@@ -318,7 +338,12 @@ def menu_navigation(request: Request) -> Menu:
             groupes.append((titre, entrees))
     montrees = [ce for _, entrees in groupes for ce in entrees]
     cles_montrees = {cle for cle, _ in montrees}
-    barre = [(cle, ENTREES[cle]) for cle in BARRE[public] if cle in cles_montrees]
+    cles_barre = BARRE[public]
+    if not a_venir:
+        remplace = HORS_EDITION.get(public, {})
+        cles_barre = [remplace[c] if c in remplace and c in cles_montrees else c
+                      for c in cles_barre]
+    barre = [(cle, ENTREES[cle]) for cle in cles_barre if cle in cles_montrees]
     large = [(cle, ENTREES[cle]) for cle in LARGE[public] if cle in cles_montrees]
 
     menu = Menu(public, groupes, barre, _page_courante(request.url.path, montrees), large)
@@ -328,7 +353,8 @@ def menu_navigation(request: Request) -> Menu:
 
 def _programme_a_venir(programme: bool, tournois: bool) -> bool:
     """
-    Le « à venir » du menu du VISITEUR (lot agenda-3) : une séance publique
+    Le « à venir » du menu du VISITEUR (lot agenda-3), et de la barre du
+    bénévole (`HORS_EDITION`) : une séance publique
     à venir dans les jours de l'édition (`vues.seance_publique_a_venir`,
     base des tournois) — tournois compris si ce visiteur les voit. Lu une
     fois par requête, et seulement si l'un des deux modules est visible.

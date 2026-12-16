@@ -954,7 +954,15 @@ dans un gabarit. `module_visible` reste l'autorité sur la visibilité.
 figure que s'il reste une séance publique à venir dans les jours de l'édition
 (`vues.seance_publique_a_venir`). Condition spéciale nommée
 (`CONDITIONS_SPECIALES`), lue une fois par requête, une ouverture de chaque
-base au plus, jamais d'écriture ; le menu du bénévole ne lit rien de plus.
+base au plus, jamais d'écriture.
+
+**Barre du bénévole hors édition (correctif après la 2.5.0).** Rien à venir et
+« Nos rendez-vous » visible : la case « Programme » de sa barre devient « Nos
+rendez-vous » (`HORS_EDITION`), « Programme » passant dans « Plus ». Seule
+exception à la règle « sans remplaçant », et bornée : elle ne joue que si
+« Programme » est au menu ; un module désactivé laisse toujours sa case vide.
+Mêmes lectures que pour le visiteur, seulement si « Nos rendez-vous » est
+visible ; base en panne, « Programme » reste.
 
 **Lot agenda-3b.** « Programme » mène à la grille par lieu (`/grille`, qui
 reconnaît aussi `/programme` comme page courante) et suit la garde de sa
