@@ -12,9 +12,13 @@ Différence avec les écrans bénévole : ceux-ci utilisent le JETON (cookie via
 authentifié, on REDIRIGE vers la page de connexion /admin (et non une 403).
 
 Toutes les routes (sauf la connexion) commencent par vérifier la session via
-`_garde(request)`. Les trois routes qui reçoivent un FICHIER sont en plus
-déclarées par `_envoi_admin`, qui pose la même garde AVANT la lecture du corps
-(voir `RouteEnvoiAdmin`).
+`_garde(request)` (administrateur seul) ou `_garde_bureau(request)` (bureau
+ou administrateur, lot bureau-2). Le périmètre du bureau est un REFUS PAR
+DÉFAUT : une route s'ouvre au bureau parce qu'elle appelle `_garde_bureau`
+EN PROPRE, jamais par héritage ; sa liste fait foi dans
+`tests/test_acces_bureau.py::OUVERTES_AU_BUREAU`. Les routes qui reçoivent un
+FICHIER sont en plus déclarées par `_envoi_admin`, qui pose la garde de leur
+niveau AVANT la lecture du corps (voir `RouteEnvoiAdmin`).
 """
 
 import json
@@ -47,12 +51,52 @@ from app.tournoi.db import get_connection as get_tournoi_connection
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
+# Où va un bureau qui ouvre une page réservée à l'administrateur : son tableau
+# de bord, avec un message par CODE (jamais de texte dans l'adresse ; patron
+# des `MESSAGES` de `routes/rendez_vous.py`). Lu par `accueil`.
+REFUS_RESERVE = "/admin?refus=reserve"
+MESSAGES_REFUS = {
+    "reserve": "Cette page est réservée à l'administrateur.",
+}
+
+
+def refus_admin(request: Request) -> RedirectResponse:
+    """
+    La redirection d'une requête qui n'a pas le niveau administrateur.
+
+    - Une session BUREAU valide : vers son tableau de bord, qui dit que la
+      page est réservée (`REFUS_RESERVE`). Pas l'écran de connexion : elle
+      est déjà connectée, l'y renvoyer laisserait croire à une déconnexion.
+    - Sinon (anonyme, bénévole) : l'écran de connexion, comme avant.
+
+    Partagée par les gardes administrateur des trois modules (`_garde` ici,
+    `planning/routes.py::_garde_admin`) : le refus est le même partout.
+    """
+    if admin_auth.bureau_connecte(request):
+        return RedirectResponse(REFUS_RESERVE, status_code=303)
+    return RedirectResponse("/admin", status_code=303)
+
+
 def _garde(request: Request):
     """
-    Renvoie une redirection vers la connexion si l'admin n'est pas authentifié,
-    sinon None. À appeler en tête de chaque route protégée.
+    Garde ADMINISTRATEUR SEUL : None si une session admin est ouverte, sinon
+    la redirection de `refus_admin`. À appeler en tête de chaque route
+    protégée qui n'est pas dans le périmètre du bureau.
     """
     if not admin_auth.admin_connecte(request):
+        return refus_admin(request)
+    return None
+
+
+def _garde_bureau(request: Request):
+    """
+    Garde du PÉRIMÈTRE DU BUREAU (lot bureau-2) : None pour une session
+    bureau ou admin (`admin_auth.bureau_ou_admin`), sinon la redirection vers
+    la connexion. Même forme que `_garde` (appel en tête de fonction, pas de
+    dépendance FastAPI : voir `RouteEnvoiAdmin` sur l'ordre de lecture du
+    corps). Chaque route ouverte au bureau l'appelle EN PROPRE.
+    """
+    if not admin_auth.bureau_ou_admin(request):
         return RedirectResponse("/admin", status_code=303)
     return None
 
@@ -70,11 +114,16 @@ class RouteEnvoiAdmin(APIRoute):
     de FastAPI lui-même, ce que fait `get_route_handler` ci-dessous : sans
     session, le corps n'est jamais tiré du serveur.
 
-    Le refus est la redirection `303` vers `/admin` de `_garde`, inchangée :
-    délibérée, bien meilleure qu'un 403 pour un bureau non technicien.
+    Le refus est la redirection `303` de la garde, inchangée : délibérée,
+    bien meilleure qu'un 403 pour un bureau non technicien.
 
-    Réservée aux quatre routes qui reçoivent un fichier (`_envoi_admin`) ; les
-    autres gardent `_garde` en tête de fonction. Toute AUTRE route qui déclare
+    NIVEAU (lot bureau-2) : `garde` est `_garde` (administrateur seul) par
+    défaut ; la sous-classe `RouteEnvoiBureau` y met `_garde_bureau`. Une
+    seule enveloppe, la garde seule change : la lecture différée du corps
+    n'est écrite qu'une fois.
+
+    Réservée aux routes qui reçoivent un fichier (`_envoi_admin`) ; les
+    autres gardent leur garde en tête de fonction. Toute AUTRE route qui déclare
     un `Form(...)` analyserait, elle aussi, un envoi multipart qu'on lui
     adresserait — fichier compris, même non attendu (constaté au lot 11 sur
     `/admin/evenement` et `/admin/login`). Ce cas est fermé en amont, par le
@@ -86,15 +135,24 @@ class RouteEnvoiAdmin(APIRoute):
     Ce que ça épargne, c'est l'unique worker de l'application.
     """
 
+    garde = staticmethod(_garde)
+
     def get_route_handler(self):
         traiter = super().get_route_handler()
+        garde_niveau = self.garde
 
         async def garder_puis_traiter(request: Request):
-            if (garde := _garde(request)):
+            if (garde := garde_niveau(request)):
                 return garde
             return await traiter(request)
 
         return garder_puis_traiter
+
+
+class RouteEnvoiBureau(RouteEnvoiAdmin):
+    """Envoi de fichier ouvert au bureau (l'import de la trame du programme)."""
+
+    garde = staticmethod(_garde_bureau)
 
 
 # Chemins COMPLETS des seules routes qui acceptent un envoi multipart : la
@@ -106,17 +164,21 @@ class RouteEnvoiAdmin(APIRoute):
 CHEMINS_ENVOI: set[str] = set()
 
 
-def _envoi_admin(chemin: str, routeur: APIRouter | None = None):
+def _envoi_admin(chemin: str, routeur: APIRouter | None = None, *,
+                 bureau: bool = False):
     """
     `@router.post(chemin)`, mais avec la garde avant lecture de
     `RouteEnvoiAdmin`. `routeur` : un autre routeur de l'administration, déclaré
     dans un autre module (l'import du programme, `app/tournoi/routes_import.py`).
+    `bureau=True` : envoi ouvert au bureau (`RouteEnvoiBureau`) ; refus par
+    défaut, comme partout.
     """
     cible = routeur if routeur is not None else router
+    classe = RouteEnvoiBureau if bureau else RouteEnvoiAdmin
 
     def declarer(fonction):
         cible.add_api_route(chemin, fonction, methods=["POST"],
-                            route_class_override=RouteEnvoiAdmin)
+                            route_class_override=classe)
         CHEMINS_ENVOI.add(cible.prefix + chemin)
         return fonction
     return declarer
@@ -127,7 +189,8 @@ def _base_url(request: Request) -> str:
     return os.getenv("BASE_URL") or str(request.base_url).rstrip("/")
 
 
-def _rendre_dashboard(request: Request, message, *, ephemeres_nommes: int = 0):
+def _rendre_dashboard(request: Request, message, *, ephemeres_nommes: int = 0,
+                      bureau: bool = False):
     """
     Rend le tableau de bord admin, avec l'état de supervision (bases, disque,
     sauvegarde, jeton, version) résumé dans « État du serveur » (voir
@@ -135,10 +198,19 @@ def _rendre_dashboard(request: Request, message, *, ephemeres_nommes: int = 0):
     `admin_supervision.html`). Centralisé ici pour ne pas dupliquer l'appel
     à `supervision.etat_supervision` dans chaque route qui réaffiche le tableau
     de bord (connexion, clôture des prêts, réinitialisation formation).
+
+    `bureau=True` (lot bureau-2, arbitrage 9 de la série) : le tableau de bord
+    du BUREAU — « À traiter » et les tuiles de son périmètre, sans l'état du
+    serveur ni les actions définitives. La supervision n'est alors PAS
+    calculée (tailles de bases, disque, archives) : seul le bloc du jeton,
+    dont « À traiter » a besoin, est lu par `supervision.etat_jeton`, la même
+    fonction que la supervision appelle — la règle « expire bientôt » n'a
+    qu'un domicile.
     """
     conn = get_connection()
     try:
-        etat = supervision.etat_supervision(conn)
+        etat = ({"jeton": supervision.etat_jeton(conn)} if bureau
+                else supervision.etat_supervision(conn))
         # Compteur du carnet de maintenance : un COUNT sur l'index partiel,
         # à côté de lectures bien plus coûteuses (tailles de bases, disque).
         # Le gabarit ne l'affiche que s'il est non nul — jamais « 0
@@ -152,7 +224,8 @@ def _rendre_dashboard(request: Request, message, *, ephemeres_nommes: int = 0):
         {"message": message, "etat": etat, "nb_signalements": nb_signalements,
          # Après la clôture (lot comptoir-8b) : les QR éphémères encore
          # nommés, pour proposer de les libérer. 0 ailleurs : rien ne s'affiche.
-         "ephemeres_nommes": ephemeres_nommes},
+         "ephemeres_nommes": ephemeres_nommes,
+         "vue_bureau": bureau},
     )
 
 
@@ -163,12 +236,17 @@ def _rendre_dashboard(request: Request, message, *, ephemeres_nommes: int = 0):
 def accueil(request: Request):
     """
     Page d'accueil admin : tableau de bord si connecté, sinon formulaire de
-    connexion. Une session BUREAU seule n'ouvre pas le tableau de bord (lot
-    bureau-1) : l'écran de connexion est rendu, précédé d'une phrase qui le
-    dit et d'un lien de déconnexion.
+    connexion. Une session BUREAU seule ouvre le tableau de bord du bureau
+    (lot bureau-2). `?refus=reserve` : un bureau arrivé d'une page réservée à
+    l'administrateur (`refus_admin`) ; le message est choisi par son code,
+    jamais lu dans l'adresse, et ne s'affiche qu'au bureau.
     """
     if admin_auth.admin_connecte(request):
         return _rendre_dashboard(request, None)
+    if admin_auth.bureau_connecte(request):
+        texte = MESSAGES_REFUS.get(request.query_params.get("refus", ""))
+        return _rendre_dashboard(request, ("attention", texte) if texte else None,
+                                 bureau=True)
     conn = get_connection()
     try:
         configure = admin_auth.admin_configure(conn)
@@ -192,10 +270,7 @@ def _rendre_login(request: Request, configure: bool, erreur, attente: int = 0,
         request, "admin_login.html",
         {"configure": configure, "erreur": erreur, "attente": attente,
          "mdp_exemple": admin_auth.mdp_exemple_dans_env(),
-         "longueur_min": admin_auth.LONGUEUR_MIN_MDP, "suite": suite,
-         # Session bureau ouverte sur cet appareil (lot bureau-1) : l'écran
-         # le dit, et garde le formulaire pour entrer en administrateur.
-         "bureau": admin_auth.bureau_connecte(request)},
+         "longueur_min": admin_auth.LONGUEUR_MIN_MDP, "suite": suite},
         status_code=status_code,
     )
 
@@ -308,8 +383,8 @@ def _connexion_bureau(request: Request):
     sa facette bénévole), ligne de journal `connexion_reussie` avec
     `qui="bureau"` (l'échappatoire de `journal.journaliser`, pour la même
     raison : la session naît dans la réponse). Le paramètre `suite` est
-    ignoré : toutes ses cibles sont des pages d'administration, qu'une
-    session bureau n'ouvre pas.
+    ignoré : la connexion du bureau mène toujours à son tableau de bord
+    (sa session dure 90 jours, le retour à la page demandée sert peu).
     """
     appareil = services.appareil_de(request)
     nouveau = appareil is None
@@ -384,7 +459,7 @@ def liste_jeux(request: Request, q: str | None = None,
     le même clic (série « images »). Le nombre de fiches restantes, lui, est
     recompté ici à chaque affichage (`_bgg_restantes`).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     q = (q or "").strip() or None
     filtre_absents = bool((pas_sur_bgg or "").strip())
@@ -485,7 +560,7 @@ def jeux_recuperer_bgg(request: Request):
     `bgg_api.CADENCE` : l'échéance des images est le début du clic plus
     `BORNE_LOT_S`, quel que soit le temps pris par les fiches.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     if not bgg_api.disponible():
         return RedirectResponse("/admin/jeux?bgg_echec=sans_jeton", status_code=303)
@@ -587,7 +662,7 @@ def fiche_admin(request: Request, reference_titre: str, ok: str = "",
     boîte n'entre dans le message que s'il désigne une boîte DE CE JEU, relue
     en base ; sinon la phrase sans code.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     message_boite = (_message_retrait(reference_titre, ok, boite)
                      if ok in MESSAGES_RETRAIT else None)
@@ -941,7 +1016,7 @@ def fiche_modifier(
     forme canonique) reste celui de l'import. Un enregistrement sans
     changement recompose la case à l'identique : rien n'est écrit.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     chaine = bool(enchainer.strip())
     avancer = chaine and suite == "suivant"
@@ -1102,7 +1177,7 @@ def fiche_recuperer_bgg(request: Request, reference_titre: str,
     cases vides du formulaire (`?bgg=completer`), sans rien écrire, comme
     après une liaison. `enchainer` : le travail un par un continue.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1183,7 +1258,7 @@ def fiche_chercher_bgg(request: Request, reference_titre: str,
     jeu » n'a plus rien à demander à BGG. Le texte cherché, lui, n'est écrit
     nulle part : ni en base, ni au journal (qui note le NOM DE NOTRE JEU).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     titre = _titre_ou_rien(reference_titre)
     if titre is None:
@@ -1224,7 +1299,7 @@ def fiche_relier_bgg(request: Request, reference_titre: str,
     l'identifiant : la marque « pas sur BGG » tombe, `modifie_le` ne bouge
     pas (un identifiant BGG seul ne le pose pas, règle du lot fiche-1).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     identifiant = bgg.lire_identifiant(bgg_id)
     if identifiant is None:
@@ -1253,7 +1328,7 @@ def fiche_marquer_absent_bgg(request: Request, reference_titre: str):
     fiche se remplit alors à la main. Aucun appel à BGG : marche sans clé
     d'accès, et pendant une panne.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1279,7 +1354,7 @@ def fiche_retirer_absent_bgg(request: Request, reference_titre: str):
     la fiche — le jeu revient dans la liste à relier, et on peut le chercher
     tout de suite.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1329,7 +1404,7 @@ def _titre_ou_none(reference_titre: str) -> dict | None:
 @router.get("/jeu/{reference_titre}/lettres/effacer")
 def fiche_effacer_lettres_confirmer(request: Request, reference_titre: str):
     """« Effacer les trois lettres… » : la confirmation. Rien n'est écrit."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     titre = _titre_ou_none(reference_titre)
     if titre is None:
@@ -1346,7 +1421,7 @@ def fiche_effacer_lettres(request: Request, reference_titre: str,
     revient avec un message — rien n'est effacé, rien n'est journalisé. Un
     titre inconnu donne la fiche « Jeu inconnu » (404), case ou pas.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     if confirmation != "oui":
         titre = _titre_ou_none(reference_titre)
@@ -1476,7 +1551,7 @@ def rattacher_confirmer(request: Request, reference_titre: str, cible: str = "")
     geste dans l'autre sens ne le ramène pas. L'écran dit donc, avant le
     tap, ce qui est repris et ce qui est perdu.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _rendre_rattachement(request, reference_titre, cible)
 
@@ -1492,7 +1567,7 @@ def rattacher_appliquer(request: Request, reference_titre: str,
     Refus (`MESSAGES_RATTACHEMENT`) : l'écran de confirmation réaffiché avec
     le message et le retour à la fiche ; rien n'est écrit.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1616,7 +1691,7 @@ def _rendre_retrait(request: Request, reference_titre: str, id_exemplaire: str,
 @router.get("/jeu/{reference_titre}/exemplaire/{id_exemplaire}/retirer")
 def retirer_confirmer(request: Request, reference_titre: str, id_exemplaire: str):
     """« Retirer » : l'écran de confirmation. Une lecture, rien n'est écrit."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _rendre_retrait(request, reference_titre, id_exemplaire)
 
@@ -1632,7 +1707,7 @@ def retirer_appliquer(request: Request, reference_titre: str, id_exemplaire: str
     confirmation réaffichée avec le lien vers sa page de prêt (409), rien
     d'écrit. Boîte inconnue ou d'un autre jeu : 404, avec le retour à la fiche.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1663,7 +1738,7 @@ def remettre_en_service(request: Request, reference_titre: str, id_exemplaire: s
     depuis la confirmation d'une boîte déjà retirée). Une boîte déjà au parc
     (double envoi) : `deja_au_parc`, rien ne change.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1686,7 +1761,7 @@ def remettre_en_service(request: Request, reference_titre: str, id_exemplaire: s
 @router.post("/jeu/{reference_titre}/exemplaire")
 def ajouter_exemplaire(request: Request, reference_titre: str):
     """Ajoute un exemplaire (id auto) au titre, puis revient à sa fiche."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1725,7 +1800,7 @@ def exemplaire_emplacement_evenement(
     emplacement_texte: str = Form(""), retour: str = Form(""),
 ):
     """Édite le texte libre « emplacement événement » d'un exemplaire. Vide = retire."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1748,7 +1823,7 @@ def exemplaire_emplacement_local(
     réels, actifs ou l'archivé courant) est ignoré silencieusement, jamais
     bloquant.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1784,7 +1859,7 @@ def etiquette_png(request: Request, id_exemplaire: str):
     porte ou ne se porte pas, le classement s'écrit d'une forme ou de l'autre,
     mais jamais sur la moitié du parc (voir services.CLE_ETIQUETTE_CODE).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1833,7 +1908,7 @@ def etiquettes_selection(request: Request, categorie: str | None = None,
     inconnue revient à « pas de filtre » : c'est une lecture. Chaque jeu coché
     imprimera les étiquettes de TOUS ses exemplaires.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -1897,7 +1972,7 @@ def etiquettes_code(request: Request, afficher_code: str = Form(""),
     une valeur inconnue, le format enregistré NE CHANGE PAS — un vieil onglet
     ne doit pas remettre le réglage du bureau à son défaut en silence.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     afficher = bool(afficher_code)
     conn = get_connection()
@@ -1960,7 +2035,7 @@ def etiquettes_pdf(
     En cas de sélection vide ou de paramètres invalides, réaffiche la page de
     sélection avec un message (jamais d'erreur brute).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     if not references:
         return etiquettes_selection(
@@ -2031,7 +2106,7 @@ def etiquettes_ephemeres_pdf(
     Bornes illisibles, hors 1–99 ou à l'envers : la page revient avec un
     message et la saisie, jamais une erreur brute.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     debut, fin = _numero_ephemere(premier), _numero_ephemere(dernier)
     bornes = f"{services.EPHEMERE_MIN} et {services.EPHEMERE_MAX}"
@@ -2101,7 +2176,7 @@ def _ecran_liberation(request: Request, *, resultat: dict | None = None):
 @router.get("/etiquettes/ephemeres/liberer")
 def liberer_ephemeres_confirmer(request: Request):
     """« Libérer les QR éphémères » : la confirmation. Rien n'est écrit."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _ecran_liberation(request)
 
@@ -2117,7 +2192,7 @@ def liberer_ephemeres_appliquer(request: Request, codes: list[str] = Form([])):
     simultané (`database is locked`) laisse la boîte nommée et le dit.
     Une ligne de journal par boîte libérée (`ephemere_libere`).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     resultat = {"liberees": [], "sorties": [], "occupees": [], "vierges": 0}
     conn = get_connection()
@@ -2616,7 +2691,7 @@ def _contexte_creation(valeurs: dict | None = None, erreurs: dict | None = None)
 @router.get("/jeu-nouveau")
 def nouveau_formulaire(request: Request):
     """Formulaire de création d'un jeu."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return templates.TemplateResponse(request, "admin_jeu_nouveau.html",
                                       _contexte_creation())
@@ -2644,7 +2719,7 @@ def nouveau_creer(
     Catégories : cases cochées puis champ « Ajouter une catégorie », composés
     comme dans l'éditeur (`categories_jeu.composer`, sans liste actuelle).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     if not nom.strip():
         saisie = {"nom": nom, "type_jeu": type_jeu,
@@ -2865,7 +2940,7 @@ def motdepasse_bureau_retirer(request: Request, confirmation: str = Form("")):
 @router.get("/jeton")
 def jeton_page(request: Request):
     """Écran « Accès bénévole » (voir `_page_jeton`)."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _page_jeton(request)
 
@@ -2893,13 +2968,21 @@ def _page_jeton(request: Request, message: tuple | None = None):
     Réutilisée par la prolongation, qui réaffiche l'écran avec son `message`
     (("succes" | "erreur", texte)). La garde d'administration reste dans chaque
     route appelante.
+
+    VUE DU BUREAU (lot bureau-2, arbitrage 8 de la série) : le lien
+    d'activation, ses boutons de partage, l'échéance et « Prolonger » ; ni la
+    liste des appareils (ni calculée, ni lue dans le journal), ni les
+    libellés, ni la réinitialisation — leurs routes refusent le bureau. Le
+    lien contient le jeton : il n'est rendu QUE dans cette page, comme pour
+    l'administrateur, jamais journalisé ni mis dans une adresse.
     """
+    vue_bureau = not admin_auth.admin_connecte(request)
     conn = get_connection()
     try:
         jeton = auth.jeton_actuel(conn)
         expire_iso = auth.expiration_jeton(conn)
         expire_depasse = auth.jeton_expire(conn)
-        registre = services.lister_appareils(
+        registre = None if vue_bureau else services.lister_appareils(
             conn,
             services.empreinte_jeton(jeton),
             admin_auth.appareils_admin_ouverts(),
@@ -2914,11 +2997,12 @@ def _page_jeton(request: Request, message: tuple | None = None):
     # Fenêtre PLUS LARGE que celle de l'écran /admin/journal (200) : ici on ne
     # lit pas une page, on cherche la récence de chaque appareil, et une
     # journée d'événement produit beaucoup de lignes sur peu d'appareils.
-    activite = journal.derniere_activite_par_appareil(
-        journal.chemin_journal(), LIGNES_DERNIERE_ACTIVITE
-    )
-    for appareil in registre["actifs"] + registre["perimes"]:
-        appareil["derniere_activite"] = activite.get(appareil["appareil"])
+    if registre is not None:
+        activite = journal.derniere_activite_par_appareil(
+            journal.chemin_journal(), LIGNES_DERNIERE_ACTIVITE
+        )
+        for appareil in registre["actifs"] + registre["perimes"]:
+            appareil["derniere_activite"] = activite.get(appareil["appareil"])
 
     expire_local = services.format_local(expire_iso) if expire_iso else None
     lien, partage = None, {}
@@ -2940,7 +3024,7 @@ def _page_jeton(request: Request, message: tuple | None = None):
          "expire_local": expire_local, "expire_depasse": expire_depasse,
          "expire_bientot": auth.echeance_proche(expire_iso),
          "defaut_jours": auth.DUREE_DEFAUT_JOURS, "registre": registre,
-         "message": message},
+         "message": message, "vue_bureau": vue_bureau},
     )
 
 
@@ -3002,7 +3086,7 @@ def supervision_page(request: Request):
 @router.get("/aide")
 def aide_admin(request: Request):
     """Mode d'emploi administrateur, organisé par moment de la vie de l'événement."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return templates.TemplateResponse(
         request, "admin_aide.html",
@@ -3641,7 +3725,7 @@ def evenement_formulaire(request: Request, edition: str = "",
       automatique (arbitrage du lot) : ces deux réglages servent l'accueil et
       le programme, et une édition passée ne doit pas les suivre.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -3684,7 +3768,7 @@ def evenement_enregistrer(
     précaution que sur /admin/ecran-salle, où enregistrer le titre seul ne doit
     pas produire une ligne « annonce effacée » imaginaire.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     from datetime import datetime as _dt
 
@@ -3791,7 +3875,7 @@ def edition_enregistrer(
     l'autre édition, d'un tap. Le journal n'écrit qu'un changement réel : un
     envoi identique à ce qui est en base n'y laisse rien.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     ident = int(id_edition) if id_edition.strip().isdigit() else None
     valeurs, erreurs = editions.lire_saisie(nom, premier_jour, dernier_jour)
@@ -4030,7 +4114,7 @@ def _page_ecran_salle(request: Request, message=None, saisie_alerte: dict | None
 @router.get("/ecran-salle")
 def ecran_salle_formulaire(request: Request):
     """Réglages de l'écran de salle (/live) : annonces, panneaux, alerte tournoi."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _page_ecran_salle(request)
 
@@ -4051,7 +4135,7 @@ def ecran_salle_annonce(request: Request, annonce: str = Form(""),
 
     Garde-fou atteint : la page est rendue avec la saisie dans le champ.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     from app.routes.live import AJOUT_PLAFOND, enregistrer_annonce, message_annonce
 
@@ -4071,7 +4155,7 @@ def ecran_salle_annonce_effacer(request: Request, annonce_id: str = Form("")):
     l'annonce retirée. Identifiant inconnu, forgé ou déjà effacé : message
     neutre, rien d'écrit, jamais une erreur.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     from app.routes.live import message_retrait, retirer_annonce
 
@@ -4107,7 +4191,7 @@ def ecran_salle_enregistrer(
     `live.titre_ecran`). L'ALERTE TOURNOI a son propre formulaire (voir
     `ecran_salle_alerte`) : cette route n'y touche jamais.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     from app.routes.live import (
         AJOUT_VIDE, CLES_PANNEAUX, enregistrer_annonce, message_annonce,
@@ -4183,7 +4267,7 @@ def ecran_salle_alerte(
 
     Message vide = alerte éteinte (D10) : pas d'interrupteur de plus.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     from app.routes.live import (
         CLE_ALERTE_DELAI_MAX, CLE_ALERTE_DELAI_MIN, CLE_ALERTE_MESSAGE,
@@ -4298,7 +4382,7 @@ def ecran_salle_benevoles(request: Request, annonce_benevoles: str = Form("")):
     est journalisé comme la visibilité des modules (`module_modifie`), au
     changement seulement.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     ouverte = bool(annonce_benevoles)
     conn = get_connection()
@@ -4618,7 +4702,7 @@ def jeton_prolonger(request: Request, expire: str = Form("")):
     Ce n'est PAS une révocation : pour retirer l'accès, seule la
     réinitialisation fait foi.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     expire_utc = services.local_vers_utc_iso(expire.strip() or None)
     conn = get_connection()
@@ -4838,14 +4922,14 @@ def _page_rangement(request: Request, message: str | None = None):
 @router.get("/rangement")
 def rangement_page(request: Request):
     """Écran dédié : contexte actif, visibilité publique, liste des emplacements locaux."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _page_rangement(request, request.query_params.get("msg"))
 
 
 @router.post("/rangement/contexte")
 def rangement_contexte_enregistrer(request: Request, contexte: str = Form("")):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -4870,7 +4954,7 @@ def rangement_contexte_enregistrer(request: Request, contexte: str = Form("")):
 
 @router.post("/rangement/visibilite")
 def rangement_visibilite_enregistrer(request: Request, visibilite: str = Form("")):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -4891,7 +4975,7 @@ def rangement_visibilite_enregistrer(request: Request, visibilite: str = Form(""
 
 @router.post("/rangement/emplacements")
 def rangement_emplacement_creer(request: Request, nom: str = Form("")):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -4908,7 +4992,7 @@ def rangement_emplacement_creer(request: Request, nom: str = Form("")):
 
 @router.post("/rangement/emplacements/{id_emplacement:int}/renommer")
 def rangement_emplacement_renommer(request: Request, id_emplacement: int, nom: str = Form("")):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -4921,7 +5005,7 @@ def rangement_emplacement_renommer(request: Request, id_emplacement: int, nom: s
 
 @router.post("/rangement/emplacements/{id_emplacement:int}/archiver")
 def rangement_emplacement_archiver(request: Request, id_emplacement: int):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -4934,7 +5018,7 @@ def rangement_emplacement_archiver(request: Request, id_emplacement: int):
 
 @router.post("/rangement/emplacements/{id_emplacement:int}/reactiver")
 def rangement_emplacement_reactiver(request: Request, id_emplacement: int):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -4949,7 +5033,7 @@ def rangement_emplacement_reactiver(request: Request, id_emplacement: int):
 @router.get("/rangement/emplacements/{id_emplacement:int}/supprimer")
 def rangement_emplacement_supprimer_confirmer(request: Request, id_emplacement: int):
     """Confirmation sans JavaScript avant de supprimer un emplacement."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -4972,7 +5056,7 @@ def rangement_emplacement_supprimer(request: Request, id_emplacement: int,
     comme avant (le vocabulaire de `app/journal.py` n'a pas d'action pour les
     emplacements, et ce lot n'en ajoute aucune).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -4996,7 +5080,7 @@ def rangement_emplacement_supprimer(request: Request, id_emplacement: int,
 
 @router.post("/rangement/emplacements/{id_emplacement:int}/monter")
 def rangement_emplacement_monter(request: Request, id_emplacement: int):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5008,7 +5092,7 @@ def rangement_emplacement_monter(request: Request, id_emplacement: int):
 
 @router.post("/rangement/emplacements/{id_emplacement:int}/descendre")
 def rangement_emplacement_descendre(request: Request, id_emplacement: int):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5118,13 +5202,13 @@ def _routes_liste_programme(liste: str) -> None:
         return programme_services.lire_nombre_tables(tables) if cfg["tables"] else None
 
     def page(request: Request):
-        if (garde := _garde(request)):
+        if (garde := _garde_bureau(request)):
             return garde
         return _rendre(request, message=request.query_params.get("msg"))
 
     def creer(request: Request, nom: str = Form(""), icone: str = Form(""),
               tables: str = Form("")):
-        if (garde := _garde(request)):
+        if (garde := _garde_bureau(request)):
             return garde
         try:
             nombre = _lire_tables(tables)
@@ -5146,7 +5230,7 @@ def _routes_liste_programme(liste: str) -> None:
 
     def renommer(request: Request, id_entree: int, nom: str = Form(""), icone: str = Form(""),
                  tables: str = Form("")):
-        if (garde := _garde(request)):
+        if (garde := _garde_bureau(request)):
             return garde
         try:
             nombre = _lire_tables(tables)
@@ -5167,7 +5251,7 @@ def _routes_liste_programme(liste: str) -> None:
         return _vers_liste(fait if ok else "Nom manquant : rien n'a été modifié.")
 
     def archiver(request: Request, id_entree: int):
-        if (garde := _garde(request)):
+        if (garde := _garde_bureau(request)):
             return garde
         conn = get_tournoi_connection()
         try:
@@ -5177,7 +5261,7 @@ def _routes_liste_programme(liste: str) -> None:
         return _vers_liste(f"{cfg['un']} archivé — il n'apparaît plus dans les formulaires de saisie.")
 
     def reactiver(request: Request, id_entree: int):
-        if (garde := _garde(request)):
+        if (garde := _garde_bureau(request)):
             return garde
         conn = get_tournoi_connection()
         try:
@@ -5188,7 +5272,7 @@ def _routes_liste_programme(liste: str) -> None:
 
     def confirmer_suppression(request: Request, id_entree: int):
         """Confirmation sans JavaScript avant la suppression (arbitrage 6)."""
-        if (garde := _garde(request)):
+        if (garde := _garde_bureau(request)):
             return garde
         conn = get_tournoi_connection()
         try:
@@ -5205,7 +5289,7 @@ def _routes_liste_programme(liste: str) -> None:
         de confirmation revient : rien n'est supprimé, rien n'est journalisé.
         Une entrée introuvable ramène à la liste avec un message, hors journal.
         """
-        if (garde := _garde(request)):
+        if (garde := _garde_bureau(request)):
             return garde
         conn = get_tournoi_connection()
         try:
@@ -5230,7 +5314,7 @@ def _routes_liste_programme(liste: str) -> None:
 
     def deplacer(sens: str):
         def action(request: Request, id_entree: int):
-            if (garde := _garde(request)):
+            if (garde := _garde_bureau(request)):
                 return garde
             conn = get_tournoi_connection()
             try:
@@ -5312,14 +5396,14 @@ def _page_categories_signalement(request: Request, message: str | None = None):
 @router.get("/categories-signalement")
 def categories_signalement_page(request: Request):
     """Écran dédié : liste des catégories proposées au bénévole qui signale."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _page_categories_signalement(request, request.query_params.get("msg"))
 
 
 @router.post("/categories-signalement")
 def categories_signalement_creer(request: Request, nom: str = Form("")):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5337,7 +5421,7 @@ def categories_signalement_creer(request: Request, nom: str = Form("")):
 
 @router.post("/categories-signalement/{id_categorie:int}/renommer")
 def categories_signalement_renommer(request: Request, id_categorie: int, nom: str = Form("")):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5359,7 +5443,7 @@ def categories_signalement_renommer(request: Request, id_categorie: int, nom: st
 
 @router.post("/categories-signalement/{id_categorie:int}/archiver")
 def categories_signalement_archiver(request: Request, id_categorie: int):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5372,7 +5456,7 @@ def categories_signalement_archiver(request: Request, id_categorie: int):
 
 @router.post("/categories-signalement/{id_categorie:int}/reactiver")
 def categories_signalement_reactiver(request: Request, id_categorie: int):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5387,7 +5471,7 @@ def categories_signalement_reactiver(request: Request, id_categorie: int):
 @router.get("/categories-signalement/{id_categorie:int}/supprimer")
 def categories_signalement_supprimer_confirmer(request: Request, id_categorie: int):
     """Confirmation sans JavaScript avant de supprimer une catégorie."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5408,7 +5492,7 @@ def categories_signalement_supprimer(request: Request, id_categorie: int,
     Suppression confirmée (case `confirmation=oui`). Sans la case, la page de
     confirmation revient : rien n'est supprimé, rien n'est journalisé.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5439,7 +5523,7 @@ def categories_signalement_supprimer(request: Request, id_categorie: int,
 
 @router.post("/categories-signalement/{id_categorie:int}/monter")
 def categories_signalement_monter(request: Request, id_categorie: int):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5451,7 +5535,7 @@ def categories_signalement_monter(request: Request, id_categorie: int):
 
 @router.post("/categories-signalement/{id_categorie:int}/descendre")
 def categories_signalement_descendre(request: Request, id_categorie: int):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -5494,7 +5578,7 @@ def signalements_page(request: Request, etat: str = "ouverts",
     derrière le mot de passe (§7). Le compteur d'ouverts est celui du tableau
     de bord — même service, un seul domicile.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
 
     contexte = carnet.contexte_liste(PREFIXE_SIGNALEMENTS, etat, categorie)
@@ -5522,7 +5606,7 @@ def signalement_traiter(request: Request, id_signalement: int,
     `services.fermer_signalement`, la décision de journalisation dans
     `carnet.journaliser_traite`.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     from app.routes.catalogue import _entier_ou_none
 
@@ -5598,7 +5682,7 @@ def _signalements_filtres(etat: str, categorie: str | None):
 def signalements_export_xlsx(request: Request, etat: str = "ouverts",
                              categorie: str | None = None):
     """Télécharge le carnet de maintenance au format Excel (filtres respectés)."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     lignes, _etat, _filtre = _signalements_filtres(etat, categorie)
     donnees = [
@@ -5626,7 +5710,7 @@ def signalements_export_xlsx(request: Request, etat: str = "ouverts",
 def signalements_export_pdf(request: Request, etat: str = "ouverts",
                             categorie: str | None = None):
     """Télécharge la liste imprimable des signalements (filtres respectés)."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     lignes, _etat, filtre_txt = _signalements_filtres(etat, categorie)
     # Couleur d'identité (lot 3c) : la ROUTE la lit et la transmet — voir la
@@ -5743,7 +5827,7 @@ def rangement_ranger_jeux(
     boîtes partagent le même emplacement non vide
     (`services.rangement_par_titre`).
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     from app.routes.catalogue import _entier_ou_none
 
@@ -5827,7 +5911,7 @@ def rangement_ranger_appliquer(
     a fait écraser tous les jeux affichés quand la valeur du bouton se perdait.
     Une écriture de masse ne se déduit jamais d'une valeur absente.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     from app.routes.catalogue import _entier_ou_none
 

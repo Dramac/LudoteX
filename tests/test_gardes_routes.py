@@ -13,11 +13,15 @@ route sous `PREFIXES_RESERVES`, doit porter l'une des gardes reconnues :
 
 - `Depends(auth.exiger_jeton)` — dans la signature, dans `dependencies=`,
   ou sur le routeur ;
-- un appel à `_garde(...)` dans le corps de la fonction, où `_garde` est
-  BIEN l'une des gardes d'administration du projet (`routes/admin.py`,
-  `planning/routes.py`, `routes/rendez_vous.py`) — une fonction locale du
-  même nom ne compte pas ;
-- la classe de route `RouteEnvoiAdmin`, qui garde avant de lire le corps.
+- un appel à `_garde(...)`, `_garde_bureau(...)` ou `_garde_admin(...)` dans
+  le corps de la fonction, où ce nom désigne BIEN l'une des gardes
+  d'administration du projet (`routes/admin.py::_garde` et `_garde_bureau`,
+  `planning/routes.py::_garde`, `routes/rendez_vous.py::_garde`) — une
+  fonction locale du même nom ne compte pas. Les deux derniers noms viennent
+  du lot bureau-2 : la garde du périmètre du bureau, et la garde
+  administrateur seul des purges du planning (qui EST `routes/admin.py::_garde`) ;
+- la classe de route `RouteEnvoiAdmin` (et sa sous-classe `RouteEnvoiBureau`),
+  qui garde avant de lire le corps.
 
 Le test vérifie la PRÉSENCE d'une garde, pas sa forme : la redirection vers
 /admin reste la règle des routes d'administration.
@@ -75,7 +79,12 @@ GARDES_DEPENDANCE = (auth.exiger_jeton,)
 # Série soirees, lot 1 : la garde UNIQUE du module rendez-vous, qui n'accepte
 # aujourd'hui que la session admin (et transmet la page demandée). Le jour d'un
 # rôle « bénévole permanent », c'est elle qui changera, pas ses routes.
-GARDES_CORPS = (routes_admin._garde, routes_planning._garde, routes_rendez_vous._garde)
+# Lot bureau-2 : `_garde_bureau` (périmètre du bureau) s'y ajoute ; la garde
+# des purges du planning, `_garde_admin`, EST `routes_admin._garde`.
+GARDES_CORPS = (routes_admin._garde, routes_admin._garde_bureau,
+                routes_planning._garde, routes_rendez_vous._garde)
+# Les noms sous lesquels une garde est appelée dans le corps d'une route.
+NOMS_GARDES = ("_garde", "_garde_bureau", "_garde_admin")
 
 # (méthode, chemin tel que FastAPI le déclare) → pourquoi aucune garde.
 EXCEPTIONS: dict[tuple[str, str], str] = {
@@ -115,12 +124,15 @@ def _garde_par_dependance(route: APIRoute) -> bool:
 
 
 def _garde_dans_le_corps(route: APIRoute) -> bool:
-    """Un appel à `_garde(...)` dans le corps, ET ce `_garde` est une vraie garde."""
-    if route.endpoint.__globals__.get("_garde") not in GARDES_CORPS:
+    """Un appel à l'un des `NOMS_GARDES` dans le corps, ET ce nom désigne, dans
+    le module de la route, une vraie garde."""
+    vraies = {nom for nom in NOMS_GARDES
+              if route.endpoint.__globals__.get(nom) in GARDES_CORPS}
+    if not vraies:
         return False
     arbre = ast.parse(textwrap.dedent(inspect.getsource(route.endpoint)))
     return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
-               and n.func.id == "_garde" for n in ast.walk(arbre))
+               and n.func.id in vraies for n in ast.walk(arbre))
 
 
 def est_gardee(route: APIRoute) -> bool:

@@ -302,7 +302,9 @@ def menu_navigation(request: Request) -> Menu:
         if isinstance(c, tuple):
             return any(visible(n) for n in c)
         if c == "admin":
-            return admin_auth.admin_connecte(request)
+            # Bureau ou administrateur (lot bureau-2) : le bureau rejoint
+            # son tableau de bord par cette entrée.
+            return admin_auth.bureau_ou_admin(request)
         if c == "annonce":
             return visible("live") and services.annonce_benevoles_ouverte()
         if c == "programme_a_venir":

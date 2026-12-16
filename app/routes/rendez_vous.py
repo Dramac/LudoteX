@@ -99,12 +99,14 @@ CREER = f"{ACCUEIL}/creer"
 # ---------------------------------------------------------------------------
 def _garde(request: Request):
     """
-    Seule garde des écrans et des écritures du module. Aujourd'hui : la
-    session admin. Refus : redirection vers la connexion, qui ramènera à la
-    page demandée (une lecture) ou à l'accueil du module (après un envoi de
-    formulaire, dont l'adresse ne s'affiche pas).
+    Seule garde des écrans et des écritures du module. Depuis le lot
+    bureau-2 : la session bureau OU admin (`admin_auth.bureau_ou_admin`) —
+    tout le module est dans le périmètre du bureau, et c'est cette fonction
+    qui a changé, pas les routes. Refus : redirection vers la connexion, qui
+    ramènera à la page demandée (une lecture) ou à l'accueil du module (après
+    un envoi de formulaire, dont l'adresse ne s'affiche pas).
     """
-    if admin_auth.admin_connecte(request):
+    if admin_auth.bureau_ou_admin(request):
         return None
     suite = request.url.path
     if request.method == "GET" and request.url.query:

@@ -13,10 +13,19 @@ ce que les rendus parcourent (`_admin_menu.html`) :
 
 Le cadre est posé par `base.html` lui-même, sans qu'aucun gabarit
 `admin_*.html` ait à le demander (arbitrage de Simon, 2026-12-04) : il
-apparaît quand un administrateur est connecté ET que la page appartient à une
-entrée d'ici. Une page partagée avec les bénévoles (`/programme/gestion`,
-`/planning/admin`, `/tombola/gestion`) ne le prend donc que pour
-l'administrateur.
+apparaît quand un administrateur OU LE BUREAU est connecté ET que la page
+appartient à une entrée d'ici. Une page partagée avec les bénévoles
+(`/programme/gestion`, `/planning/admin`, `/tombola/gestion`) ne le prend donc
+que pour eux.
+
+NIVEAUX (lot bureau-2)
+----------------------
+Chaque entrée dit si elle est ouverte au bureau (`bureau=True`) ; par défaut,
+non : refus par défaut, comme les gardes. Le bureau ne voit que ses entrées,
+et un groupe sans entrée ne s'affiche pas. Le marquage suit les gardes, il ne
+les remplace pas : `tests/test_acces_bureau.py` vérifie que chaque entrée
+`bureau=True` mène à une route de `OUVERTES_AU_BUREAU`, et chaque entrée
+administrateur seul à une route qui n'y est pas.
 
 RÈGLES
 ------
@@ -24,7 +33,11 @@ RÈGLES
   prépare un module avant de l'ouvrir (rendez-vous, tombola…). Toutes les
   entrées sont montrées, quel que soit l'état des modules. Seul le lien vers
   le site de formation a une condition (celle d'avant ce lot).
-- **Aucune lecture en base** : libellés fixes, aucun compteur. Le nombre de
+- **Aucune lecture en base** : libellés fixes, aucun compteur. Le niveau se
+  lit par `admin_auth.bureau_ou_admin` : la session admin est en mémoire, la
+  session bureau est lue UNE fois par requête et mémorisée sur
+  `request.state` par `bureau_connecte` — la garde de la page l'a déjà lue,
+  le cadre ne coûte donc aucune requête de plus. Le nombre de
   signalements ouverts ne figure que dans « À traiter », sur le tableau de
   bord (arbitrage du lot admin-1 : un compteur ici coûterait une requête sur
   CHAQUE page d'administration, motif déjà retenu au lot menu-1 pour le
@@ -68,38 +81,41 @@ class EntreeAdmin:
     # absent EN mode formation et quand aucune adresse n'est réglée). Son
     # adresse n'est pas écrite ici : elle est transmise à `cadre_admin`.
     condition: str | None = None
+    # Ouverte au bureau (lot bureau-2). Faux par défaut : une entrée ajoutée
+    # demain reste à l'administrateur tant qu'on ne l'y ouvre pas.
+    bureau: bool = False
 
 
 ACCUEIL = EntreeAdmin("Tableau de bord", "🏠", "/admin")
 
 ENTREES: dict[str, EntreeAdmin] = {
     # --- Jeux et boîtes -----------------------------------------------------
-    "jeux": EntreeAdmin("Rechercher un jeu", "🔎", "/admin/jeux", aussi=("/admin/jeu/",)),
-    "jeu_nouveau": EntreeAdmin("Créer un jeu", "➕", "/admin/jeu-nouveau"),
-    "etiquettes": EntreeAdmin("Étiquettes", "🖨️", "/admin/etiquettes", ordinateur=True,
+    "jeux": EntreeAdmin("Rechercher un jeu", "🔎", "/admin/jeux", aussi=("/admin/jeu/",), bureau=True),
+    "jeu_nouveau": EntreeAdmin("Créer un jeu", "➕", "/admin/jeu-nouveau", bureau=True),
+    "etiquettes": EntreeAdmin("Étiquettes", "🖨️", "/admin/etiquettes", ordinateur=True, bureau=True,
                               aussi=("/admin/etiquette/",)),
-    "rangement": EntreeAdmin("Rangement", "🗄️", "/admin/rangement"),
+    "rangement": EntreeAdmin("Rangement", "🗄️", "/admin/rangement", bureau=True),
     # Pas de compteur « (3) » : voir l'en-tête du module.
-    "carnet": EntreeAdmin("Carnet de maintenance", "⚠️", "/admin/signalements"),
-    "categories": EntreeAdmin("Catégories de signalement", "🏷️", "/admin/categories-signalement"),
-    "demandes": EntreeAdmin("Jeux demandés", "🙋", "/admin/jeux-demandes"),
+    "carnet": EntreeAdmin("Carnet de maintenance", "⚠️", "/admin/signalements", bureau=True),
+    "categories": EntreeAdmin("Catégories de signalement", "🏷️", "/admin/categories-signalement", bureau=True),
+    "demandes": EntreeAdmin("Jeux demandés", "🙋", "/admin/jeux-demandes", bureau=True),
     # --- L'événement --------------------------------------------------------
-    "evenement": EntreeAdmin("Nom, date, éditions", "📅", "/admin/evenement"),
+    "evenement": EntreeAdmin("Nom, date, éditions", "📅", "/admin/evenement", bureau=True),
     # Page partagée avec les bénévoles : le cadre n'y apparaît que pour
     # l'administrateur (base.html).
-    "programme": EntreeAdmin("Programme et tournois", "🗓️", "/programme/gestion"),
+    "programme": EntreeAdmin("Programme et tournois", "🗓️", "/programme/gestion", bureau=True),
     "importer": EntreeAdmin("Importer le programme", "📥", "/admin/creneaux/importer",
-                            ordinateur=True, aussi=("/admin/creneaux/",)),
-    "types": EntreeAdmin("Types de séance", "🎪", "/admin/programme-types"),
-    "publics": EntreeAdmin("Publics", "👪", "/admin/programme-publics"),
-    "lieux": EntreeAdmin("Lieux et tables", "📍", "/admin/programme-lieux"),
-    "ecran": EntreeAdmin("Écran de salle", "📺", "/admin/ecran-salle"),
+                            ordinateur=True, bureau=True, aussi=("/admin/creneaux/",)),
+    "types": EntreeAdmin("Types de séance", "🎪", "/admin/programme-types", bureau=True),
+    "publics": EntreeAdmin("Publics", "👪", "/admin/programme-publics", bureau=True),
+    "lieux": EntreeAdmin("Lieux et tables", "📍", "/admin/programme-lieux", bureau=True),
+    "ecran": EntreeAdmin("Écran de salle", "📺", "/admin/ecran-salle", bureau=True),
     # Page bénévole (jeton), sous la garde du module : module désactivé, elle
     # répond « Module indisponible », qui mène l'administrateur à
     # « Fonctionnalités » (lot admin-14). La page publique `/tombola` n'en
     # relève pas (règle du plus long début : `/tombola` ≠ `/tombola/gestion`).
-    "tombola": EntreeAdmin("Tombola", "🎟️", "/tombola/gestion"),
-    "planning": EntreeAdmin("Planning bénévole", "👥", "/planning/admin"),
+    "tombola": EntreeAdmin("Tombola", "🎟️", "/tombola/gestion", bureau=True),
+    "planning": EntreeAdmin("Planning bénévole", "👥", "/planning/admin", bureau=True),
     # --- Hors événement -----------------------------------------------------
     # Toujours proposé au bureau, même module désactivé : il prépare avant
     # d'ouvrir la page.
@@ -107,30 +123,30 @@ ENTREES: dict[str, EntreeAdmin] = {
     # à l'adresse d'avant (liens « ← », favoris, retour du compteur ; la
     # fiche d'un rendez-vous daté en relève), et CRÉER, avec ce qui ne sert
     # qu'à créer : réguliers, ajout d'un ponctuel, lieux.
-    "rdv": EntreeAdmin("Calendrier des rendez-vous", "📆", "/admin/rendez-vous"),
+    "rdv": EntreeAdmin("Calendrier des rendez-vous", "📆", "/admin/rendez-vous", bureau=True),
     "rdv_creer": EntreeAdmin("Créer des rendez-vous", "✏️", "/admin/rendez-vous/creer",
-                             aussi=("/admin/rendez-vous/reguliers/",
+                             bureau=True, aussi=("/admin/rendez-vous/reguliers/",
                                     "/admin/rendez-vous/nouveau",
                                     "/admin/rendez-vous/lieux")),
-    "valises": EntreeAdmin("Valises", "🧳", "/admin/rendez-vous/valises"),
+    "valises": EntreeAdmin("Valises", "🧳", "/admin/rendez-vous/valises", bureau=True),
     "bilan": EntreeAdmin("Bilan des rendez-vous", "📈", "/admin/rendez-vous/bilan",
-                         ordinateur=True),
+                         ordinateur=True, bureau=True),
     # --- Accès et sécurité --------------------------------------------------
-    "jeton": EntreeAdmin("Accès bénévole", "🔗", "/admin/jeton"),
+    "jeton": EntreeAdmin("Accès bénévole", "🔗", "/admin/jeton", bureau=True),
     "motdepasse": EntreeAdmin("Mot de passe", "🔑", "/admin/motdepasse"),
     "journal": EntreeAdmin("Journal d'activité", "📜", "/admin/journal"),
     "supervision": EntreeAdmin("Supervision", "🩺", "/admin/supervision"),
     # --- Données ------------------------------------------------------------
     "donnees": EntreeAdmin("Catalogue et sauvegardes", "🗄️", "/admin/donnees",
                            ordinateur=True, aussi=("/admin/sauvegarde/",)),
-    "palmares": EntreeAdmin("Gagnants des tournois", "🏆", "/admin/palmares"),
-    "interne": EntreeAdmin("Responsables et consignes", "📝", "/admin/organisation-interne"),
+    "palmares": EntreeAdmin("Gagnants des tournois", "🏆", "/admin/palmares", bureau=True),
+    "interne": EntreeAdmin("Responsables et consignes", "📝", "/admin/organisation-interne", bureau=True),
     # --- Réglages -----------------------------------------------------------
     "identite": EntreeAdmin("Identité", "🎨", "/admin/identite"),
     "fonctionnalites": EntreeAdmin("Fonctionnalités", "🔧", "/admin/fonctionnalites"),
-    "aide": EntreeAdmin("Aide", "❓", "/admin/aide"),
+    "aide": EntreeAdmin("Aide", "❓", "/admin/aide", bureau=True),
     "formation": EntreeAdmin("Site de formation", "🎓", "",
-                             externe=True, condition="formation"),
+                             externe=True, condition="formation", bureau=True),
 }
 
 # Groupes par thème, validés sur maquette par Simon le 2026-12-04
@@ -181,10 +197,11 @@ def entree_de(chemin: str) -> str | None:
 
 def cadre_admin(request: Request, formation_url: str | None = None) -> CadreAdmin | None:
     """
-    Le cadre de cette page, ou None : pas d'administrateur connecté, ou page
-    qui n'appartient à aucune entrée. Calculé une seule fois par requête
-    (mémorisé sur `request.state`), sans aucune lecture en base : la session
-    admin se lit dans le cookie.
+    Le cadre de cette page, ou None : ni administrateur ni bureau connecté,
+    ou page qui n'appartient à aucune entrée. Calculé une seule fois par
+    requête (mémorisé sur `request.state`). Le bureau ne reçoit que les
+    entrées `bureau=True`, et un groupe vide est omis. Aucune lecture en base
+    de plus : voir « Aucune lecture en base » en tête du module.
 
     `formation_url` : l'adresse du site de formation, déjà filtrée par
     l'appelant (None en mode formation ou sans adresse réglée). C'est
@@ -194,7 +211,8 @@ def cadre_admin(request: Request, formation_url: str | None = None) -> CadreAdmi
     if hasattr(request.state, "_cadre_admin"):
         return request.state._cadre_admin
     cadre = None
-    if admin_auth.admin_connecte(request):
+    if admin_auth.bureau_ou_admin(request):
+        admin = admin_auth.admin_connecte(request)
         courante = entree_de(request.url.path)
         if courante is not None:
             groupes = []
@@ -203,6 +221,8 @@ def cadre_admin(request: Request, formation_url: str | None = None) -> CadreAdmi
                 entrees = []
                 for c in cles:
                     e = ENTREES[c]
+                    if not (admin or e.bureau):
+                        continue
                     if e.condition == "formation":
                         if not formation_url:
                             continue

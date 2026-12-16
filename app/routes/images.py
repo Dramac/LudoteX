@@ -117,13 +117,13 @@ def image_vignette_bgg(request: Request, numero: str):
     """
     La copie locale de la vignette de la fiche BGG `numero`, ou un 404 nu.
 
-    404 aussi SANS SESSION D'ADMINISTRATION quand la case publique est
+    404 aussi SANS SESSION BUREAU NI ADMIN quand la case publique est
     décochée, et non une redirection vers la connexion : cette adresse est
     demandée par une balise `<img>`, et un refus ne doit pas dire si la
     copie existe. La case est lue en base par la route, à chaque requête :
     décochée, la route se referme aussitôt.
     """
-    admin = admin_auth.admin_connecte(request)
+    admin = admin_auth.bureau_ou_admin(request)
     if not _NUMERO_BGG.fullmatch(numero):
         return Response(status_code=404)
     bgg_id = int(numero)

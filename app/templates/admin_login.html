@@ -9,14 +9,6 @@
 <section class="carte">
   <h1>Administration</h1>
 
-  {#- Session BUREAU ouverte sur cet appareil (lot bureau-1) : elle n'ouvre pas
-      le tableau de bord. La phrase le dit ; le formulaire reste là pour qui
-      veut entrer en administrateur. -#}
-  {% if bureau %}
-    <p class="resultat resultat-ok">Vous êtes connecté avec le mot de passe du bureau.
-      <a class="lien lien-cible" href="/admin/logout">Se déconnecter</a></p>
-  {% endif %}
-
   {% if not configure %}
     <div class="resultat resultat-attention">
       {% if mdp_exemple %}

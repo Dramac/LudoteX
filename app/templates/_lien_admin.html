@@ -1,0 +1,14 @@
+{#- Lien vers une page RÉSERVÉE À L'ADMINISTRATEUR, posé dans une page ouverte
+    au bureau (lot bureau-2). L'administrateur a le lien ; le bureau a le nom
+    de la page en gras, dit réservé — jamais un lien qui le renverrait à son
+    tableau de bord. S'importe avec le contexte (`request`) :
+      {% from "_lien_admin.html" import lien_admin with context %}
+      {{ lien_admin("/admin/fonctionnalites", "Fonctionnalités") }}
+-#}
+{% macro lien_admin(url, texte, classe="lien") -%}
+{%- if est_admin(request) -%}
+<a class="{{ classe }}" href="{{ url }}">{{ texte }}</a>
+{%- else -%}
+<strong>{{ texte }}</strong> (réservé à l'administrateur)
+{%- endif -%}
+{%- endmacro %}

@@ -16,7 +16,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
 from app import journal, sauvegarde
-from app.routes.admin import _garde
+from app.routes.admin import _garde, _garde_bureau
 from app.services import pluriel
 from app.templating import templates
 from app.tournoi import gagnant, interne
@@ -44,7 +44,7 @@ def _page(request: Request, message: tuple[str, str] | None = None):
 @router_admin.get("/organisation-interne")
 def page(request: Request):
     """Combien de séances portent un responsable ou une consigne, par édition. Aucun texte."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _page(request)
 

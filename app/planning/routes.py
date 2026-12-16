@@ -6,9 +6,15 @@ CONVENTIONS (alignées sur le reste de l'app)
 - Pages servies par Jinja2 (`app.templating.templates`), gabarits `planning_*.html`.
 - Trois niveaux d'accès (docs/conception-planning.md §3) :
   - PUBLIC : entrée /planning, formulaire de collecte, vue publiée, « mon planning ».
-  - ADMIN (mot de passe, `app.admin_auth`) : trame, besoins, préremplissage,
-    édition de la grille, états, exports, purge. Garde `_garde` (redirige vers
-    /admin si non connecté), comme app/routes/admin.py.
+  - BUREAU OU ADMIN (mot de passe, `app.admin_auth`) : trame, besoins,
+    préremplissage, édition de la grille, états, exports. Garde `_garde`
+    (`admin_auth.bureau_ou_admin`, lot bureau-2 ; redirige vers /admin si non
+    connecté). La session bureau se lit par `admin_auth`, jamais par une
+    requête de ce module vers la base de prêt.
+  - ADMIN SEUL : la PURGE d'une édition (arbitrage 4 de la série bureau :
+    le bureau consulte et ajuste, l'administrateur purge). Garde
+    `_garde_admin`, qui EST `routes/admin.py::_garde` : même refus partout
+    (un bureau va vers `/admin?refus=reserve`), aucune règle recopiée.
 - Connexion à la base SÉPARÉE du planning via `app.planning.db.get_connection`,
   toujours ouverte/fermée dans un try/finally.
 
@@ -18,10 +24,11 @@ CARTE DES URL
     /planning/collecte/{ev}                    formulaire de souhaits (+ ?code=)
     /planning/collecte/{ev}/merci              confirmation (affiche le code)
     /planning/mon                              « mon planning » (?code=)
-    /planning/admin                 [admin]    liste des événements + création + démo
-    /planning/admin/{ev}            [admin]    gestion d'un événement (tout-en-un)
-    /planning/admin/{ev}/...        [admin]    actions POST (trame, besoins, grille…)
-    /planning/admin/{ev}/export.xlsx|pdf [admin] exports
+    /planning/admin                 [bureau]   liste des événements + création + démo
+    /planning/admin/{ev}            [bureau]   gestion d'un événement (tout-en-un)
+    /planning/admin/{ev}/...        [bureau]   actions POST (trame, besoins, grille…)
+    /planning/admin/{ev}/export.xlsx|pdf [bureau] exports
+    /planning/admin/{ev}/purger     [admin]    purge (confirmation, puis effacement)
 
 GESTES DÉFINITIFS (série admin, lot 12)
 ---------------------------------------
@@ -48,14 +55,19 @@ from app import admin_auth, admin_menu, journal
 from app.planning import demo, exports, services
 from app.planning.db import get_connection
 from app.services import FUSEAU_LOCAL, nom_association, theme_association
+from app.routes.admin import _garde as _garde_admin  # purge : admin seul
 from app.templating import templates
 
 router = APIRouter(tags=["planning"])
 
 
 def _garde(request: Request):
-    """Redirige vers la connexion admin si non authentifié, sinon None."""
-    if not admin_auth.admin_connecte(request):
+    """
+    Garde du module, ouverte au BUREAU (lot bureau-2) : None pour une session
+    bureau ou admin, sinon la redirection vers la connexion. Les deux routes
+    de purge appellent `_garde_admin` à sa place.
+    """
+    if not admin_auth.bureau_ou_admin(request):
         return RedirectResponse("/admin", status_code=303)
     return None
 
@@ -881,7 +893,7 @@ def _page_purger(request: Request, conn, evenement: dict, *, erreur=None, status
 @router.get("/planning/admin/{ev:int}/purger")
 def admin_purger_page(request: Request, ev: int):
     """Confirmation de la purge : des nombres, jamais un nom ; rien d'écrit."""
-    if (r := _garde(request)) is not None:
+    if (r := _garde_admin(request)) is not None:
         return r
     conn = get_connection()
     try:
@@ -902,7 +914,7 @@ def admin_purger(request: Request, ev: int, confirmation: str = Form("")):
     effaçait tout. Sans la case, la page revient en 400 ; une édition déjà
     partie ramène à la liste. Ni l'un ni l'autre ne se journalise.
     """
-    if (r := _garde(request)) is not None:
+    if (r := _garde_admin(request)) is not None:
         return r
     conn = get_connection()
     try:

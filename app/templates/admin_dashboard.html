@@ -9,11 +9,20 @@
    (masquées à partir de 1024 px : le bandeau latéral porte les mêmes
    entrées), état du serveur en résumé, puis les actions définitives. Aucun
    JavaScript ; les deux gestes définitifs mènent chacun à une page de
-   confirmation (arbitrage 6), plus aucun confirm(). #}
+   confirmation (arbitrage 6), plus aucun confirm().
+   `vue_bureau` (lot bureau-2, arbitrage 9 de la série bureau) : le tableau
+   de bord du BUREAU garde « À traiter » et les tuiles de son périmètre (le
+   cadre ne lui donne que ses entrées) ; ni état du serveur (non calculé),
+   ni actions définitives, qui lui sont réservées. Les titres restent sans
+   saut : h1, puis des h2. #}
 {% block contenu %}
 {% from "_admin_menu.html" import tuiles with context %}
 <section class="carte">
   <h1>Administration</h1>
+  {% if vue_bureau %}
+  {# **Se déconnecter** reste en pied de page, comme pour l'administrateur. #}
+  <p>Connecté avec le mot de passe du bureau.</p>
+  {% endif %}
   {% if message %}
     <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}">
       {{ message[1] }}
@@ -63,6 +72,7 @@
 {# État du serveur, en résumé : une ligne par bloc de la supervision, l'état
    DIT en texte (« Ok », « Attention »), pas seulement par la couleur. Le
    détail reste sur /admin/supervision (admin_supervision.html). #}
+{% if not vue_bureau %}
 <section class="carte" aria-labelledby="adm-etat">
   <h2 id="adm-etat">État du serveur</h2>
   <ul class="adm-etat">
@@ -94,6 +104,7 @@
   </ul>
   <p><a class="lien lien-cible" href="/admin/supervision">Toute la supervision</a></p>
 </section>
+{% endif %}
 
 {% if mode_formation %}
 <section class="carte">
@@ -108,6 +119,7 @@
 {# `id` : la section « Organisation » de /stats et la page de libération des
    QR éphémères y renvoient un administrateur quand des prêts sont restés
    ouverts (lots bilan-7a, comptoir-8b). Cadre rouge : couleur sémantique. #}
+{% if not vue_bureau %}
 <section class="carte adm-sensible" id="fin-evenement" aria-labelledby="adm-definitif">
   <h2 id="adm-definitif">Actions définitives</h2>
   <h3>Fin d'événement</h3>
@@ -121,6 +133,7 @@
   <p><a class="adm-bouton-danger" href="/admin/formation/reinitialiser">Réinitialiser les données de formation…</a></p>
   {% endif %}
 </section>
+{% endif %}
 
 <p class="adm-deconnexion"><a class="lien lien-cible" href="/admin/logout">Se déconnecter</a></p>
 {% endblock %}

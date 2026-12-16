@@ -261,9 +261,9 @@ def fiche(request: Request, id_exemplaire: str):
             if services.rangement_visible(request):
                 emplacement = services.emplacement_actuel(conn, id_exemplaire)
             # « Joué ce soir » (série soirees, lot 3) : le QR ouvert par
-            # l'appareil photo mène ici, pas à /pret. Session ADMIN pendant un
+            # l'appareil photo mène ici, pas à /pret. Session BUREAU OU ADMIN pendant un
             # rendez-vous en cours seulement ; le public ne voit jamais rien.
-            if admin_auth.admin_connecte(request):
+            if admin_auth.bureau_ou_admin(request):
                 jeux_rdv = jeux_rendez_vous.propositions(conn, id_exemplaire)
     finally:
         conn.close()

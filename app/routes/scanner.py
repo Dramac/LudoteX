@@ -201,13 +201,13 @@ def scanner(request: Request, debug: str = "", lettres: str = "", joue: str = ""
 
     `joue`, `rdv`, `ex` : le retour après « Joué ce soir » (lot soirees-3) —
     un CODE fermé et deux identifiants, jamais un texte. La phrase est
-    recomposée en base, et seulement pour une session admin.
+    recomposée en base, et seulement pour une session bureau ou admin.
     """
     conn = get_connection()
     try:
         etat = _etat_rangement(conn, request)
         confirmation = (jeux_rendez_vous.confirmation(conn, joue, rdv, ex, retour="scanner")
-                        if joue and admin_auth.admin_connecte(request) else None)
+                        if joue and admin_auth.bureau_ou_admin(request) else None)
         return _page(conn, request, etat, scan_debug=debug == "1",
                      confirmation_joue=confirmation, prep_refus=prep)
     finally:

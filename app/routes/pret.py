@@ -282,12 +282,13 @@ def _rendu(request: Request, id_exemplaire: str, resultat: dict | None = None,
         signalements_ouverts = services.signalements_ouverts(conn, id_exemplaire) if info else []
         # Boîte éphémère jamais sortie (lot comptoir-8a) : « Corriger le nom ».
         nom_corrigeable = bool(info) and services.nom_ephemere_corrigeable(
-            conn, id_exemplaire, par_le_bureau=admin_auth.admin_connecte(request))
-        # « Joué ce soir » (lot soirees-3) : session ADMIN en plus de la garde
+            conn, id_exemplaire, par_le_bureau=admin_auth.bureau_ou_admin(request))
+        # « Joué ce soir » (lot soirees-3) : session BUREAU OU ADMIN (lot
+        # bureau-2 : la cible est dans son périmètre) en plus de la garde
         # de l'écran — le jeton seul ne voit rien. Liste vide hors rendez-vous
         # en cours : l'écran est alors exactement celui d'avant.
         boutons_joue = (jeux_rendez_vous.propositions(conn, id_exemplaire)
-                        if jeux_rdv and info and admin_auth.admin_connecte(request) else [])
+                        if jeux_rdv and info and admin_auth.bureau_ou_admin(request) else [])
     finally:
         conn.close()
     # QR éphémère encore VIERGE (lot comptoir-8a) : au lieu de « Exemplaire
@@ -1299,7 +1300,7 @@ def nom_ecran(request: Request, id_exemplaire: str, _=Depends(exiger_jeton)):
     try:
         info = services.info_exemplaire(conn, id_exemplaire)
         corrigeable = info is not None and services.nom_ephemere_corrigeable(
-            conn, id_exemplaire, par_le_bureau=admin_auth.admin_connecte(request))
+            conn, id_exemplaire, par_le_bureau=admin_auth.bureau_ou_admin(request))
     finally:
         conn.close()
     if info is None:
@@ -1336,7 +1337,7 @@ def nom_enregistrer(request: Request, id_exemplaire: str, nom: str = Form(""),
             if mode == "corriger":
                 res = services.corriger_nom_ephemere(
                     conn, id_exemplaire, nom,
-                    par_le_bureau=admin_auth.admin_connecte(request))
+                    par_le_bureau=admin_auth.bureau_ou_admin(request))
             else:
                 res = services.nommer_code_ephemere(conn, id_exemplaire, nom)
         except services.NomEphemereRefuse as exc:

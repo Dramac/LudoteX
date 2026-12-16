@@ -192,13 +192,14 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
   un écran de scan dédié, manquants retrouvés ou signalés au carnet) ;
   kit de publication (visuels PNG dessinés en mémoire, textes à copier,
   partage natif, programme du mois et lettre ; aucune API ni e-mail) ;
-  garde unique réservée à l'admin.
+  garde unique, ouverte au bureau et à l'admin.
 - **Rangement**, **carnet de maintenance** (`/maintenance`,
   `/admin/signalements`), **tombola** (désactivée par défaut), **journal
   d'activité** (`/admin/journal`, `scripts/journal.py`).
 - **Administration** (`/admin`, mot de passe distinct du jeton ; mot de
   passe du **bureau** posé par l'admin, même écran, sessions durables en
-  base, droits d'un bénévole seulement à ce jour — série bureau) — jeton et
+  base ; périmètre du bureau route par route, refus par défaut, liste
+  `OUVERTES_AU_BUREAU` de `tests/test_acces_bureau.py` — série bureau) — jeton et
   appareils, fiches de jeux (correction, rattachement, retrait réversible),
   données **BoardGameGeek** (seul site appelé, vignettes copiées en WebP,
   CSP élargie dans la seule `location /admin/`), étiquettes, import/export,

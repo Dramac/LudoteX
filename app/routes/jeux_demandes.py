@@ -31,7 +31,7 @@ from fastapi.responses import Response
 from app import editions, exports, jeux_demandes, journal, sauvegarde, services
 from app.auth import exiger_jeton
 from app.db import get_connection
-from app.routes.admin import _garde
+from app.routes.admin import _garde, _garde_bureau
 from app.templating import templates
 
 router = APIRouter(tags=["jeux-demandes"])
@@ -172,7 +172,7 @@ def _page_admin(request: Request, edition: str | None = None,
 @router_admin.get("/jeux-demandes")
 def admin_jeux_demandes(request: Request, edition: str | None = None):
     """La liste groupée, filtrable par édition (la période nommée des statistiques)."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _page_admin(request, edition)
 
@@ -193,7 +193,7 @@ def admin_jeux_demandes_fusionner(request: Request, source: str = Form(""),
     nombres). Avec : la fusion. Un groupe disparu entre-temps, ou une cible
     identique à la source : rien n'est écrit, la liste le dit.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -224,7 +224,7 @@ def admin_jeux_demandes_fusionner(request: Request, source: str = Form(""),
 def admin_jeux_demandes_supprimer(request: Request, cle: str = Form(""),
                                   confirmation: str = Form("")):
     """Supprime un groupe, après confirmation (définitif, sous `secure_delete`)."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:
@@ -305,7 +305,7 @@ def admin_jeux_demandes_export(request: Request, edition: str | None = None):
     depuis /stats. Respecte le filtre d'édition. Journalisé (le nombre de
     lignes) : un fichier sorti du serveur est la seule trace possible.
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     conn = get_connection()
     try:

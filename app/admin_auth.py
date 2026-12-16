@@ -48,9 +48,11 @@ La session bureau, elle, est DURABLE : persistée en base de prêt (table
 `sessions_bureau`, empreinte SHA-256 de l'identifiant seulement), échéance
 glissante de `DUREE_SESSION_BUREAU`, cookie séparé `bureau_session`. Elle
 survit donc aux redémarrages, contrairement à la session admin, inchangée.
-Une session bureau donne les droits d'un bénévole (`auth.peut_ecrire`) et
-ne passe AUCUNE garde d'administration : `admin_connecte` ne lit jamais le
-cookie du bureau.
+Une session bureau donne les droits d'un bénévole (`auth.peut_ecrire`) et,
+depuis le lot bureau-2, ouvre le PÉRIMÈTRE du bureau : les routes qui
+appellent `bureau_ou_admin` (par `routes/admin.py::_garde_bureau` ou la
+garde de leur module). `admin_connecte` ne lit toujours jamais le cookie du
+bureau : une route qui ne l'appelle que lui reste à l'administrateur.
 """
 
 from __future__ import annotations
@@ -507,6 +509,18 @@ def admin_connecte(request: Request) -> bool:
     route, ailleurs qu'ici).
     """
     return session_valide(request.cookies.get(COOKIE_ADMIN))
+
+
+def bureau_ou_admin(request) -> bool:
+    """
+    Le niveau BUREAU ou au-dessus : session admin, ou session bureau valide.
+
+    SEULE lecture de ce niveau (lot bureau-2) : les gardes du périmètre du
+    bureau, les liens des gabarits (`est_bureau`) et les appels hors gardes
+    qui en relèvent passent tous par elle. L'admin d'abord : sans cookie
+    bureau, aucune lecture en base (voir `bureau_connecte`).
+    """
+    return admin_connecte(request) or bureau_connecte(request)
 
 
 # ---------------------------------------------------------------------------

@@ -54,7 +54,7 @@
 <section class="carte">
   <p><em>Aucune date d'événement n'est configurée pour le moment — revenez
      plus tard.</em></p>
-  {% if est_admin(request) %}<p><a class="lien" href="/admin/evenement">Régler la date de l'événement</a></p>{% endif %}
+  {% if est_bureau(request) %}<p><a class="lien" href="/admin/evenement">Régler la date de l'événement</a></p>{% endif %}
 </section>
 {% else %}
 {% for j in donnees.jours %}

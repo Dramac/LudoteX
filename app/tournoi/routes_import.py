@@ -16,8 +16,9 @@ gardé côté serveur (voir `importation.py`). Recharger une adresse d'envoi ram
 à l'écran d'import.
 
 VISIBILITÉ : même règle que la fiche, `garde_un_des_modules` sur le routeur
-(main.py). La garde admin, elle, est dans chaque route ; celle de l'envoi de
-fichier passe AVANT la lecture du corps (`admin.RouteEnvoiAdmin`).
+(main.py). La garde, elle, est dans chaque route : `_garde_bureau`, tout
+l'import étant ouvert au bureau (lot bureau-2) ; celle de l'envoi de fichier
+passe AVANT la lecture du corps (`admin.RouteEnvoiBureau`).
 
 Ces routes lisent la base de PRÊT (premier jour de l'événement, état des
 modules) et transmettent : `importation.py` et `trame.py` ne lisent que la base
@@ -36,7 +37,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from app import envois, journal
 from app.modules import modules_actifs
-from app.routes.admin import _envoi_admin, _garde
+from app.routes.admin import _envoi_admin, _garde_bureau
 from app.services import FUSEAU_LOCAL
 from app.templating import templates
 from app.tournoi import importation, models, programme, trame
@@ -131,7 +132,7 @@ def _premier_apercu(request: Request, lecture: trame.Lecture):
 # ---------------------------------------------------------------------------
 @router.get("/trame.xlsx")
 def telecharger_trame(request: Request):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     contexte = _contexte()
     conn = get_connection()
@@ -148,7 +149,7 @@ def telecharger_trame(request: Request):
 
 @router.get("/importer")
 def ecran(request: Request):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _page(request)
 
@@ -157,7 +158,7 @@ def ecran(request: Request):
 @router.get("/importer/confirmer")
 def recharger(request: Request):
     """Une adresse d'envoi rechargée ou gardée en favori ramène à l'écran."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return RedirectResponse(ACCUEIL, status_code=303)
 
@@ -171,9 +172,9 @@ def _refus(request: Request, detail: str, message: str, colle: str = ""):
     return _page(request, erreur=message, colle=colle, status_code=400)
 
 
-@_envoi_admin("/importer", routeur=router)
+@_envoi_admin("/importer", routeur=router, bureau=True)
 def importer_fichier(request: Request, fichier: UploadFile | None = File(None)):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     try:
         contenu = envois.lire_borne(fichier.file, trame.TAILLE_MAX_TRAME) if fichier else b""
@@ -188,7 +189,7 @@ def importer_fichier(request: Request, fichier: UploadFile | None = File(None)):
 
 @router.post("/importer/coller")
 async def importer_collage(request: Request):
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     try:
         champs = dict(await envois.lire_formulaire_borne(
@@ -257,7 +258,7 @@ async def confirmer(request: Request):
     Le formulaire de l'aperçu. `?action=` (bouton, voir le gabarit) : `importer`,
     `importer_sans` (les lignes à corriger), sinon « Vérifier à nouveau ».
     """
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     try:
         champs = await envois.lire_formulaire_borne(

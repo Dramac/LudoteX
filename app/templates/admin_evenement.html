@@ -108,8 +108,11 @@
         <span class="edition-actions">
           <a class="lien lien-cible" href="/admin/evenement?edition={{ e.id }}#edition-form"
              aria-label="Corriger l'édition {{ e.nom }}">Corriger</a>
+          {#- Supprimer une édition : à l'administrateur seul (lot bureau-2). -#}
+          {% if est_admin(request) %}
           <a class="lien lien-cible" href="/admin/evenement/editions/{{ e.id }}/supprimer"
              aria-label="Supprimer l'édition {{ e.nom }}">Supprimer</a>
+          {% endif %}
         </span>
       </li>
     {% endfor %}

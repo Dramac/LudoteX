@@ -14,6 +14,7 @@ Mots de passe et jetons FICTIFS.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import sqlite3
@@ -25,6 +26,8 @@ import pytest
 from fastapi.routing import APIRoute
 
 from app import admin_auth, auth, journal, services
+from app.routes import admin as admin_routes
+from app.routes.admin import REFUS_RESERVE
 
 MDP_ADMIN = "secret-admin-bureau-1"
 MDP_BUREAU = "secret-bureau-fictif"
@@ -128,48 +131,283 @@ def _lignes_journal(chemin: Path) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# 1. Le cœur : aucune garde d'administration ne s'ouvre au bureau
+# 1. Le cœur : le PÉRIMÈTRE du bureau (lot bureau-2), refus par défaut
 # ---------------------------------------------------------------------------
+# LA LISTE DU PÉRIMÈTRE, seul endroit qui l'énumère — à relire par Simon.
+# (méthode, chemin tel que FastAPI le déclare). Toute route GET ou POST de
+# `/admin` et `/planning/admin` qui N'Y EST PAS doit refuser le bureau
+# (redirection `REFUS_RESERVE`) ; toute route qui y est doit l'accepter. Une
+# route ajoutée demain reste donc à l'administrateur tant qu'on ne l'inscrit
+# pas ici ET qu'elle n'appelle pas `_garde_bureau` en propre.
+OUVERTES_AU_BUREAU: frozenset[tuple[str, str]] = frozenset({
+    # --- Aide
+    ("GET", "/admin/aide"),
+    # --- Jeux et boîtes : recherche, fiche d'un jeu et toutes ses sous-routes, création
+    ("GET", "/admin/jeu-nouveau"),
+    ("POST", "/admin/jeu-nouveau"),
+    ("GET", "/admin/jeu/{reference_titre}"),
+    ("POST", "/admin/jeu/{reference_titre}/bgg/absent"),
+    ("POST", "/admin/jeu/{reference_titre}/bgg/chercher"),
+    ("POST", "/admin/jeu/{reference_titre}/bgg/present"),
+    ("POST", "/admin/jeu/{reference_titre}/bgg/recuperer"),
+    ("POST", "/admin/jeu/{reference_titre}/bgg/relier"),
+    ("POST", "/admin/jeu/{reference_titre}/exemplaire"),
+    ("POST", "/admin/jeu/{reference_titre}/exemplaire/{id_exemplaire}/emplacement-evenement"),
+    ("POST", "/admin/jeu/{reference_titre}/exemplaire/{id_exemplaire}/emplacement-local"),
+    ("POST", "/admin/jeu/{reference_titre}/exemplaire/{id_exemplaire}/remettre"),
+    ("GET", "/admin/jeu/{reference_titre}/exemplaire/{id_exemplaire}/retirer"),
+    ("POST", "/admin/jeu/{reference_titre}/exemplaire/{id_exemplaire}/retirer"),
+    ("GET", "/admin/jeu/{reference_titre}/lettres/effacer"),
+    ("POST", "/admin/jeu/{reference_titre}/lettres/effacer"),
+    ("POST", "/admin/jeu/{reference_titre}/modifier"),
+    ("GET", "/admin/jeu/{reference_titre}/rattacher"),
+    ("POST", "/admin/jeu/{reference_titre}/rattacher"),
+    ("GET", "/admin/jeux"),
+    ("POST", "/admin/jeux/bgg/recuperer"),
+    # --- Jeux et boîtes : étiquettes (code, PDF, éphémères, libérer)
+    ("GET", "/admin/etiquette/{id_exemplaire}.png"),
+    ("GET", "/admin/etiquettes"),
+    ("POST", "/admin/etiquettes/code"),
+    ("POST", "/admin/etiquettes/ephemeres"),
+    ("GET", "/admin/etiquettes/ephemeres/liberer"),
+    ("POST", "/admin/etiquettes/ephemeres/liberer"),
+    ("POST", "/admin/etiquettes/pdf"),
+    # --- Jeux et boîtes : rangement et toutes ses sous-routes
+    ("GET", "/admin/rangement"),
+    ("POST", "/admin/rangement/contexte"),
+    ("POST", "/admin/rangement/emplacements"),
+    ("POST", "/admin/rangement/emplacements/{id_emplacement:int}/archiver"),
+    ("POST", "/admin/rangement/emplacements/{id_emplacement:int}/descendre"),
+    ("POST", "/admin/rangement/emplacements/{id_emplacement:int}/monter"),
+    ("POST", "/admin/rangement/emplacements/{id_emplacement:int}/reactiver"),
+    ("POST", "/admin/rangement/emplacements/{id_emplacement:int}/renommer"),
+    ("GET", "/admin/rangement/emplacements/{id_emplacement:int}/supprimer"),
+    ("POST", "/admin/rangement/emplacements/{id_emplacement:int}/supprimer"),
+    ("GET", "/admin/rangement/ranger"),
+    ("POST", "/admin/rangement/ranger/appliquer"),
+    ("POST", "/admin/rangement/visibilite"),
+    # --- Jeux et boîtes : carnet de maintenance et ses catégories
+    ("GET", "/admin/categories-signalement"),
+    ("POST", "/admin/categories-signalement"),
+    ("POST", "/admin/categories-signalement/{id_categorie:int}/archiver"),
+    ("POST", "/admin/categories-signalement/{id_categorie:int}/descendre"),
+    ("POST", "/admin/categories-signalement/{id_categorie:int}/monter"),
+    ("POST", "/admin/categories-signalement/{id_categorie:int}/reactiver"),
+    ("POST", "/admin/categories-signalement/{id_categorie:int}/renommer"),
+    ("GET", "/admin/categories-signalement/{id_categorie:int}/supprimer"),
+    ("POST", "/admin/categories-signalement/{id_categorie:int}/supprimer"),
+    ("GET", "/admin/signalements"),
+    ("GET", "/admin/signalements/export.pdf"),
+    ("GET", "/admin/signalements/export.xlsx"),
+    ("POST", "/admin/signalements/{id_signalement:int}/traiter"),
+    # --- Jeux et boîtes : jeux demandés (liste, fusionner, supprimer, export ; PAS la purge)
+    ("GET", "/admin/jeux-demandes"),
+    ("GET", "/admin/jeux-demandes/export.xlsx"),
+    ("POST", "/admin/jeux-demandes/fusionner"),
+    ("POST", "/admin/jeux-demandes/supprimer"),
+    # --- L'événement : nom, date, créer une édition (PAS la supprimer)
+    ("GET", "/admin/evenement"),
+    ("POST", "/admin/evenement"),
+    ("POST", "/admin/evenement/editions"),
+    # --- L'événement : import de la trame du programme
+    ("GET", "/admin/creneaux/importer"),
+    ("POST", "/admin/creneaux/importer"),
+    ("GET", "/admin/creneaux/importer/coller"),
+    ("POST", "/admin/creneaux/importer/coller"),
+    ("GET", "/admin/creneaux/importer/confirmer"),
+    ("POST", "/admin/creneaux/importer/confirmer"),
+    ("GET", "/admin/creneaux/trame.xlsx"),
+    # --- L'événement : types, publics, lieux du programme
+    ("GET", "/admin/programme-lieux"),
+    ("POST", "/admin/programme-lieux"),
+    ("POST", "/admin/programme-lieux/{id_entree:int}/archiver"),
+    ("POST", "/admin/programme-lieux/{id_entree:int}/descendre"),
+    ("POST", "/admin/programme-lieux/{id_entree:int}/monter"),
+    ("POST", "/admin/programme-lieux/{id_entree:int}/reactiver"),
+    ("POST", "/admin/programme-lieux/{id_entree:int}/renommer"),
+    ("GET", "/admin/programme-lieux/{id_entree:int}/supprimer"),
+    ("POST", "/admin/programme-lieux/{id_entree:int}/supprimer"),
+    ("GET", "/admin/programme-publics"),
+    ("POST", "/admin/programme-publics"),
+    ("POST", "/admin/programme-publics/{id_entree:int}/archiver"),
+    ("POST", "/admin/programme-publics/{id_entree:int}/descendre"),
+    ("POST", "/admin/programme-publics/{id_entree:int}/monter"),
+    ("POST", "/admin/programme-publics/{id_entree:int}/reactiver"),
+    ("POST", "/admin/programme-publics/{id_entree:int}/renommer"),
+    ("GET", "/admin/programme-publics/{id_entree:int}/supprimer"),
+    ("POST", "/admin/programme-publics/{id_entree:int}/supprimer"),
+    ("GET", "/admin/programme-types"),
+    ("POST", "/admin/programme-types"),
+    ("POST", "/admin/programme-types/{id_entree:int}/archiver"),
+    ("POST", "/admin/programme-types/{id_entree:int}/descendre"),
+    ("POST", "/admin/programme-types/{id_entree:int}/monter"),
+    ("POST", "/admin/programme-types/{id_entree:int}/reactiver"),
+    ("POST", "/admin/programme-types/{id_entree:int}/renommer"),
+    ("GET", "/admin/programme-types/{id_entree:int}/supprimer"),
+    ("POST", "/admin/programme-types/{id_entree:int}/supprimer"),
+    # --- L'événement : écran de salle
+    ("GET", "/admin/ecran-salle"),
+    ("POST", "/admin/ecran-salle"),
+    ("POST", "/admin/ecran-salle/alerte"),
+    ("POST", "/admin/ecran-salle/annonce"),
+    ("POST", "/admin/ecran-salle/annonce/effacer"),
+    ("POST", "/admin/ecran-salle/benevoles"),
+    # --- L'événement : planning bénévole, toutes les routes SAUF la purge
+    ("GET", "/planning/admin"),
+    ("POST", "/planning/admin/creer"),
+    ("POST", "/planning/admin/demo"),
+    ("GET", "/planning/admin/{ev:int}"),
+    ("POST", "/planning/admin/{ev:int}/affectation/{id_aff:int}/remplacer"),
+    ("POST", "/planning/admin/{ev:int}/affectation/{id_aff:int}/retirer"),
+    ("POST", "/planning/admin/{ev:int}/affectation/{id_aff:int}/verrou"),
+    ("POST", "/planning/admin/{ev:int}/affecter"),
+    ("POST", "/planning/admin/{ev:int}/besoins"),
+    ("GET", "/planning/admin/{ev:int}/case/{id_creneau:int}/{id_poste:int}"),
+    ("POST", "/planning/admin/{ev:int}/creneau"),
+    ("GET", "/planning/admin/{ev:int}/creneau/{id_creneau:int}/editer"),
+    ("POST", "/planning/admin/{ev:int}/creneau/{id_creneau:int}/editer"),
+    ("GET", "/planning/admin/{ev:int}/creneau/{id_creneau:int}/supprimer"),
+    ("POST", "/planning/admin/{ev:int}/creneau/{id_creneau:int}/supprimer"),
+    ("POST", "/planning/admin/{ev:int}/etat"),
+    ("GET", "/planning/admin/{ev:int}/export.pdf"),
+    ("GET", "/planning/admin/{ev:int}/export.xlsx"),
+    ("POST", "/planning/admin/{ev:int}/poste"),
+    ("GET", "/planning/admin/{ev:int}/poste/{id_poste:int}/supprimer"),
+    ("POST", "/planning/admin/{ev:int}/poste/{id_poste:int}/supprimer"),
+    ("POST", "/planning/admin/{ev:int}/prefiller"),
+    # --- Hors événement : tout le module rendez-vous
+    ("GET", "/admin/rendez-vous"),
+    ("GET", "/admin/rendez-vous/bilan"),
+    ("GET", "/admin/rendez-vous/bilan/export.pdf"),
+    ("GET", "/admin/rendez-vous/bilan/export.xlsx"),
+    ("GET", "/admin/rendez-vous/creer"),
+    ("GET", "/admin/rendez-vous/lieux"),
+    ("POST", "/admin/rendez-vous/lieux"),
+    ("POST", "/admin/rendez-vous/lieux/{id_lieu:int}/archiver"),
+    ("POST", "/admin/rendez-vous/lieux/{id_lieu:int}/descendre"),
+    ("POST", "/admin/rendez-vous/lieux/{id_lieu:int}/modifier"),
+    ("POST", "/admin/rendez-vous/lieux/{id_lieu:int}/monter"),
+    ("POST", "/admin/rendez-vous/lieux/{id_lieu:int}/reactiver"),
+    ("GET", "/admin/rendez-vous/nouveau"),
+    ("POST", "/admin/rendez-vous/nouveau"),
+    ("GET", "/admin/rendez-vous/passes"),
+    ("GET", "/admin/rendez-vous/publier"),
+    ("GET", "/admin/rendez-vous/publier/programme.png"),
+    ("GET", "/admin/rendez-vous/reguliers/nouveau"),
+    ("POST", "/admin/rendez-vous/reguliers/nouveau"),
+    ("GET", "/admin/rendez-vous/reguliers/{id_regulier:int}"),
+    ("POST", "/admin/rendez-vous/reguliers/{id_regulier:int}"),
+    ("GET", "/admin/rendez-vous/reguliers/{id_regulier:int}/archiver"),
+    ("POST", "/admin/rendez-vous/reguliers/{id_regulier:int}/archiver"),
+    ("POST", "/admin/rendez-vous/reguliers/{id_regulier:int}/reactiver"),
+    ("GET", "/admin/rendez-vous/valises"),
+    ("POST", "/admin/rendez-vous/valises"),
+    ("GET", "/admin/rendez-vous/valises/{id_sortie:int}"),
+    ("POST", "/admin/rendez-vous/valises/{id_sortie:int}/annuler"),
+    ("GET", "/admin/rendez-vous/valises/{id_sortie:int}/liste.pdf"),
+    ("POST", "/admin/rendez-vous/valises/{id_sortie:int}/modifier"),
+    ("GET", "/admin/rendez-vous/valises/{id_sortie:int}/retour"),
+    ("POST", "/admin/rendez-vous/valises/{id_sortie:int}/retour/cases"),
+    ("POST", "/admin/rendez-vous/valises/{id_sortie:int}/retour/ranger"),
+    ("GET", "/admin/rendez-vous/valises/{id_sortie:int}/retour/saisie"),
+    ("GET", "/admin/rendez-vous/valises/{id_sortie:int}/retour/{id_exemplaire}"),
+    ("POST", "/admin/rendez-vous/valises/{id_sortie:int}/retrouve"),
+    ("POST", "/admin/rendez-vous/valises/{id_sortie:int}/rouvrir"),
+    ("POST", "/admin/rendez-vous/valises/{id_sortie:int}/signaler"),
+    ("POST", "/admin/rendez-vous/valises/{id_sortie:int}/terminer"),
+    ("GET", "/admin/rendez-vous/{id_rendez_vous:int}"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/annuler"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/compter"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/emplacements"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/emplacements/{id_emplacement:int}/retirer"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/frequentation"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/jeux"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/joue"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/joue/annuler"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/modifier"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/ranger"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/retablir"),
+    ("POST", "/admin/rendez-vous/{id_rendez_vous:int}/supprimer"),
+    ("GET", "/admin/rendez-vous/{id_rendez_vous:int}/visuel.png"),
+    # --- Données éditoriales : consultation seule (PAS les purges)
+    ("GET", "/admin/organisation-interne"),
+    ("GET", "/admin/palmares"),
+    # --- Accès bénévole : la page (vue réduite) et « Prolonger » seulement
+    ("GET", "/admin/jeton"),
+    ("POST", "/admin/jeton/prolonger"),
+})
+
 _PARAMETRE = re.compile(r"\{[^}]+\}")
+
+
+def _modeles(methode: str) -> list[str]:
+    """Les chemins MODÈLES (tels que déclarés) des routes d'administration."""
+    from app.main import app
+    return sorted({r.path for r in app.routes
+                   if isinstance(r, APIRoute) and methode in r.methods
+                   and r.path.startswith(PREFIXES_ADMIN)})
 
 
 def _routes(methode: str) -> list[str]:
     """Les chemins concrets des routes d'administration pour `methode`."""
-    from app.main import app
-    chemins = set()
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or methode not in route.methods:
-            continue
-        if not route.path.startswith(PREFIXES_ADMIN):
-            continue
-        chemins.add(_PARAMETRE.sub("1", route.path))
-    return sorted(chemins)
+    return sorted({_PARAMETRE.sub("1", m) for m in _modeles(methode)})
 
 
-# `/admin` : l'écran de connexion, rendu différemment au bureau (POINT 3,
-# testé à part). `/admin/logout` : fermerait la session du client témoin au
-# milieu de la boucle (testée à part). `/admin/login` : la connexion elle-même.
+# `/admin` : la porte d'entrée, rendue au bureau comme son tableau de bord
+# (POINT 3, testé à part). `/admin/logout` : fermerait la session du client
+# témoin au milieu de la boucle (testée à part). `/admin/login` : la connexion.
 _HORS_BOUCLE = {"/admin", "/admin/logout", "/admin/login"}
 
+# La réponse de refus au bureau : la seule à distinguer « réservée » de
+# « ouverte ». Une route ouverte appelée avec des paramètres quelconques peut
+# répondre 404 ou rediriger ailleurs : « ouverte », c'est « pas ce refus ».
+_REFUS = (303, REFUS_RESERVE)
 
-def _ecarts(anonyme, bureau, methode: str) -> list[str]:
-    """Routes où le bureau obtient autre chose que l'anonyme (code ou Location)."""
+# Routes OUVERTES qui lèvent une exception quand on les appelle à vide : un
+# défaut connu, hors lot, qui ne dit rien du périmètre. Toute autre exception
+# est un écart (la route a tourné pour de vrai, et levé).
+EXCEPTIONS_CONNUES = {
+    ("POST", "/admin/jeu/{reference_titre}/exemplaire"): (
+        "défaut antérieur au lot bureau-2 : `services.ajouter_exemplaire` lève "
+        "« Titre inconnu » sur un jeu absent (compte rendu bureau-1)"),
+}
+
+
+def _ecarts(anonyme, bureau, methode: str,
+            ouvertes: frozenset = OUVERTES_AU_BUREAU) -> list[str]:
+    """
+    Les routes où le bureau n'obtient pas ce que le périmètre prévoit :
+    - inscrite dans `ouvertes` et pourtant refusée (redirection de refus) ;
+    - non inscrite et pourtant pas refusée — exception levée comprise.
+    L'anonyme, lui, n'obtient JAMAIS la redirection de refus : il va à la
+    connexion, comme avant le lot (ou 422, quand FastAPI refuse un formulaire
+    incomplet avant même la garde — rien n'a tourné).
+    """
     ecarts = []
-    for chemin in _routes(methode):
+    for modele in _modeles(methode):
+        chemin = _PARAMETRE.sub("1", modele)
         if chemin in _HORS_BOUCLE:
             continue
+        cle = (methode, modele)
         envoyer = anonyme.get if methode == "GET" else anonyme.post
         r_anon = envoyer(chemin, follow_redirects=False)
+        anon = (r_anon.status_code, r_anon.headers.get("location"))
+        vers_connexion = anon[0] == 303 and (anon[1] or "").startswith("/admin")
+        if not (vers_connexion or anon[0] == 422) or anon == _REFUS:
+            ecarts.append(f"{methode} {chemin} : {anon} sans session")
         envoyer = bureau.get if methode == "GET" else bureau.post
         try:
             r_bureau = envoyer(chemin, follow_redirects=False)
         except Exception as exc:   # la route a tourné pour de vrai, et levé
-            ecarts.append(f"{methode} {chemin} : exception au bureau ({exc!r})")
+            if cle not in ouvertes or cle not in EXCEPTIONS_CONNUES:
+                ecarts.append(f"{methode} {chemin} : exception au bureau ({exc!r})")
             continue
-        attendu = (r_anon.status_code, r_anon.headers.get("location"))
         obtenu = (r_bureau.status_code, r_bureau.headers.get("location"))
-        if attendu != obtenu:
-            ecarts.append(f"{methode} {chemin} : {attendu} sans session, {obtenu} au bureau")
+        refusee = obtenu == _REFUS
+        if cle in ouvertes and refusee:
+            ecarts.append(f"{methode} {modele} : inscrite au périmètre, refusée au bureau")
+        elif cle not in ouvertes and not refusee:
+            ecarts.append(f"{methode} {modele} : hors périmètre, {obtenu} au bureau")
     return ecarts
 
 
@@ -181,48 +419,370 @@ def test_les_routes_enumerees_sont_bien_celles_de_l_administration(bases):
     assert "/admin/sauvegarde/export" in gets
 
 
-def test_aucune_route_get_d_administration_ne_s_ouvre_au_bureau(anonyme, bureau):
+def test_le_perimetre_ne_nomme_que_des_routes_qui_existent(bases):
+    """Une entrée qui ne correspond plus à aucune route ferait de la liste
+    un tampon : elle échoue."""
+    existantes = {(m, p) for m in ("GET", "POST") for p in _modeles(m)}
+    assert OUVERTES_AU_BUREAU - existantes == set()
+    assert not any(p in _HORS_BOUCLE for _, p in OUVERTES_AU_BUREAU)
+    assert set(EXCEPTIONS_CONNUES) <= OUVERTES_AU_BUREAU
+
+
+def test_perimetre_du_bureau_get(anonyme, bureau):
     assert _ecarts(anonyme, bureau, "GET") == []
 
 
-def test_aucune_route_post_d_administration_ne_s_ouvre_au_bureau(anonyme, bureau):
-    """Toutes les routes POST, pas un échantillon : les quatre gardes
+def test_perimetre_du_bureau_post(anonyme, bureau):
+    """Toutes les routes POST, pas un échantillon : les gardes
     (`routes/admin.py`, `planning/routes.py`, `routes/rendez_vous.py`,
-    `RouteEnvoiAdmin`) y passent toutes."""
+    `RouteEnvoiAdmin` et `RouteEnvoiBureau`) y passent toutes."""
     posts = _routes("POST")
     assert "/admin/donnees/import" in posts            # RouteEnvoiAdmin
+    assert "/admin/creneaux/importer" in posts         # RouteEnvoiBureau
     assert any(c.startswith("/admin/rendez-vous") for c in posts)
     assert any(c.startswith("/planning/admin") for c in posts)
     assert _ecarts(anonyme, bureau, "POST") == []
 
 
 def test_le_detecteur_voit_une_garde_qui_s_ouvrirait(anonyme, bureau, monkeypatch):
-    """Le test du cœur ÉCHOUE POUR DE VRAI : si `admin_connecte` acceptait le
-    bureau, des dizaines de routes s'ouvriraient et le détecteur les nomme."""
+    """Le test de périmètre ÉCHOUE POUR DE VRAI dans le premier sens : si
+    `admin_connecte` acceptait le bureau, les routes réservées s'ouvriraient
+    et le détecteur les nomme."""
     session_admin = admin_auth.admin_connecte
     monkeypatch.setattr(admin_auth, "admin_connecte",
                         lambda r: session_admin(r) or admin_auth.bureau_connecte(r))
     ecarts = _ecarts(anonyme, bureau, "GET")
-    assert len(ecarts) > 50
-    assert any("/admin/motdepasse" in e for e in ecarts)
-    assert any("/planning/admin" in e for e in ecarts)
-    assert any("/admin/rendez-vous" in e for e in ecarts)
+    assert any("/admin/motdepasse " in e for e in ecarts)
+    assert any("/admin/supervision " in e for e in ecarts)
+    assert any("/planning/admin/{ev:int}/purger" in e for e in ecarts)
     ecarts = _ecarts(anonyme, bureau, "POST")
-    assert any("/admin/donnees/import" in e for e in ecarts)     # RouteEnvoiAdmin
-    assert any("/planning/admin" in e for e in ecarts)
+    assert any("/admin/donnees/import " in e for e in ecarts)     # RouteEnvoiAdmin
+    assert any("/admin/palmares/purger" in e for e in ecarts)
 
 
-def test_admin_au_bureau_rend_la_connexion_et_le_dit(bureau):
-    r = bureau.get("/admin")
-    assert r.status_code == 200
-    assert "Vous êtes connecté avec le mot de passe du bureau." in r.text
-    assert 'href="/admin/logout">Se déconnecter</a>' in r.text
-    assert '<label for="mot_de_passe">Mot de passe</label>' in r.text
-    assert "État du serveur" not in r.text          # pas le tableau de bord
+def test_le_detecteur_voit_une_route_retiree_du_perimetre(anonyme, bureau):
+    """Et dans l'autre sens : une route retirée de la liste, mais toujours
+    ouverte par son code, est nommée."""
+    retirees = {("GET", "/admin/aide"), ("POST", "/admin/jeton/prolonger"),
+                ("POST", "/admin/creneaux/importer")}
+    moins = OUVERTES_AU_BUREAU - retirees
+    assert _ecarts(anonyme, bureau, "GET", moins) == [
+        "GET /admin/aide : hors périmètre, (200, None) au bureau"]
+    ecarts = _ecarts(anonyme, bureau, "POST", moins)
+    assert len(ecarts) == 2
+    assert any(e.startswith("POST /admin/jeton/prolonger : hors périmètre") for e in ecarts)
+    assert any(e.startswith("POST /admin/creneaux/importer : hors périmètre") for e in ecarts)
+
+
+def test_le_refus_au_bureau_n_est_pas_l_ecran_de_connexion(anonyme, bureau):
+    """Le bureau va à son tableau de bord, qui le dit ; l'anonyme, à la
+    connexion (y compris le `?suite=` des rendez-vous, inchangé)."""
+    r = bureau.get("/admin/motdepasse", follow_redirects=False)
+    assert (r.status_code, r.headers["location"]) == _REFUS
+    page = bureau.get(r.headers["location"]).text
+    assert admin_routes.MESSAGES_REFUS["reserve"] == "Cette page est réservée à l'administrateur."
+    assert html.escape(admin_routes.MESSAGES_REFUS["reserve"], quote=False) in html.unescape(page)
+    r = anonyme.get("/admin/motdepasse", follow_redirects=False)
+    assert r.headers["location"] == "/admin"
+    r = anonyme.get("/admin/rendez-vous/bilan", follow_redirects=False)
+    assert r.headers["location"] == "/admin?suite=/admin/rendez-vous/bilan"
+    assert bureau.get("/admin/rendez-vous/bilan", follow_redirects=False).status_code == 200
+
+
+def test_le_message_de_refus_vient_d_un_code_jamais_de_l_adresse(bureau, anonyme):
+    page = bureau.get("/admin?refus=<b>pirate</b>").text
+    assert "pirate" not in page
+    assert "réservée à l'administrateur" not in page
+    # L'anonyme ne voit pas le message : l'écran de connexion, tel quel.
+    assert "réservée à l'administrateur" not in anonyme.get("/admin?refus=reserve").text
+
+
+def test_envoi_de_fichier_refuse_au_bureau_avant_lecture_du_corps(bureau, monkeypatch):
+    """SEC-14 pour les deux niveaux : la garde de l'envoi du catalogue refuse
+    le bureau SANS lire le corps ; l'import de la trame l'accepte."""
+    from starlette.requests import Request as RequeteStarlette
+
+    lus = []
+    lire = RequeteStarlette.form
+
+    def espion(self, *a, **k):
+        lus.append(self.url.path)
+        return lire(self, *a, **k)
+
+    monkeypatch.setattr(RequeteStarlette, "form", espion)
+    r = bureau.post("/admin/donnees/import", files={"fichier": ("a.csv", b"x" * 2048)},
+                    follow_redirects=False)
+    assert (r.status_code, r.headers["location"]) == _REFUS
+    assert lus == []
+    r = bureau.post("/admin/creneaux/importer", files={"fichier": ("a.xlsx", b"x")},
+                    follow_redirects=False)
+    assert r.headers.get("location") != REFUS_RESERVE
+
+
+# ---------------------------------------------------------------------------
+# 1 bis. Menu et gardes alignés ; pages mixtes ; tableau de bord ; gabarits
+# ---------------------------------------------------------------------------
+def test_menu_et_gardes_alignes(bureau):
+    """Toute entrée `bureau=True` mène à une route du périmètre ; toute entrée
+    administrateur seul, à une route qui n'y est pas. Les deux entrées qui
+    mènent à une page BÉNÉVOLE (`/programme/gestion`, `/tombola/gestion`) ne
+    relèvent pas de la liste : le bureau les ouvre comme un bénévole."""
+    from app import admin_menu
+    ouvertes_get = {p for m, p in OUVERTES_AU_BUREAU if m == "GET"}
+    for cle, e in admin_menu.ENTREES.items():
+        if e.externe:
+            assert e.bureau, cle                 # site de formation : un lien
+            continue
+        if e.url.startswith(PREFIXES_ADMIN):
+            assert (e.url in ouvertes_get) == e.bureau, cle
+        else:
+            assert e.bureau, cle
+            r = bureau.get(e.url, follow_redirects=False)
+            assert r.status_code != 403 and "location" not in r.headers, cle
+    admin_seul = {c for c, e in admin_menu.ENTREES.items() if not e.bureau}
+    assert admin_seul == {"motdepasse", "journal", "supervision", "donnees",
+                          "identite", "fonctionnalites"}
+
+
+def test_le_cadre_du_bureau_ne_montre_que_ses_entrees(bureau, admin):
+    from app import admin_menu
+    page = bureau.get("/admin/jeux").text
+    for cle, e in admin_menu.ENTREES.items():
+        if e.externe:
+            continue
+        assert (f'href="{e.url}"' in page) == e.bureau, cle
+    # Groupe vide : pas de titre orphelin (« Accès et sécurité » garde
+    # « Accès bénévole » ; « Réglages » garde « Aide »).
+    assert "Accès et sécurité" in page
+    page_admin = admin.get("/admin/jeux").text
+    for e in admin_menu.ENTREES.values():
+        if not e.externe:
+            assert f'href="{e.url}"' in page_admin
+
+
+def _garnir(admin):
+    """Une donnée derrière chaque zone de purge ou de suppression."""
+    from app import jeux_demandes
+    from app.planning import db as pdb
+    from app.planning import services as psvc
+    from app.tournoi import db as tdb
+    from app.tournoi import fiche, gagnant
+    from app.tournoi import services as tsvc
+
+    r = admin.post("/admin/evenement/editions", data={
+        "nom": "Édition fictive", "premier_jour": "2026-06-01",
+        "dernier_jour": "2026-06-02"}, follow_redirects=False)
+    assert r.status_code in (200, 303)
+    conn = _connexion()
+    try:
+        jeux_demandes.noter(conn, "Jeu-Fictif", None)
+    finally:
+        conn.close()
+    conn = pdb.get_connection()
+    try:
+        ev = psvc.creer_evenement(conn, "Planning fictif")
+    finally:
+        conn.close()
+    conn = tdb.get_connection()
+    try:
+        quand = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+        t = tsvc.creer_tournoi(conn, "Tournoi fictif", date_heure=quand)
+        tsvc.changer_etat(conn, t, "annonce")
+        gagnant.enregistrer(conn, t, nom="Gagnant-Fictif")
+        res = fiche.enregistrer(conn, None, fiche.Saisie(
+            titre="Séance fictive", date_heure=fiche.datetime_local(quand), fin="",
+            est_tournoi=False, responsables="Responsable-Fictif",
+            consigne_interne="Consigne-Fictive"))
+        assert res.ok, res.erreurs
+    finally:
+        conn.close()
+    return ev
+
+
+def test_pages_mixtes_sans_purge_ni_suppression_au_bureau(bases, admin):
+    ev = _garnir(admin)
+    _poser_bureau()
+    bureau = _client()
+    bureau.cookies.set(admin_auth.COOKIE_BUREAU, _session_bureau())
+    pages = {
+        "/admin/evenement": "/admin/evenement/editions/",
+        "/admin/palmares": "/admin/palmares/purger",
+        "/admin/organisation-interne": "/admin/organisation-interne/purger",
+        "/admin/jeux-demandes": "/admin/jeux-demandes/purger",
+        f"/planning/admin/{ev}": f"/planning/admin/{ev}/purger",
+    }
+    for page, cible in pages.items():
+        texte_admin = admin.get(page).text
+        texte_bureau = bureau.get(page)
+        assert texte_bureau.status_code == 200, page
+        assert cible in texte_admin, page
+        assert cible not in texte_bureau.text, page
+        assert "Actions définitives" not in texte_bureau.text or page == "/admin/evenement", page
+
+
+def test_acces_benevole_vue_du_bureau(bureau, admin):
+    page_admin = admin.get("/admin/jeton").text      # crée l'appareil admin
+    page = bureau.get("/admin/jeton").text
+    lien = f"/acces?jeton={JETON}"
+    assert lien in page and "Prolonger sans changer le lien" in page
+    assert "wa.me" in page                            # les boutons de partage
+    for absent in ("<h2>Appareils</h2>", "/admin/jeton/reinitialiser",
+                   "/admin/jeton/appareil/", "Réinitialiser le jeton"):
+        assert absent not in page, absent
+        assert absent in page_admin, absent
+    # Les gestes réservés refusent le bureau, la prolongation l'accepte.
+    for chemin in ("/admin/jeton/reinitialiser", "/admin/jeton/appareil/ABC123/libelle"):
+        r = bureau.post(chemin, follow_redirects=False)
+        assert r.headers["location"] == REFUS_RESERVE, chemin
+    r = bureau.post("/admin/jeton/prolonger", data={"expire": "2099-01-01T12:00"})
+    assert r.status_code == 200 and "Accès bénévole prolongé" in r.text
+
+
+def test_le_lien_d_activation_n_apparait_nulle_part_ailleurs_au_bureau(bureau, _journal_isole):
+    bureau.post("/admin/jeton/prolonger", data={"expire": "2099-01-01T12:00"})
+    for chemin in ("/admin", "/admin/aide", "/admin/jeux", "/admin/rendez-vous"):
+        assert JETON not in bureau.get(chemin).text, chemin
+    assert JETON not in _journal_isole.read_text(encoding="utf-8")
+
+
+def test_tableau_de_bord_du_bureau(bureau):
+    page = bureau.get("/admin").text
+    assert "Connecté avec le mot de passe du bureau." in page
+    assert 'href="/admin/logout"' in page
+    assert 'href="/admin/jeux"' in page               # ses tuiles
+    for absent in ("État du serveur", "/admin/supervision", "Actions définitives",
+                   "/admin/cloturer-prets", 'href="/admin/motdepasse"',
+                   'name="mot_de_passe"', "réservée à l"):
+        assert absent not in page, absent
+    # Hiérarchie sans saut : h1 puis des h2, aucun h3 orphelin.
+    niveaux = [int(n) for n in re.findall(r"<h([1-6])", page)]
+    assert niveaux[0] == 1 and all(b - a <= 1 for a, b in zip(niveaux, niveaux[1:]))
+    assert "Cette page est réservée à l" in html.unescape(bureau.get("/admin?refus=reserve").text)
+
+
+def test_tableau_de_bord_du_bureau_ne_calcule_pas_la_supervision(bureau, monkeypatch):
+    from app import supervision
+
+    def interdit(*a, **k):
+        raise AssertionError("supervision calculée pour le bureau")
+
+    monkeypatch.setattr(supervision, "etat_supervision", interdit)
+    assert bureau.get("/admin").status_code == 200
+
+
+def test_a_traiter_au_bureau(bureau):
+    """Le rappel du jeton lu par `supervision.etat_jeton`, sans le reste."""
+    conn = _connexion()
+    try:
+        auth.prolonger_jeton(conn, (datetime.now(timezone.utc) + timedelta(hours=2))
+                             .isoformat(timespec="seconds"))
+        conn.commit()
+    finally:
+        conn.close()
+    page = bureau.get("/admin").text
+    assert "À traiter" in page and 'href="/admin/jeton"' in page
+
+
+def test_tableau_de_bord_admin_inchange(admin):
+    page = admin.get("/admin").text
+    for present in ("État du serveur", "Actions définitives", "/admin/cloturer-prets",
+                    'href="/admin/motdepasse"'):
+        assert present in page, present
+    assert "mot de passe du bureau" not in page
 
 
 def test_admin_sans_session_ne_parle_pas_du_bureau(anonyme):
     assert "mot de passe du bureau" not in anonyme.get("/admin").text
+
+
+@pytest.mark.parametrize("page", ["/admin", "/admin/jeton", "/admin/evenement"])
+def test_sans_mot_de_passe_bureau_l_admin_voit_les_memes_pages(bases, page):
+    """Une instance sans mot de passe bureau : l'admin voit tout, comme avant."""
+    c = _client()
+    c.post("/admin/login", data={"mot_de_passe": MDP_ADMIN})
+    texte = c.get(page).text
+    assert "mot de passe du bureau" not in texte and "réservé à l'administrateur" not in texte
+    attendu = {"/admin": "État du serveur", "/admin/jeton": "<h2>Appareils</h2>",
+               "/admin/evenement": 'action="/admin/evenement/editions"'}[page]
+    assert attendu in texte
+
+
+def _boite():
+    conn = _connexion()
+    try:
+        conn.execute("INSERT INTO titres (reference_titre, nom) VALUES ('REF-FICTIVE', 'Jeu fictif')")
+        conn.execute("INSERT INTO exemplaires (id_exemplaire, reference_titre) "
+                     "VALUES ('00042', 'REF-FICTIVE')")
+        # Une boîte retirée : sa fiche publique porte « Gérer cette boîte ».
+        conn.execute("INSERT INTO exemplaires (id_exemplaire, reference_titre, retiree_le) "
+                     "VALUES ('00043', 'REF-FICTIVE', '2026-01-01T00:00:00+00:00')")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_liens_des_gabarits_selon_la_cible(bureau, admin, anonyme):
+    """`est_bureau` pour une cible ouverte au bureau, `est_admin` pour une
+    cible réservée — usage par usage (compte rendu de bureau-2)."""
+    _boite()
+    gerer = 'href="/admin/jeu/REF-FICTIVE#boite-00042">Gérer cette boîte'
+    retiree = 'href="/admin/jeu/REF-FICTIVE#boite-00043">Gérer cette boîte'
+    for c, voit in ((bureau, True), (admin, True), (anonyme, False)):
+        assert (retiree in c.get("/jeu/00043").text) == voit
+        assert ('href="/admin/aide"' in c.get("/aide").text) == voit
+    assert gerer in bureau.get("/pret/00042").text
+    assert 'href="/admin/evenement"' in bureau.get("/grille").text
+    # Réservé : la clôture sur /stats, Fonctionnalités sur un module désactivé.
+    from app import modules, organisation
+    stats = bureau.get("/stats").text
+    assert organisation.URL_CLOTURE not in stats
+    conn = _connexion()
+    try:
+        modules.ecrire_etat_module(conn, "tombola", "desactive")
+        conn.commit()
+    finally:
+        conn.close()
+    assert 'href="/admin/fonctionnalites"' not in bureau.get("/tombola/gestion").text
+    assert 'href="/admin/fonctionnalites"' in admin.get("/tombola/gestion").text
+
+
+def test_lien_vers_l_ecran_de_salle_depuis_l_annonce(bureau, admin):
+    from app import modules
+    conn = _connexion()
+    try:
+        modules.ecrire_etat_module(conn, "live", "tous")
+        conn.commit()
+    finally:
+        conn.close()
+    for c in (bureau, admin):
+        assert 'href="/admin/ecran-salle"' in c.get("/live/annonce").text
+
+
+def test_entree_administration_du_menu_benevole(bureau, anonyme):
+    assert 'href="/admin"' in bureau.get("/scanner").text
+
+
+def test_rangement_reserve_s_ouvre_au_bureau(bureau, anonyme):
+    from app import services as svc
+    conn = _connexion()
+    try:
+        svc.ecrire_rangement_visibilite(conn, "admin")
+        conn.commit()
+    finally:
+        conn.close()
+    requete = SimpleNamespace(cookies=dict(bureau.cookies), state=SimpleNamespace())
+    assert svc.rangement_visible(requete)
+    assert "Bureau et administrateur" in bureau.get("/admin/rangement").text
+
+
+def test_le_cadre_ne_coute_aucune_requete_de_plus(bureau, monkeypatch):
+    """La session bureau se lit UNE fois par requête, garde et cadre compris."""
+    lectures = []
+    lire = admin_auth._lire_session_bureau
+    monkeypatch.setattr(admin_auth, "_lire_session_bureau",
+                        lambda sid: lectures.append(sid) or lire(sid))
+    assert bureau.get("/admin/jeux").status_code == 200
+    assert len(lectures) == 1
 
 
 def test_les_ecrans_benevole_de_gestion_s_ouvrent_au_bureau(anonyme, bureau):
@@ -282,7 +842,7 @@ def test_mot_de_passe_admin_ouvre_l_admin(anonyme, _journal_isole):
 def test_mot_de_passe_bureau_ouvre_le_bureau(anonyme, _journal_isole):
     _poser_bureau()
     r = _login(anonyme, MDP_BUREAU, suite="/admin/jeton")
-    # `suite` ignoré : toutes ses cibles sont des pages d'administration.
+    # `suite` ignoré : la connexion du bureau mène à son tableau de bord.
     assert r.status_code == 303 and r.headers["location"] == "/admin"
     assert admin_auth.COOKIE_BUREAU in r.cookies
     assert admin_auth.COOKIE_ADMIN not in r.cookies
@@ -293,9 +853,11 @@ def test_mot_de_passe_bureau_ouvre_le_bureau(anonyme, _journal_isole):
     ligne = _lignes_journal(_journal_isole)[-1]
     assert (ligne["action"], ligne["qui"]) == ("connexion_reussie", "bureau")
     assert ligne["appareil"] == r.cookies.get(services.COOKIE_APPAREIL)
-    # Connecté au bureau : écrans bénévole oui, administration non.
+    # Connecté au bureau : écrans bénévole, son périmètre ; pas le reste.
     assert anonyme.get("/scanner").status_code == 200
-    assert anonyme.get("/admin/jeton", follow_redirects=False).status_code == 303
+    assert anonyme.get("/admin/jeton", follow_redirects=False).status_code == 200
+    r = anonyme.get("/admin/motdepasse", follow_redirects=False)
+    assert r.headers["location"] == REFUS_RESERVE
     assert _nb_sessions() == 1
 
 

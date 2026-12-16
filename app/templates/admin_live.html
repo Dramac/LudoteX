@@ -2,6 +2,7 @@
 {% block titre %}Écran de salle — Administration — {{ nom_association }}{% endblock %}
 
 {% block contenu %}
+{% from "_lien_admin.html" import lien_admin with context %}
 <section class="carte">
   <h1>Écran de salle</h1>
   <p class="stats-note">
@@ -164,7 +165,7 @@
           {% if panneaux[nom] and not panneaux_reels[nom] %}
             <p class="stats-note">La case {{ libelle }} est cochée, mais son
               module est désactivé dans
-              <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a> :
+              {{ lien_admin("/admin/fonctionnalites", "Fonctionnalités") }} :
               il ne s'affichera pas en salle tant que le module reste désactivé.</p>
           {% endif %}
         {% endfor %}
@@ -172,7 +173,7 @@
         {% if panneaux.gagnants and not panneaux_reels.gagnants %}
           <p class="stats-note">La case Gagnants est cochée, mais le module Tournois
             est {{ "désactivé" if etat_tournois == "desactive" else "réservé aux bénévoles" }} dans
-            <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a> : aucun
+            {{ lien_admin("/admin/fonctionnalites", "Fonctionnalités") }} : aucun
             nom de gagnant ne s'affiche en salle tant que le palmarès n'est pas
             ouvert au public.</p>
         {% endif %}
@@ -185,7 +186,7 @@
           les autres s'élargissent pour occuper la place. Ce réglage ne change
           rien au reste de l'application — pour désactiver une fonctionnalité
           partout, passez par
-          <a class="lien" href="/admin/fonctionnalites">Fonctionnalités</a>.</p>
+          {{ lien_admin("/admin/fonctionnalites", "Fonctionnalités") }}.</p>
       </fieldset>
 
       <button type="submit" class="bouton bouton-principal">Enregistrer les panneaux</button>

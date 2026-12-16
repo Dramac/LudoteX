@@ -98,10 +98,11 @@
   {{ large(menu_nav) }}
   {{ barre(menu_nav) }}
   {# Cadre de l'administration (série admin, lot 1) : posé ICI, de lui-même,
-     quand un administrateur est connecté ET que la page appartient à une
-     entrée d'app/admin_menu.py — aucun gabarit admin_*.html n'a à le
-     demander. Une page partagée (/programme/gestion, /planning/admin) ne le
-     prend que pour l'administrateur ; la page de connexion n'en a pas.
+     quand un administrateur (ou le bureau, avec ses seules entrées, lot
+     bureau-2) est connecté ET que la page appartient à une entrée
+     d'app/admin_menu.py — aucun gabarit admin_*.html n'a à le demander. Une
+     page partagée (/programme/gestion, /planning/admin) ne le prend que pour
+     eux ; la page de connexion n'en a pas.
      Le bandeau latéral précède <main> (ordre de lecture : le lien
      d'évitement « Aller au contenu » le saute) ; le fil et le bandeau
      d'ordinateur ouvrent <main>. Le tableau de bord vide le bloc `fil_admin`.

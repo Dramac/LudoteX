@@ -10,6 +10,7 @@
    VERT (tranché le 2026-12-04, série admin) : le geste se rattrape en
    renommant le QR, ce n'est pas une suppression. #}
 {% block contenu %}
+{% from "_lien_admin.html" import lien_admin with context %}
 <section class="carte carte-rattacher">
   <h1>Libérer les QR éphémères</h1>
   <p><a class="lien lieux-cible" href="/admin/etiquettes#ephemeres">← Revenir aux étiquettes</a></p>
@@ -41,7 +42,7 @@
          ({% for l in resultat.sorties %}{{ l.code }}, {{ l.nom }}{{ " ; " if not loop.last }}{% endfor %}).
          Enregistrez {{ pluriel(s, 'son retour', 'leur retour') }} au comptoir —
          ou, {{ pluriel(s, "si elle n'est jamais revenue", "si elles ne sont jamais revenues") }},
-         <a class="lien" href="/admin#fin-evenement">clôturez les prêts</a> —,
+         {{ lien_admin("/admin#fin-evenement", "clôturez les prêts") }} —,
          puis libérez de nouveau.</p>
     </div>
     {% endif %}
@@ -105,7 +106,7 @@
     {% elif not (resultat and resultat.sorties) %}
     <p class="resultat resultat-attention" role="alert">{{ pluriel(sorties | length, 'Cette boîte est sortie', 'Toutes ces boîtes sont sorties') }} :
        aucun QR ne peut être libéré pour l'instant. Enregistrez {{ pluriel(sorties | length, 'son retour', 'leur retour') }}, ou
-       <a class="lien" href="/admin#fin-evenement">clôturez les prêts</a>, puis revenez ici.</p>
+       {{ lien_admin("/admin#fin-evenement", "clôturez les prêts") }}, puis revenez ici.</p>
     {% endif %}
   {% endif %}
 </section>

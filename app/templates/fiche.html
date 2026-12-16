@@ -39,7 +39,7 @@
     {% else %}
     <p><a class="lien" href="/catalogue">Voir le catalogue</a></p>
     {% endif %}
-    {% if est_admin(request) %}
+    {% if est_bureau(request) %}
     <p><a class="lien" href="/admin/jeu/{{ info.reference_titre }}#boite-{{ info.id_exemplaire }}">Gérer cette boîte</a></p>
     {% endif %}
   </section>

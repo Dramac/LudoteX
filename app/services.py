@@ -5749,7 +5749,9 @@ def rangement_visible(request) -> bool:
     if niveau == "tous":
         return True
     if niveau == "admin":
-        return admin_auth.admin_connecte(request)
+        # Niveau « Bureau et administrateur » à l'écran (lot bureau-2) : la
+        # valeur stockée reste "admin", une base d'avant garde son réglage.
+        return admin_auth.bureau_ou_admin(request)
     return auth.peut_ecrire(request)  # "benevoles" (défaut)
 
 

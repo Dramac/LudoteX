@@ -486,10 +486,10 @@
       {% endif %}
       &nbsp;·&nbsp;
       <a class="lien" href="/jeu/{{ info.id_exemplaire }}">Voir la fiche publique</a>
-      {# Administrateur connecté (lot comptoir-6) : la fiche du jeu, à
-         l'ancre de CETTE boîte, où la retirer ou la remettre en service.
-         On scanne la boîte, puis deux taps. Rien pour un bénévole. #}
-      {% if est_admin(request) %}
+      {# Bureau ou administrateur connecté (lots comptoir-6, bureau-2) : la
+         fiche du jeu, à l'ancre de CETTE boîte, où la retirer ou la remettre
+         en service. On scanne la boîte, puis deux taps. Rien pour un bénévole. #}
+      {% if est_bureau(request) %}
       &nbsp;·&nbsp;
       <a class="lien" href="/admin/jeu/{{ info.reference_titre }}#boite-{{ info.id_exemplaire }}">Gérer cette boîte</a>
       {% endif %}

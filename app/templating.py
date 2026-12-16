@@ -114,6 +114,12 @@ templates.env.globals["est_benevole"] = auth.peut_ecrire
 # n'importe quelle page sans repasser par l'URL /admin à la main.
 templates.env.globals["est_admin"] = admin_auth.admin_connecte
 
+# `est_bureau(request)` (lot bureau-2) : session BUREAU ou admin — vrai aussi
+# pour l'administrateur. Règle d'emploi : un lien vers une page du périmètre
+# du bureau se conditionne à `est_bureau` ; un lien vers une page réservée à
+# l'administrateur (clôture des prêts, Fonctionnalités…) reste à `est_admin`.
+templates.env.globals["est_bureau"] = admin_auth.bureau_ou_admin
+
 # Indique si un module est visible pour ce visiteur (tient compte de son état
 # et de l'accès bénévole). Usage dans les gabarits :
 #   {% if module_visible(request, "tournois") %} ... {% endif %}

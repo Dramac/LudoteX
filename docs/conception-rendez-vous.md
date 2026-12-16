@@ -213,9 +213,11 @@ régulier disparu, à la page de création.
 ## 6. Accès : la garde unique
 
 Tout ce qui écrit, et tout l'écran du bureau, appelle **une seule garde**,
-`app/routes/rendez_vous.py::_garde`, qui n'accepte aujourd'hui que la
-**session admin**. Le jour d'un rôle « bénévole permanent » (chantier à part,
-non ouvert), on changera cette fonction, pas les routes.
+`app/routes/rendez_vous.py::_garde`. Elle accepte la **session admin** et,
+depuis le lot bureau-2, la **session bureau** (`admin_auth.bureau_ou_admin`) :
+tout le module est dans le périmètre du bureau, et c'est bien cette fonction
+qui a changé, pas les routes. Le jour d'un rôle « bénévole permanent »
+(chantier à part, non ouvert), on la changera de même.
 
 Forme : celle de `routes/admin.py::_garde` (une redirection vers la
 connexion, appelée en tête de fonction), et non une dépendance FastAPI : un
@@ -225,13 +227,16 @@ avant les dépendances) ; et `tests/test_gardes_routes.py`, où elle est
 enregistrée, sait la reconnaître.
 
 **Retour après connexion.** La session admin dure 8 h, en mémoire, et se perd
-à chaque redémarrage. La garde transmet la page demandée (`/admin?suite=…`) ;
+à chaque redémarrage (la session bureau, elle, dure et ne passe pas par ce
+retour : la connexion du bureau mène toujours au tableau de bord). La garde
+transmet la page demandée (`/admin?suite=…`) ;
 après une lecture, la connexion y ramène ; après un envoi de formulaire, elle
 ramène à l'accueil du module. `admin_auth.suite_sure` n'accepte qu'un chemin
 **local** de l'administration (`/admin` ou `/admin/…`) : jamais une URL
 absolue, `//`, une barre inverse, `..` ni un caractère de contrôle
 (redirection ouverte, injection d'en-tête). Les autres routes
-d'administration gardent leur `_garde` d'avant, qui ramène au tableau de bord.
+d'administration gardent leur `_garde` (administrateur seul) ou
+`_garde_bureau`, qui ramènent à l'écran de connexion sans page de retour.
 
 ## 7. La page publique et le calendrier
 

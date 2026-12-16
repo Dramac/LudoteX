@@ -16,8 +16,8 @@
   Les liens vers les modules configurables passent par `module_visible` — sans
   quoi le hub proposerait de l'aide sur une rubrique que l'administrateur
   vient de masquer. Le renvoi vers /admin/aide est conditionné à
-  `est_admin(request)` : un visiteur n'en a pas l'usage et tomberait sur
-  l'écran de mot de passe.
+  `est_bureau(request)` (bureau ou administrateur, lot bureau-2) : un visiteur
+  n'en a pas l'usage et tomberait sur l'écran de mot de passe.
 #}
 
 {% block contenu %}
@@ -75,7 +75,7 @@
     {% endif %}
   </ul>
 
-  {% if est_admin(request) %}
+  {% if est_bureau(request) %}
   <h3>J'administre</h3>
   <ul>
     <li><a class="lien" href="/admin/aide">Guide de l'administrateur</a> — ce
@@ -146,7 +146,7 @@
     <li><a class="lien" href="/rangement/aide">Rangement des boîtes</a> — les
         deux contextes (événement et local), le mode rangement du scanner, et
         qui voit quoi.</li>
-    {% if est_admin(request) %}
+    {% if est_bureau(request) %}
     <li><a class="lien" href="/admin/aide">Administration</a> — importer le
         catalogue, imprimer les étiquettes, gérer l'accès bénévole, sauvegarder,
         et les rattrapages en cas de problème.</li>

@@ -409,7 +409,7 @@
     <li>{{ orga.DEF_ERREURS }}</li>
     <li>{{ orga.DEF_OUBLIS }}</li>
   </ul>
-  {# Prêts encore ouverts : une phrase, et pour un administrateur connecté
+  {# Prêts encore ouverts : une phrase, et pour un administrateur connecté (pas le bureau : la clôture lui est réservée)
      un lien vers la clôture du tableau de bord. AUCUN bouton d'action ici :
      la clôture reste un geste de l'administration. #}
   <p class="org-ouverts">{{ orga.phrase_ouverts(g.en_cours, org.periode_finie) }}

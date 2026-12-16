@@ -6,6 +6,7 @@
 {% block conteneur_extra %}contenu-large page-cibles{% endblock %}
 
 {% block contenu %}
+{% from "_lien_admin.html" import lien_admin with context %}
 <section class="carte">
   <h1>{{ titre_page }}</h1>
 
@@ -14,7 +15,7 @@
   {% if not logo_regle %}
     <p class="resultat resultat-info">
       Aucun logo n'est déposé : les étiquettes imprimeront le <strong>meeple LudoteX</strong>
-      par défaut. <a class="lien" href="/admin/identite">Déposer le logo de l'association</a>
+      par défaut. {{ lien_admin("/admin/identite", "Déposer le logo de l'association") }}
       avant d'imprimer ce tirage.
     </p>
   {% endif %}

@@ -64,7 +64,7 @@
       <li><a href="#generer">3. Générer</a></li>
       <li><a href="#grille">4. Grille</a></li>
       <li><a href="#reponses">Réponses</a></li>
-      <li><a href="#actions-definitives">Actions définitives</a></li>
+      {% if est_admin(request) %}<li><a href="#actions-definitives">Actions définitives</a></li>{% endif %}
     </ul>
   </nav>
 </section>
@@ -305,6 +305,8 @@
 </section>
 
 <!-- ===================== ACTIONS DÉFINITIVES ===================== -->
+{# Purge : à l'administrateur seul (lot bureau-2) ; le bureau ne voit pas la zone. #}
+{% if est_admin(request) %}
 <section class="carte adm-sensible" id="actions-definitives" aria-labelledby="adm-definitif">
   <h2 id="adm-definitif">Actions définitives</h2>
   <p class="stats-note">
@@ -317,4 +319,5 @@
   </p>
   <p><a class="adm-bouton-danger" href="/planning/admin/{{ ev.id_evenement }}/purger">🗑️ Purger cet événement…</a></p>
 </section>
+{% endif %}
 {% endblock %}

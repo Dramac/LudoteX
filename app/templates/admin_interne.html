@@ -30,7 +30,8 @@
     La purge n'efface ni les trames déjà téléchargées, ni les sauvegardes déjà faites.</p>
   {% if not nombres.toutes %}<p><em>Aucun responsable ni aucune consigne enregistrés.</em></p>{% endif %}
 </section>
-{% if nombres.toutes %}
+{# Purge : à l'administrateur seul (lot bureau-2) ; le bureau ne voit pas la zone. #}
+{% if nombres.toutes and est_admin(request) %}
 <section class="carte adm-sensible" id="actions-definitives" aria-labelledby="adm-definitif">
   <h2 id="adm-definitif">Actions définitives</h2>
   <p class="stats-note">Une page de confirmation redit combien de séances seront touchées.</p>

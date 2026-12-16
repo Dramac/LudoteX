@@ -21,7 +21,7 @@ from fastapi.responses import RedirectResponse
 
 from app import journal, sauvegarde
 from app.auth import exiger_jeton
-from app.routes.admin import _garde
+from app.routes.admin import _garde, _garde_bureau
 from app.services import FUSEAU_LOCAL, pluriel
 from app.templating import templates
 from app.tournoi import gagnant, routes, services
@@ -138,7 +138,7 @@ def _page_admin(request: Request, message: tuple[str, str] | None = None):
 @router_admin.get("/palmares")
 def admin_palmares(request: Request):
     """Combien de gagnants, par édition, et la purge. Aucun nom."""
-    if (garde := _garde(request)):
+    if (garde := _garde_bureau(request)):
         return garde
     return _page_admin(request)
 

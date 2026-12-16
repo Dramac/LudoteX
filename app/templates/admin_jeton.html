@@ -53,17 +53,23 @@
       <span id="discord-ok" class="copie-ok" hidden>copié — collez dans Discord ✓</span>
     </div>
     <p class="stats-note">Traitez ce lien comme un mot de passe : ne le publiez pas
-       en public. En cas de fuite, réinitialisez-le, en bas de cette page.</p>
+       en public. {% if vue_bureau %}En cas de fuite, prévenez l'administrateur :
+       lui seul peut le réinitialiser.{% else %}En cas de fuite, réinitialisez-le,
+       en bas de cette page.{% endif %}</p>
   {% else %}
     {# Premier jeton (lot admin-3) : créer ne coupe personne, ce n'est donc
        pas un geste définitif — il est ici, en tête, et non dans la zone
        rouge ; il passe par la même page de confirmation que la
        réinitialisation (une seule route, un seul geste). #}
+    {# Vue du bureau (lot bureau-2) : créer le jeton passe par la page de
+       réinitialisation, réservée à l'administrateur. #}
     <p class="resultat resultat-attention">
       Aucun jeton n'est actif : les écrans bénévole sont actuellement ouverts à
-      tous. Créez le jeton pour obtenir un lien d'activation.
+      tous. {% if vue_bureau %}Demandez à l'administrateur de créer le jeton.{% else %}Créez le jeton pour obtenir un lien d'activation.{% endif %}
     </p>
+    {% if not vue_bureau %}
     <p><a class="bouton bouton-principal" href="/admin/jeton/reinitialiser">Créer le jeton…</a></p>
+    {% endif %}
   {% endif %}
 
   {% if jeton %}
@@ -93,7 +99,10 @@
    d'erreur que /admin/aide a déjà eu à corriger (deux recours annoncés qui
    n'existaient pas dans le code). Cette liste CONSTATE, elle n'agit pas.
    Un test garde-fou vérifie qu'aucun contrôle de ce genre n'apparaît.
+   Vue du bureau (lot bureau-2, arbitrage 8) : ni cette liste ni la zone des
+   actions définitives.
 --------------------------------------------------------------------------- #}
+{% if not vue_bureau %}
 <section class="carte">
   <h2>Appareils</h2>
 
@@ -221,8 +230,9 @@
      de qui il s'agit. Un bénévole peut lire le sien en bas de son écran
      « Scanner un jeu ».</p>
 </section>
+{% endif %}
 
-{% if jeton %}
+{% if jeton and not vue_bureau %}
 {# Zone des actions définitives (série admin, arbitrage 6 ; lot admin-3) : en
    bas de page, après le geste du jour. Un LIEN vers la page de confirmation,
    jamais un bouton qui agirait seul. L'aide « Quand faut-il réinitialiser ? »

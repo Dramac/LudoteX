@@ -37,7 +37,7 @@
     {%- endif %}
     <p class="stats-note">Pour une information urgente à faire passer sur
       l'écran de la salle, adressez-vous au bureau.</p>
-    {% if est_admin(request) %}
+    {% if est_bureau(request) %}
       <p><a class="lien" href="/admin/ecran-salle">Poser une annonce, ou ouvrir
         les annonces aux bénévoles, depuis l'écran de salle de
         l'administration</a></p>
