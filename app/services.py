@@ -2954,8 +2954,8 @@ def nom_ephemere_corrigeable(conn: sqlite3.Connection, code: str, *,
     """
     Le nom d'une boîte éphémère non retirée se corrige AU COMPTOIR tant
     qu'elle n'a jamais été sortie (aucun prêt, quel qu'en soit le motif) ;
-    au-delà, par le BUREAU seulement (administrateur connecté), au même
-    écran. Pourquoi pas le rattachement de la fiche d'administration :
+    au-delà, par le BUREAU seulement (bureau ou administrateur connecté :
+    `par_le_bureau` reçoit `admin_auth.bureau_ou_admin`), au même écran. Pourquoi pas le rattachement de la fiche d'administration :
     `rattacher_exemplaires` y déplace TOUTES les boîtes d'un jeu, et une
     boîte éphémère rattachée par erreur à un jeu du catalogue n'en sortirait
     qu'avec les boîtes de ce jeu.

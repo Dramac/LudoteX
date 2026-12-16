@@ -256,7 +256,7 @@ def test_la_collecte_dit_qui_efface_et_combien_de_temps(client, bases, duree_fac
     ev = _edition_avec_benevole(0)
     page = client.get(f"/planning/collecte/{ev}").text
     assert "supprimées ensuite" not in page
-    assert "Le bureau les efface une fois l'événement passé" in page
+    assert "L'administrateur les efface une fois l'événement passé" in page
     assert duree_factice in page
 
 

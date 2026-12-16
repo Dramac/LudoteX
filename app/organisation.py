@@ -79,9 +79,9 @@ DEF_OUBLIS = ("Retour non scanné : prêt dont le retour n'a pas été scanné, 
 LIEN_CLOTURE = "Faire la clôture dans l'administration"
 URL_CLOTURE = "/admin#fin-evenement"
 # Vue par un bénévole ET par le bureau, qui n'a pas la clôture (lot bureau-2) :
-# « demandez au bureau » serait devenu faux pour lui. Le nom de la constante
-# suivra au lot bureau-3 (vocabulaire).
-PHRASE_DEMANDER_BUREAU = "Pour la faire, demandez à l'administrateur."
+# « demandez au bureau » serait devenu faux pour lui (constante renommée au
+# lot bureau-3).
+PHRASE_DEMANDER_ADMIN = "Pour la faire, demandez à l'administrateur."
 
 # Signalements du carnet.
 TITRE_SIGNALEMENTS = "Signalements du carnet"

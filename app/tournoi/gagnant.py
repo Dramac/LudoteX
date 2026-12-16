@@ -9,7 +9,7 @@ par tournoi, tapé par un bénévole même sans inscription (docs/conception-cre
   se lit dans l'inscription : se désinscrire ou être retiré l'efface (clé étrangère
   `ON DELETE SET NULL`), sans comparer des noms, que deux inscrits peuvent partager.
 - `gagnant` : un texte libre, pour la liste papier. Aucun code de désinscription ne
-  l'efface : seuls un bénévole (corriger, effacer) ou le bureau (purge).
+  l'efface : seuls un bénévole (corriger, effacer) ou l'administrateur (purge).
 
 Une troisième, `date_gagnant` : l'instant de la SAISIE (lot creneaux-6d). L'écran de salle
 montre les gagnants saisis dans la journée (`du_jour`) et annonce les nouveaux quinze
@@ -351,7 +351,7 @@ def du_jour(conn: sqlite3.Connection, ref: date, instant: datetime) -> list[dict
 
 
 # ===========================================================================
-# Purge par le bureau
+# Purge par l'administrateur
 # ===========================================================================
 def _ids(conn: sqlite3.Connection, grain: str, ref: date) -> list[int]:
     # Sans condition d'état ni de genre : ce qui n'est pas montré se purge aussi.

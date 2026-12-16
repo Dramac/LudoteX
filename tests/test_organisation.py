@@ -224,7 +224,7 @@ def test_ouverts_periode_finie_sans_cloture(catalogue, benevole):
     section = _section(benevole.get(EDITION).text)
     assert _e(organisation.phrase_ouverts(1, True)) in section
     assert "la clôture de fin d&#39;événement n&#39;a pas été faite" in section
-    assert _e(organisation.PHRASE_DEMANDER_BUREAU) in section
+    assert _e(organisation.PHRASE_DEMANDER_ADMIN) in section
     assert organisation.URL_CLOTURE not in section
     # Aucun bouton d'action, aucun formulaire.
     assert "<form" not in section and "<button" not in section
@@ -233,7 +233,7 @@ def test_ouverts_periode_finie_sans_cloture(catalogue, benevole):
 def test_ouverts_lien_d_administration_pour_l_admin(catalogue, admin):
     section = _section(admin.get(EDITION).text)
     assert f'href="{organisation.URL_CLOTURE}"' in section
-    assert _e(organisation.PHRASE_DEMANDER_BUREAU) not in section
+    assert _e(organisation.PHRASE_DEMANDER_ADMIN) not in section
     assert 'id="fin-evenement"' in admin.get("/admin").text   # la cible existe
 
 

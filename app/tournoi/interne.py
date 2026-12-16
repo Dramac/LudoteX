@@ -10,7 +10,7 @@ par toute personne qui a le lien bénévole, présentes dans la trame téléchar
 les sauvegardes, que la purge n'atteint pas.
 
 SEUL DOMICILE de ce que ces deux colonnes veulent dire : noms, libellés, consignes sous
-le champ, bornes, nettoyage, lecture pour les écrans bénévoles, purge du bureau. La fiche
+le champ, bornes, nettoyage, lecture pour les écrans bénévoles, purge de l'administrateur. La fiche
 (`fiche.verifier` / `fiche.ecrire`) et l'import (par la fiche) les écrivent avec ce que
 `lire_saisie` rend ; la trame les exporte (`trame.COLONNES`). AUCUN autre module ne les
 nomme (un test le vérifie) : ni vues, ni grille, ni programme public, ni écran de salle,
@@ -140,7 +140,7 @@ def ecrire(conn: sqlite3.Connection, id_creneau: int, **textes: str | None) -> b
 
 
 # ===========================================================================
-# Purge par le bureau (même grain que le palmarès)
+# Purge par l'administrateur (même grain que le palmarès)
 # ===========================================================================
 def _ids(conn: sqlite3.Connection, grain: str, ref: date) -> list[int]:
     from app.tournoi import trame

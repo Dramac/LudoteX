@@ -11,7 +11,7 @@ bureau voudrait s'en servir pour ses achats.
 Réponse retenue : les bénévoles **notent chaque demande** en un geste ; les
 demandes déjà notées sont **suggérées** à la frappe, pour qu'une même demande
 se compte au lieu de s'écrire de dix façons ; le **bureau** relit la liste
-groupée, fusionne les graphies, exporte, puis purge.
+groupée, fusionne les graphies et exporte ; l'**administrateur** purge.
 
 ## 2. Modèle
 
@@ -52,9 +52,9 @@ par y écrire « Catan pour Mme Untel ». Simon a accepté cette porte le
 | Condition | Où elle est tenue |
 | --- | --- |
 | Champ court, consigne visible | `maxlength` 80 et `valider_nom` côté serveur ; consigne `jeux_demandes.CONSIGNE` sous le champ, reliée par `aria-describedby` |
-| Bénévoles et bureau seulement, jamais public | `Depends(exiger_jeton)` sur les trois routes `/jeux-demandes`, `_garde` sur les six routes `/admin/jeux-demandes` ; lien du catalogue sous `est_benevole` ; aucune lecture depuis `/stats`, `/live`, l'accueil ni un export public ; `/jeux-demandes` dans les préfixes réservés de `tests/test_gardes_routes.py` |
+| Bénévoles et bureau seulement, jamais public | `Depends(exiger_jeton)` sur les trois routes `/jeux-demandes`, `_garde_bureau` sur les quatre routes `/admin/jeux-demandes` de la liste, de la fusion, de la suppression et de l'export, `_garde` (administrateur) sur les deux de la purge ; lien du catalogue sous `est_benevole` ; aucune lecture depuis `/stats`, `/live`, l'accueil ni un export public ; `/jeux-demandes` dans les préfixes réservés de `tests/test_gardes_routes.py` |
 | Jamais au journal | les routes journalisent un nombre, jamais un nom (§ 6) |
-| Le bureau relit, fusionne, purge ; suppression vérifiée sur les octets | `fusionner`, `supprimer_groupe`, `purger` sous `secure_delete` ; tests qui lisent le fichier de la base et une archive |
+| Le bureau relit et fusionne, l'administrateur purge ; suppression vérifiée sur les octets | `fusionner`, `supprimer_groupe`, `purger` sous `secure_delete` ; tests qui lisent le fichier de la base et une archive |
 | Suggestions sans JS | `<datalist>` natif |
 
 **Aucun nom dans une adresse.** Une adresse finit dans le journal d'accès de
@@ -95,8 +95,8 @@ d'administration si le jeu est au catalogue), filtrable par édition.
 - **Fusionner** un groupe dans un autre : ses lignes prennent la clé **et le
   nom** de la cible ; dates et nombre sont gardés. Le nom tapé de la source
   n'est pas conservé à côté : moins de texte libre en base. Confirmation.
-- **Supprimer** un groupe, **tout purger** : confirmation qui dit que c'est
-  définitif.
+- **Supprimer** un groupe, **tout purger** (administrateur seul) :
+  confirmation qui dit que c'est définitif.
 - Disposition (lot admin-7) : par ligne, **Fusionner** visible, puis
   **Autres actions** replié avec **Supprimer…** (un bouton de formulaire,
   pour que la clé ne passe pas par l'adresse) ; **Tout purger…** dans la zone

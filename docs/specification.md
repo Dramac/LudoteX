@@ -391,8 +391,8 @@ elle reste ouverte aux bénévoles quel que soit le réglage de ce module.
   chacune de ses catégories.
 - Disponibilité affichée au niveau du titre (combien d'exemplaires
   disponibles).
-- Image de la boîte sur la fiche, **si le bureau l'a choisi** (réglage
-  d'instance, décoché par défaut) : la copie servie par le site, jamais une
+- Image de la boîte sur la fiche, **si l'administrateur l'a choisi**
+  (réglage d'instance, décoché par défaut) : la copie servie par le site, jamais une
   adresse de BoardGameGeek, avec la mention « Image : BoardGameGeek » en
   dessous. Placée après le bouton de prêt des bénévoles, qu'elle ne fait
   jamais descendre. Pas d'image sur les cartes du catalogue.
@@ -447,8 +447,8 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   boîtes sont dehors : le bénévole le note (depuis une recherche sans
   résultat du catalogue, en un tap), les demandes déjà notées sont
   suggérées pour qu'une même demande se compte ; un jeu du catalogue est noté
-  quand même. Le bureau relit la liste groupée, fusionne les graphies,
-  exporte pour ses achats et purge. Bénévoles et bureau seulement, jamais
+  quand même. Le bureau relit la liste groupée, fusionne les graphies et
+  exporte pour ses achats ; l'administrateur purge. Bénévoles et bureau seulement, jamais
   public ; le nom n'entre jamais au journal. `docs/conception-jeux-demandes.md`.
 - **Rendez-vous hors événement** — désactivé par défaut. Le bureau tient ses
   lieux (chacun relié à l'emplacement de rangement de ses jeux sur place) et
@@ -466,7 +466,7 @@ Chacun a sa note de conception quand elle existe ; on ne la recopie pas ici.
   statistiques de l'événement. Les **jeux** d'un rendez-vous sont ceux de ses
   emplacements (celui du lieu, plus une valise qu'on ajoute) ; le bureau
   note ceux qui ont servi en scannant la boîte (« Joué ce soir », à la place
-  des actions de prêt, pour une session admin pendant le rendez-vous) ou par
+  des actions de prêt, pour le bureau connecté pendant le rendez-vous) ou par
   une liste à cocher en fin de rendez-vous. Le bilan dit les jeux les plus
   joués et, par emplacement, ceux qui ne l'ont jamais été ; la fiche d'un jeu
   met côte à côte ses prêts à l'événement et ses rendez-vous. Une **valise**
@@ -553,8 +553,8 @@ Les statistiques s'appuient sur l'historique complet de la table `prets` et
 ne contiennent aucune donnée personnelle.
 
 Elles servent d'abord au bilan du bureau : la page et ses exports sont
-**réservés aux bénévoles par défaut**. Faute de donnée personnelle, le bureau
-peut les rouvrir au public depuis la visibilité des modules (§8).
+**réservés aux bénévoles par défaut**. Faute de donnée personnelle,
+l'administrateur peut les rouvrir au public depuis la visibilité des modules (§8).
 
 Les **boîtes et les jeux du catalogue** d'une période sont ceux qui étaient
 **au parc pendant la période** : une boîte jamais retirée, ou retirée après
@@ -694,7 +694,7 @@ Indicateurs :
     tête de page.
 - **Organisation** : le travail au comptoir et l'état des boîtes, pour
   préparer l'édition suivante. Cette section n'est **montrée qu'aux
-  bénévoles**, même quand le bureau a rouvert la page au public : elle parle
+  bénévoles**, même quand l'administrateur a rouvert la page au public : elle parle
   du travail des bénévoles et des boîtes abîmées, et le carnet de
   maintenance n'est jamais public. Elle porte :
   - les **erreurs de prêt** et les **retours non scannés**, chacun avec sa
@@ -703,7 +703,7 @@ Indicateurs :
     période finie, un nombre non nul veut dire que la clôture de fin
     d'événement n'a pas été faite, et la page le dit. Elle renvoie un
     administrateur connecté à la clôture, et dit aux autres de la demander
-    au bureau ; aucun bouton d'action sur la page ;
+    à l'administrateur ; aucun bouton d'action sur la page ;
   - les **sorties « démo »** du prêt, une phrase même à 0, toujours
     affichée : une démo ne dépend pas du module des tournois ;
   - les **signalements du carnet** ouverts pendant la période (date
@@ -748,7 +748,7 @@ Indicateurs :
   **La règle de visibilité de la page vaut pour les exports.** Ce qui relève
   de l'Organisation — ses chiffres, les signalements, les tournois et le
   programme, la tombola, la liste détaillée des prêts — n'entre ni dans le
-  PDF ni dans l'Excel d'un visiteur, même quand le bureau a rouvert la page
+  PDF ni dans l'Excel d'un visiteur, même quand l'administrateur a rouvert la page
   au public, et même demandé à la main dans l'adresse. Un bénévole a en plus
   les feuilles « Organisation » (des comptes seulement), « Tombola » et
   « Détail ». La liste publique des numéros gagnants de la tombola, elle,
@@ -761,34 +761,56 @@ Indicateurs :
 
 L'association fait confiance à ses bénévoles : **pas de comptes
 individuels**. La distinction nécessaire n'est pas entre bénévoles, mais
-entre **public (lecture)**, **bénévoles (écriture)** et **bureau
-(administration)**.
+entre quatre niveaux : **public (lecture)**, **bénévoles (écriture)**,
+**bureau (gestion courante)** et **administrateur (l'instance)**. Le bureau
+et l'administrateur ont chacun leur mot de passe et ouvrent aussi les écrans
+des bénévoles sans le jeton.
+
+Deux niveaux au-dessus du bénévole, et non un seul : la gestion courante
+(jeux et boîtes, événement, programme, planning, rendez-vous) se délègue,
+durablement, à plusieurs personnes du bureau, sans leur confier les gestes
+irréversibles (purges, clôture, restauration) ni la sécurité de l'instance
+(mots de passe, jeton, journal), qui restent à l'administrateur.
 
 - **Jeton bénévole** — un secret aléatoire long, partagé, distribué par un
   lien d'activation. L'appareil le mémorise dans un cookie et peut ensuite
   écrire. Un tel jeton ne se devine pas par force brute, contrairement à un
   mot de passe court.
-- **Échéance prolongeable** — le jeton porte une date de fin. Le bureau est
-  averti à l'approche, et peut la repousser **sans changer le lien**. Passée
+- **Échéance prolongeable** — le jeton porte une date de fin. Le bureau et
+  l'administrateur sont avertis à l'approche, et l'un comme l'autre peut la
+  repousser **sans changer le lien**. Passée
   l'échéance, l'accès en écriture se ferme pour tous les appareils (§12).
-- **Rotation** — réinitialiser le jeton invalide d'un coup tous les appareils
-  activés ; c'est le seul geste de révocation.
+- **Rotation** — réinitialiser le jeton, geste de l'administrateur, invalide
+  d'un coup tous les appareils activés ; c'est le seul geste de révocation.
 - **Séparation lecture / écriture** — les fiches (`/jeu/...`) sont publiques
   et sans action ; les opérations de prêt passent par des adresses
   distinctes, chacune protégée par le jeton dans le code, indépendamment de la
   visibilité des modules.
 - **Visibilité des modules** — un réglage d'affichage, sauf pour les pages
-  que le bureau peut ouvrir au public sans risque, comme les statistiques
+  que l'administrateur peut ouvrir au public sans risque, comme les statistiques
   (§7) : là, l'état « bénévoles » suffit à refuser le visiteur, et l'état
   « tous » les ouvre. Une page qui ne doit jamais être publique, comme le
   carnet de maintenance, exige le jeton dans le code, quel que soit l'état.
+- **Bureau** — un mot de passe distinct de celui de l'administrateur, haché
+  en base, posé, changé ou retiré par lui ; le changer ou le retirer ferme
+  toutes les sessions du bureau, seul geste de révocation. Une session qui
+  dure : 90 jours glissants, qui survit aux redémarrages, dont seule
+  l'empreinte est en base. Un périmètre **fermé par défaut** : une page
+  d'administration n'est ouverte au bureau que si elle figure dans une liste
+  verrouillée par un test, et une page nouvelle reste à l'administrateur tant
+  qu'elle n'y est pas inscrite. Le bureau qui ouvre une page réservée revient
+  à son tableau de bord avec un message, jamais une erreur.
 - **Administration** — un mot de passe distinct, haché en base, avec une
-  session à durée limitée.
+  session à durée limitée. L'administrateur a tout ce qu'a le bureau, plus ce
+  qui engage l'instance : les mots de passe, le jeton (réinitialisation,
+  appareils), le journal et la supervision, le catalogue et les sauvegardes,
+  l'identité et la visibilité des modules, la clôture des prêts, la
+  suppression d'une édition, et toutes les purges.
 - **Limitation de débit** par adresse IP sur l'activation du jeton et sur la
   connexion d'administration.
 - **Registre des appareils** — chaque appareil autorisé reçoit un
   identifiant tiré au hasard, qui dit « c'est le même téléphone », jamais
-  « c'est le téléphone de quelqu'un ». Le bureau peut lui donner un libellé.
+  « c'est le téléphone de quelqu'un ». L'administrateur peut lui donner un libellé.
 - **Un seul site appelé, facultatif** — BoardGameGeek, et seulement si
   l'instance a reçu une clé d'accès (`BGG_TOKEN`, dans le fichier
   d'environnement, jamais en base ni à l'écran). Deux hôtes : l'API, et le
@@ -812,7 +834,7 @@ entre **public (lecture)**, **bénévoles (écriture)** et **bureau
   navigateur directement chez BGG (sans adresse d'origine :
   `Referrer-Policy` et `referrerpolicy="no-referrer"`). L'image d'un jeu
   relié, elle, est la copie servie par notre serveur : à une session
-  d'administration, et au public seulement quand le bureau a coché la case
+  d'administration, et au public seulement quand l'administrateur a coché la case
   des images publiques. Aucune page publique ne charge quoi que ce soit
   d'ailleurs ; la CSP le garantit.
 
@@ -846,13 +868,13 @@ autre base que celle du prêt (§3.4) :
 
 - **Planning bénévoles** — noms, contact facultatif, disponibilités et
   affectations des bénévoles. Finalité unique (organiser l'événement), base
-  séparée, purge par le bureau. Une suppression promise s'entend **sur les
+  séparée, purge par l'administrateur. Une suppression promise s'entend **sur les
   octets** de la base et de ses archives, pas seulement sur le résultat d'une
   requête.
 - **Tournois** — le pseudo (ou nom d'équipe) des inscrits ; jamais d'e-mail. Le
   **gagnant** d'un tournoi, un seul, **public** (page du tournoi, `/palmares`, écran de salle
   le jour de la saisie, si le palmarès est public), tapé par
-  un bénévole même pour un non-inscrit : une porte, purgée par le bureau
+  un bénévole même pour un non-inscrit : une porte, purgée par l'administrateur
   (`docs/conception-creneaux.md` § 9).
 
 ### 9.3 Site vitrine et newsletter — hors de ce dépôt
@@ -938,6 +960,8 @@ domaine, politique de confidentialité du site) sont sortis du document.
 - [ ] **Échéance du jeton** (2026-09) : passée la date, l'accès en écriture
   se ferme pour tous les appareils. L'alternative — continuer d'écrire en
   avertissant — n'est pas tranchée ; c'est la fermeture qui s'applique.
+  Le bureau ou l'administrateur la repousse ; seul l'administrateur
+  réinitialise le jeton.
 - [ ] **Planning, avant son premier usage réel** (2026-09) : la publication
   montre aux bénévoles les noms des autres bénévoles ; il n'existe pas encore
   de retrait individuel d'un bénévole, seulement la purge d'un événement

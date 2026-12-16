@@ -308,7 +308,7 @@ rien produit — reprendre la commande 1. Si le serveur était éteint à l'heur
 prévue, la sauvegarde manquée est lancée à son redémarrage, et l'archive porte
 alors l'heure du démarrage : elle compte, son âge suffit.
 
-**Sans accès au serveur**, le bureau lit la même information dans
+**Sans accès au serveur**, l'administrateur lit la même information dans
 `/admin/supervision`, bloc « Sauvegarde » : la date et l'âge de la dernière
 sauvegarde de **routine** (les filets sont affichés à part), en « Attention »
 au-delà de 14 heures (`SEUIL_AGE_SAUVEGARDE`, `app/supervision.py`). Toutes les
@@ -382,7 +382,7 @@ ls -lh /var/lib/ludotex/sauvegardes/ludotex-backup-*.zip | tail -1
 Les archives portent les trois bases — le jeton bénévole et le mot de passe
 administrateur y survivent, ils vivent en base. Elles ne portent **pas** le
 fichier `.env`, et c'est voulu : il contient des secrets, et n'a rien à faire ni
-dans git, ni dans une archive que le bureau peut télécharger.
+dans git, ni dans une archive que l'administrateur peut télécharger.
 
 Mais **`BASE_URL` est figée par les QR déjà imprimés**, et elle n'existe que dans
 le `.env` de ce serveur. Si le serveur est perdu, il faut la redonner **au

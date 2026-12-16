@@ -1,9 +1,9 @@
 """
-Purge des responsables et des consignes internes des séances, par le bureau (lot
-creneaux-7 ; règles : `app/tournoi/interne.py`).
+Purge des responsables et des consignes internes des séances, par l'administrateur
+(lot creneaux-7 ; règles : `app/tournoi/interne.py`).
 
     /admin/organisation-interne          [bureau] combien de séances, et la purge
-    /admin/organisation-interne/purger   [bureau] confirmation (GET) puis purge (POST)
+    /admin/organisation-interne/purger   [admin] confirmation (GET) puis purge (POST)
 
 Page sœur de `/admin/palmares`, même grain (éditions passées, en cours, toutes). Jamais
 un texte à l'écran ni au journal : des NOMBRES. Ouverte même module désactivé : une purge

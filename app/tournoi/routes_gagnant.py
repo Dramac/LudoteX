@@ -5,7 +5,7 @@ Gagnant d'un tournoi et palmarès (lot creneaux-6b ; règles : `app/tournoi/gagn
     /tournoi/{id}/gagnant/effacer  [bénévole] (POST)
     /palmares                      public, sous la clé de visibilité « tournois »
     /admin/palmares                [bureau] combien de gagnants, et la purge
-    /admin/palmares/purger         [bureau] confirmation (GET) puis purge (POST)
+    /admin/palmares/purger         [admin] confirmation (GET) puis purge (POST)
 
 AUCUN NOM DANS UNE ADRESSE NI DANS LE JOURNAL. Le nom ne voyage que dans le corps d'un
 POST. Après un succès, l'adresse ne porte qu'un code d'une liste fermée ; après un

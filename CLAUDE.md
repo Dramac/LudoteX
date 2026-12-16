@@ -74,20 +74,20 @@ Déploiement : VPS Debian/Ubuntu, nginx, systemd, HTTPS Let's Encrypt.
   telle avant d'être écrite**. **Un champ de texte libre est une porte** :
   quelqu'un finira par y taper un nom. Portes ouvertes, chacune avec sa
   consigne sous le champ : détail d'un signalement (jamais public ni journalisé
-  ni purgé), libellé d'appareil (bureau), annonces de l'écran de salle
+  ni purgé), libellé d'appareil (administrateur), annonces de l'écran de salle
   (publiques, 12 h au plus, jamais journalisées ni archivées), nom d'un jeu
   éphémère (tout bénévole), nom d'un jeu demandé (bénévoles et bureau, jamais
-  public ni journalisé, purge par le bureau), gagnant d'un tournoi (tout
+  public ni journalisé, purge par l'administrateur), gagnant d'un tournoi (tout
   bénévole, même pour un non-inscrit ; **public** : page du tournoi,
   `/palmares` et, le jour de la saisie, écran de salle, aucun nom en salle si
   le palmarès n'est pas public ; jamais journalisé ; effacé par un bénévole ou
-  purgé par le bureau), responsables et consigne interne d'une séance
+  purgé par l'administrateur), responsables et consigne interne d'une séance
   (bénévoles et bureau ; **jamais publics** ni journalisés ; copiés dans la
-  trame téléchargée, que la purge n'atteint pas ; purge par le bureau).
+  trame téléchargée, que la purge n'atteint pas ; purge par l'administrateur).
   Données personnelles assumées :
-  le planning (base séparée, finalité unique, purge par le bureau) et le
-  pseudo de tournoi. Les textes que le bureau publie (identité, programme,
-  tournois) et les noms d'objets ne sont pas des portes. Liste complète, avec
+  le planning (base séparée, finalité unique, purge par l'administrateur) et
+  le pseudo de tournoi. Les textes publiés depuis l'administration (identité,
+  programme, tournois) et les noms d'objets ne sont pas des portes. Liste complète, avec
   qui lit et ce qui efface : `wiki/Rgpd.md`. Une suppression promise se
   vérifie sur les **octets** de la base et de l'archive (`secure_delete` sur
   **toute** connexion, journal d'écriture tronqué, `VACUUM`), pas par un
@@ -121,7 +121,7 @@ test qui interdit d'y écrire hors vocabulaire.
 - **Visibilité des modules** (`app/modules.py`) : tournois, programme, stats,
   planning, écran de salle, « à propos », carnet de maintenance, tombola et
   rendez-vous ont quatre états — *tous*, *bénévoles*, *discret* (URL
-  ouverte, lien masqué), *désactivé* — réglés depuis
+  ouverte, lien masqué), *désactivé* — réglés par l'administrateur depuis
   `/admin/fonctionnalites`, stockés dans `parametres`, *tous* par défaut.
   Exceptions : tombola et rendez-vous *désactivés* par défaut ;
   statistiques *bénévoles* par défaut, *tous* accepté (sans jeton propre sur
@@ -130,6 +130,12 @@ test qui interdit d'y écrire hors vocabulaire.
   exige un jeton porte son `Depends(exiger_jeton)` en propre. Le défaut d'un
   module ne joue que tant que le formulaire n'a jamais été enregistré (il
   inscrit tous les modules).
+- **Deux niveaux au-dessus du bénévole** (`app/admin_auth.py`) : le
+  **bureau** (gestion courante, session durable en base) et
+  l'**administrateur** (l'instance, la sécurité, toutes les purges). Refus
+  par défaut pour le bureau : la liste `OUVERTES_AU_BUREAU` de
+  `tests/test_acces_bureau.py` fait foi, et une route nouvelle reste à
+  l'administrateur tant qu'elle n'y est pas inscrite.
 - **Identité paramétrable** : nom de l'association, « À propos », logo et
   couleur de thème sont des **données éditoriales** en base (`/admin/identite`,
   `/admin/evenement`). Ce qui engage l'infrastructure ou la sécurité reste dans
@@ -166,14 +172,14 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
   d'une trame `.xlsx` limitée à l'édition en cours, publiées d'un coup ;
   lieux de la salle et leurs tables ; jeux liés par référence seule (sans clé
   étrangère vers la base de prêt) et préparation des sorties de boîtes au
-  scanner ; responsables et consigne interne (jamais publics, purge par le
-  bureau). Vues : calendrier public filtrable (`/programme`), grille par
+  scanner ; responsables et consigne interne (jamais publics, purge par
+  l'administrateur). Vues : calendrier public filtrable (`/programme`), grille par
   lieu (`/grille`).
 - **Tournois** (`/tournois`) — quatre modes de scoring (`MODES_SCORING`),
   équipes, BO3, inscription publique avec code de désinscription (**e-mail
   jamais stocké**) ou au comptoir par un bénévole, tournoi annoncé sans
   inscription en ligne, annulation réversible, gagnant et palmarès public
-  (`/palmares`, purge par le bureau), `.ics`, duplication.
+  (`/palmares`, purge par l'administrateur), `.ics`, duplication.
 - **Planning bénévoles** (`/planning`, base séparée) — questionnaire,
   préremplissage glouton, grille d'ajustement **sans JS**, `.ics`.
 - **Écran de salle** (`/live`) — trois colonnes : programme du jour,
@@ -196,10 +202,8 @@ Modules livrés (le détail est dans `CHANGELOG.md` et les `conception-*.md`) :
 - **Rangement**, **carnet de maintenance** (`/maintenance`,
   `/admin/signalements`), **tombola** (désactivée par défaut), **journal
   d'activité** (`/admin/journal`, `scripts/journal.py`).
-- **Administration** (`/admin`, mot de passe distinct du jeton ; mot de
-  passe du **bureau** posé par l'admin, même écran, sessions durables en
-  base ; périmètre du bureau route par route, refus par défaut, liste
-  `OUVERTES_AU_BUREAU` de `tests/test_acces_bureau.py` — série bureau) — jeton et
+- **Administration** (`/admin`, mots de passe de l'administrateur et du
+  bureau, distincts du jeton ; voir « Deux niveaux ») — jeton et
   appareils, fiches de jeux (correction, rattachement, retrait réversible),
   données **BoardGameGeek** (seul site appelé, vignettes copiées en WebP,
   CSP élargie dans la seule `location /admin/`), étiquettes, import/export,

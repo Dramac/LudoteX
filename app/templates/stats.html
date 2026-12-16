@@ -382,7 +382,7 @@
    calcule rien.
 
    RÉSERVÉE AUX BÉNÉVOLES (`org` vaut None pour un visiteur, la route ne
-   calcule rien pour lui), même quand le bureau a rouvert `/stats` au
+   calcule rien pour lui), même quand l'administrateur a rouvert `/stats` au
    public : elle parle du travail des bénévoles et des boîtes abîmées, et le
    carnet est `jamais_public`. La tombola et le détail des prêts, repliés
    ici, suivent donc la même règle. Elle ne montre JAMAIS le texte d'un
@@ -413,7 +413,7 @@
      un lien vers la clôture du tableau de bord. AUCUN bouton d'action ici :
      la clôture reste un geste de l'administration. #}
   <p class="org-ouverts">{{ orga.phrase_ouverts(g.en_cours, org.periode_finie) }}
-    {% if g.en_cours %}{% if est_admin(request) %}<a class="lien lien-cible" href="{{ orga.URL_CLOTURE }}">{{ orga.LIEN_CLOTURE }}</a>{% else %}{{ orga.PHRASE_DEMANDER_BUREAU }}{% endif %}{% endif %}</p>
+    {% if g.en_cours %}{% if est_admin(request) %}<a class="lien lien-cible" href="{{ orga.URL_CLOTURE }}">{{ orga.LIEN_CLOTURE }}</a>{% else %}{{ orga.PHRASE_DEMANDER_ADMIN }}{% endif %}{% endif %}</p>
   {# Sorties « démo » (lot comptoir-3) : avec le travail du comptoir, et
      non dans le volet des tournois — une démo ne dépend pas de ce module,
      la phrase s'affiche toujours, même à 0. #}

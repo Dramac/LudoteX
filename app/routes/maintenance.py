@@ -20,7 +20,7 @@ CE QUE CET ÉCRAN NE PORTE PAS (docs/conception-signalements.md §7)
 ⚠️ DEUX GARDES, ET CE N'EST PAS UNE REDONDANCE
 ----------------------------------------------
 `main.py` enregistre ce routeur derrière `garde_module("maintenance")` : c'est
-la VISIBILITÉ, réglable par le bureau depuis `/admin/fonctionnalites`. Chaque
+la VISIBILITÉ, réglable par l'administrateur depuis `/admin/fonctionnalites`. Chaque
 route porte en plus son `Depends(exiger_jeton)` : c'est l'AUTORISATION
 d'accès, et elle ne se délègue pas à un réglage d'interface. Sans elle, le
 jour où le module passerait en « visible par tous », le carnet s'ouvrirait au

@@ -21,7 +21,7 @@ le même mot.
 | Tournoi visible du public dont les inscriptions ne sont pas ouvertes ; le geste | **Annoncé** ; **Annoncer au public**, **Retirer de l'annonce** (un élément du programme, lui, se **publie**) | gestion des tournois, pages publiques |
 | Tournoi qui ne se tiendra pas, lisible à son adresse, inscrits gardés ; le geste et son inverse | **Annulé** ; **Annuler le tournoi**, **Rétablir le tournoi** (ou **Rétablir en brouillon**). « Retirer » et « supprimer » sont d'autres gestes | gestion des tournois, pages publiques, écran de salle |
 | Personne ou équipe inscrite à un tournoi ; les gestes d'un bénévole | **inscrit**, **équipe inscrite** ; **Inscrire**, **Inscrire quand même**, **Corriger** (le nom, sans réinscrire), **Retirer**, **Effacer les membres**. « Participant » reste le mot des classements | écran des inscrits, gestion des tournois |
-| Qui a remporté un tournoi : un pseudo ou un nom d'équipe, un seul ; la page publique | **Gagnant** (jamais « vainqueur » pour ce qu'un bénévole enregistre : l'arbre, lui, désigne le vainqueur d'une rencontre) ; **Palmarès**. **Effacer** le gagnant (un bénévole), **Purger** les gagnants (le bureau) | gestion et page d'un tournoi, `/palmares`, écran de salle (**Derniers gagnants**), administration |
+| Qui a remporté un tournoi : un pseudo ou un nom d'équipe, un seul ; la page publique | **Gagnant** (jamais « vainqueur » pour ce qu'un bénévole enregistre : l'arbre, lui, désigne le vainqueur d'une rencontre) ; **Palmarès**. **Effacer** le gagnant (un bénévole), **Purger** les gagnants (l'administrateur) | gestion et page d'un tournoi, `/palmares`, écran de salle (**Derniers gagnants**), administration |
 | Vue du week-end, une ligne par lieu (`/grille`) | **Grille par lieu** (jamais « Gantt ») | pages publiques, gestion |
 | Ce qui a lieu à l'instant ; ce qui commence dans les deux heures | **En ce moment** ; **Ensuite** | page Programme |
 | Endroit où se tient un rendez-vous hors événement (un bar, une médiathèque, une école) | **lieu** | module Rendez-vous |
@@ -47,7 +47,7 @@ le même mot.
      vérifie, mot compris ;
    - la liste des jeux sortis, seule à montrer les numéros en dehors de
      `/pret`, est une page bénévole à part (`/sortis`, lot bilan-1) : la
-     route exige le jeton, et `/stats`, qu'un bureau peut rendre publique
+     route exige le jeton, et `/stats`, que l'administrateur peut rendre publique
      (lot bilan-2), n'en porte plus aucun ;
    - le numéro est de toute façon **effacé à la clôture du prêt** (fiche D5,
      `docs/specification.md` §3.2).

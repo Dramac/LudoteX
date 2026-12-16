@@ -134,7 +134,7 @@ EDITION_TOUT = "tout"
 def _periode(conn, edition: str | None) -> tuple[str, dict | None, str | None, str | None]:
     """
     La période regardée : `(choix, édition, début UTC, fin UTC)`. Sans
-    paramètre, toutes les demandes (le bureau relit tout avant de purger) ;
+    paramètre, toutes les demandes (on relit tout avant de purger) ;
     une édition inconnue revient à tout, sans erreur.
     """
     choix = (edition or "").strip()

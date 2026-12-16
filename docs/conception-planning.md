@@ -26,7 +26,8 @@ montre clairement les trous**, retouchée à la main par l'admin.
 
 ### Déroulé cible (validé)
 
-Le « bureau » = **un compte administrateur** de l'app (mot de passe). Pas de
+Le « bureau » = **le mot de passe du bureau** (ou celui de l'administrateur),
+sans compte individuel ; la purge reste à l'administrateur. Pas de
 date limite automatique : le bureau gère lui-même les délais, par deux boutons
 explicites.
 
@@ -106,7 +107,7 @@ Approche minimale retenue :
 **Ce que le code tient réellement** (vérifié le 2026-09-25, lot 9 de la série
 pré-production) :
 
-- la purge est un **geste du bureau** (`POST /planning/admin/{ev}/purger`,
+- la purge est un **geste de l'administrateur** (`POST /planning/admin/{ev}/purger`,
   `services.purger_evenement`), jamais un automatisme, **confirmé côté
   serveur** depuis le lot admin-12 : une page de confirmation (`GET`, des
   nombres, jamais un nom) et un `POST` qui n'efface rien sans

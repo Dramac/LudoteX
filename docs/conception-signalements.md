@@ -100,7 +100,7 @@ dans la base de prêt. Rien n'empêche techniquement « cassé par le gamin en
 pull rouge de la table 3 ».
 
 *Rectification (2026-09-25).* Cette note disait « la seule porte ». Elle ne
-l'était pas : le libellé d'un appareil, saisi par le bureau, en est une autre,
+l'était pas : le libellé d'un appareil, saisi par l'administrateur, en est une autre,
 et l'annonce de l'écran de salle une troisième, publique celle-là. La liste
 tenue à jour, avec ce que chaque porte garde et ce qui l'efface, vit dans
 `wiki/Rgpd.md` ; elle n'est pas recopiée ici.
@@ -371,8 +371,8 @@ lendemain : écarté.
 
 ### Exports
 
-Excel et PDF, depuis cette page uniquement — jamais depuis `/stats`, que le
-bureau peut rendre **publique** (réservée aux bénévoles par défaut depuis le
+Excel et PDF, depuis cette page uniquement — jamais depuis `/stats`, que
+l'administrateur peut rendre **publique** (réservée aux bénévoles par défaut depuis le
 lot bilan-2, mais ouvrable à tous). La liste nomme des boîtes abîmées et
 peut contenir du texte libre : la faire sortir par une route publique, fût-ce
 derrière une case à cocher, répéterait l'écart corrigé par D5 sur le numéro de pochette.
@@ -423,7 +423,7 @@ puce de filtre ne renvoie pas le bénévole vers l'écran du mot de passe.
 
 ### Un module, avec deux règles propres
 
-« maintenance » rejoint `app/modules.py` : le bureau peut le masquer ou le
+« maintenance » rejoint `app/modules.py` : l'administrateur peut le masquer ou le
 désactiver depuis `/admin/fonctionnalites`. Deux écarts assumés avec les six
 autres modules, portés par deux clés du dictionnaire `MODULES` :
 

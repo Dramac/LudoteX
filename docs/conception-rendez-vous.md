@@ -138,7 +138,7 @@ entrées** depuis le lot agenda-4 (arbitrage 3 de la série agenda) :
 **Calendrier des rendez-vous** (`/admin/rendez-vous`, consulter) puis
 **Créer des rendez-vous** (`/admin/rendez-vous/creer`, créer), avant
 **Valises** et **Bilan des rendez-vous**. Proposées même module désactivé :
-le bureau prépare, puis ouvre la page au public. Le titre de chaque page est
+le bureau prépare, puis l'administrateur ouvre la page au public. Le titre de chaque page est
 le libellé de son entrée (`admin_menu.ENTREES`).
 
 - **Calendrier des rendez-vous** : **En ce moment** (le compteur du
@@ -713,7 +713,7 @@ adresse, ne la dessinent qu'une fois.
   (la plupart des émojis) est **retiré** du texte de l'image, jamais un
   carré vide (`texte_dessinable` compare son dessin à celui d'un point de
   code non attribué). Le texte à copier, lui, le garde.
-- **Logo** : celui que le bureau a déposé (`logo.logo_regle()`), réduit
+- **Logo** : celui que l'administrateur a déposé (`logo.logo_regle()`), réduit
   dans un cadre fixe en gardant ses proportions. **Sans logo déposé, aucun
   logo** : le meeple de LudoteX laisserait croire que le logiciel organise
   le rendez-vous ; le nom de l'association, en tête, signe l'image.

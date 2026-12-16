@@ -22,7 +22,7 @@ passent par `enregistrer_tirage_manuel` (saisie + journal) et
 ⚠️ DEUX GARDES, COMME LE CARNET DE MAINTENANCE (`routes/maintenance.py`)
 ------------------------------------------------------------------------
 `main.py` enregistre ce routeur derrière `garde_module("tombola")` : c'est la
-VISIBILITÉ, réglée par le bureau (désactivée par défaut). Chaque route porte
+VISIBILITÉ, réglée par l'administrateur (désactivée par défaut). Chaque route porte
 en plus son `Depends(exiger_jeton)` : c'est l'AUTORISATION d'accès. Le module
 n'est pas `jamais_public` (il a une page publique) : sans
 cette seconde garde, le régler sur « visible par tous » ouvrirait la saisie

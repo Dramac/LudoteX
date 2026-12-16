@@ -21,7 +21,7 @@ elles sont tenues :
    à `est_benevole`, aucune lecture depuis /stats, /live ni un export public ;
 3. le texte n'entre jamais au journal : les routes journalisent un NOMBRE,
    jamais un nom (contrôle statique dans `tests/test_jeux_demandes.py`) ;
-4. le bureau relit, fusionne et purge ; toute suppression passe par ce module,
+4. le bureau relit et fusionne, l'administrateur purge ; toute suppression passe par ce module,
    sous `secure_delete`, et se vérifie sur les octets du fichier ;
 5. suggestions par `<datalist>`, sans JS.
 
@@ -225,7 +225,7 @@ def supprimer_groupe(conn: sqlite3.Connection, cle: str) -> int:
 def purger(conn: sqlite3.Connection) -> int:
     """
     Efface TOUTES les demandes, sous `secure_delete` ; renvoie leur nombre.
-    Bouton « Tout purger » du bureau, et réinitialisation du site de
+    Bouton « Tout purger » de l'administrateur, et réinitialisation du site de
     formation. Se greffe sur une transaction en cours, sinon ouvre la sienne.
 
     Les ARCHIVES déjà écrites gardent les demandes jusqu'à leur rotation

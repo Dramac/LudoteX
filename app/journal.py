@@ -254,14 +254,14 @@ ACTIONS = {
     "tournoi_resultats_saisis",
     "tournoi_ronde_generee",
     # Gagnant d'un tournoi (lot creneaux-6b) : l'objet est le TOURNOI, jamais le nom du
-    # gagnant, refus compris (`detail` : un code fermé). La purge du bureau ne porte
-    # qu'un nombre et le grain.
+    # gagnant, refus compris (`detail` : un code fermé). La purge de l'administrateur
+    # ne porte qu'un nombre et le grain.
     "tournoi_gagnant_enregistre",
     "tournoi_gagnant_efface",
     "gagnants_purges",
     # Responsables et consignes internes des séances (lot creneaux-7) : jamais un texte,
     # ni à l'écriture (fiche, import : `tournoi_modifie`, `programme_import`), ni à la
-    # purge du bureau, qui ne porte qu'un nombre de séances et le grain.
+    # purge de l'administrateur, qui ne porte qu'un nombre de séances et le grain.
     "internes_purges",
     "participant_ajoute",
     "participant_supprime",

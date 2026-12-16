@@ -27,11 +27,11 @@
   calendrier de `/programme` (tournois compris), « En ce moment / Ensuite », page
   publique d'un tournoi complétée, règle de la nuit sur les frises.
 - **Livré au lot creneaux-6b** : le **gagnant** d'un tournoi, le **palmarès** `/palmares`
-  et sa purge par le bureau (§ 9).
+  et sa purge par l'administrateur (§ 9).
 - **Livré au lot creneaux-6d** : l'**écran de salle** en trois colonnes, le programme du
   jour (§ 7), les gagnants du jour et leur annonce (§ 9).
 - **Livré au lot creneaux-7** : les **responsables** et la **consigne interne** d'une
-  séance (fiche, trame, import, gestion), et leur purge par le bureau (§ 9).
+  séance (fiche, trame, import, gestion), et leur purge par l'administrateur (§ 9).
 - **Livré au lot creneaux-8** : les **jeux liés d'un tournoi** et la **préparation de la
   sortie des boîtes** au début d'une séance (§ 8).
 - Pour le public, rien ne change, sinon l'adresse
@@ -881,9 +881,9 @@ et nombre de l'une à l'autre. Aucun service ne traverse.
 
 | Champ | Qui l'écrit | Qui le lit | Effacement |
 | --- | --- | --- | --- |
-| `responsables` | bureau (trame), bénévoles (fiche) | bénévoles (fiche, gestion du tournoi, gestion du programme), bureau (trame) ; **jamais public, jamais journalisé, jamais sur l'écran de salle, la grille ni dans les `.ics`** | un bénévole (vider le champ), un import (cellule vide), purge par le bureau, suppression de la séance, réinitialisation de la formation ; jamais recopié par la duplication |
+| `responsables` | bureau (trame), bénévoles (fiche) | bénévoles (fiche, gestion du tournoi, gestion du programme), bureau (trame) ; **jamais public, jamais journalisé, jamais sur l'écran de salle, la grille ni dans les `.ics`** | un bénévole (vider le champ), un import (cellule vide), purge par l'administrateur, suppression de la séance, réinitialisation de la formation ; jamais recopié par la duplication |
 | `consigne_interne` | idem | idem | idem |
-| `gagnant` (texte libre) | bénévoles | **public** : page du tournoi, palmarès de l'édition ; écran de salle le jour de la saisie | un bénévole (corriger, effacer), purge par le bureau, suppression du créneau ; **aucun code de désinscription** |
+| `gagnant` (texte libre) | bénévoles | **public** : page du tournoi, palmarès de l'édition ; écran de salle le jour de la saisie | un bénévole (corriger, effacer), purge par l'administrateur, suppression du créneau ; **aucun code de désinscription** |
 | `id_inscription_gagnante` (lien) | bénévoles | idem, par le pseudo de l'inscription | idem, **et** désinscription ou retrait de l'inscrit |
 | inscriptions | public ou bénévole | existant | désinscription, suppression du créneau |
 

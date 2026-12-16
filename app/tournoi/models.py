@@ -337,7 +337,7 @@ SCHEMA_ANCIENNES_TABLES = (
 # `gagnant` est ouverte (lot creneaux-6b) et ne s'écrit que dans `gagnant.py`.
 # `responsables` et `consigne_interne` sont ouvertes au lot creneaux-7 : lues et
 # écrites par la fiche, la trame et l'import, lues par les seuls écrans bénévoles,
-# purgées par le bureau, jamais recopiées par la duplication ; leur seul domicile est
+# purgées par l'administrateur, jamais recopiées par la duplication ; leur seul domicile est
 # `interne.py` (un test interdit tout autre module de les nommer).
 SCHEMA_CRENEAUX = """
 CREATE TABLE IF NOT EXISTS creneaux (

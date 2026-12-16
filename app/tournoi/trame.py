@@ -14,7 +14,7 @@ n'écrit donc rien, et un identifiant supprimé n'est jamais réattribué
 
 Deux PORTES en fin de trame (lot creneaux-7, conception § 9) : Responsable(s) et
 Consigne interne. Libellés, bornes et nettoyage : `interne`. ⚠️ Le fichier téléchargé
-emporte ces textes : la purge du bureau ne l'atteint pas (dit sur l'écran, dans la
+emporte ces textes : la purge de l'administrateur ne l'atteint pas (dit sur l'écran, dans la
 feuille « Mode d'emploi » et dans wiki/Rgpd.md). Une cellule vide efface, comme la
 Description ; une colonne absente garde ce qui est enregistré. Jamais de colonne Gagnant.
 """
