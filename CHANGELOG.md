@@ -6,6 +6,16 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.5.0 — 2026-12-16
+
+- **Catalogue sur ordinateur** : les jeux s'affichent sur plusieurs colonnes, à lire ligne par ligne, au lieu d'une seule bande au milieu de l'écran. **Rechercher un jeu**, dans l'administration, en montre trois au lieu de deux. Rien ne change sur téléphone.
+- **Jeux et boîtes** : sur ordinateur, le catalogue a une colonne à gauche pour les bénévoles, avec **Jeux sortis**, **Carnet** et les autres outils du comptoir à portée de clic. Le bureau y retrouve ses outils (**Rechercher un jeu**, **Étiquettes**, **Rangement**…) et un lien vers l'administration ; le tableau de bord ne change pas.
+- **Tournois et programme** : sur ordinateur, la liste des tournois a une colonne à gauche pour les bénévoles : nouveau tournoi, programme, publication, ouverture des tournois du jour, grille, palmarès et aides. Le bureau y retrouve l'import et les listes du programme ; le tableau de bord ne change pas. Les tournois en brouillon ont leur propre partie dans la liste.
+- **Poste de comptoir** : sur ordinateur, l'écran du scanner montre les derniers prêts et retours à gauche, chacun à un clic de l'écran de prêt de sa boîte, et l'annonce en salle à droite quand le bureau l'a ouverte aux bénévoles. Pendant qu'on tape une annonce, la caméra n'ouvre aucune fiche. Rien ne change sur téléphone.
+- Un membre du bureau connecté par mot de passe retrouve les tournois en brouillon dans la liste des tournois, sans activer le lien bénévole.
+- **Programme du mois** a sa propre entrée dans l'administration, thème **Hors événement**.
+- Ajouter une boîte depuis la fiche d'un jeu qui vient d'être effacé ou rattaché à un autre affiche « Jeu inconnu » au lieu d'une page d'erreur.
+
 ## 2.4.0 — 2026-12-16
 
 - **Mot de passe du bureau** : le bureau peut avoir son propre mot de passe, distinct de celui de l'administrateur. L'administrateur le pose dans **Mot de passe** → **Mot de passe du bureau**. Le bureau se connecte sur le même écran ; son téléphone reste connecté d'un jour sur l'autre et ouvre les écrans bénévole sans le lien d'activation. Changer ce mot de passe, ou le retirer, déconnecte tous les appareils du bureau.
