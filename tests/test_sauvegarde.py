@@ -246,7 +246,7 @@ def _base_pret_sans_signalements(chemin: Path) -> None:
     Écrit à `chemin` une base de PRÊT au schéma ACTUEL mais ANTÉRIEUR au
     carnet de maintenance (docs/conception-signalements.md) : sans les tables
     `categories_signalement`/`signalements`. Sert à simuler la restauration
-    d'une sauvegarde antérieure à ce lot (patron D5, comme pour le module
+    d'une sauvegarde antérieure à ce module (même patron que pour le module
     Programme du week-end côté tournois).
     """
     from app import db as pret_db
@@ -270,7 +270,7 @@ def _base_pret_sans_signalements(chemin: Path) -> None:
 def test_restaurer_migre_pret_ancien_sans_signalements(bases, tmp_path):
     """
     Une sauvegarde de la base de PRÊT antérieure au carnet de maintenance doit
-    être migrée à la restauration (patron D5, docs/conception-signalements.md
+    être migrée à la restauration (docs/conception-signalements.md
     §4) : les tables `categories_signalement`/`signalements` doivent
     apparaître, les catégories amorcées (seed rejoué puisque la table est
     vide), et les données déjà présentes ne doivent pas être perdues.
@@ -345,7 +345,7 @@ def _base_tournoi_schema_ancien(chemin: Path) -> None:
 def test_restaurer_migre_tournoi_ancien_sans_module_programme(bases, tmp_path):
     """
     Une sauvegarde de `tournoi.db` antérieure au module Programme doit être
-    migrée à la restauration (mêmes raisons que pour la base de prêt, D5) :
+    migrée à la restauration (mêmes raisons que pour la base de prêt) :
     les tables `types_programme` et, depuis la série créneaux, `creneaux`
     doivent apparaître, avec le seed des 5 types, sans perdre le tournoi déjà
     présent.

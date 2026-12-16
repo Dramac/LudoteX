@@ -3084,7 +3084,7 @@ def supervision_page(request: Request):
 
 
 # ---------------------------------------------------------------------------
-# Aide en ligne de l'ADMINISTRATEUR (fiche C1, docs/audit-ux-2026-07-18.md)
+# Aide en ligne de l'ADMINISTRATEUR
 #
 # Page STATIQUE (aucune donnée à calculer) mais placée derrière la garde admin
 # comme le reste de l'espace : elle décrit des actions qui n'ont de sens que
@@ -4259,8 +4259,8 @@ def ecran_salle_alerte(
     Enregistre l'alerte « rapportez les exemplaires » avant un tournoi (les
     trois réglages du §4 de docs/conception-alerte-tournoi.md).
 
-    FORMULAIRE SÉPARÉ, MÊME PAGE — délibéré, et contraire à la lettre du
-    prompt d'implémentation, qui prévoyait un seul POST. Deux raisons :
+    FORMULAIRE SÉPARÉ, MÊME PAGE — délibéré, et contraire au premier plan de
+    mise en œuvre, qui prévoyait un seul POST. Deux raisons :
     1. le formulaire du dessus porte quatre CASES À COCHER, qu'un navigateur
        ne transmet pas quand elles sont décochées. Tout fondre en un seul
        envoi ferait qu'enregistrer un délai rejoue les panneaux, et
@@ -4460,7 +4460,7 @@ def cloturer_prets(request: Request, confirmation: str = Form("")):
     # Le NOMBRE est l'information : c'est ce qu'on cherche après coup (« combien
     # de boîtes étaient encore ouvertes dimanche soir ? »). Aucun détail de prêt,
     # et surtout aucun numéro de pochette — que cette action vient justement
-    # d'effacer partout (D5).
+    # d'effacer partout (spécification §3.2).
     #
     # Le nombre de numéros de tombola non réclamés n'y figure PAS (série
     # tombola, lot 1) : il reste en base, durablement (motif `non_reclame`),
@@ -5641,8 +5641,8 @@ def signalement_traiter(request: Request, id_signalement: int,
 # Depuis CETTE page uniquement, derrière le mot de passe. Surtout pas depuis
 # /stats, qui est PUBLIQUE : cette liste nomme des boîtes abîmées et peut
 # porter du texte libre saisi au comptoir. La faire sortir par une route
-# publique, fût-ce derrière une case à cocher, répéterait l'écart corrigé par
-# la fiche D5 sur le numéro de pochette.
+# publique, fût-ce derrière une case à cocher, l'exposerait : même règle que
+# pour le numéro de pochette, jamais montré à un visiteur.
 #
 # Les deux exports respectent les FILTRES actifs : on emporte au local la
 # liste qu'on a sous les yeux, pas une autre.

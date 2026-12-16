@@ -82,7 +82,7 @@ def _catalogue():
 
 
 def _pret(code, sortie_utc, retour_utc):
-    """Un prêt clos, antidaté (aucun numéro : effacé à la clôture, D5)."""
+    """Un prêt clos, antidaté (aucun numéro : effacé à la clôture)."""
     _executer("INSERT INTO prets (id_exemplaire, date_sortie, date_retour, motif) "
               "VALUES (?, ?, ?, 'pret')", (code, sortie_utc, retour_utc))
 

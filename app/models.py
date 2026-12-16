@@ -307,8 +307,7 @@ CREATE TABLE IF NOT EXISTS signalements (
 # posée, la pochette est libérée et recyclée : le numéro ne renseigne plus sur
 # rien d'utile mais resterait exposé dans les exports et les sauvegardes.
 #
-# COMPORTEMENT EFFECTIF (fiche D5, docs/audit-ux-2026-07-18.md ; spécification :
-# docs/specification.md §3.2) :
+# COMPORTEMENT EFFECTIF (spécification : docs/specification.md §3.2) :
 #   - la colonne est NULLABLE : NULL = prêt clos, numéro effacé ;
 #   - le numéro est effacé aux TROIS points de clôture (services.rendre,
 #     services.repreter pour l'ancien prêt seulement, et
@@ -547,8 +546,8 @@ CREATE INDEX IF NOT EXISTS idx_signalements_ouverts
 # mauvaise personne (voir docs/protocole-stress-test.md § 2 et § 6.1).
 #
 # LES DEUX CLAUSES D'EXCLUSION DU SECOND INDEX, à ne pas retirer :
-#   - `numero_pochette IS NOT NULL` : depuis la décision D5, un prêt CLOS a son
-#     numéro effacé. La clause `date_retour IS NULL` l'écarte déjà, celle-ci
+#   - `numero_pochette IS NOT NULL` : un prêt CLOS a son numéro effacé
+#     (spécification §3.2). La clause `date_retour IS NULL` l'écarte déjà, celle-ci
 #     rend l'intention lisible et protège d'une évolution du filtre.
 #   - `numero_pochette <> 0` : 0 est le marqueur des SORTIES SANS POCHETTE,
 #     tournoi et démo (services.NUMERO_TOURNOI), forcément partagé par plusieurs sorties

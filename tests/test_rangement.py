@@ -535,7 +535,7 @@ def test_activer_mode_evenement_pose_bandeau_et_flag(client):
     assert "Mode rangement" in r.text
     assert "Étagère 2, zone Jeux duel" in r.text
     assert 'data-rangement="1"' in r.text
-    # B1 : le bouton de sortie est désormais porté par le bandeau GLOBAL
+    # Le bouton de sortie est désormais porté par le bandeau GLOBAL
     # (base.html), plus par le panneau du scanner qui le répétait.
     assert "Quitter" in r.text
 
@@ -1810,8 +1810,8 @@ def test_ranger_appliquer_redirige_en_conservant_les_filtres(client):
 
 
 # ===========================================================================
-# B1 — le mode rangement doit être visible SUR TOUTES LES PAGES
-# (docs/audit-ux-2026-07-18.md). C'est le seul mode persistant de
+# Le mode rangement doit être visible SUR TOUTES LES PAGES.
+# C'est le seul mode persistant de
 # l'application et il change la signification du geste central : scanner
 # range au lieu de prêter. Il n'était signalé que sur /scanner.
 # ===========================================================================
@@ -1896,8 +1896,8 @@ def test_bandeau_rangement_coexiste_avec_le_bandeau_formation(client, monkeypatc
 
 
 # ===========================================================================
-# D3 — « emplacement » désignait TROIS objets différents
-# (docs/audit-ux-2026-07-18.md). Arbitrage : pochette (casier à pièces
+# « Emplacement » désignait TROIS objets différents (docs/vocabulaire.md).
+# Arbitrage : pochette (casier à pièces
 # d'identité) / lieu (tournoi) / rangement (boîte). Le cas le plus explosif
 # était l'écran de retour d'une boîte rangée, qui affichait deux
 # « emplacements » à dix centimètres l'un de l'autre.

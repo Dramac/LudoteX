@@ -169,8 +169,8 @@ templates.env.globals["rangement_visible"] = services.rangement_visible
 # État du MODE RANGEMENT de cet appareil (cookie de 12 h), pour le bandeau
 # global de base.html : tant qu'il est actif, scanner un QR range la boîte au
 # lieu d'ouvrir l'écran de prêt. Le mode n'était visible que sur /scanner, ce
-# qui en faisait le seul mode caché de l'application (fiche B1 de
-# docs/audit-ux-2026-07-18.md). Usage : {% set rgt = rangement_actif(request) %}
+# qui en faisait le seul mode caché de l'application.
+# Usage : {% set rgt = rangement_actif(request) %}
 templates.env.globals["rangement_actif"] = services.rangement_actif
 
 
@@ -203,7 +203,7 @@ templates.env.globals["nom_evenement"] = services.nom_evenement
 
 # Accord singulier/pluriel disponible dans TOUS les gabarits, sans import :
 # {{ n }} {{ pluriel(n, 'jeu', 'jeux') }} -- remplace les pluriels parenthésés
-# type « jeu(x) », « prêt(s) » (docs/idees-ux.md Q2).
+# type « jeu(x) », « prêt(s) ».
 templates.env.globals["pluriel"] = services.pluriel
 
 # La date d'un retrait de boîte (lot comptoir-6), « JJ/MM/AAAA » en heure

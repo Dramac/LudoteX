@@ -53,7 +53,7 @@ def test_rendre_sans_pret_ne_bloque_pas(conn):
 
 
 def test_lister_catalogue_dispo_seulement_masque_titre_tout_sorti(conn):
-    # A4 : un titre dont tous les exemplaires sont sortis disparaît quand le
+    # Un titre dont tous les exemplaires sont sortis disparaît quand le
     # filtre est actif, et reste présent sinon.
     conn.execute(
         "INSERT INTO titres (reference_titre, nom, categorie) "
@@ -72,7 +72,7 @@ def test_lister_catalogue_dispo_seulement_masque_titre_tout_sorti(conn):
 
 
 def test_lister_catalogue_dispo_seulement_se_combine_avec_categorie(conn):
-    # A4 : le filtre dispo se combine avec les autres filtres (ici catégorie).
+    # Le filtre dispo se combine avec les autres filtres (ici catégorie).
     conn.execute(
         "INSERT INTO titres (reference_titre, nom) VALUES ('7WONDERS', '7 Wonders')"
     )
@@ -109,7 +109,7 @@ def test_historique_jamais_purge(conn):
 
 
 # ---------------------------------------------------------------------------
-# Effacement du numéro de pochette à la clôture (fiche D5, volet 2).
+# Effacement du numéro de pochette à la clôture (spécification §3.2).
 # Le numéro désigne le casier d'une pièce d'identité : il n'a d'utilité que
 # pendant le prêt et ne doit pas survivre dans les exports/sauvegardes.
 # ---------------------------------------------------------------------------
@@ -252,7 +252,7 @@ def test_duree_moyenne_et_par_pret(conn, vieillir_prets):
 
 
 def test_duree_moyenne_tiret_sans_pret_termine(conn):
-    # Q9 : "—" (pas "0 min") tant qu'aucun prêt n'est terminé -- ni sans
+    # "—" (pas "0 min") tant qu'aucun prêt n'est terminé -- ni sans
     # aucun prêt, ni avec un prêt seulement en cours (AVG SQL sur 0 ligne
     # renvoie NULL -> None côté Python, déjà géré par stats_globales).
     assert services.stats_globales(conn)["duree_moyenne"] == "—"
@@ -268,7 +268,7 @@ def test_format_duree():
 
 
 def test_pluriel():
-    # Grammaire FR : -1/0/1 = singulier, |n| >= 2 = pluriel (Q2, idees-ux.md).
+    # Grammaire FR : -1/0/1 = singulier, |n| >= 2 = pluriel.
     assert services.pluriel(0, "jeu", "jeux") == "jeu"
     assert services.pluriel(1, "jeu", "jeux") == "jeu"
     assert services.pluriel(2, "jeu", "jeux") == "jeux"
@@ -327,7 +327,7 @@ def test_prets_heure_par_heure(conn):
 
 
 def test_prets_heure_par_heure_conversion_locale(conn):
-    # Bug M1 (docs/idees-ux.md) : un prêt à 13:00 UTC un jour d'été (Europe/
+    # Un prêt à 13:00 UTC un jour d'été (Europe/
     # Paris en heure d'été, UTC+2) doit apparaître dans l'heure LOCALE
     # « 15h », pas « 13h ».
     conn.execute(

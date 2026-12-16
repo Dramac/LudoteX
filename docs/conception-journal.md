@@ -288,7 +288,7 @@ une écriture à un geste d'administration, jamais sur le chemin des requêtes.
 Table neuve, donc `CREATE TABLE IF NOT EXISTS` suffit à mettre à niveau une base
 existante — aucune migration de colonne. Elle est dans la base de prêt, donc
 **incluse dans les sauvegardes**, et `_migrer_bases_restaurees()` la recrée après
-restauration d'une archive antérieure (mécanique posée au volet 3 de D5).
+restauration d'une archive antérieure.
 
 ### 4.5 « Actif » n'a pas le même sens pour les deux rôles
 
@@ -518,7 +518,7 @@ Liste fermée, à tester automatiquement (§11, étape 2).
 
 | Interdit | Pourquoi |
 |---|---|
-| **Numéro de pochette** | D5 vient précisément de le purger à la clôture ; un journal le ferait revivre indéfiniment, dans un fichier hors sauvegarde et hors purge |
+| **Numéro de pochette** | Il est effacé de la base à la clôture (spécification §3.2) ; un journal le ferait revivre indéfiniment, dans un fichier hors sauvegarde et hors purge |
 | **Pseudos de tournoi, noms d'équipe, membres** | Le journal enregistre le fait (« une inscription au tournoi Catan »), `tournoi.db` garde qui — et lui seul |
 | **Noms de bénévoles du planning** | Base séparée avec purge RGPD ; un journal ailleurs contournerait la purge |
 | **Codes personnels** (désinscription tournoi, modification planning) | SEC-02 ; ils ne doivent pas davantage fuir ici que dans les logs nginx |

@@ -64,7 +64,7 @@ initiale (« un nouveau sous-menu de l'interface d'administration ») :
   n'exposent aucune action.
 - **Module désactivable.** Entrée dans `app/modules.py::MODULES`,
   `garde_module("programme")` sur le routeur, liens conditionnés par
-  `module_visible` (leçon de la fiche A3 : pas de lien en dur vers un module
+  `module_visible` (pas de lien en dur vers un module
   masqué).
 - **Vocabulaire.** `docs/vocabulaire.md` : on dit **« lieu »**, jamais
   « emplacement » (réservé au rangement) ni « pochette ».
@@ -347,7 +347,7 @@ règle que les annonces de salle, déjà appliquée dans `live.html`.
 2. **défaut préexistant à corriger au passage** : `routes/live.py` interroge la
    base des tournois **sans vérifier l'état du module `tournois`**, alors que la
    page d'accueil, elle, saute entièrement ce calcul quand le module est
-   désactivé (correctif de la fiche A3). L'écran de salle annonce donc
+   désactivé. L'écran de salle annonce donc
    aujourd'hui des tournois d'un module masqué. À aligner dans le même lot,
    puisqu'on touche exactement à ce code.
 
@@ -369,7 +369,7 @@ des deux modules est désactivé, sa source disparaît sans que le bloc casse.
   de pochette**, `minutes_avant`) restent verts ; celui de l'accueil aussi.
 - `app/sauvegarde.py` valide les trois bases et les migre après restauration :
   ajouter un test de **restauration d'une sauvegarde antérieure** aux deux
-  nouvelles tables, comme cela a été fait pour D5.
+  nouvelles tables, comme pour les migrations précédentes de la base de prêt.
 
 ---
 
@@ -423,10 +423,10 @@ les surfaces publiques et peuvent être livrées séparément.
 - **Inscription à une animation** : hors périmètre, comme le dit la note. Si le
   besoin apparaît, le modèle sans e-mail des tournois (pseudo + code de
   désinscription) se transpose tel quel.
-- **Flux iCal de tout l'événement** (idée 5.4 de `docs/idees-evolutions.md`) :
+- **Flux iCal de tout l'événement** :
   devient presque gratuit une fois `imminents` et `ical_element` écrits — à
   proposer après, pas dans ce lot.
-- **Appariements de tournoi sur l'écran de salle** (idée 3.1) : la troisième
+- **Appariements de tournoi sur l'écran de salle** : la troisième
   colonne consomme la place qu'aurait prise cette idée. À rouvrir en connaissance
   de cause, une fois la disposition à trois pistes éprouvée sur le projecteur.
 - **Liste des types définitive** : le bureau tranchera dans l'écran

@@ -133,8 +133,8 @@ def _journaliser_pret(request: Request, action: str, info: dict, resultat: dict)
     a vu un message inattendu, c'est exactement ce qu'on cherche après coup.
 
     `objet` porte le NOM du jeu (ce que la table `prets` ne porte pas) ; `ref`
-    le `reference_titre`. JAMAIS le numéro de pochette (§8, D5 vient de le
-    purger à la clôture — un journal le ferait revivre indéfiniment).
+    le `reference_titre`. JAMAIS le numéro de pochette (§8 ; il est effacé de la
+    ligne à la clôture — un journal le ferait revivre indéfiniment).
     """
     type_ = resultat.get("type")
     echec = type_ in _ECHECS
@@ -154,7 +154,7 @@ def _journaliser_transfert(request: Request, info_rendu: dict, info_nouveau: dic
     helper existant pour lui faire porter une paire.
 
     `objet` porte les noms des DEUX jeux (« Catan → Dixit »), jamais le numéro
-    de pochette (§8, D5 vient de le purger à la clôture). Les refus
+    de pochette (§8 ; il est effacé de la ligne à la clôture). Les refus
     (`transfert_impossible`, `nouveau_sorti`, `occupe`…) sont journalisés au
     même titre que le succès, `detail` portant la raison précise quand elle
     existe (`resultat["raison"]`), sinon le type de refus lui-même.

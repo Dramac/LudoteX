@@ -874,7 +874,7 @@ def test_accueil_frise_fusionnee(client):
 
 
 def test_accueil_module_programme_desactive(client):
-    # Fiche A3 : le contenu d'un module masqué ne doit pas apparaître, et la
+    # Le contenu d'un module masqué ne doit pas apparaître, et la
     # page ne doit pas casser pour autant.
     _tournoi_publie(client, "Tournoi visible", _dans_minutes_local(20))
     _element_publie(client, "Animation masquée", _dans_minutes_local(10))

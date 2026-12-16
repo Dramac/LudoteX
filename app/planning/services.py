@@ -996,7 +996,7 @@ def jours_chronologiques(creneaux: list[dict]) -> list[str]:
     chaque jour (MIN(debut), en UTC ISO donc triable lexicalement), et non par
     le libellé lui-même — un texte libre qui peut être alphabétiquement
     inversé par rapport à la chronologie réelle (ex. « Dimanche 13 sept. » <
-    « Samedi 12 sept. »). Voir docs/idees-ux.md M2.
+    « Samedi 12 sept. »).
 
     Utilisée PARTOUT où les créneaux sont groupés par jour (`construire_grille`
     ci-dessous, formulaire de collecte dans `routes.py`) pour ne jamais
@@ -1052,8 +1052,8 @@ def construire_grille(conn: sqlite3.Connection, id_evenement: int) -> dict:
             par_case.setdefault((a["id_creneau"], a["id_poste"]), []).append(item)
 
     # Créneaux de service, groupés par jour et triés CHRONOLOGIQUEMENT (par le
-    # premier créneau de chaque jour, pas par le libellé — voir M2/idees-ux.md
-    # et jours_chronologiques() ci-dessus).
+    # premier créneau de chaque jour, pas par le libellé — voir
+    # jours_chronologiques() ci-dessus).
     creneaux_service = lister_creneaux(conn, id_evenement, "poste")
     index_jour: dict[str, dict] = {
         lib: {"libelle": lib, "creneaux": []} for lib in jours_chronologiques(creneaux_service)

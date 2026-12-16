@@ -72,7 +72,7 @@ Aucune table, aucune colonne, aucune migration. Un transfert produit exactement
 ce que produirait un retour suivi d'un prêt :
 
 - la ligne de prêt de la boîte rendue est close (`date_retour` posée) et son
-  numéro effacé, conformément à D5 (`_effacer_pochette`) ;
+  numéro effacé, conformément à la spécification §3.2 (`_effacer_pochette`) ;
 - une nouvelle ligne de prêt est ouverte sur la nouvelle boîte, portant le
   **même** `numero_pochette`, `motif = 'pret'` ;
 - la table `pochettes` n'est **pas** touchée : le n°7 reste `occupe = 1` du
@@ -267,7 +267,7 @@ pour le bureau. Le bouton ne modifie aucun prêt.
 aucun champ à remplir : rien ne peut y décrire une personne, et la liste des
 « portes » à donnée personnelle (`wiki/Rgpd.md`) ne s'allonge pas. La boîte est
 la ligne elle-même. **Le numéro de pochette n'y figure pas** : un signalement
-n'est jamais purgé, alors que D5 efface ce numéro de toute ligne close ; il n'y
+n'est jamais purgé, alors que ce numéro est effacé de toute ligne close ; il n'y
 servirait d'ailleurs à rien (au transfert, « Rendre » l'affiche ; au re-prêt,
 la pièce part au bureau). **Aucune catégorie** n'est visée : elles sont
 administrables, celle qu'on choisirait pourrait être renommée, archivée ou
@@ -279,7 +279,8 @@ supprimée. `id_categorie` est NULL, ce que le schéma prévoit et que chaque
 - **Statistiques** : deux prêts distincts, comptés normalement. La durée du prêt
   clos est exacte. Aucun filtre à ajouter (seul le prêt oublié clos par
   l'escalade est marqué, §6 bis).
-- **D5** (purge du numéro de pochette sur les lignes closes) : respecté. Le n°7
+- **Purge du numéro de pochette sur les lignes closes** (spécification
+  §3.2) : respecté. Le n°7
   disparaît de la ligne close et vit désormais sur la nouvelle.
 - **Un seul jeu par pièce d'identité** : le transfert est 1 pour 1 par
   construction, la règle est préservée sans contrôle supplémentaire.
@@ -332,7 +333,7 @@ demandée sur une boîte revenue entre-temps produit un `transfert` ordinaire.
 
 1. Cette note.
 2. Service `transferer_pochette()` + tests (transaction unique, index UNIQUE,
-   D5, cas limites, concurrence).
+   effacement du numéro, cas limites, concurrence).
 3. Routes de l'écran de transfert + rattrapages + saisie manuelle.
 4. Gabarits, bouton, troisième variante de bandeau, CSS.
 5. Journal : action, point d'appel, garde-fou.

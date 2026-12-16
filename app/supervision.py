@@ -305,7 +305,7 @@ def annonces_ecran_salle(conn: sqlite3.Connection) -> list[dict]:
     (`services.lister_annonces_actives`), sans rien dupliquer de la logique
     d'expiration.
 
-    Objectif (idée 5.2) : qu'une annonce ne puisse pas rester affichée toute
+    Objectif : qu'une annonce ne puisse pas rester affichée toute
     la journée sans que le bureau la voie côté admin. Depuis qu'il y en a
     plusieurs, et que les bénévoles peuvent en poser, la supervision montre
     leur LISTE, texte compris, et pas seulement leur nombre : c'est le texte

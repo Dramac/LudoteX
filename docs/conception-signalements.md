@@ -7,9 +7,8 @@ personnelle peut entrer dans la base de prêt**. Ce n'est pas la seule : la
 liste complète, et ce que chacune garde, tient dans `wiki/Rgpd.md` (résumé
 pour le développeur dans `CLAUDE.md`, « Règles métier »).
 
-Ce chantier réunit deux fiches de `docs/idees-evolutions.md` que la seconde
-elle-même dit indissociables : **2.2 « Signalement d'état au retour »** (le
-geste bénévole) et **6.2 « Carnet de maintenance du parc »** (sa face
+Ce chantier réunit deux besoins indissociables : le **signalement d'état au
+retour** (le geste bénévole) et le **carnet de maintenance du parc** (sa face
 administrative).
 
 À lire avec `docs/specification.md` §2 (« ne jamais bloquer »),
@@ -176,7 +175,7 @@ suffit, aucune migration de colonne. Elles entrent automatiquement dans les
 sauvegardes (la base de prêt y est copiée à chaud en entier) et sont recréées
 après restauration d'une archive antérieure, `_migrer_bases_restaurees`
 rejouant les trois `init_db()` — le seed des cinq catégories s'y rejoue aussi,
-puisqu'il ne remplit que si la table est vide. Un test au patron D5 le vérifie.
+puisqu'il ne remplit que si la table est vide. Un test de restauration d'une archive antérieure le vérifie.
 
 Quatre choix de structure méritent leur justification :
 
@@ -203,8 +202,7 @@ le même résultat, sans message d'erreur.
 ## 5. Le geste bénévole — un écran dédié, pas un menu de plus
 
 L'écran `/pret/<id>` est déjà dense : bandeau de résultat, grand numéro de
-pochette, état, jusqu'à trois boutons d'action, encart de rangement. L'audit de
-`docs/idees-evolutions.md` le note deux fois (fiches 1.6 et 2.2) : cet écran ne
+pochette, état, jusqu'à trois boutons d'action, encart de rangement : cet écran ne
 supporte pas un formulaire de plus.
 
 Le patron retenu est **exactement celui du transfert de pochette** : un lien
@@ -239,8 +237,8 @@ comme ailleurs : une boîte à qui il manque un dé se prête très bien, le
 bénévole prévient le visiteur, et c'est tout. Aucun bouton n'est masqué, aucune
 confirmation supplémentaire n'est demandée.
 
-Retirer une boîte du catalogue relève de la fiche **2.3 (« Statut d'exemplaire
-retiré / en réparation »)**, un chantier distinct qui n'est pas ouvert ici.
+Retirer une boîte du catalogue relève d'un **statut d'exemplaire « retiré /
+en réparation »**, un chantier distinct qui n'est pas ouvert ici.
 
 La lecture se fait par un service dédié, `signalements_ouverts(conn, id)`, et
 **pas** en enrichissant `info_exemplaire` — même raison qu'`emplacement_actuel`
@@ -363,7 +361,7 @@ d'écran de salle). Une boîte sans aucun des deux n'affiche rien dans cette
 colonne.
 
 ⚠️ **L'emplacement « événement » est écrasé d'une année sur l'autre** (le module
-rangement n'a pas de mémoire par édition, cf. fiche 6.4). Un signalement de six
+rangement n'a pas de mémoire par édition). Un signalement de six
 mois pourra donc pointer une place qui n'existe plus — raison de plus
 d'afficher aussi le local, qui, lui, est stable. Figer les valeurs au moment du
 signalement créerait une seconde vérité qui divergerait de la première dès le
@@ -375,7 +373,7 @@ Excel et PDF, depuis cette page uniquement — jamais depuis `/stats`, que
 l'administrateur peut rendre **publique** (réservée aux bénévoles par défaut depuis le
 lot bilan-2, mais ouvrable à tous). La liste nomme des boîtes abîmées et
 peut contenir du texte libre : la faire sortir par une route publique, fût-ce
-derrière une case à cocher, répéterait l'écart corrigé par D5 sur le numéro de pochette.
+derrière une case à cocher, l'exposerait : même règle que pour le numéro de pochette, jamais montré à un visiteur.
 
 Réemploi à trancher au moment d'écrire : `exports.catalogue_xlsx(entetes,
 lignes)` est en réalité **générique** malgré son nom et conviendrait telle
@@ -417,8 +415,8 @@ puce de filtre ne renvoie pas le bénévole vers l'écran du mot de passe.
   personnelle. Les bénévoles la
   *voient* déjà (le bandeau de la fiche affiche le texte libre), mais en faire
   un fichier qui circule est une décision du bureau. Les exports restent
-  derrière le mot de passe — même raisonnement que la fiche D5 sur le numéro
-  de pochette.
+  derrière le mot de passe — même raisonnement que pour le numéro
+  de pochette, réservé aux bénévoles.
 - **La gestion des catégories** (`/admin/categories-signalement`).
 
 ### Un module, avec deux règles propres
@@ -518,7 +516,7 @@ Garde-fou d'interdiction étendu (voir §3, point 2).
 
 ## 11. Hors périmètre
 
-- **Statut « retiré / en réparation »** (fiche 2.3) : un drapeau administratif
+- **Statut « retiré / en réparation »** : un drapeau administratif
   qui masquerait la boîte du catalogue. Prolonge naturellement ce chantier,
   mais touche au catalogue public et à la disponibilité par titre — à
   instruire séparément.
@@ -549,27 +547,24 @@ le bilan PDF du lot bilan-7b reprendra ces comptes, sous la même règle.
 
 *Ce qui suit date de la conception du carnet.*
 
-⚠️ **Il n'existait pas.** C'est la fiche **6.3 (« Rapport d'édition
-auto-généré »)** de `docs/idees-evolutions.md`, non réalisée : il n'y a
+⚠️ **Il n'existait pas.** C'est l'idée d'un **rapport d'édition
+auto-généré**, non réalisée : il n'y a
 aujourd'hui que les exports Excel/PDF de `/stats`, à sections cochables, et les
 exports du planning. Aucune page ne les assemble.
 
 La liste des signalements n'y est donc pas branchée par ce chantier — on ne
 peut pas ajouter une section à un document qui n'est pas écrit. Elle sort par
 les exports de sa propre page (§7), qui sont livrables tout de suite, et
-constituera l'une des sections du rapport d'édition le jour où 6.3 sera
-instruite. À noter dans la fiche 6.3 pour que le raccord ne se perde pas.
+constituera l'une des sections du rapport d'édition le jour où ce rapport sera
+instruit.
 
 ## 13. Séquence de mise en œuvre
-
-Découpage détaillé, avec un prompt autonome par lot :
-`docs/prompt-impl-signalements.md`.
 
 1. Cette note.
 2. **Lot 1 — socle.** Les deux tables, l'index partiel, le seed, les services
    (CRUD des catégories + `creer_signalement`, `signalements_ouverts`,
    `lister_signalements`, `traiter_signalement`) et leurs tests, dont la
-   restauration au patron D5.
+   restauration d'une archive antérieure.
 3. **Lot 2 — écrans bénévole.** Lien permanent, formulaire dédié, rattrapages,
    bandeau de confirmation, puis bandeau d'alerte en tête de `/pret/<id>`.
 4. **Lot 3 — administration.** CRUD des catégories, liste des signalements,

@@ -166,7 +166,6 @@ refuser la ligne. Une catégorie que plus aucun jeu ne porte disparaît.
 > reste, avec ses dates et son motif — seul le numéro est effacé. Aucune
 > statistique ne lit ce champ. Les prêts **en cours** gardent leur numéro, donc
 > une sauvegarde prise pendant l'événement permet la reprise après incident.
-> Mise en œuvre : fiche D5 de `docs/audit-ux-2026-07-18.md`.
 
 **`pochettes`** — l'occupation du moment (quels numéros sont utilisés).
 
@@ -944,9 +943,6 @@ compromettre :
   emprunté, donc une donnée personnelle dans le prêt — contraire au §9.1.
 - **Plusieurs associations sur une même instance** : une instance sert une
   association.
-
-Les idées non retenues ou non instruites sont rassemblées, datées, dans
-`docs/idees-evolutions.md`.
 
 ---
 

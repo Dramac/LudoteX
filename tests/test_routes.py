@@ -56,7 +56,7 @@ def test_page_erreur_500(client, monkeypatch):
 
 
 def test_aide_page(client):
-    # Fiche B2 : la page s'intitule désormais « Aide » et sert de hub — le
+    # La page s'intitule désormais « Aide » et sert de hub — le
     # titre « Mode d'emploi (bénévoles) » a disparu EN CONNAISSANCE DE CAUSE
     # (il promettait moins que ce que le site contient). L'assertion porte
     # donc sur le contenu, qui lui n'a pas bougé, plutôt que sur le titre.
@@ -68,7 +68,7 @@ def test_aide_page(client):
 
 
 def test_aide_hub_renvoie_vers_les_autres_pages_daide(client):
-    # Fiche B2 point 1 : le hub doit mener aux autres pages d'aide.
+    # Le hub doit mener aux autres pages d'aide.
     r = client.get("/aide")
     assert r.status_code == 200
     for cible in ("/tournoi/aide", "/planning/aide", "/rangement/aide"):
@@ -82,7 +82,7 @@ def test_aide_hub_renvoie_vers_les_autres_pages_daide(client):
 
 def test_convention_des_libelles_de_liens_daide():
     """
-    Fiche B2 point 3 (convention gravée dans docs/ui-composants.md §12).
+    Convention de libellé des liens d'aide (docs/ui-composants.md §12).
 
     Garde-fou sur la SOURCE des gabarits : un lien vers une page d'aide porte
     soit « ❓ Aide » (navigation), soit « Voir l'aide complète — <sujet> »
@@ -154,7 +154,7 @@ def test_ecrans_larges_declarent_contenu_large():
 
 
 def test_menu_visiteur_contient_un_lien_aide(client):
-    # Fiche B2 point 2 : un visiteur (sans cookie bénévole) doit pouvoir
+    # Un visiteur (sans cookie bénévole) doit pouvoir
     # atteindre l'aide depuis le menu, sur téléphone (panneau « Plus ») comme
     # sur ordinateur (menu à plat).
     from tests.outils_menu import menu
@@ -252,7 +252,7 @@ def test_nouveautes_recentes_parsing(tmp_path, monkeypatch):
 
 
 def test_anti_double_soumission_script_present(client):
-    # M3 : le script anti double-appui (base.html) est chargé sur TOUTES les
+    # Le script anti double-appui (base.html) est chargé sur TOUTES les
     # pages, pas seulement /pret -- couvre tous les formulaires du site.
     r = client.get("/catalogue")
     assert r.status_code == 200
@@ -286,7 +286,7 @@ def test_accueil(client):
 
 def test_accueil_pluriel_jeux(client):
     # Avec plusieurs exemplaires disponibles, le pluriel de "jeu" est "jeux"
-    # (pas "jeus" — faute corrigée, voir docs/idees-ux.md Q1).
+    # (pas "jeus").
     from app import db
 
     conn = db.get_connection()
@@ -326,7 +326,7 @@ def test_accueil_tournoi_imminent(client):
 
 def test_accueil_bouton_tournois_garde_par_module(client):
     """
-    Fiche A3 : le bouton « Tournois » de l'accueil doit disparaître si le
+    Le bouton « Tournois » de l'accueil doit disparaître si le
     module est désactivé — comme le fait déjà le pied de page/menu. Sans quoi
     la promesse de /admin/fonctionnalites n'est pas tenue sur la page la plus
     visible du site.
@@ -351,7 +351,7 @@ def test_accueil_bouton_tournois_present_module_actif(client):
 
 def test_accueil_planning_non_calcule_si_module_tournois_desactive(client):
     """
-    Fiche A3 : le vrai risque n'est pas seulement le bouton — c'est que
+    Le vrai risque n'est pas seulement le bouton — c'est que
     l'accueil calculait ET affichait le planning/les tournois imminents même
     module désactivé, ce qui aurait proposé un planning cliquable vers une
     rubrique masquée.
@@ -454,16 +454,16 @@ def test_catalogue(client):
 
 
 def test_catalogue_bouton_remonter(client):
-    # M7 (docs/idees-ux.md) : bouton flottant qui ramène au panneau de
-    # recherche (ancre pure CSS, pas de JS) -- 600 titres, un seul long
-    # défilement sinon.
+    # Bouton flottant qui ramène au panneau de recherche (ancre pure CSS,
+    # pas de JS) -- plusieurs centaines de titres, un seul long défilement
+    # sinon.
     r = client.get("/catalogue")
     assert 'id="haut"' in r.text
     assert '<a href="#haut" class="bouton-filtrer bouton-haut">↑ Recherche</a>' in r.text
 
 
 def test_catalogue_pluriel_jeux(client):
-    # Q2 : vrai pluriel (macro/global `pluriel`), pas de « jeu(x) » parenthésé.
+    # Vrai pluriel (macro/global `pluriel`), pas de « jeu(x) » parenthésé.
     r = client.get("/catalogue")
     assert "1 jeu</p>" in r.text or "1 jeu<" in r.text
     assert "jeu(x)" not in r.text
@@ -493,7 +493,7 @@ def test_catalogue_filtre_joueurs_exclut_hors_bornes(client):
 
 
 def test_catalogue_dispo_seulement_masque_titre_tout_sorti(client):
-    # A4 : la case « disponibles seulement » masque un titre entièrement sorti.
+    # La case « disponibles seulement » masque un titre entièrement sorti.
     from app import db
     conn = db.get_connection()
     conn.execute("INSERT INTO titres (reference_titre, nom) VALUES ('7WONDERS', '7 Wonders')")
@@ -512,7 +512,7 @@ def test_catalogue_dispo_seulement_masque_titre_tout_sorti(client):
 
 
 def test_catalogue_dispo_seulement_puce_retrait_conserve_les_autres_filtres(client):
-    # A4 : la puce de retrait du filtre dispo doit ramener à la liste
+    # La puce de retrait du filtre dispo doit ramener à la liste
     # complète (ou conserver les autres filtres posés en même temps).
     from app import db
     from app import categories_jeu, services
@@ -533,7 +533,7 @@ def test_catalogue_dispo_seulement_puce_retrait_conserve_les_autres_filtres(clie
 
 
 def test_catalogue_sans_parametre_dispo_non_regression(client):
-    # A4 : sans le paramètre, le catalogue est identique à avant la fiche.
+    # Sans le paramètre, le catalogue n'est pas filtré sur la disponibilité.
     r = client.get("/catalogue")
     assert r.status_code == 200
     assert "Catan" in r.text
@@ -552,7 +552,7 @@ def test_racine_sert_accueil(client):
 
 
 def test_stats_page(client, vieillir_prets):
-    # Q9 : aucun prêt terminé -> « — » avec une info-bulle, pas « 0 min ».
+    # Aucun prêt terminé -> « — » avec une info-bulle, pas « 0 min ».
     # Depuis le lot bilan-7b, l'infobulle porte aussi la définition de la
     # durée moyenne (`services.DEF_DUREE_MOYENNE`).
     r0 = client.get("/stats")
@@ -618,7 +618,7 @@ def test_stats_exports(client):
 
 def test_stats_pochette_cloisonnee(client, tmp_path, monkeypatch):
     """
-    D5 volet 1 : le numéro de pochette (rattaché à une pièce d'identité,
+    Le numéro de pochette (rattaché à une pièce d'identité,
     voir CLAUDE.md) ne doit apparaître sur /stats pour personne. Depuis le
     lot bilan-2, /stats est réservée aux bénévoles par défaut : un visiteur
     y est refusé. On la règle sur « tous » — état où elle est PUBLIQUE et où
@@ -669,7 +669,7 @@ def test_stats_pochette_cloisonnee(client, tmp_path, monkeypatch):
 
 def test_stats_detail_sans_colonne_emplacement(client, monkeypatch):
     """
-    D5 volet 2 : la liste détaillée des prêts porte sur une PÉRIODE, donc
+    La liste détaillée des prêts porte sur une PÉRIODE, donc
     essentiellement sur des prêts clos — dont le numéro est effacé à la
     clôture. La colonne a été retirée : une colonne toujours vide est pire
     que pas de colonne. Vrai même pour un bénévole activé.
@@ -692,9 +692,9 @@ def test_stats_detail_sans_colonne_emplacement(client, monkeypatch):
 
 def test_stats_export_xlsx_sans_colonne_emplacement(client, tmp_path, monkeypatch):
     """
-    D5 volet 2 : la colonne disparaît de la feuille « Détail », pour tout le
-    monde — y compris un bénévole activé. Elle n'est plus cloisonnée par rôle
-    (volet 1) : la donnée n'existe tout simplement plus sur des prêts clos.
+    La colonne disparaît de la feuille « Détail », pour tout le
+    monde — y compris un bénévole activé. Elle n'est plus cloisonnée par rôle :
+    la donnée n'existe tout simplement plus sur des prêts clos.
     """
     from io import BytesIO
 
@@ -724,7 +724,7 @@ def test_stats_export_xlsx_sans_colonne_emplacement(client, tmp_path, monkeypatc
 
 def test_stats_export_pdf_sans_colonne_emplacement(client, tmp_path, monkeypatch):
     """
-    D5 volet 2 : idem sur l'export PDF. Le texte du PDF est lu par
+    Idem sur l'export PDF. Le texte du PDF est lu par
     `tests/outils_pdf.py` (lot bilan-7b) : ses flux sont compressés.
     """
     from tests.outils_pdf import texte_pdf
@@ -753,7 +753,7 @@ def test_stats_export_pdf_sans_colonne_emplacement(client, tmp_path, monkeypatch
 
 def test_url_inconnue_page_conviviale(client):
     """
-    A2 : une adresse ne correspondant à aucune route renvoyait
+    Une adresse ne correspondant à aucune route renvoyait
     `{"detail": "Not Found"}` en JSON brut — seul endroit du site où
     l'utilisateur voyait sortir de la technique, et cul-de-sac total.
     """
@@ -840,7 +840,7 @@ def test_code_http_sans_gabarit_dedie_reste_du_html(client):
 
 def test_fiche_sorties_de_page_visiteur(client, monkeypatch):
     """
-    A1 : la fiche est la cible des 703 QR et était un cul-de-sac. Un visiteur
+    La fiche est la cible des QR et ne doit pas être un cul-de-sac. Un visiteur
     doit pouvoir repartir (catalogue, catégorie) — et ne jamais voir de lien
     vers l'écran de prêt.
     """
@@ -864,7 +864,7 @@ def test_fiche_sorties_de_page_visiteur(client, monkeypatch):
 
 def test_fiche_bouton_pret_pour_le_benevole(client, monkeypatch):
     """
-    A1, le correctif critique : quand la caméra embarquée refuse de démarrer,
+    Le cas critique : quand la caméra embarquée refuse de démarrer,
     le bénévole scanne avec l'appareil photo natif et atterrit sur /jeu/<id>.
     Il doit atteindre l'écran de prêt en un tap, sans repasser par /scanner.
     """
@@ -889,7 +889,7 @@ def test_fiche_sans_categorie_pas_de_lien_vide(client, monkeypatch):
 
 def test_fiche_jeu_tout_sorti_propose_le_lien_disponibles(client):
     """
-    A1 point 3 (débloqué par A4) : un jeu totalement sorti renvoie vers les
+    Un jeu totalement sorti renvoie vers les
     jeux DISPONIBLES de sa catégorie plutôt que vers « les autres jeux »
     (qui pourraient être tout aussi sortis) — un seul lien de catégorie,
     jamais les deux en doublon.
@@ -931,7 +931,7 @@ def test_fiche_publique(client):
     assert r.status_code == 200
     assert "Catan" in r.text
     assert "Disponible" in r.text
-    # Q5 : titre d'onglet cohérent avec les autres pages (« <jeu> — asso »).
+    # Titre d'onglet cohérent avec les autres pages (« <jeu> — asso »).
     from app.config import NOM_ASSOCIATION
 
     assert f"<title>Catan — {NOM_ASSOCIATION}</title>" in r.text
@@ -964,7 +964,7 @@ def test_auth_protege_pret_et_scanner(client, monkeypatch):
 
 
 def test_admin_login_autofocus(client, monkeypatch):
-    # Q10 : le champ mot de passe reçoit le focus automatiquement.
+    # Le champ mot de passe reçoit le focus automatiquement.
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     r = client.get("/admin")
     # Forme relâchée depuis lot-12-pré-production : la balise porte désormais,
@@ -974,7 +974,7 @@ def test_admin_login_autofocus(client, monkeypatch):
 
 
 def test_favicon_carre(client):
-    # Q11 : favicons PNG carrés référencés (plus le JPEG d'origine, mal cadré
+    # Favicons PNG carrés référencés (plus le JPEG d'origine, mal cadré
     # en petit) et effectivement servis.
     #
     # Les icônes ne sont plus servies par le montage /static mais par la route
@@ -1071,7 +1071,7 @@ def test_admin_donnees_import_export(client, monkeypatch):
     assert r.status_code == 200 and "Import réussi" in r.text
     assert client.get("/jeu/900").status_code == 200
 
-    # M9 (docs/idees-ux.md), puis lot admin-8 : la confirmation de
+    # Depuis le lot admin-8, la confirmation de
     # restauration n'est plus un confirm() mais une case du formulaire, qui
     # dit l'action et sa porte de sortie (le filet mis de côté).
     page = client.get("/admin/donnees").text
@@ -1080,7 +1080,7 @@ def test_admin_donnees_import_export(client, monkeypatch):
 
 
 def test_confirmations_reformulees_m9(client, monkeypatch):
-    # M9 (docs/idees-ux.md) : quelques confirm() trop techniques réécrits sur
+    # Quelques confirm() trop techniques réécrits sur
     # le patron « Action ? + conséquence principale + porte de sortie », sans
     # détails techniques énumérés (états internes, listes de tables...).
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
@@ -1184,7 +1184,7 @@ def test_admin_table_css_responsive(client):
     # Retour terrain : le tableau "Bases de données" de /admin/supervision
     # débordait à droite sur iPhone (.admin-table n'avait aucune règle CSS,
     # largeur au contenu du navigateur). Vérifie que la règle existe bien.
-    # Depuis S1 (docs/ui-composants.md §9), .detail et .admin-table partagent
+    # Depuis l'inventaire des composants (docs/ui-composants.md §9), .detail et .admin-table partagent
     # les mêmes règles (même composant, deux noms) : la sélection couvre
     # les deux classes plutôt que .admin-table isolée.
     r = client.get("/static/css/style.css")
@@ -1194,7 +1194,7 @@ def test_admin_table_css_responsive(client):
 
 
 def test_pas_de_bouton_sans_variante(client):
-    # S1 (docs/ui-composants.md) : .bouton seul n'a pas de couleur de fond
+    # Inventaire des composants (docs/ui-composants.md) : .bouton seul n'a pas de couleur de fond
     # (seules .bouton-principal/.bouton-secondaire en définissent une) — un
     # bouton avec la seule classe "bouton" s'affiche donc avec un texte blanc
     # sur le gris par défaut du navigateur, peu ou pas lisible. Garde-fou
@@ -1268,7 +1268,7 @@ def test_admin_dashboard_supervision_embarquee(client, monkeypatch):
 
 
 def test_admin_aide_exige_la_session_admin(client):
-    # Fiche C1 : comme TOUTES les routes admin, l'accès non authentifié
+    # Comme TOUTES les routes admin, l'accès non authentifié
     # REDIRIGE vers la page de connexion (motif `_garde`), et ne renvoie pas
     # un 403 comme le font les écrans bénévole protégés par le jeton.
     r = client.get("/admin/aide", follow_redirects=False)
@@ -1277,7 +1277,7 @@ def test_admin_aide_exige_la_session_admin(client):
 
 
 def test_admin_aide_contient_les_quatre_sections(client, monkeypatch):
-    # Fiche C1 : plan arbitré = 4 sections par moment de la vie de
+    # Plan arbitré = 4 sections par moment de la vie de
     # l'événement, dans cet ordre, sans index alphabétique des écrans.
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
@@ -1302,8 +1302,8 @@ def test_admin_aide_contient_les_quatre_sections(client, monkeypatch):
 
 
 def test_admin_dashboard_lien_vers_aide(client, monkeypatch):
-    # Fiche C1 point 2 : entrée « ❓ Aide » dans le groupe Configuration du
-    # tableau de bord (convention de libellé de la fiche B2).
+    # Entrée « ❓ Aide » dans le groupe Configuration du
+    # tableau de bord (convention de libellé de docs/ui-composants.md §12).
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
     r = client.get("/admin")
@@ -1313,7 +1313,7 @@ def test_admin_dashboard_lien_vers_aide(client, monkeypatch):
 
 
 def test_ecrans_a_risque_portent_un_bloc_aide_inline(client, monkeypatch):
-    # Fiche C1 point 3 : les 4 écrans dont une action est irréversible ou
+    # Les 4 écrans dont une action est irréversible ou
     # lourde de conséquences portent un bloc .aide-inline renvoyant vers
     # l'ancre correspondante de /admin/aide.
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
@@ -1388,7 +1388,7 @@ def test_formation_mode_actif(client, monkeypatch):
     assert "SITE DE FORMATION" in r_admin.text
     assert 'href="/admin/formation/reinitialiser"' in r_admin.text
     assert "return confirm(" not in r_admin.text.split("<main")[1].split("</main>")[0]
-    # M9 (docs/idees-ux.md), puis lot admin-1 : la confirmation est une page,
+    # Depuis le lot admin-1, la confirmation est une page,
     # qui garde la phrase sur ce qui sera perdu.
     confirmation = client.get("/admin/formation/reinitialiser").text
     assert "Tout ce qui a été modifié pendant cette session sera perdu." in confirmation
@@ -1630,7 +1630,7 @@ def test_repret_d_une_sortie_tournoi_n_offre_pas_la_seconde_issue(client):
 
 
 def test_retour_confirme_en_vert(client):
-    # M8 : un retour (prêt ou tournoi) est un SUCCÈS, affiché en vert
+    # Un retour (prêt ou tournoi) est un SUCCÈS, affiché en vert
     # (resultat-ok) comme un prêt -- pas en bleu (resultat-info, réservé aux
     # informations neutres comme tournoi_sorti).
     client.post("/pret/001/preter")
@@ -1663,11 +1663,11 @@ def test_scanner_page(client):
     assert "/static/js/scanner.js" in r.text
     assert "/static/js/jsQR.js" in r.text   # jsQR hébergé en local
     assert "jsdelivr" not in r.text.lower() and "cdn.jsdelivr" not in r.text.lower()
-    # Q7 : texte clair, sans jargon technique (« session »).
+    # Texte clair, sans jargon technique (« session »).
     assert "ne demandera l'autorisation caméra" in r.text
     assert "qu'une seule fois" in r.text
     assert "par session" not in r.text
-    # Q8 : le statut du scanner est annoncé aux lecteurs d'écran.
+    # Le statut du scanner est annoncé aux lecteurs d'écran.
     assert 'id="statut" aria-live="polite"' in r.text
 
 
@@ -1713,7 +1713,7 @@ def test_cycle_preter_puis_rendre(client):
 
     r3 = client.post("/pret/001/rendre")
     assert r3.status_code == 200
-    # Numéro de pochette en grand au retour (Q3), même gabarit qu'au prêt.
+    # Numéro de pochette en grand au retour, même gabarit qu'au prêt.
     assert "Récupérer la pièce d'identité dans la pochette" in r3.text
     assert '<p class="pochette-num pochette-num--retour">1</p>' in r3.text
 
@@ -1723,7 +1723,7 @@ def test_cycle_preter_puis_rendre(client):
 
 
 def test_bouton_scanner_apres_action(client):
-    # Q4 : après une action (résultat affiché), un vrai bouton pleine largeur
+    # Après une action (résultat affiché), un vrai bouton pleine largeur
     # propose d'enchaîner sur le scan suivant.
     bouton = '<a class="bouton bouton-secondaire" href="/scanner">📷 Scanner le jeu suivant</a>'
     r = client.post("/pret/001/preter")
@@ -1846,7 +1846,7 @@ def test_live_titre_configurable(client):
 
 
 # ---------------------------------------------------------------------------
-# Annonces libres sur l'écran de salle (idée 5.2)
+# Annonces libres sur l'écran de salle
 # ---------------------------------------------------------------------------
 
 def test_live_annonce_absente_par_defaut(client):
@@ -1962,7 +1962,7 @@ def test_admin_ecran_salle_duree_auto_masquage(client, monkeypatch):
 
 
 def test_admin_supervision_rappel_annonce(client, monkeypatch):
-    # Rappel (idée 5.2, décision 5) : la carte Supervision signale les
+    # Rappel : la carte Supervision signale les
     # annonces actives, texte compris, et seulement dans ce cas.
     monkeypatch.setenv("ADMIN_PASSWORD", "secret-admin-123")
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
@@ -2050,7 +2050,7 @@ def test_admin_ecran_salle_tous_panneaux_eteints(client, monkeypatch):
 def test_live_module_tournois_desactive_masque_le_panneau(client, tmp_path):
     # Correctif d'un défaut préexistant : /live interrogeait la base des
     # tournois sans regarder l'état du module, alors que l'accueil, lui,
-    # saute ce calcul (fiche A3). Le module l'emporte sur le réglage d'écran.
+    # saute ce calcul. Le module l'emporte sur le réglage d'écran.
     _set_module(tmp_path, "tournois", "desactive")
     d = client.get("/live/data").json()
     assert d["panneaux"]["tournois"] is False
@@ -2242,7 +2242,7 @@ def test_fonctionnalites_admin_page(client, monkeypatch):
     assert "Tournois" in r.text
     assert "Statistiques" in r.text
     assert "Écran de salle" in r.text
-    # S4 (docs/idees-ux.md) : la légende des états était affichée en
+    # La légende des états était affichée en
     # permanence en haut de page -- repliée dans une aide contextuelle.
     assert 'class="aide-inline"' in r.text
     assert "Que signifient ces états ?" in r.text
@@ -2310,16 +2310,15 @@ def test_fonctionnalites_enregistrer(client, tmp_path, monkeypatch):
 
 def test_d2_aucun_pluriel_inline_ne_subsiste():
     """
-    Fiche D2 : la fiche Q2 avait introduit le global Jinja `pluriel()` et
-    corrigé 15 occurrences de pluriels parenthésés ("jeu(x)", "prêt(s)"),
-    mais 6 occurrences de la forme `{{ 's' if n > 1 else '' }}` (ou son
+    Le global Jinja `pluriel()` a remplacé les pluriels parenthésés
+    ("jeu(x)", "prêt(s)"), mais des occurrences de la forme `{{ 's' if n > 1 else '' }}` (ou son
     équivalent `'x' if …`) subsistaient. Garde-fou sur la SOURCE des
     gabarits : plus aucune de ces deux formes ne doit y apparaître.
 
     Exclusion volontaire, non par oubli : `admin_etiquettes.html` construit
     son compteur ("N étiquette(s) sélectionnée(s)…") en JavaScript côté
     client, qui ne peut pas appeler le global Jinja `pluriel()` — décision
-    déjà prise lors de la fiche Q2 (docs/idees-ux.md). Ce fichier utilise de
+    prise dès l'introduction de ce global. Ce fichier utilise de
     toute façon la forme parenthésée "(s)", pas le ternaire visé ici ; il est
     exclu explicitement pour que la règle reste vraie même si son JS évolue.
     """
@@ -2341,7 +2340,7 @@ def test_d2_aucun_pluriel_inline_ne_subsiste():
 
 def test_d2_pluriels_accueil_dispo(client):
     # Non-régression : "1 jeu disponible" / "2 jeux disponibles" (deux mots
-    # s'accordent dans la même phrase — attention relevée par la fiche D2).
+    # s'accordent dans la même phrase).
     from app import db
 
     conn = db.get_connection()
@@ -2388,7 +2387,7 @@ def test_d2_pluriel_joueurs_menu_filtre(client):
 
 def test_e1_lien_devitement_present(client, monkeypatch):
     """
-    Fiche E1 : lien d'évitement clavier — premier élément focusable du
+    Lien d'évitement clavier — premier élément focusable du
     document, avant même le(s) bandeau(x) — sur une page de chaque famille
     (public, bénévole, admin ; toutes étendent base.html).
     """
@@ -2433,13 +2432,13 @@ def test_e1_lien_devitement_masque_impression(client):
 ])
 def test_d1_titre_onglet_se_termine_par_nom_association(client, url):
     """
-    Fiche D1 : convention unique de titre d'onglet
+    Convention unique de titre d'onglet
     "<Sujet spécifique> — <Module> — {{ nom_association }}", module omis
     quand il n'apporte rien. Garde-fou paramétré sur les routes principales,
     par famille (public, bénévole, tournois, planning, admin). live.html
     n'étend pas base.html (page autonome, décision de la fiche) et n'est PAS
-    dans cette liste pour cette raison — son titre reste géré indépendamment
-    (voir commit D1) ; /live lui-même est bien testé, mais uniquement pour
+    dans cette liste pour cette raison — son titre reste géré indépendamment ;
+    /live lui-même est bien testé, mais uniquement pour
     vérifier que la page répond (le contenu du <title> de live.html étant
     hors périmètre du garde-fou).
     """

@@ -395,7 +395,7 @@ def test_ouvrir_aujourdhui_route(client, monkeypatch, heure):
     assert res.status_code == 200 and "ouvert(s)" in res.text
     # Le tournoi est désormais ouvert aux inscriptions.
     assert "Inscriptions ouvertes" in client.get(f"/tournoi/{tid}").text
-    # M9 (docs/idees-ux.md) : confirmation reformulée, sans le jargon d'état
+    # Confirmation reformulée, sans le jargon d'état
     # interne « en brouillon ».
     liste = client.get("/tournois").text
     # Série admin, lot 13 : plus de confirm(), une page qui liste les tournois.
@@ -966,7 +966,7 @@ def test_inscription_complet_route(client):
 
 
 def test_inscription_bouton_copier_code(client):
-    # M4 (docs/idees-ux.md) : bouton « Copier le code » sur la confirmation
+    # Bouton « Copier le code » sur la confirmation
     # d'inscription (motif réutilisé de /admin/jeton).
     r = client.post("/tournoi/nouveau", data={"jeu": "T2", "inscription_en_ligne": "on"},
                     follow_redirects=False)
@@ -991,8 +991,8 @@ def test_inscription_bouton_copier_code(client):
 
 def test_d4_code_desinscription_utilise_code_personnel(client):
     """
-    Fiche D4 : le code de désinscription détournait .pochette-num (classe
-    officiellement réservée au numéro de pochette depuis D3). Il utilise
+    Le code de désinscription détournait .pochette-num (classe
+    réservée au numéro de pochette, docs/vocabulaire.md). Il utilise
     désormais .code-personnel, partagée avec la confirmation planning ; la
     page explique aussi le recours en cas de perte (vérifié dans le code :
     services.supprimer_participant est exposé sur l'écran de gestion
@@ -1010,7 +1010,7 @@ def test_d4_code_desinscription_utilise_code_personnel(client):
 
 
 def test_gerer_lancement_grise_champs_inapplicables(client):
-    # M5 (docs/idees-ux.md) : le formulaire de lancement grise (disabled +
+    # Le formulaire de lancement grise (disabled +
     # opacity) le nombre de rondes et le BO3 selon le mode choisi, en plus de
     # la notice déjà présente (le serveur revalide tout de toute façon).
     r = client.post("/tournoi/nouveau", data={"jeu": "T3"}, follow_redirects=False)
@@ -1024,7 +1024,7 @@ def test_gerer_lancement_grise_champs_inapplicables(client):
     assert 'mode.value !== "high_score"' in page
     # La notice explicative reste présente (repli si JS indisponible).
     assert "Le nombre de rondes ne" in page
-    # S4 (docs/idees-ux.md) : aide contextuelle repliée ajoutée EN PLUS de la
+    # Aide contextuelle repliée ajoutée EN PLUS de la
     # notice ci-dessus (ne la remplace pas, celle-ci sert de repli JS).
     assert 'class="aide-inline"' in page
     assert "Comment ça marche ?" in page
@@ -1032,7 +1032,7 @@ def test_gerer_lancement_grise_champs_inapplicables(client):
 
 
 def test_ecrans_publics_tournoi_portent_un_lien_daide(client):
-    # Fiche B2 point 4 : la page de suivi et le formulaire d'inscription sont
+    # La page de suivi et le formulaire d'inscription sont
     # les deux écrans PUBLICS du module, et n'offraient aucun accès à l'aide —
     # alors que c'est là que naissent les questions (« bye », classement,
     # code de désinscription).

@@ -82,7 +82,7 @@ ETATS_PALMARES_PUBLIC = ("tous", "discret")
 # L'ancienne clé `live_titre` a été reprise dans `evenement_nom` par
 # `db._migrer_titre_live_vers_nom_evenement` ; elle n'a plus aucun lecteur.
 
-# Annonces libres affichées en bandeau sur l'écran de salle (idée 5.2). Depuis
+# Annonces libres affichées en bandeau sur l'écran de salle . Depuis
 # la série annonce, lot 2, il peut y en avoir PLUSIEURS : elles défilent l'une
 # après l'autre dans la bande unique, chacune avec son échéance. La table et
 # les règles (durée obligatoire, garde-fou, effacement) vivent dans
@@ -223,7 +223,7 @@ def panneaux_actifs(conn) -> dict[str, bool]:
 
     Corrige au passage un défaut préexistant : /live interrogeait la base des
     tournois sans vérifier l'état du module `tournois`, alors que la page
-    d'accueil, elle, saute entièrement ce calcul (fiche A3). L'écran de salle
+    d'accueil, elle, saute entièrement ce calcul. L'écran de salle
     annonçait donc des tournois d'un module masqué.
     """
     actifs = reglages_panneaux(conn)

@@ -100,7 +100,7 @@ def _tombola(request: Request, conn, debut_utc: str | None,
              fin_utc: str | None) -> dict | None:
     """
     Les statistiques de la tombola pour la période, ou None : module non
-    visible pour ce visiteur (fiche A3 : on ne calcule pas les données d'un
+    visible pour ce visiteur (on ne calcule pas les données d'un
     module masqué), ou aucun tirage dans la période. C'est la ROUTE qui lit
     et transmet à `exports`, comme pour la couleur. Même règle pour la page
     et les deux exports.
@@ -116,7 +116,7 @@ def _tournois_programme(request: Request, debut_utc: str | None,
     Les comptes des tournois et du programme pour la période, lus dans la
     base des TOURNOIS par la route (invariant des trois bases), ou None si
     les deux modules sont masqués pour ce visiteur : rien n'est alors calculé
-    (motif « fiche A3 », comme `_tombola`).
+    (comme `_tombola`).
 
     Une base absente ou illisible ne lève jamais : le bloc dit qu'il n'a pas
     pu être calculé (`illisible`). Une base absente n'est pas créée ici :

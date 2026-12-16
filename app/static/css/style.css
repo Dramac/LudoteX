@@ -679,7 +679,7 @@ h1 { font-size: 1.5rem; margin: 0 0 12px; }
 
 /* --- Accessibilité & micro-interactions (tout le site) --- */
 
-/* Lien d'évitement (E1, docs/audit-ux-2026-07-18.md) : premier élément du
+/* Lien d'évitement : premier élément du
    document, hors écran par défaut, ramené visible au focus clavier — motif
    standard, pour ne pas obliger à traverser le bandeau (menu + jusqu'à deux
    bandeaux formation/rangement) à chaque page. */
@@ -749,7 +749,7 @@ summary:focus-visible,
 }
 .recherche > summary { transition: color .12s ease; }
 
-/* Aide contextuelle repliée (S4, docs/idees-ux.md) : même langage visuel que
+/* Aide contextuelle repliée : même langage visuel que
    .recherche (bordure, résumé cliquable, <details> natif, sans JS), teinte de
    fond différente pour ne jamais être confondue avec un panneau de filtre. Un
    <details class="aide-inline"><summary>❓ …</summary>…</details> par écran
@@ -1059,12 +1059,12 @@ summary:focus-visible,
    sans coupure permise, elle sort de la carte à 375 px. */
 #homonymes, #rattacher, .carte-rattacher { overflow-wrap: anywhere; }
 
-/* Code personnel (fiche D4, docs/audit-ux-2026-07-18.md) : code de
+/* Code personnel : code de
    désinscription tournoi, code de modification planning — même besoin
    (perdre le code = perdre la main sur son inscription/sa réponse), même
    classe. Remplace deux traitements sans rapport : côté tournoi, .pochette-num
-   était DÉTOURNÉE (elle désigne officiellement le numéro de pochette depuis
-   D3, docs/vocabulaire.md — un détournement trompeur pour qui modifierait un
+   était DÉTOURNÉE (elle désigne le numéro de pochette et lui seul,
+   docs/vocabulaire.md — un détournement trompeur pour qui modifierait un
    jour le style des numéros de pochette) ; côté planning, .pl-code (préfixe
    propre au module planning) faisait déjà l'essentiel du travail (chasse
    fixe : lève l'ambiguïté 0/O et 1/l, utile pour un code recopié à la main)
@@ -1200,8 +1200,8 @@ summary:focus-visible,
   font-weight: 600;
   cursor: pointer;
 }
-/* M7 (docs/idees-ux.md) : bouton flottant qui ramène au panneau de recherche
-   du catalogue (600 titres, un seul long défilement) -- pur CSS (position
+/* Bouton flottant qui ramène au panneau de recherche du catalogue
+   (plusieurs centaines de titres, un seul long défilement) -- pur CSS (position
    fixed + ancre #haut), aucun JS, aucune pagination. Réutilise l'habillage
    de .bouton-filtrer (couleur, transitions déjà mutualisées plus bas). */
 .bouton-haut {
@@ -2666,7 +2666,7 @@ button.lien {
   letter-spacing: 0.02em;
 }
 
-/* Bandeau GLOBAL du mode rangement (fiche B1) — même traitement que le
+/* Bandeau GLOBAL du mode rangement — même traitement que le
    bandeau de formation ci-dessus (bande pleine largeur dans .bandeau-groupe,
    donc sticky avec lui). Reprend le BLEU de l'identité « rangement » du site
    (cf. .rangement-valeur / .rangement-bandeau), distinct de la couleur du

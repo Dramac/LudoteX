@@ -649,8 +649,9 @@ donnent pas exactement les mêmes octets pour ces images-là.
   continuité d'une coupure se fait sur papier (wiki, « Si le site ne répond
   plus ») ; quand seule l'application est arrêtée, nginx sert
   `app/static/indisponible.html` (`error_page` des deux fichiers
-  `deploy/nginx-ludotex*.conf`). Motif détaillé : `docs/idees-evolutions.md`
-  § 2.1.
+  `deploy/nginx-ludotex*.conf`). Une file rejouée plus tard ne sauverait
+  rien : la pièce d'identité est rangée dans sa pochette au moment du
+  geste, avant toute resynchronisation.
 - **Fichier d'environnement : un seul domicile, `app/environnement.py`.**
   Aucun module n'appelle `load_dotenv()` lui-même
   (`tests/test_environnement.py` le refuse). Sans `LUDOTEX_ENV_FILE`, c'est le

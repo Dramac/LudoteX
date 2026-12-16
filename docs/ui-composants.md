@@ -1,6 +1,5 @@
 # Inventaire des composants d'interface — LudoteX
 
-Fait dans le cadre de S1 (`docs/idees-ux.md`, § Améliorations structurantes).
 Ne remplace pas `docs/specification.md` ; c'est une référence de **classes CSS
 canoniques**, pour que chaque nouveau gabarit choisisse la bonne variante au
 lieu d'en réinventer une. Approche incrémentale : pas de refonte, pas de
@@ -217,9 +216,8 @@ changer ici.
 ```
 
 Autre composant déjà **totalement unifié** : utilisé dans la quasi-totalité
-des gabarits (~30), du prêt à l'admin en passant par tournois/planning. La
-fiche S1 pointait un risque de désunification général ; ce composant précis
-n'y est pas exposé, à préserver tel quel.
+des gabarits (~30), du prêt à l'admin en passant par tournois/planning. À
+préserver tel quel.
 
 ## 8. Pastille compacte — `.badge`
 
@@ -241,7 +239,7 @@ Ces deux classes définissent en réalité **le même composant** (tableau dense
 différents du projet (`.detail` pour les stats/tournois, `.admin-table`
 ajouté plus tard pour l'admin, avec en prime le correctif anti-débordement
 mobile `word-break`/`vertical-align` de la session « retour terrain iPhone 13
-mini »). C'est exactement le cas de figure que S1 décrit : deux noms pour un
+mini »). C'est exactement le cas de figure que cet inventaire combat : deux noms pour un
 seul besoin, par juxtaposition de sessions. **Retouche appliquée cette
 session** : les deux classes partagent maintenant les mêmes règles CSS
 (y compris le correctif mobile, qui manquait à `.detail`) — voir
@@ -401,13 +399,12 @@ couleurs V/N/D) — déjà une bonne réutilisation, pas d'écart.
 
 - ~~Pas de variante « danger »~~ : ajoutée (`.bouton-danger`, § 2 quinquies),
   tranché par Simon le 2026-12-04 pendant la série admin.
-- **S4 (aide contextuelle repliée)** : périmètre distinct, non traité ici.
-- **S2/S3** : la fiche S1 ne les couvre pas ; à traiter seulement si le
-  besoin se confirme (voir `docs/idees-ux.md`).
+- **Aide contextuelle repliée** (`.aide-inline`) : périmètre distinct, non
+  traité ici.
 
 ## 12. Liens d'aide — convention de libellé
 
-Ajouté par la fiche **B2** (`docs/audit-ux-2026-07-18.md`). Les liens vers les
+Les liens vers les
 pages d'aide n'avaient aucune convention : on relevait « ❓ Aide », « Aide »,
 « aide », « Aide — comment organiser un tournoi », « Voir l'aide complète du
 planning », « ❓ Aide — rangement des boîtes ». Chaque module avait inventé la
@@ -443,8 +440,8 @@ exclut explicitement, avec leur raison) :
   des liens de navigation.
 
 Le composant `.aide-inline` lui-même (accordéon `<details>` d'aide
-contextuelle, introduit par S4) n'est pas décrit dans ce document — voir
-`app/static/css/style.css` et la fiche S4 de `docs/idees-ux.md`. Cette
+contextuelle) n'est pas décrit dans ce document — voir
+`app/static/css/style.css`. Cette
 section ne porte que sur le **libellé des liens**.
 
 ## 13. Code personnel — `.code-personnel`
@@ -453,13 +450,13 @@ section ne porte que sur le **libellé des liens**.
 <p class="code-personnel">{{ code }}</p>
 ```
 
-Ajouté par la fiche **D4** (`docs/audit-ux-2026-07-18.md`). Pour un code que
+Pour un code que
 la personne doit noter ou recopier à la main (code de désinscription tournoi,
 code de modification planning) : chasse fixe (`ui-monospace`) + espacement des
 caractères, qui lève l'ambiguïté 0/O et 1/l — exactement ce que demande un
 code recopié à la main. Remplace deux traitements qui n'avaient aucun rapport
 pour un même besoin : `.pochette-num` était **détournée** côté tournoi (cette
-classe désigne officiellement le numéro de pochette depuis la fiche D3,
+classe désigne le numéro de pochette et lui seul,
 voir `docs/vocabulaire.md` — un détournement qui aurait piégé quiconque
 retoucherait un jour le style des numéros de pochette) ; `.pl-code`, plus
 petite, faisait déjà l'essentiel du travail côté planning mais son préfixe
@@ -474,7 +471,7 @@ fixe.
 
 ## 14. Titre d'onglet — convention unique
 
-Ajouté par la fiche **D1** (`docs/audit-ux-2026-07-18.md`). Trois conventions
+Trois conventions
 coexistaient (`Sujet — {{ nom_association }}`, `Administration — Sujet` **et**
 `Sujet — Administration` dans le même module, ou ni l'un ni l'autre) : 39
 gabarits sur 55 ne portaient même pas `{{ nom_association }}`.

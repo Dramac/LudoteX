@@ -57,7 +57,7 @@ router = APIRouter(tags=["scanner"])
 
 # Cookie d'appareil portant l'emplacement actif du mode rangement (§4.a).
 # Le nom et la résolution du cookie vivent désormais dans `services` : le
-# bandeau global de base.html doit les connaître aussi (fiche B1), et ils ne
+# bandeau global de base.html doit les connaître aussi, et ils ne
 # doivent avoir qu'un seul domicile. Alias conservé pour la lisibilité locale.
 COOKIE_RANGEMENT = services.COOKIE_RANGEMENT
 # Durée de vie du cookie : une session de rangement ne dépasse pas une
@@ -393,7 +393,7 @@ def rangement_quitter(request: Request, retour: str = Form(""), _=Depends(exiger
     Quitte le mode rangement : efface le cookie, retour au scan-vers-prêt
     normal.
 
-    Le bandeau global (base.html, fiche B1) permet de quitter depuis
+    Le bandeau global (base.html) permet de quitter depuis
     N'IMPORTE QUELLE page : il transmet alors `retour` pour qu'on revienne là
     où l'on était plutôt que d'être téléporté au scanner. Seuls les chemins
     INTERNES sont acceptés (jamais de redirection ouverte vers un site tiers),

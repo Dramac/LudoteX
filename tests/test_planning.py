@@ -275,12 +275,12 @@ def test_planning_du_benevole_et_taches(conn):
 
 
 # ===========================================================================
-# Ordre des jours (M2) — chronologique, PAS alphabétique
+# Ordre des jours — chronologique, PAS alphabétique
 # ===========================================================================
 def test_jours_chronologiques_pas_alphabetique(conn):
     # « Dimanche » est alphabétiquement avant « Samedi », mais a lieu APRÈS :
     # l'ordre renvoyé doit suivre la chronologie (premier créneau de chaque
-    # jour), pas le libellé. Voir docs/idees-ux.md M2.
+    # jour), pas le libellé.
     ev = services.creer_evenement(conn, "T")
     services.ajouter_creneau(conn, ev, "Dimanche", "2026-09-13T09:00", "2026-09-13T12:00")
     services.ajouter_creneau(conn, ev, "Samedi", "2026-09-12T09:00", "2026-09-12T12:00")
@@ -557,7 +557,7 @@ def test_route_admin_creer_avec_source_et_decalage(client):
 
 
 def test_confirmation_purge_reformulee_m9(client):
-    # M9 (docs/idees-ux.md) : confirmation de purge reformulée, sans le
+    # Confirmation de purge reformulée, sans le
     # jargon « (RGPD) » ni les majuscules « DÉFINITIVEMENT » -- reprend
     # l'idiome déjà utilisé ailleurs (« Cette action est irréversible. »).
     _login_admin(client)
@@ -571,7 +571,7 @@ def test_confirmation_purge_reformulee_m9(client):
 
 
 def test_aide_inline_grille_s4(client):
-    # S4 (docs/idees-ux.md) : la grille (couleurs grisé/trou/partiel/complet/
+    # La grille (couleurs grisé/trou/partiel/complet/
     # surcharge) n'expliquait ses codes couleur nulle part -- aide contextuelle
     # repliée ajoutée à la place de la simple note d'interaction.
     _login_admin(client)
@@ -605,7 +605,7 @@ def test_flux_demo_publie_et_exports(client):
 
 
 def test_collecte_publique_porte_un_lien_daide(client):
-    # Fiche B2 point 4 : le formulaire de collecte est PUBLIC, et le sens des
+    # Le formulaire de collecte est PUBLIC, et le sens des
     # quatre niveaux de préférence (prefere/ok/si_vraiment/surtout_pas) ne s'y
     # devine pas. Il n'offrait aucun accès à l'aide qui les explique.
     _login_admin(client)
@@ -645,7 +645,7 @@ def test_flux_collecte_publique(client):
                             f"pref_{po}": "prefere"}, follow_redirects=False)
     assert rep.status_code == 303 and "/merci?code=" in rep.headers["location"]
 
-    # M4 (docs/idees-ux.md) : la confirmation propose un bouton « Copier le
+    # La confirmation propose un bouton « Copier le
     # code » (motif réutilisé de /admin/jeton).
     merci = client.get(rep.headers["location"])
     assert merci.status_code == 200
@@ -660,7 +660,7 @@ def test_flux_collecte_publique(client):
     assert sans_code.status_code == 200
     assert "copierCode" not in sans_code.text
 
-    # Fiche D4 : la confirmation utilise désormais .code-personnel (partagée
+    # La confirmation utilise désormais .code-personnel (partagée
     # avec la confirmation d'inscription tournoi), plus une phrase de recours
     # en cas de perte. Recours VÉRIFIÉ dans le code avant d'être écrit à
     # l'écran : planning/services.py::supprimer_benevole existe mais n'est
@@ -813,9 +813,9 @@ def test_collecte_fermee_ne_double_pas_le_message(client):
 
 
 def test_route_collecte_ordre_jours_chronologique(client):
-    # M2 : le formulaire de collecte affiche « Samedi » avant « Dimanche »,
+    # Le formulaire de collecte affiche « Samedi » avant « Dimanche »,
     # même si « Dimanche » est créé/listé en premier (ordre chronologique,
-    # pas alphabétique). Voir docs/idees-ux.md M2.
+    # pas alphabétique).
     _login_admin(client)
     r = client.post("/planning/admin/creer", data={"nom": "Test"},
                     follow_redirects=False)
@@ -835,7 +835,7 @@ def test_route_collecte_ordre_jours_chronologique(client):
     # Même vérification côté grille admin (section « 4. Grille », construite
     # par construire_grille — partagée avec la page publique et les exports
     # Excel/PDF). On isole cette section : les sections 1/2 au-dessus listent
-    # encore les créneaux à plat (pas un groupement par jour, hors scope M2).
+    # encore les créneaux à plat (pas un groupement par jour).
     grille_page = client.get(f"/planning/admin/{ev}")
     section_grille = grille_page.text.split("<h2>4. Grille</h2>", 1)[1]
     assert section_grille.index("Samedi") < section_grille.index("Dimanche")

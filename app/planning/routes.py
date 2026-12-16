@@ -169,8 +169,8 @@ def _rendre_collecte(request: Request, conn, evenement, *, code, benevole,
     postes = services.lister_postes(conn, ev_id)
     creneaux = services.lister_creneaux(conn, ev_id)
     # Regroupe les créneaux par jour pour l'affichage, dans l'ordre CHRONOLOGIQUE
-    # (premier créneau de chaque jour), pas alphabétique — voir M2/idees-ux.md
-    # et services.jours_chronologiques (même logique que construire_grille).
+    # (premier créneau de chaque jour), pas alphabétique — voir
+    # services.jours_chronologiques (même logique que construire_grille).
     idx: dict[str, dict] = {
         lib: {"libelle": lib, "creneaux": []} for lib in services.jours_chronologiques(creneaux)
     }

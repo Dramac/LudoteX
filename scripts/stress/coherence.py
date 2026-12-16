@@ -13,7 +13,7 @@ Les invariants vérifiés découlent directement des règles métier
     I2  deux prêts ouverts ne partagent jamais un numéro de pochette ;
     I3  `pochettes.occupe` reflète exactement les prêts ouverts ;
     I4  un prêt ouvert au public porte toujours un numéro de pochette ;
-    I5  un prêt clos ne porte plus de numéro de pochette (décision D5) ;
+    I5  un prêt clos ne porte plus de numéro de pochette (spécification §3.2) ;
     I6  aucune date de retour antérieure à la date de sortie ;
     I7  intégrité SQLite et clés étrangères ;
     I8  les index UNIQUE du correctif de concurrence sont bien en place.

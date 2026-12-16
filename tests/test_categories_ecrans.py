@@ -10,8 +10,8 @@ Ce que ce fichier vérifie, et pourquoi :
 2. **Le catalogue public** : filtre en ET par la clé, anciennes adresses
    compatibles, une puce par catégorie, liste vide qui offre « Retirer les
    catégories », résumé « Catégories (n) » ouvert seulement si coché.
-3. **La fiche publique** : un lien par catégorie, règle « A4 » (jeu tout
-   sorti → jeux disponibles), nom échappé, nom accessible complet.
+3. **La fiche publique** : un lien par catégorie, jeu tout sorti
+   → jeux disponibles, nom échappé, nom accessible complet.
 4. **L'éditeur et « Créer un jeu »** : enregistrer sans rien changer
    n'écrit rien et garde l'ordre ; cocher, décocher, ajouter ; catégorie
    purgée entre-temps recréée ; saisie réaffichée après un refus ; borne du

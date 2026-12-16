@@ -32,8 +32,8 @@
 {% if code %}
 <script>
   // Copier le code en un tap (motif réutilisé de /admin/jeton : bouton +
-  // navigator.clipboard.writeText + confirmation .copie-ok). Voir M4,
-  // docs/idees-ux.md.
+  // navigator.clipboard.writeText + confirmation .copie-ok) : perdre ce code,
+  // c'est perdre la main sur sa réponse.
   function copierCode() {
     navigator.clipboard.writeText({{ code | tojson }}).then(function () {
       var ok = document.getElementById("copie-ok");

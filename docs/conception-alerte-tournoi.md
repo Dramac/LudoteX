@@ -1,12 +1,11 @@
 # Note de conception — Alerte « rapportez les exemplaires » avant un tournoi
 
 **Statut :** cadrage validé avec Simon le 2026-08-12, avant tout développement.
-Ce document **fait foi** ; `docs/prompt-impl-alerte-tournoi.md` en découpe la
-mise en œuvre.
+Ce document **fait foi**.
 
 À lire avec `docs/conception-tournois.md` (§3 RGPD, §11 point ouvert sur le jeu
-en texte libre) et la fiche **5.2** de `docs/idees-evolutions.md` (annonces
-libres, dont ce chantier reprend le patron).
+en texte libre). Ce chantier reprend le patron des annonces libres de
+l'écran de salle.
 
 ---
 
@@ -43,7 +42,7 @@ dépôt, pas supposés.
    est un `TEXT` libre dans une base séparée (`data/tournoi.db`), sans clé
    étrangère vers `titres.reference_titre`. Impossible, en l'état, d'écrire
    « 3 exemplaires encore sortis ». C'est le point §11 de la note tournois,
-   toujours ouvert, et la fiche 3.2 des idées d'évolutions.
+   toujours ouvert.
 4. **`/live` se rafraîchit toutes les 10 s** (`INTERVALLE_MS` dans
    `live.html`, via `GET /live/data`). Un compte à rebours recalculé côté
    serveur à chaque appel reste donc juste **sans une ligne de JS de plus**.
@@ -185,13 +184,13 @@ un réglage de la base de prêt depuis une route du module tournois.
 
 - **Notifier les emprunteurs.** Impossible sans donnée personnelle (constat 2).
   Toute proposition en ce sens devra d'abord passer par un arbitrage RGPD.
-- **Compter les exemplaires encore sortis.** Suppose la fiche 3.2 (lien
-  tournoi ↔ catalogue). Le modèle de message est conçu pour l'accueillir plus
+- **Compter les exemplaires encore sortis.** Suppose un lien
+  tournoi ↔ catalogue. Le modèle de message est conçu pour l'accueillir plus
   tard sous la forme d'un jeton supplémentaire, sans rien réécrire.
 - **Alerter le bénévole au comptoir.** Écarté pour l'instant, mais c'est le
   seul canal qui touche quelqu'un capable d'agir : à reconsidérer après le
   premier événement, une fois qu'on saura si l'écran de salle suffit.
-- **Rotation de slides sur `/live`** (fiche 5.1) : la vraie réponse structurelle
+- **Rotation de slides sur `/live`** : la vraie réponse structurelle
   à la concurrence entre bandeaux, hors de ce chantier.
 
 ---
@@ -200,7 +199,7 @@ un réglage de la base de prêt depuis une route du module tournois.
 
 Section ajoutée après coup ; elle ne réécrit rien de ce qui précède.
 
-1. **Formulaire séparé sur la même page.** Le prompt d'implémentation
+1. **Formulaire séparé sur la même page.** Le premier plan de mise en œuvre
    prévoyait d'étendre le POST existant de `/admin/ecran-salle`. Les trois
    réglages ont finalement leur propre formulaire (`POST
    /admin/ecran-salle/alerte`), sur le même écran — aucune page n'est créée,

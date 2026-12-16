@@ -120,7 +120,7 @@ def test_la_pochette_reste_occupee(conn):
 
 
 def test_le_numero_est_efface_de_la_ligne_close(conn):
-    """D5 : le numéro disparaît de la ligne close et vit sur la nouvelle."""
+    """Le numéro disparaît de la ligne close et vit sur la nouvelle."""
     numero = services.preter(conn, "001")
     services.transferer_pochette(conn, "001", "002")
 

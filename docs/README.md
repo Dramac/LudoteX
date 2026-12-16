@@ -35,15 +35,12 @@ ni au bureau d'une association : ce guide-là vit dans le wiki du dépôt.
 - **`protocole-stress-test.md`** — le protocole qui a mis au jour, puis
   vérifié le correctif, d'une course sur l'attribution des numéros de
   pochette.
-- **`idees-ux.md`**, **`idees-evolutions.md`** — pistes non arbitrées, à
-  lire comme des propositions, pas comme des engagements.
-- **`audit-ux-2026-07-18.md`** — un audit d'ergonomie ponctuel, avec son
-  état de traitement.
 
 ## Ce qui ne vit pas ici
 
 Les documents propres à une association donnée — budget, présentations,
-audits de sécurité datés, notes de travail internes — ne sont pas publiés :
+audits datés (sécurité, ergonomie), notes d'idées, prompts et notes de
+travail internes — ne sont pas publiés :
 reprendre LudoteX n'a pas besoin de savoir comment une association en
 particulier a choisi son hébergeur ou financé son déploiement. `CLAUDE.md`,
 à la racine du dépôt, dit où vit chaque autre type d'information.

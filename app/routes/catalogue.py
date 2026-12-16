@@ -63,7 +63,7 @@ def accueil(request: Request):
     finally:
         conn.close()
 
-    # Fiche A3 : si un module est désactivé (ou réservé aux bénévoles, pour un
+    # Si un module est désactivé (ou réservé aux bénévoles, pour un
     # visiteur non activé), on ne calcule même pas ses données — sinon
     # l'accueil afficherait le contenu d'un module que l'administrateur vient
     # de masquer. Les deux sources sont indépendantes : l'une peut manquer
@@ -98,7 +98,7 @@ def accueil(request: Request):
         finally:
             conn_t.close()
 
-    # Tombola (série tombola, lot 2) : même règle que la fiche A3, et dans la
+    # Tombola (série tombola, lot 2) : même règle que ci-dessus, et dans la
     # base de PRÊT (jamais mêlée à la connexion des tournois ci-dessus). Pour
     # un visiteur, le bloc n'apparaît donc qu'en état « tous » : en
     # « discret », /tombola répond mais l'accueil ne la montre pas (« lien
@@ -269,8 +269,8 @@ def fiche(request: Request, id_exemplaire: str):
         conn.close()
 
     # Un lien par catégorie vers le catalogue filtré sur sa CLÉ. Jeu tout
-    # sorti : vers les jeux DISPONIBLES de cette catégorie (règle « A4 »,
-    # voir fiche.html), sinon vers tous les autres.
+    # sorti : vers les jeux DISPONIBLES de cette catégorie (voir
+    # fiche.html), sinon vers tous les autres.
     tout_sorti = disponible == 0
     liens_categories = [
         {"nom": c["nom"],

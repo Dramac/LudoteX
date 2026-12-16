@@ -514,7 +514,7 @@ def _peupler_prets_dates(
 
     On écrit directement dans `prets`/`pochettes` (plutôt que `services.preter`,
     qui horodate « maintenant ») pour maîtriser les dates. Règles respectées :
-    - un prêt terminé porte `date_retour` et `numero_pochette` NULL (cf. D5) ;
+    - un prêt terminé porte `date_retour` et `numero_pochette` NULL (effacé à la clôture, spécification §3.2) ;
     - un prêt en cours occupe une pochette (numéro attribué, `occupe = 1`).
     Les exemplaires « en cours » et « terminés » sont disjoints : aucun
     exemplaire n'est à la fois sorti et porteur d'un historique qui chevauche.

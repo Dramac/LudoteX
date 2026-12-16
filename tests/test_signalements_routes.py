@@ -1,6 +1,6 @@
 """
-Écrans bénévole du carnet de maintenance (docs/conception-signalements.md,
-lot 2 de docs/prompt-impl-signalements.md). Les services (CRUD des
+Écrans bénévole du carnet de maintenance (docs/conception-signalements.md).
+Les services (CRUD des
 catégories, creer_signalement, signalements_ouverts...) sont déjà testés dans
 tests/test_signalements.py — ici on vérifie le CÂBLAGE : protection par
 jeton, écran qui n'écrit rien tant qu'on n'a pas appuyé sur « Envoyer »,

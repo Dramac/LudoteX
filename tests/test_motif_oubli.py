@@ -74,7 +74,7 @@ def test_l_escalade_du_transfert_pose_le_motif_oubli(conn, vieillir_prets):
 
 def test_les_deux_chemins_ecrivent_la_meme_ligne(conn, vieillir_prets):
     """
-    Même clôture des deux côtés : motif, numéro effacé (D5), pochette
+    Même clôture des deux côtés : motif, numéro effacé, pochette
     libérée. C'est la garantie que les deux gestes restent comparables.
     """
     services.preter(conn, "001")

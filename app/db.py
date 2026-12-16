@@ -252,7 +252,7 @@ def _pochette_deja_nullable(conn: sqlite3.Connection) -> bool:
 def _migrer_pochette_nullable(conn: sqlite3.Connection) -> None:
     """
     Rend `prets.numero_pochette` NULLABLE et purge l'historique déjà constitué
-    (fiche D5 ; voir le commentaire de models.SCHEMA_PRETS).
+    (spécification §3.2 ; voir le commentaire de models.SCHEMA_PRETS).
 
     SQLite ne sait pas retirer un NOT NULL par ALTER TABLE : il faut
     reconstruire la table. `prets` étant la table la plus sensible du projet
@@ -315,7 +315,7 @@ def _migrer_pochette_nullable(conn: sqlite3.Connection) -> None:
             )
 
         # Purge rétroactive : sans elle, tout l'historique déjà constitué
-        # resterait en clair (fiche D5). Règle uniforme, sorties tournoi
+        # resterait en clair. Règle uniforme, sorties tournoi
         # closes comprises — leur marqueur `0` n'est lu nulle part sur une
         # ligne close, c'est `motif` qui porte l'information.
         conn.execute(

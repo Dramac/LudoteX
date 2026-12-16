@@ -28,7 +28,7 @@
   {% if theme.style %}<style>{{ theme.style }}</style>{% endif %}
 </head>
 <body class="avec-barre{% if mode_formation %} mode-formation{% endif %}"{% block body_attrs %}{% endblock %}>
-  {# Lien d'évitement (E1, docs/audit-ux-2026-07-18.md) : premier élément
+  {# Lien d'évitement : premier élément
      focusable du document, pour qu'un utilisateur au clavier/lecteur
      d'écran n'ait pas à traverser le bandeau (menu + jusqu'à deux bandeaux
      formation/rangement) à chaque page avant d'atteindre le contenu. #}
@@ -40,7 +40,7 @@
     {# Mode rangement : mémorisé dans un cookie d'appareil de 12 h, il change
        la signification du geste central (scanner range au lieu de prêter).
        Il n'était signalé que sur /scanner — d'où ce bandeau sur TOUTES les
-       pages, et une sortie possible d'où que l'on soit (fiche B1). #}
+       pages, et une sortie possible d'où que l'on soit. #}
     {% set rgt = rangement_actif(request) %}
     {% if rgt.actif %}
     <div class="rangement-bandeau-global">
@@ -132,7 +132,7 @@
     <span>Licence GPLv3 · <span class="pied-version">v{{ app_version }}</span></span>
   </footer>
   <script>
-    // Anti double-appui (M3) : désactive les boutons de soumission le temps
+    // Anti double-appui : désactive les boutons de soumission le temps
     // de la requête, pour éviter un second POST sur un wifi de salle lent
     // (qui se lirait comme une erreur alors que le premier a réussi).
     // `e.defaultPrevented` : si un onsubmit="return confirm(...)" existant a

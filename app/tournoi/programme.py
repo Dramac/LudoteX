@@ -1086,7 +1086,7 @@ def planning_fusionne(
     n'en a pas) et quelle couleur lui donner.
 
     Les deux sources sont activables séparément : l'accueil passe ici l'état
-    de visibilité de chaque module (fiche A3 — ne jamais afficher le contenu
+    de visibilité de chaque module (ne jamais afficher le contenu
     d'un module masqué).
     """
     par_jour: dict[date, list] = {j: [] for j in jours}

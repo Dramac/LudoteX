@@ -1,6 +1,6 @@
 """
 Face ADMINISTRATION du carnet de maintenance (docs/conception-signalements.md
-§2 et §7, lot 3 de docs/prompt-impl-signalements.md).
+§2 et §7).
 
 Les services sont déjà couverts par tests/test_signalements.py : ici on
 vérifie le CÂBLAGE — garde admin sur toutes les routes, CRUD des catégories
@@ -331,7 +331,7 @@ def test_compteur_d_ouverts_en_tete(client):
 
 
 def test_compteur_au_singulier(client):
-    """Le compteur s'accorde (global Jinja `pluriel`, fiche Q2)."""
+    """Le compteur s'accorde (global Jinja `pluriel`)."""
     _connecter(client)
     _creer_signalement("001", "pièce")
 
@@ -573,7 +573,7 @@ def test_export_pdf(client, monkeypatch):
     """
     Le contenu d'un PDF reportlab est compressé, donc illisible dans les
     octets bruts : on intercepte `Table` pour capturer ce qui lui est
-    réellement transmis (patron du volet 1 de la fiche D5).
+    réellement transmis.
     """
     _connecter(client)
     _affecter_emplacements("001", salle="Table 4")
@@ -617,7 +617,7 @@ def test_rien_de_tout_cela_ne_sort_par_stats(client, monkeypatch):
     Piège 2 du lot 3 : /stats peut être PUBLIQUE. Le carnet de maintenance
     nomme des boîtes abîmées et porte du texte libre — ni le texte ni la
     boîte ne doivent apparaître sur la page, ni dans ses deux exports
-    (précédent D5 sur le numéro de pochette).
+    (même règle que pour le numéro de pochette).
 
     Depuis le lot bilan-7a, la section « Organisation » COMPTE les
     signalements de la période, par catégorie, pour les seuls bénévoles :

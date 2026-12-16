@@ -78,7 +78,7 @@ def test_la_ligne_est_requalifiee_jamais_supprimee(conn):
     assert ligne is not None
     assert ligne["motif"] == "erreur"
     assert ligne["date_sortie"] and ligne["date_retour"]
-    # Le numéro de pochette est effacé comme pour n'importe quel prêt clos (D5).
+    # Le numéro de pochette est effacé comme pour n'importe quel prêt clos.
     assert ligne["numero_pochette"] is None
 
 

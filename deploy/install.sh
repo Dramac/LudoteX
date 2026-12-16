@@ -557,8 +557,8 @@ chmod +x "$INSTALL_DIR/deploy/sauvegarde.sh"
 # DATABASE_PATH, donc systématiquement $DATA_DIR/sauvegardes quelle que
 # soit l'acceptation du minuteur). Ces TROIS types d'archive contiennent
 # les TROIS bases en clair, dont les noms et contacts du planning et les
-# numéros de pochette des prêts EN COURS au moment de chaque archive (D5 ne
-# les efface qu'à la clôture) — sensible, donc posé en 0700 propriétaire du
+# numéros de pochette des prêts EN COURS au moment de chaque archive (ils ne
+# sont effacés qu'à la clôture du prêt) — sensible, donc posé en 0700 propriétaire du
 # service, créé ici
 # de façon inconditionnelle (l'app peut créer ce dossier à tout moment via
 # une restauration, avec les permissions par défaut du umask si on ne le

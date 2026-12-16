@@ -1,7 +1,7 @@
 # Vocabulaire de l'interface — les mots officiels
 
 Ce document fige le nom de chaque objet **tel qu'il apparaît à l'écran**. Il
-est né de la fiche **D3** de `docs/audit-ux-2026-07-18.md` : le mot
+est né d'un constat : le mot
 « emplacement » désignait alors **trois objets différents**, sur des écrans
 que le même bénévole enchaîne en trente secondes.
 
@@ -49,8 +49,8 @@ le même mot.
      `/pret`, est une page bénévole à part (`/sortis`, lot bilan-1) : la
      route exige le jeton, et `/stats`, que l'administrateur peut rendre publique
      (lot bilan-2), n'en porte plus aucun ;
-   - le numéro est de toute façon **effacé à la clôture du prêt** (fiche D5,
-     `docs/specification.md` §3.2).
+   - le numéro est de toute façon **effacé à la clôture du prêt**
+     (`docs/specification.md` §3.2).
 
    Le **mot** seul, lui, n'est pas sensible : le wiki public et la
    spécification l'emploient depuis toujours. C'est pourquoi la page d'aide

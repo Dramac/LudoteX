@@ -144,8 +144,8 @@ def scenario(client, bases, _journal_isole):
 
     conn = db.get_connection()
     try:
-        # Le numéro de pochette attribué : la donnée que D5 a précisément
-        # purgée de la base à la clôture. Un journal qui le conserverait la
+        # Le numéro de pochette attribué : une donnée précisément effacée
+        # de la base à la clôture. Un journal qui le conserverait la
         # ferait revivre indéfiniment, dans un fichier hors sauvegarde et
         # hors purge — c'est la première ligne du tableau §8.
         avant = services.pret_en_cours(conn, "001")

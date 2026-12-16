@@ -326,7 +326,7 @@ def test_repreter_fonctionne_avec_une_transaction_deja_ouverte(base):
         # C'est la règle métier (spec §6), pas un effet de bord de la
         # transaction — ce qui compte est qu'un numéro ait bien été attribué.
         assert res["nouveau_numero"] >= 1
-        # L'ancienne ligne est close et son numéro effacé (fiche D5), la
+        # L'ancienne ligne est close et son numéro effacé, la
         # nouvelle est ouverte : le re-prêt n'a pas été coupé en deux.
         lignes = conn.execute(
             "SELECT numero_pochette, date_retour FROM prets "
@@ -351,7 +351,7 @@ def test_repreter_fonctionne_avec_une_transaction_deja_ouverte(base):
 
 def test_rendre_affiche_le_numero_avant_de_l_effacer(base, vieillir_prets):
     """
-    NON-RÉGRESSION du geste central (fiche D5) : le retour doit renvoyer le
+    NON-RÉGRESSION du geste central : le retour doit renvoyer le
     numéro de pochette — le bénévole en a besoin pour retrouver la pièce
     d'identité — tout en l'effaçant de la ligne close.
     """

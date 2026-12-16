@@ -76,7 +76,7 @@ Dans `routes/pret.py`, `action_preter` vérifie « cette boîte est-elle déjà
 sortie ? » puis appelle `preter()`. Deux appuis simultanés — double-tap sur un
 wifi lent, ou deux bénévoles qui scannent la même boîte — passent le contrôle
 tous les deux. Le test a ouvert **huit prêts sur une seule boîte** en une
-salve. Le garde-fou côté navigateur ajouté en session UX (M3, boutons désactivés
+salve. Le garde-fou anti double-appui côté navigateur (boutons désactivés
 au `submit`) protège le double-appui d'un même téléphone, pas deux téléphones.
 
 ### 2.3 Ce que cela ne prouve pas encore
@@ -88,8 +88,8 @@ ouverte, et que ce protocole tranche, est : à quelle fréquence cela se produit
 dans les conditions réelles de la salle ?** Une occurrence par soirée est déjà
 un incident : c'est une pièce d'identité mal rendue.
 
-À noter : le numéro de pochette étant effacé à la clôture d'un prêt (décision
-D5), **on ne peut pas rechercher rétroactivement** dans les données des
+À noter : le numéro de pochette étant effacé à la clôture d'un prêt
+(spécification §3.2), **on ne peut pas rechercher rétroactivement** dans les données des
 événements passés si le cas s'est déjà produit. Le contrôle n'est possible que
 sur des prêts **en cours** — donc pendant l'événement, avant la clôture.
 
@@ -134,7 +134,7 @@ se composent.
    ouvert au maximum par boîte, une pochette détenue par un seul prêt à la
    fois. Ils ne corrigent rien seuls — ils transforment un silence en erreur
    visible si un chemin d'écriture nous échappait un jour.
-   - Le second exclut `numero_pochette IS NULL` (prêts clos, D5) et
+   - Le second exclut `numero_pochette IS NULL` (prêts clos, numéro effacé) et
      `numero_pochette <> 0` (marqueur des sorties tournoi, forcément partagé).
    - **Base déjà incohérente** : `db._creer_index_uniques` rattrape
      l'`IntegrityError`, journalise un avertissement explicite et continue.
@@ -545,7 +545,7 @@ de soupçonner qu'elle est insuffisante.
    n'est pas « pourquoi le doublon ? » mais « pourquoi le filet n'est-il pas
    posé ? ». Le journal du service au démarrage porte la réponse.
 2. **La base est-elle antérieure au correctif ?** Une restauration de
-   sauvegarde ancienne rejoue bien `init_db()` (volet 3 de D5), mais si la base
+   sauvegarde ancienne rejoue bien `init_db()`, mais si la base
    restaurée contenait déjà une incohérence, la création des index a été
    refusée — silencieusement pour l'utilisateur, avec un avertissement au
    journal. C'est le scénario le plus probable en pratique.

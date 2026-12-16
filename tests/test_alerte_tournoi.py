@@ -1,6 +1,6 @@
 """
 Alerte tournoi « rapportez les exemplaires » avant un tournoi
-(docs/conception-alerte-tournoi.md, lot 1 de docs/prompt-impl-alerte-tournoi.md).
+(docs/conception-alerte-tournoi.md).
 
 Trois niveaux, du plus isolé au plus intégré :
 

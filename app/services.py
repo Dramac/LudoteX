@@ -218,7 +218,7 @@ def pluriel(n: int, singulier: str, pluriel: str) -> str:
     singulier, |n| >= 2 = pluriel). Enregistrée comme global Jinja
     (`app/templating.py`) et utilisable dans TOUS les gabarits sans import :
     `{{ n }} {{ pluriel(n, 'jeu', 'jeux') }}` — remplace les pluriels
-    parenthésés type « jeu(x) », « prêt(s) » (voir docs/idees-ux.md Q2).
+    parenthésés type « jeu(x) », « prêt(s) ».
 
     Args:
         n: la quantité qui détermine l'accord.
@@ -2373,7 +2373,7 @@ def _clore_pret_oublie(conn: sqlite3.Connection, oublie: dict | sqlite3.Row) -> 
         numéro. Ne JAMAIS libérer dans ce cas : le numéro 0 est un marqueur
         « sans emplacement », pas un casier.
     """
-    numero = oublie["numero_pochette"]               # lu AVANT effacement (D5)
+    numero = oublie["numero_pochette"]               # lu AVANT effacement
     conn.execute(
         "UPDATE prets SET date_retour = ?, "
         "motif = CASE motif WHEN 'pret' THEN ? ELSE motif END "
@@ -2556,7 +2556,7 @@ def transferer_pochette(conn: sqlite3.Connection, id_rendu: str,
                 # défensif ici, qui laisserait croire le contraire.
                 numero_libere = _clore_pret_oublie(conn, autre)
                 oubli_clos = True
-        # 1. Clôture de l'ancien prêt, dont le numéro est effacé (D5) — mais
+        # 1. Clôture de l'ancien prêt, dont le numéro est effacé — mais
         #    la pochette n'est PAS libérée : la pièce d'identité y est encore.
         instant = maintenant()
         conn.execute(
@@ -5218,10 +5218,9 @@ def theme_association() -> dict:
 # (double domicile des index uniques, duplication de la logique d'expiration
 # d'annonce).
 #
-# ⚠️ Cette clé est l'AMORCE de la future table `editions` (fiche 6.4 de
-# docs/idees-evolutions.md, « prérequis structurant n°1 ») : le jour où cette
-# table existera, c'est ce couple de fonctions qu'il faudra faire pointer
-# ailleurs, pas une dizaine d'appels dispersés.
+# ⚠️ Si le nom de l'édition devait un jour vivre ailleurs que dans cette clé
+# (dans une table d'éditions, par exemple), c'est ce couple de fonctions
+# qu'il faudra faire pointer ailleurs, pas une dizaine d'appels dispersés.
 CLE_EVENEMENT_NOM = "evenement_nom"
 
 # Longueur maximale du nom. C'est aussi le titre affiché sur l'écran de salle
@@ -5690,7 +5689,7 @@ def etat_rangement(conn: sqlite3.Connection, request) -> dict:
 def rangement_actif(request) -> dict:
     """
     État du mode rangement pour l'appareil courant, à l'usage de `base.html`
-    (bandeau global, fiche B1 de docs/audit-ux-2026-07-18.md).
+    (bandeau global).
 
     Le mode rangement est mémorisé dans un cookie de 12 h et change la
     signification du geste central : tant qu'il est posé, scanner un QR RANGE
@@ -6516,7 +6515,7 @@ def creer_signalement(
 # rien ne peut décrire la personne. La boîte est la ligne elle-même
 # (`id_exemplaire`). Le NUMÉRO DE POCHETTE n'y est délibérément pas écrit,
 # contrairement à ce que demandait le prompt du lot : un signalement n'est
-# jamais purgé, et la décision D5 efface ce numéro de toute ligne close parce
+# jamais purgé, alors que ce numéro est effacé de toute ligne close parce
 # qu'il désigne le casier d'une pièce d'identité. Il n'y servirait d'ailleurs
 # à rien — au transfert, le prêt reste ouvert et « Rendre » l'affiche ; au
 # re-prêt, la pièce quitte la pochette pour le bureau.

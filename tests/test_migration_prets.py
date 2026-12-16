@@ -1,6 +1,6 @@
 """
 Migration de `prets.numero_pochette` vers NULLABLE + purge rétroactive
-(app/db.py::_migrer_pochette_nullable, fiche D5).
+(app/db.py::_migrer_pochette_nullable, spécification §3.2).
 
 `prets` est la table la plus sensible du projet : son historique n'est jamais
 purgé et une reconstruction de table SQLite ratée perd des lignes

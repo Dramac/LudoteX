@@ -553,7 +553,7 @@ def test_pochette_pas_vide_n_ecrit_aucun_transfert_et_previent_le_bureau(client)
 def test_le_signalement_ne_porte_que_la_boite(client):
     """
     Garde-fou données personnelles : le texte est une constante, sans chiffre
-    — pas même le numéro de pochette, que D5 efface de toute ligne close et
+    — pas même le numéro de pochette, effacé de toute ligne close et
     qu'un signalement (jamais purgé) ferait revivre.
     """
     from app import services

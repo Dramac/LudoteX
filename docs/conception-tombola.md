@@ -205,7 +205,7 @@ secondes par `/live/data`.
 | Page admin restée ouverte avant la mise à jour | **Marqueur caché** `panneaux_v` (option a), comparé à la version de naissance de chaque panneau (`live.PANNEAUX_DEPUIS`, lot creneaux-6d) | Les cases se lisent par présence : sans marqueur, une case `tombola` absente garde sa valeur au lieu d'être décochée. |
 | Rafraîchir `/tombola` | Un lien **Actualiser** et l'heure de mise à jour, **pas** de `meta refresh` | WCAG 2.2.1 : un rechargement automatique fait perdre sa position à un lecteur d'écran. |
 | Accueil : combien de numéros | **Tous** | Mesuré à 375 × 667 : 30 numéros en 7 tirages font un bloc de 849 px. Couper aux deux derniers tirages ferait croire à un visiteur que son numéro n'est pas sorti. |
-| Accueil : pour qui | `module_visible` (fiche A3) | Pour un visiteur, le bloc n'apparaît qu'en état « tous ». En « discret », `/tombola` répond mais l'accueil ne la montre pas. |
+| Accueil : pour qui | `module_visible` | Pour un visiteur, le bloc n'apparaît qu'en état « tous ». En « discret », `/tombola` répond mais l'accueil ne la montre pas. |
 
 **Panneau de l'écran de salle** : cinquième entrée de
 `live.CLES_PANNEAUX`, cochée par défaut, éteinte seulement par l'état

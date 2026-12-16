@@ -96,7 +96,7 @@ def test_peupler_pret_compte_correct(bases):
         assert conn.execute(
             "SELECT COUNT(*) FROM pochettes WHERE occupe = 1"
         ).fetchone()[0] == nb_en_cours
-        # Prêts terminés : numéro de pochette effacé (règle D5).
+        # Prêts terminés : numéro de pochette effacé à la clôture.
         assert conn.execute(
             "SELECT COUNT(*) FROM prets "
             "WHERE date_retour IS NOT NULL AND numero_pochette IS NOT NULL"
