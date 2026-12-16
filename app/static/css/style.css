@@ -2242,13 +2242,43 @@ summary:focus-visible,
   .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; align-items: start; }
   .form-2col .champ-large { grid-column: 1 / -1; }
 }
-/* 3d. Liste de jeux (/admin/jeux) en grille 2 colonnes. Classe additionnelle
-   posée à côté de .catalogue-liste (partagée avec le catalogue public) pour
-   isoler ce changement à cet écran admin — .catalogue-liste/.jeu ne sont pas
-   modifiées directement. */
+/* 3d. Liste de jeux en grille : le catalogue (/catalogue) et « Rechercher un
+   jeu » (/admin/jeux), une seule grille pour deux écrans qui montrent la même
+   chose (série grand écran, lot 1). Classe additionnelle posée à côté de
+   .catalogue-liste, qui reste une liste simple ailleurs ; .catalogue-liste et
+   .jeu ne sont pas modifiées directement (accueil, tournois, palmarès).
+   Autant de colonnes que la largeur en tient, d'au moins 20rem : de quoi
+   loger sur une ligne le badge le plus large (« 12 / 12 dispo ») et un nom
+   courant (9 noms sur 10 d'un catalogue réel de 610 titres, mesuré). min()
+   garde une colonne si le texte grossi rend 20rem plus large que la page.
+   Ordre de lecture : celui du HTML, ligne par ligne (ni `order` ni `dense`).
+   Un nom sans espace plus large que la carte passe à la ligne plutôt que de
+   déborder. La liste vide couvre toute la ligne. Sous 900px, rien ne change :
+   une carte par ligne. */
 @media (min-width: 900px) {
-  .catalogue-grille { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 16px; }
-  .catalogue-grille .jeu { margin-bottom: 0; }
+  .catalogue-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 8px 16px; }
+  .catalogue-grille .jeu { margin-bottom: 0; min-width: 0; }
+  .catalogue-grille .jeu-lien { min-width: 0; overflow-wrap: anywhere; }
+  .catalogue-grille .jeu-vide { grid-column: 1 / -1; }
+}
+/* Le catalogue porte .contenu-large pour sa grille, mais ce plafond
+   (min(1180px, 96vw)) vaut à toute largeur : sous 562px il rétrécirait la
+   page d'un téléphone (360px au lieu de 375 sur un écran de 375), au-delà il
+   étalerait la liste d'une carte par ligne. Sous le seuil de la grille, la
+   page garde donc la largeur de .contenu (540px, recopiée : un test vérifie
+   l'égalité). */
+@media not all and (min-width: 900px) {
+  .page-catalogue.contenu-large { max-width: 540px; }
+}
+/* Carte de tête du catalogue élargie : un champ de 1 100px ou une date
+   d'acquisition à 1 000px de son jeu se lisent mal. Les champs du panneau
+   de recherche et la liste des dernières acquisitions gardent la largeur
+   d'une colonne de lecture ; la grille des catégories, les lieux et les
+   puces de filtres prennent la largeur. Sous 900px, ces règles ne jouent
+   pas (la page fait 540px). */
+@media (min-width: 900px) {
+  .page-catalogue .recherche-form .champ,
+  .page-catalogue .derniers-achats { max-width: 30rem; }
 }
 
 /* 3e. Boîtes d'un jeu sur sa fiche d'administration (/admin/jeu/<réf>) :

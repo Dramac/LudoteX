@@ -142,6 +142,7 @@ def test_ecrans_larges_declarent_contenu_large():
         "admin_evenement.html",  # exception assumée (formulaire court)
         "aide.html",             # exception assumée (page de lecture)
         "rendez_vous.html",      # calendrier-liste public, grille de cartes (agenda-2)
+        "catalogue.html",        # liste des jeux en grille sur ordinateur (grand-ecran-1)
     ]
     # Une page peut ajouter une classe à côté (`page-cibles`, série admin).
     manquants = [

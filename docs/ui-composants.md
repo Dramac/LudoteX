@@ -614,8 +614,27 @@ ces trois choses :
 3. une **liste de travail dense** que l'on parcourt du regard plutôt qu'on ne
    lit — une ligne par objet, avec ses actions au bout.
 
-Les autres restent étroites : catalogue, fiche d'un jeu, écran de prêt,
-formulaires de saisie courts, formulaire de collecte du planning.
+Les autres restent étroites : fiche d'un jeu, écran de prêt, formulaires de
+saisie courts, formulaire de collecte du planning.
+
+**Le catalogue** (série grand écran, lot 1) passe en `contenu-large` pour sa
+liste de jeux, rangée en **grille** sur ordinateur (critère 3) ; il porte
+aussi `page-catalogue`, qui le ramène à la largeur de `.contenu` sous
+900 px. Sans elle, `.contenu-large` (`min(1180px, 96vw)`, à toute largeur)
+rétrécirait la page d'un téléphone (360 px au lieu de 375) et étalerait la
+liste d'une tablette. Mesuré : à 375, 640, 768 et 899 px, la page est
+identique au pixel près à celle d'avant. Au-dessus de 900 px, les champs du
+panneau de recherche et les dernières acquisitions gardent 30 rem.
+
+**Une seule grille de jeux** : la liste du catalogue et celle de « Rechercher
+un jeu » (`/admin/jeux`) portent toutes deux `.catalogue-grille` à côté de
+`.catalogue-liste` (section 3d de `style.css`). À partir de 900 px — le seuil
+des grilles de mise en page (3a à 3e), et non celui du menu (1 024 px) —,
+autant de colonnes de 20 rem au moins que la largeur en tient : le badge le
+plus large (« 12 / 12 dispo ») et 9 noms sur 10 d'un catalogue réel tiennent
+sur une ligne. L'ordre de lecture est celui du HTML, ligne par ligne ; la
+liste vide couvre toute la ligne. `.catalogue-liste` seule reste une liste
+simple (accueil, tournois, palmarès) : ne pas y poser la grille.
 
 **Décision Simon du 2026-08-10** — cinq écrans passent en `contenu-large` :
 `/tournoi/<id>/gerer` et `/tournois` (listes de travail, critère 3),
@@ -749,7 +768,7 @@ d'abord ici.
 | `.chip-filtre` | Puce d'un **filtre actif** : un clic **retire** le filtre. | `catalogue.html`, `_carnet_filtres.html`, `admin_journal.html`, `programme_public.html` | Un `<a>` (jamais un bouton de formulaire) dont l'URL est celle de la page **sans** ce filtre, avec `title="Retirer ce filtre"` et une croix `<span class="croix" aria-hidden="true">✕</span>`. Fond `--primaire-fond`, texte `--primaire-lisible` : elle suit la couleur d'identité. Rangées dans un `.filtres-actifs`. |
 | `.chip` + `.chip-wa`, `.chip-mail`, `.chip-sms`, `.chip-discord` | Puces de **partage** du lien d'activation, une couleur par canal. | `admin_jeton.html` seul | Exception assumée à la règle « aucune couleur en dur » : ce sont des couleurs de **marque** (WhatsApp, Discord…), reconnues d'un coup d'œil, pas de la couleur d'identité. Ne pas les réutiliser pour autre chose que le partage. |
 | `.lien-bouton` | Une **action locale sans envoi** (« Tout cocher », « Tout décocher »), qui s'écrit comme un lien. | `admin_etiquettes.html`, `admin_rangement_ranger.html` | Un `<button type="button">` (il ne soumet rien) rendu comme un `.lien`. À réserver aux gestes qui n'écrivent rien : un geste qui enregistre est un `.bouton-filtrer` ou un `.bouton`. |
-| `.jeu-lien` | Le **lien d'une ligne de liste de jeux** (nom + catégorie). | `catalogue.html`, `accueil.html`, `admin_jeux.html`, `tournoi_liste.html` | Occupe la place disponible (`flex: 1`) à côté d'un `.badge` ; sans soulignement. Le `.jeu-nom` et la `.jeu-categorie` empilent les deux lignes. |
+| `.jeu-lien` | Le **lien d'une ligne de liste de jeux** (nom + catégorie). | `catalogue.html`, `accueil.html`, `admin_jeux.html`, `tournoi_liste.html` | Occupe la place disponible (`flex: 1`) à côté d'un `.badge` ; sans soulignement. Le `.jeu-nom` et la `.jeu-categorie` empilent les deux lignes. Dans `.catalogue-grille` (§ 17), un nom sans espace plus large que la carte passe à la ligne. |
 | `.bouton-haut` | **Retour en haut** flottant, sur les longues listes. | `catalogue.html`, `programme_public.html` | Se pose **avec** `.bouton-filtrer` (`class="bouton-filtrer bouton-haut"`), vers l'ancre `#haut`. Fixé en bas à droite, au-dessus du contenu (`z-index: 20`). Un par page, et seulement quand la liste dépasse l'écran. |
 | `.planning-bloc` (+ `--lance`, `--termine`, `--programme`) | Un **créneau d'agenda** : tournoi ou élément de programme sur la grille du jour. | `accueil.html`, `programme_public.html` | Cliquable quand il mène à une page de détail ; la variante `--programme` n'est **pas** cliquable (pas de page de détail), d'où l'absence de relief au survol. En dessous de 640 px, la grille devient une pile de cartes. |
 

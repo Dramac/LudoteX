@@ -2,6 +2,11 @@
 {% from "_cases_categories.html" import cases_categories as bloc_categories %}
 {% from "_liens_filtre.html" import liens_filtre %}
 {% block titre %}Catalogue — {{ nom_association }}{% endblock %}
+{# Série grand écran, lot 1 : sur ordinateur, la liste passe en grille
+   (`.catalogue-grille`, partagée avec /admin/jeux) dans une page élargie.
+   `page-catalogue` ramène la page à la largeur de `.contenu` sous le seuil
+   de la grille : un téléphone voit la page d'avant. #}
+{% block conteneur_extra %}contenu-large page-catalogue{% endblock %}
 
 {% block contenu %}
 <section class="carte" id="haut">
@@ -122,7 +127,7 @@
   <p class="catalogue-compte">{{ jeux | length }} {{ pluriel(jeux | length, 'jeu', 'jeux') }}</p>
 </section>
 
-<ul class="catalogue-liste">
+<ul class="catalogue-liste catalogue-grille">
   {% for jeu in jeux %}
     <li class="jeu">
       <a class="jeu-lien" href="/jeu/{{ jeu.id_repr }}">
