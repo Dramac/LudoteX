@@ -97,17 +97,18 @@
   {% set menu_nav = menu_navigation(request) %}
   {{ large(menu_nav) }}
   {{ barre(menu_nav) }}
-  {# Cadre de l'administration (série admin, lot 1) : posé ICI, de lui-même,
-     quand un administrateur (ou le bureau, avec ses seules entrées, lot
-     bureau-2) est connecté ET que la page appartient à une entrée
-     d'app/admin_menu.py — aucun gabarit admin_*.html n'a à le demander. Une
+  {# Cadre de section (série admin, lot 1 ; générique depuis le lot
+     grand-ecran-2, app/sections.py) : posé ICI, de lui-même, quand la page
+     appartient à une section ET que le niveau du visiteur atteint celui de
+     son accueil (bureau pour l'administration, app/admin_menu.py) — aucun
+     gabarit n'a à le demander. Chaque niveau n'y voit que ses entrées. Une
      page partagée (/programme/gestion, /planning/admin) ne le prend que pour
-     eux ; la page de connexion n'en a pas.
+     le bureau et l'administrateur ; la page de connexion n'en a pas.
      Le bandeau latéral précède <main> (ordre de lecture : le lien
      d'évitement « Aller au contenu » le saute) ; le fil et le bandeau
      d'ordinateur ouvrent <main>. Le tableau de bord vide le bloc `fil_admin`.
      Sous 1024 px, `.adm-cadre` n'est qu'un bloc : la page est celle d'avant. #}
-  {% set cadre = cadre_admin(request) %}
+  {% set cadre = cadre_section(request) %}
   {% from "_admin_menu.html" import lateral, fil, ordinateur with context %}
   {% if cadre %}<div class="adm-cadre">{{ lateral(cadre) }}{% endif %}
   <main class="contenu {% block conteneur_extra %}{% endblock %}" id="contenu">

@@ -523,34 +523,39 @@ def test_envoi_de_fichier_refuse_au_bureau_avant_lecture_du_corps(bureau, monkey
 # 1 bis. Menu et gardes alignés ; pages mixtes ; tableau de bord ; gabarits
 # ---------------------------------------------------------------------------
 def test_menu_et_gardes_alignes(bureau):
-    """Toute entrée `bureau=True` mène à une route du périmètre ; toute entrée
-    administrateur seul, à une route qui n'y est pas. Les deux entrées qui
-    mènent à une page BÉNÉVOLE (`/programme/gestion`, `/tombola/gestion`) ne
-    relèvent pas de la liste : le bureau les ouvre comme un bénévole."""
+    """Toute entrée ouverte au bureau (niveau bureau ou en dessous) mène à une
+    route du périmètre ; toute entrée administrateur seul, à une route qui n'y
+    est pas. Les deux entrées qui mènent à une page BÉNÉVOLE
+    (`/programme/gestion`, `/tombola/gestion`) ne relèvent pas de la liste :
+    le bureau les ouvre comme un bénévole. Le niveau se compare aux valeurs
+    d'`app/sections.py` (lot grand-ecran-2), jamais à un littéral."""
     from app import admin_menu
+    from app.sections import Niveau
     ouvertes_get = {p for m, p in OUVERTES_AU_BUREAU if m == "GET"}
     for cle, e in admin_menu.ENTREES.items():
+        au_bureau = e.niveau <= Niveau.BUREAU
         if e.externe:
-            assert e.bureau, cle                 # site de formation : un lien
+            assert au_bureau, cle                # site de formation : un lien
             continue
         if e.url.startswith(PREFIXES_ADMIN):
-            assert (e.url in ouvertes_get) == e.bureau, cle
+            assert (e.url in ouvertes_get) == au_bureau, cle
         else:
-            assert e.bureau, cle
+            assert au_bureau, cle
             r = bureau.get(e.url, follow_redirects=False)
             assert r.status_code != 403 and "location" not in r.headers, cle
-    admin_seul = {c for c, e in admin_menu.ENTREES.items() if not e.bureau}
+    admin_seul = {c for c, e in admin_menu.ENTREES.items() if e.niveau > Niveau.BUREAU}
     assert admin_seul == {"motdepasse", "journal", "supervision", "donnees",
                           "identite", "fonctionnalites"}
 
 
 def test_le_cadre_du_bureau_ne_montre_que_ses_entrees(bureau, admin):
     from app import admin_menu
+    from app.sections import Niveau
     page = bureau.get("/admin/jeux").text
     for cle, e in admin_menu.ENTREES.items():
         if e.externe:
             continue
-        assert (f'href="{e.url}"' in page) == e.bureau, cle
+        assert (f'href="{e.url}"' in page) == (e.niveau <= Niveau.BUREAU), cle
     # Groupe vide : pas de titre orphelin (« Accès et sécurité » garde
     # « Accès bénévole » ; « Réglages » garde « Aide »).
     assert "Accès et sécurité" in page

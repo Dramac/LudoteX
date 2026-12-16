@@ -25,7 +25,7 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from app import admin_auth, admin_menu, auth, logo, menu, modules, services
+from app import admin_auth, admin_menu, auth, logo, menu, modules, sections, services
 from app.sauvegarde import DUREE_VIE_ARCHIVES_JOURS
 from app.config import FORMATION_URL, MODE_FORMATION
 from app.version import APP_VERSION
@@ -131,19 +131,22 @@ templates.env.globals["module_visible"] = modules.module_visible
 # tableau de bord). Usage : {% set menu_nav = menu_navigation(request) %}
 templates.env.globals["menu_navigation"] = menu.menu_navigation
 
-# Le cadre des pages d'administration (série admin, lot 1) : bandeau latéral,
-# fil « ← Administration · groupe », bandeau « page d'ordinateur ». Entrées
-# décrites dans app/admin_menu.py ; base.html le pose de lui-même quand un
-# administrateur est connecté et que la page appartient à une entrée. L'adresse
-# du site de formation est lue ICI, dans les mêmes globales que le reste des
-# gabarits, au moment du rendu (un test peut les remplacer), puis transmise.
-def cadre_admin(request: Request):
+# Le cadre de section (série admin, lot 1 ; générique depuis le lot
+# grand-ecran-2) : bandeau latéral, fil « ← … · groupe », bandeau « page
+# d'ordinateur », tuiles. Mécanisme dans app/sections.py, sections déclarées
+# chacune dans son module (app/admin_menu.py pour l'administration) ;
+# base.html le pose de lui-même quand la page appartient à une section et que
+# le niveau du visiteur l'ouvre. L'adresse du site de formation est lue ICI,
+# dans les mêmes globales que le reste des gabarits, au moment du rendu (un
+# test peut les remplacer), puis transmise. `sections.cadre` est lu à chaque
+# appel (un test peut le remplacer).
+def cadre_section(request: Request):
     g = templates.env.globals
     url = None if g.get("mode_formation") else g.get("formation_url")
-    return admin_menu.cadre_admin(request, formation_url=url)
+    return sections.cadre(request, formation_url=url)
 
 
-templates.env.globals["cadre_admin"] = cadre_admin
+templates.env.globals["cadre_section"] = cadre_section
 # Les entrées elles-mêmes (lot agenda-4) : un lien « ← » vers la page d'une
 # entrée en lit le libellé et l'adresse ici, au lieu de les recopier
 # (`entrees_admin.rdv.libelle`, « Calendrier des rendez-vous »).

@@ -1,10 +1,14 @@
-{# Rendus du cadre de l'administration (série admin, lot 1). Les entrées,
-   leurs groupes et la page courante vivent dans app/admin_menu.py, SEUL
-   domicile ; ces macros ne font que parcourir `cadre_admin(request)`,
-   calculé une fois par requête. Quatre rendus :
-   - `lateral`    : le bandeau latéral (>= 1024 px), posé par base.html ;
-   - `fil`        : « ← Administration · groupe », en tête de chaque page
-                    d'administration sauf le tableau de bord ;
+{# Rendus du cadre de section (série admin, lot 1 ; générique depuis le lot
+   grand-ecran-2). Les sections, leurs entrées, leurs groupes et la page
+   courante vivent dans app/sections.py (le mécanisme) et dans le module qui
+   déclare chaque section (app/admin_menu.py pour l'administration) ; ces
+   macros ne font que parcourir `cadre_section(request)`, calculé une fois
+   par requête. Rien n'y teste le nom d'une section : ce qui est propre à
+   l'une (fil, lien de sortie) est un paramètre de la section. Quatre rendus :
+   - `lateral`    : le bandeau latéral (>= 1024 px), posé par base.html,
+                    nommé par le nom de la section (`aria-label`) ;
+   - `fil`        : « ← <fil> · groupe », en tête de chaque page de la
+                    section sauf son accueil, si la section a un fil ;
    - `ordinateur` : le bandeau « page d'ordinateur », sous 640 px, sur les
                     pages marquées ;
    - `tuiles`     : les tuiles par thème du tableau de bord (< 1024 px).
@@ -13,7 +17,7 @@
    titres d'un lecteur d'écran ; chaque liste les prend pour nom
    (`aria-labelledby`). Icônes muettes (`aria-hidden`). Aucun <button> : le
    script anti double-appui de base.html n'a rien à y toucher. Aucun
-   JavaScript. #}
+   JavaScript. Les classes gardent leur préfixe `adm-` d'origine. #}
 
 {% macro _courant(c, cle) %}{% if c.courante == cle %} aria-current="page"{% endif %}{% endmacro %}
 
@@ -22,7 +26,7 @@
 {% endmacro %}
 
 {% macro lateral(c) %}
-<nav class="adm-lateral" aria-label="Administration">
+<nav class="adm-lateral" aria-label="{{ c.section.nom }}">
   {{ _lien(c, "accueil", c.accueil, "adm-lateral-accueil") }}
   {% for titre, entrees in c.groupes %}
   <div class="adm-lateral-groupe">
@@ -34,12 +38,16 @@
     </ul>
   </div>
   {% endfor %}
-  <p class="adm-lateral-sortie"><a href="/admin/logout">Se déconnecter</a></p>
+  {%- if c.section.sortie %}
+  <p class="adm-lateral-sortie"><a href="{{ c.section.sortie[1] }}">{{ c.section.sortie[0] }}</a></p>
+  {%- endif %}
 </nav>
 {% endmacro %}
 
 {% macro fil(c) %}
-<p class="adm-fil"><a href="/admin"><span aria-hidden="true">←&nbsp;</span>Administration</a>{% if c.groupe %}<span aria-hidden="true">·</span><span>{{ c.groupe }}</span>{% endif %}</p>
+{%- if c.section.fil %}
+<p class="adm-fil"><a href="{{ c.accueil.url }}"><span aria-hidden="true">←&nbsp;</span>{{ c.section.fil }}</a>{% if c.groupe %}<span aria-hidden="true">·</span><span>{{ c.groupe }}</span>{% endif %}</p>
+{%- endif %}
 {% endmacro %}
 
 {% macro ordinateur(c) %}

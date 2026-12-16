@@ -304,12 +304,28 @@ donnent pas exactement les mêmes octets pour ces images-là.
 - **Mettre une page dans l'administration** : une entrée dans `ENTREES`
   d'`app/admin_menu.py` (libellé, icône, adresse, débuts `aussi` pour ses
   fiches et sous-pages, `ordinateur=True` si elle est faite pour un grand
-  écran), puis sa clé dans un groupe de `GROUPES`. `base.html` lui pose alors
-  le cadre (bandeau latéral, fil « ← Administration · groupe », bandeau
-  d'ordinateur) dès qu'un administrateur est connecté, et le tableau de bord
-  ajoute sa tuile (`docs/ui-composants.md` § 28). `tests/test_admin_menu.py`
-  vérifie qu'elle mène à une route `GET` et que chaque page
-  d'administration rend le cadre.
+  écran, `niveau=BUREAU` si le bureau y a accès — sans niveau, elle reste à
+  l'administrateur), puis sa clé dans un groupe de `GROUPES`. `base.html` lui
+  pose alors le cadre (bandeau latéral, fil « ← Administration · groupe »,
+  bandeau d'ordinateur) dès qu'un administrateur, ou le bureau pour ses
+  entrées, est connecté, et le tableau de bord ajoute sa tuile
+  (`docs/ui-composants.md` § 28). `tests/test_admin_menu.py` vérifie qu'elle
+  mène à une route `GET` et que chaque page d'administration rend le cadre ;
+  `tests/test_acces_bureau.py`, qu'une entrée ouverte au bureau mène à une
+  route de `OUVERTES_AU_BUREAU`, et l'inverse.
+- **Déclarer une section** (un autre ensemble de pages avec sa colonne
+  gauche, ouvert aussi aux bénévoles s'il le faut) : dans le module de la
+  section, un `Section(nom, accueil, entrees, groupes, fil=…, sortie=…)`
+  d'`app/sections.py`, avec des `EntreeSection` qui portent chacune leur
+  `niveau` (`Niveau.BENEVOLE`, `BUREAU`, `ADMIN` par défaut) ; le niveau de
+  l'accueil est celui de la section. Puis l'inscrire dans
+  `sections.inscrites()`, seul registre. Le `nom` est obligatoire et
+  distinct de « Administration » : c'est l'`aria-label` du bandeau. Une
+  adresse appartient à une seule section : pour reprendre une page d'une
+  autre section (`/programme/gestion`), retirer son entrée de l'une et la
+  déclarer dans l'autre. `tests/test_sections.py` vérifie le registre
+  (`sections.problemes()`) ; rien à écrire dans les gabarits
+  (`docs/ui-composants.md` § 28).
 - **Ajouter une liste réglable** (une liste de noms que le bureau ajoute,
   renomme, archive, réordonne et supprime, comme les types de séance ou les
   catégories de signalement) : un réglage de même forme que

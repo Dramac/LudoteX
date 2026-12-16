@@ -193,9 +193,9 @@ def _page_courante(chemin: str, entrees: list[tuple[str, Entree]]) -> str | None
     (`/live/annonce` → Annonce en salle, pas Écran de salle ; `/tombola/gestion`
     → la tombola du bénévole). Une seule entrée au plus.
 
-    Partagée avec `app/admin_menu.py` (lot admin-1), qui l'appelle telle
-    quelle : elle ne lit que `url` et `aussi` de chaque entrée, que
-    `EntreeAdmin` porte aussi.
+    Partagée avec `app/sections.py` (lot admin-1, cadre de section depuis le
+    lot grand-ecran-2), qui l'appelle telle quelle : elle ne lit que `url` et
+    `aussi` de chaque entrée, que `EntreeSection` porte aussi.
     """
     meilleure, longueur = None, -1
     for cle, e in entrees:

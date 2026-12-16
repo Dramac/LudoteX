@@ -322,11 +322,14 @@ body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-
 .contenu-large { max-width: min(1180px, 96vw); }
 
 /* ---------------------------------------------------------------------------
-   Cadre de l'administration (série admin, lot 1 ; docs/ui-composants.md
-   § 28). Entrées : app/admin_menu.py ; rendus : _admin_menu.html, posés par
-   base.html quand un administrateur est connecté et que la page appartient à
-   une entrée. Sous 1024 px, `.adm-cadre` est un simple bloc et le bandeau
-   latéral est masqué : la page est celle d'avant, plus le fil.
+   Cadre de section (série admin, lot 1 ; docs/ui-composants.md § 28).
+   Né pour l'administration, il sert depuis le lot grand-ecran-2 à TOUTE
+   section : mécanisme dans app/sections.py, sections déclarées chacune dans
+   son module (app/admin_menu.py pour l'administration) ; rendus :
+   _admin_menu.html, posés par base.html quand la page appartient à une
+   section et que le niveau du visiteur l'ouvre. Les classes gardent leur
+   préfixe `adm-`. Sous 1024 px, `.adm-cadre` est un simple bloc et le
+   bandeau latéral est masqué : la page est celle d'avant, plus le fil.
    Aucun JavaScript, aucune animation.
    --------------------------------------------------------------------------- */
 .adm-lateral { display: none; }

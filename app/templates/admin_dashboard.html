@@ -62,7 +62,7 @@
   {% endif %}
 </section>
 
-{% set cadre_tb = cadre_admin(request) %}
+{% set cadre_tb = cadre_section(request) %}
 <section class="carte adm-tuiles-accueil" aria-labelledby="adm-gerer">
   <h2 id="adm-gerer" class="sr-only">Gérer</h2>
   {{ tuiles(cadre_tb) }}
