@@ -827,9 +827,22 @@ URL_TOMBOLA_BENEVOLE = "/live/annonce/tombola"
 # navigateur garde l'ancre sur le rendu direct qui suit l'envoi. Sur un
 # téléphone, le résultat du tirage s'affiche donc sans remonter, sans JS.
 ANCRE_TOMBOLA = "tombola"
+# Où revenir après l'envoi d'une annonce (série grand écran, lot 5, arbitrage
+# B) : le formulaire est aussi sur le poste de comptoir (/scanner), qui veut y
+# retrouver sa caméra. Valeurs FERMÉES : le champ caché `retour` n'est lu que
+# s'il vaut exactement l'une d'elles, sinon on revient à /live/annonce. Jamais
+# une adresse libre, qui ferait de cette route une redirection ouverte.
+RETOURS_ANNONCE = frozenset({"/scanner"})
 
 
-def _vers_annonce(resultat: AnnonceEnregistree | None = None) -> RedirectResponse:
+def destination_annonce(retour: str) -> str:
+    """La page où revenir après un envoi : `retour` s'il est l'une des
+    valeurs fermées de `RETOURS_ANNONCE`, sinon /live/annonce."""
+    return retour if retour in RETOURS_ANNONCE else URL_ANNONCE_BENEVOLE
+
+
+def _vers_annonce(resultat: AnnonceEnregistree | None = None,
+                  destination: str = URL_ANNONCE_BENEVOLE) -> RedirectResponse:
     """
     Redirection 303 après un ajout : un rechargement du navigateur ne
     repostera pas l'annonce. Le message voyage en CODES dans l'adresse
@@ -837,22 +850,26 @@ def _vers_annonce(resultat: AnnonceEnregistree | None = None) -> RedirectRespons
     « 19h30 » et un drapeau de correction. JAMAIS le texte de l'annonce, ni la
     saisie de durée reçue. Le garde-fou atteint ne passe PAS par ici : la
     saisie, qu'une adresse ne peut pas porter, serait perdue.
+
+    `destination` : /live/annonce, ou une valeur de `destination_annonce`
+    (le scanner lit les mêmes codes, par `message_depuis_adresse`).
     """
     if resultat is None:
-        return RedirectResponse(URL_ANNONCE_BENEVOLE, status_code=303)
+        return RedirectResponse(destination, status_code=303)
     if resultat.issue == AJOUT_VIDE:
-        return RedirectResponse(f"{URL_ANNONCE_BENEVOLE}?ok=vide", status_code=303)
-    url = f"{URL_ANNONCE_BENEVOLE}?ok=posee&fin={resultat.heure_fin}"
+        return RedirectResponse(f"{destination}?ok=vide", status_code=303)
+    url = f"{destination}?ok=posee&fin={resultat.heure_fin}"
     if resultat.correction:
         url += "&corrigee=1"
     return RedirectResponse(url, status_code=303)
 
 
-def _message_depuis_adresse(ok: str, fin: str, corrigee: str) -> tuple[str, str] | None:
+def message_depuis_adresse(ok: str, fin: str, corrigee: str) -> tuple[str, str] | None:
     """
     Reconstruit le message de `message_annonce` à partir des codes de
     `_vers_annonce`. Un code inconnu ou une heure mal formée (adresse forgée)
-    ne donnent aucun message, jamais une erreur.
+    ne donnent aucun message, jamais une erreur. Lue par /live/annonce et par
+    le poste de comptoir (/scanner).
     """
     if ok == "vide":
         return message_annonce(AnnonceEnregistree(AJOUT_VIDE))
@@ -870,6 +887,55 @@ def _interrupteur_ouvert() -> bool:
         return services.lire_annonce_benevoles(conn)
     finally:
         conn.close()
+
+
+def annonce_accessible(request: Request) -> bool:
+    """
+    Ce visiteur peut-il poser une annonce par /live/annonce ? Les deux
+    conditions de la route, et elles seules : le garde du module `live` (le
+    routeur refuse un module désactivé) et l'interrupteur du bureau
+    (`_interrupteur_ouvert`, lu par chaque route d'écriture). Le jeton, la
+    page qui demande la réponse l'exige déjà.
+
+    Pour le poste de comptoir (/scanner, série grand écran, lot 5) : sa zone
+    « Annonce en salle » n'existe que si cette fonction le permet. Le bureau
+    et l'administrateur n'y échappent pas, comme sur la page elle-même : un
+    interrupteur fermé les renvoie à /admin/ecran-salle.
+
+    Ne lève jamais : dans le doute, pas de zone (fermé est l'état sûr), et le
+    scanner s'affiche.
+    """
+    try:
+        return module_visible(request, "live") and _interrupteur_ouvert()
+    except Exception:  # ne jamais faire tomber le scanner
+        return False
+
+
+def contexte_formulaire_annonce(conn, message: tuple[str, str] | None = None,
+                                saisie: dict | None = None,
+                                retour: str | None = None) -> dict:
+    """
+    Le contexte du fragment `_annonce_formulaire.html`, domicile unique pour
+    ses deux pages (/live/annonce et le poste de comptoir) : message, alerte
+    tournoi en cours, durées proposées et durée choisie, saisie remise,
+    longueur maximale, page de retour (`retour`, une valeur de
+    `RETOURS_ANNONCE`, ou None pour /live/annonce).
+    """
+    detail_alerte = lire_alerte_detaillee(conn)
+    duree_choisie = services.DUREE_ANNONCE_DEFAUT_MIN
+    if saisie and saisie.get("duree"):
+        try:
+            duree_choisie = int(saisie["duree"])
+        except ValueError:
+            pass
+    return {"message": message,
+            "alerte_reprise": detail_alerte[1] if detail_alerte else None,
+            "alerte_active": detail_alerte is not None,
+            "durees": DUREES_ANNONCE_BENEVOLE,
+            "duree_defaut": duree_choisie,
+            "saisie_texte": (saisie or {}).get("texte", ""),
+            "longueur_annonce": services.LONGUEUR_ANNONCE,
+            "retour_annonce": retour}
 
 
 def _bloc_tombola(request: Request, conn, message: tombola.Message | None,
@@ -923,30 +989,19 @@ def _page_annonce_benevole(request: Request, message: tuple[str, str] | None = N
     try:
         ouverte = services.lire_annonce_benevoles(conn)
         annonces = annonces_affichees(conn) if ouverte else []
-        detail_alerte = lire_alerte_detaillee(conn) if ouverte else None
+        formulaire = (contexte_formulaire_annonce(conn, message, saisie) if ouverte
+                      else {"message": None})
         bloc_tombola = _bloc_tombola(request, conn, message_tombola, saisies_tombola)
     finally:
         conn.close()
 
-    duree_choisie = services.DUREE_ANNONCE_DEFAUT_MIN
-    if saisie and saisie.get("duree"):
-        try:
-            duree_choisie = int(saisie["duree"])
-        except ValueError:
-            pass
     return templates.TemplateResponse(
         request, "live_annonce.html",
         {"ouverte": ouverte,
          "annonces": annonces_pour_liste(annonces),
          "tour_complet": duree_tour(len(annonces)),
          "action_effacer": URL_EFFACER_BENEVOLE,
-         "alerte_reprise": detail_alerte[1] if detail_alerte else None,
-         "alerte_active": detail_alerte is not None,
-         "durees": DUREES_ANNONCE_BENEVOLE,
-         "duree_defaut": duree_choisie,
-         "saisie_texte": (saisie or {}).get("texte", ""),
-         "longueur_annonce": services.LONGUEUR_ANNONCE,
-         "message": message if ouverte else None,
+         **formulaire,
          "tombola": bloc_tombola},
     )
 
@@ -971,12 +1026,13 @@ def annonce_benevole(request: Request, ok: str = "", fin: str = "",
     qui changerait selon la personne connectée serait impossible à expliquer
     dans le guide bénévole.
     """
-    return _page_annonce_benevole(request, _message_depuis_adresse(ok, fin, corrigee))
+    return _page_annonce_benevole(request, message_depuis_adresse(ok, fin, corrigee))
 
 
 @router.post(URL_ANNONCE_BENEVOLE)
 def annonce_benevole_enregistrer(request: Request, annonce: str = Form(""),
                                  annonce_duree: str = Form(""),
+                                 retour: str = Form(""),
                                  _=Depends(exiger_jeton)):
     """
     AJOUTE une annonce, par la même fonction que le bureau
@@ -994,6 +1050,13 @@ def annonce_benevole_enregistrer(request: Request, annonce: str = Form(""),
     Pas de limitation de débit propre à cette route (arbitrage du lot 1) : le
     jeton, l'interrupteur et l'appareil inscrit au journal suffisent, et le
     garde-fou des 50 annonces borne le pire cas.
+
+    `retour` (série grand écran, lot 5) : posé par le poste de comptoir, il
+    ramène au scanner avec les mêmes codes (`destination_annonce`, valeurs
+    fermées). Deux issues restent sur cette page, d'où qu'on vienne :
+    l'interrupteur fermé (elle l'explique) et le garde-fou atteint (elle
+    garde la saisie ET montre la liste où effacer une annonce, ce que le
+    scanner ne fait pas).
     """
     if not _interrupteur_ouvert():
         return _vers_annonce()
@@ -1003,7 +1066,7 @@ def annonce_benevole_enregistrer(request: Request, annonce: str = Form(""),
             request, message_annonce(resultat),
             saisie={"texte": annonce[:services.LONGUEUR_ANNONCE],
                     "duree": annonce_duree})
-    return _vers_annonce(resultat)
+    return _vers_annonce(resultat, destination_annonce(retour))
 
 
 @router.post(URL_EFFACER_BENEVOLE)

@@ -9,9 +9,20 @@
      décodage sous la ligne de statut. Absent = aucune mesure, aucun coût. #}
 {# - data-scan-cible pendant une PRÉPARATION (lot creneaux-8) : chaque QR sort la
      boîte pour la séance (/scanner/sortir) ; la cible explicite l'emporte. #}
+{# Poste de comptoir (série grand écran, lot 5) : contenu-large pour ses trois
+   zones sur ordinateur ; page-comptoir la ramène à 540 px sous 1 024 px, où
+   la page reste celle d'un téléphone (docs/ui-composants.md § 32). #}
+{% block conteneur_extra %}contenu-large page-comptoir{% endblock %}
 {% block body_attrs %}{% if preparation %} data-scan-cible="/scanner/sortir?code="{% elif rangement.actif %} data-rangement="1"{% endif %}{% if scan_debug %} data-scan-debug="1"{% endif %}{% endblock %}
 
 {% block contenu %}
+{# POSTE DE COMPTOIR. Ordre du DOM : le scanner d'abord (c'est le geste, et
+   un lecteur d'écran lit dans cet ordre), puis les derniers mouvements, puis
+   l'annonce ; la grille les place à l'œil (mouvements à gauche, annonce à
+   droite) à partir de 1 024 px. Sous ce seuil, `.comptoir` n'est qu'un bloc
+   et les deux zones ajoutées sont masquées : la page est celle d'avant. #}
+<div class="comptoir{% if not comptoir.annonce %} comptoir-sans-annonce{% endif %}">
+<div class="comptoir-scanner">
 {% if rangement.actif %}
 {# Le libellé de l'emplacement actif et le bouton « Quitter » sont désormais
    portés par le bandeau GLOBAL de base.html, visible sur toutes les pages :
@@ -106,6 +117,59 @@
           'QR illisible ou caméra capricieuse ? Tapez le code de la boîte.',
      code_saisi=code_saisi, erreur=erreur, erreur_id='code-erreur', lettres=lettres,
      lien_bascule=lien_bascule) }}
+</div>
+
+{# Derniers mouvements, TOUS postes confondus (arbitrage A du lot : rien ne
+   relie un prêt à un appareil). Aucun numéro de pochette : l'écran d'un
+   ordinateur de comptoir se voit de la file d'attente. Chaque ligne mène à
+   l'écran de prêt de la boîte, pour rattraper un oubli en un clic. Pas de
+   mise à jour en JavaScript : la liste est celle du dernier affichage, et la
+   page se recharge à chaque retour au scanner. #}
+<section class="carte comptoir-mouvements" aria-labelledby="comptoir-mouvements-titre">
+  <h2 id="comptoir-mouvements-titre">Derniers mouvements</h2>
+  <p class="stats-note">Tous les postes, le plus récent en haut, au moment où
+    cette page s'est affichée.</p>
+  {% if comptoir.mouvements is none %}
+    <p class="resultat resultat-attention">Les derniers mouvements ne peuvent
+      pas être lus pour le moment. Le scanner, lui, fonctionne.</p>
+  {% elif not comptoir.mouvements %}
+    <p>Aucun prêt ni retour pour l'instant.</p>
+  {% else %}
+    <ol class="comptoir-liste">
+      {% for m in comptoir.mouvements %}
+      <li><a class="comptoir-mouvement" href="/pret/{{ m.id_exemplaire | urlencode }}">
+        <span class="comptoir-quand">{{ m.quand }}</span>
+        <span class="comptoir-geste">{{ m.geste }}</span>
+        <span class="comptoir-nom">{{ m.nom }}</span></a></li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+</section>
+
+{# Annonce en salle : seulement si /live/annonce accepte ce visiteur
+   (`live.annonce_accessible`) ; sinon la zone n'existe pas. Le formulaire est
+   le fragment de /live/annonce, qui revient ici après l'envoi (retour fermé).
+   `data-scan-garde` : tant qu'un champ de cette zone a le focus ou n'est pas
+   vide, scanner.js n'ouvre pas la fiche d'une boîte lue (le texte serait
+   perdu) et le dit sur la ligne d'état. #}
+{% if comptoir.annonce %}
+<section class="carte annonce-benevole comptoir-annonce" aria-labelledby="comptoir-annonce-titre" data-scan-garde>
+  <h2 id="comptoir-annonce-titre">Annonce en salle</h2>
+  {% with message=comptoir.annonce.message,
+          alerte_active=comptoir.annonce.alerte_active,
+          alerte_reprise=comptoir.annonce.alerte_reprise,
+          durees=comptoir.annonce.durees,
+          duree_defaut=comptoir.annonce.duree_defaut,
+          saisie_texte=comptoir.annonce.saisie_texte,
+          longueur_annonce=comptoir.annonce.longueur_annonce,
+          retour_annonce=comptoir.annonce.retour_annonce %}
+    {% include "_annonce_formulaire.html" %}
+  {% endwith %}
+  <p class="lien-fiche"><a class="lien" href="/live/annonce">Voir ou effacer les
+    annonces affichées en salle</a></p>
+</section>
+{% endif %}
+</div>
 
 <!-- Décodage QR côté navigateur — jsQR hébergé en local (aucune dépendance CDN). -->
 <script src="/static/js/jsQR.js?v={{ asset_v('js/jsQR.js') }}"></script>

@@ -46,50 +46,9 @@
     <p class="lien-fiche"><a class="lien" href="/scanner">← Retour au scanner</a></p>
     {%- endif %}
   {% else %}
-    {# Zone de résultat toujours présente, vide sans message : une zone ajoutée
-       en même temps que son texte n'est pas toujours lue. #}
-    <div role="status">
-      {% if message %}
-        <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}">
-          {{ message[1] }}
-        </p>
-      {% endif %}
-    </div>
-
-    {# L'alerte tournoi passe devant le défilement (une seule bande en
-       salle, D8) : sans cette phrase, une annonce posée maintenant
-       semblerait perdue. #}
-    {% if alerte_active %}
-      <p class="resultat resultat-attention">
-        Une alerte de tournoi occupe le bandeau de la salle{% if alerte_reprise %}
-        jusqu'à {{ alerte_reprise }}{% endif %} : les annonces s'afficheront
-        ensuite, toutes seules.
-      </p>
-    {% endif %}
-
-    <form method="post" action="/live/annonce" class="recherche-form">
-      <div class="champ">
-        <label for="annonce">Texte de l'annonce</label>
-        <textarea id="annonce" name="annonce" maxlength="{{ longueur_annonce }}" rows="2"
-                  aria-describedby="annonce-consigne">{{ saisie_texte }}</textarea>
-        {% include "_consigne_annonce.html" %}
-      </div>
-
-      <fieldset class="champ champ-groupe choix-duree">
-        <legend>Durée d'affichage</legend>
-        <div class="choix-duree-options">
-          {% for minutes, libelle in durees %}
-            <label class="case choix-duree-option">
-              <input type="radio" name="annonce_duree" value="{{ minutes }}"
-                     {% if minutes == duree_defaut %}checked{% endif %}>
-              {{ libelle }}
-            </label>
-          {% endfor %}
-        </div>
-      </fieldset>
-
-      <button type="submit" class="bouton bouton-principal">Ajouter une annonce</button>
-    </form>
+    {# Message, alerte tournoi et formulaire « Ajouter une annonce » : le
+       fragment partagé avec le poste de comptoir (/scanner). #}
+    {% include "_annonce_formulaire.html" %}
 
     {% include "_liste_annonces.html" %}
     {%- if not tombola %}

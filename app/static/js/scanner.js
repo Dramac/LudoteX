@@ -43,6 +43,20 @@
  *   particulier sur iOS). On coupe donc le flux AVANT de naviguer, et aussi
  *   sur `pagehide` si le bénévole quitte la page autrement.
  *
+ * PAUSE PENDANT UNE SAISIE (série grand écran, lot 5)
+ *   Sur le poste de comptoir (ordinateur, webcam), la page porte aussi une
+ *   zone « Annonce en salle ». Une boîte qui passe devant la caméra pendant
+ *   qu'on y tape un texte ouvrirait sa fiche, et le texte serait perdu. Tant
+ *   qu'un champ d'une zone marquée `data-scan-garde` a le focus ou n'est pas
+ *   vide, un QR lu n'ouvre donc rien : la ligne d'état le dit, et la lecture
+ *   reprend d'elle-même quand la saisie est envoyée ou vidée. Seules ces
+ *   zones comptent : le code tapé de la saisie manuelle garde le focus après
+ *   une erreur (téléphone compris), et il ne doit pas éteindre le scanner.
+ *   Une zone masquée (fenêtre étroite) ne compte pas non plus : une saisie
+ *   restaurée par le navigateur dans un champ invisible bloquerait le scan
+ *   sans que personne ne puisse le voir. Rien ne bouge à l'écran : aucune
+ *   animation à soumettre à `prefers-reduced-motion`.
+ *
  * STRUCTURE
  *   Tout est enfermé dans une IIFE (fonction immédiatement invoquée) pour ne
  *   rien exposer dans le scope global. `"use strict"` active le mode strict.
@@ -63,6 +77,8 @@
   var ctx = canvas.getContext("2d", { willReadFrequently: true });
   var statut = document.getElementById("statut");        // ligne de message
   var fini = false;                                      // garde anti-double-redirection
+  var zonesGardees = document.querySelectorAll("[data-scan-garde]");
+  var enPause = false;                                   // message de pause affiché ?
   var flux = null;                                       // MediaStream, conservé pour pouvoir l'arrêter
 
   // --- Mode diagnostic (?debug=1 sur /scanner) -----------------------------
@@ -106,6 +122,38 @@
       piste.stop();
     });
     flux = null;
+  }
+
+  /**
+   * Une saisie est-elle en cours dans une zone `data-scan-garde` visible ?
+   * Focus dans la zone, ou champ de texte non vide.
+   */
+  function saisieEnCours() {
+    for (var i = 0; i < zonesGardees.length; i++) {
+      var zone = zonesGardees[i];
+      if (!zone.getClientRects().length) continue;  // zone masquée : ignorée
+      if (zone.contains(document.activeElement)) return true;
+      var champs = zone.querySelectorAll("textarea, input[type=text]");
+      for (var j = 0; j < champs.length; j++) {
+        if (champs[j].value.trim() !== "") return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Affiche ou retire la pause sur la ligne d'état. N'écrit que si l'état
+   * change : #statut porte `aria-live`, une réécriture à chaque image ferait
+   * parler un lecteur d'écran en continu.
+   */
+  function marquerPause(pause) {
+    if (pause === enPause) return;
+    enPause = pause;
+    statut.textContent = pause
+      ? "QR code lu, mais une annonce est en cours de saisie : la fiche ne " +
+        "s'ouvre pas, pour ne pas perdre le texte. Envoyez l'annonce ou " +
+        "videz le champ, puis visez de nouveau."
+      : "Visez un QR code…";
   }
 
   /**
@@ -226,10 +274,15 @@
       if (code && code.data) {
         var id = extraireId(code.data);
         if (id) {
-          ouvrir(id);
-          return;
+          if (!saisieEnCours()) {
+            ouvrir(id);
+            return;
+          }
+          marquerPause(true);
         }
       }
+      // La pause se lève d'elle-même une fois la saisie envoyée ou vidée.
+      if (enPause && !saisieEnCours()) marquerPause(false);
     }
     requestAnimationFrame(boucle);  // image suivante
   }

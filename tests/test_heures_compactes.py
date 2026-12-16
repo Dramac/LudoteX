@@ -260,9 +260,9 @@ def test_heure_de_fin_d_annonce_dans_l_adresse():
     mise à jour) réécrite ; une adresse forgée ne donne rien."""
     from app.routes import live
     for fin in ("19h30", "19:30"):
-        niveau, texte = live._message_depuis_adresse("posee", fin, "")
+        niveau, texte = live.message_depuis_adresse("posee", fin, "")
         assert "19h30" in texte and "19:30" not in texte
-    assert live._message_depuis_adresse("posee", "<script>", "") is None
+    assert live.message_depuis_adresse("posee", "<script>", "") is None
 
 
 # Producteurs « machine » qui gardent « HH:MM » : (fichier, fonction). Chaque

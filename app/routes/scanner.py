@@ -36,10 +36,20 @@ Après « Joué ce soir » (`routes/rendez_vous.py`), le bureau revient ICI,
 caméra prête : `GET /scanner?joue=…` affiche la confirmation, pour une
 session admin seulement.
 
+POSTE DE COMPTOIR (série grand écran, lot 5)
+---------------------------------------------
+Sur un ordinateur (fenêtre de 1 024 px ou plus), un membre du bureau tient le
+comptoir à la webcam : la page se range en trois zones, les derniers
+mouvements à gauche (`mouvements_comptoir`), le scanner au centre, l'annonce
+en salle à droite (`routes/live.py::annonce_accessible`, fragment
+`_annonce_formulaire.html`). Sous ce seuil, les deux zones ajoutées sont
+masquées en CSS : la page d'un téléphone est celle d'avant.
+
 Ces surfaces sont protégées par le jeton bénévole, comme /pret.
 """
 
 import re
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
@@ -48,7 +58,7 @@ import sqlite3
 
 from app import admin_auth, jeux_rendez_vous, journal, services
 from app.auth import exiger_jeton
-from app.routes import preparer
+from app.routes import live, preparer
 from app.tournoi import sorties
 from app.db import get_connection
 from app.templating import templates
@@ -97,6 +107,106 @@ def _retour_interne(chemin: str) -> bool:
     return _RETOUR_AUTORISE.fullmatch(chemin) is not None
 
 
+# ---------------------------------------------------------------------------
+# Poste de comptoir (série grand écran, lot 5)
+# ---------------------------------------------------------------------------
+# Sur un ordinateur (≥ 1 024 px), /scanner se range en trois zones : les
+# derniers mouvements à gauche, le scanner au centre, l'annonce en salle à
+# droite. Sous ce seuil, les deux zones ajoutées sont masquées en CSS et la
+# page est celle d'avant. Le serveur ne connaît pas la largeur : il calcule
+# toujours (une requête de quelques millisecondes, mesurée au lot).
+#
+# Dix lignes, et non `live.NB_MOUVEMENTS` (40) : ce nombre-là remplit une
+# colonne d'écran projeté pleine hauteur ; ici la colonne partage la page avec
+# la caméra, et la question est « qu'est-ce qui vient de se passer ».
+NB_MOUVEMENTS_COMPTOIR = 10
+
+
+def _quand_mouvement(instant_iso: str | None, aujourd_hui) -> str:
+    """« 14h05 » pour un mouvement du jour, « 15/11 14h05 » sinon (la liste
+    porte tous les mouvements, et ceux d'une autre journée ne doivent pas se
+    lire comme d'aujourd'hui) ; vide si l'instant est illisible."""
+    try:
+        local = datetime.fromisoformat(instant_iso).astimezone(services.FUSEAU_LOCAL)
+    except (TypeError, ValueError):
+        return ""
+    heure = services.format_heure(local)
+    return heure if local.date() == aujourd_hui else f"{local:%d/%m} {heure}"
+
+
+def libelle_mouvement(m: dict) -> str:
+    """
+    Le geste d'une ligne des derniers mouvements, en mots du comptoir. Le
+    motif est rendu : une sortie sans pochette dit pour quoi elle est sortie
+    (`services.SORTIES_SANS_POCHETTE`), une erreur de prêt est dite annulée,
+    un retour oublié est dit non scanné. Jamais le numéro de pochette, que
+    le flux ne porte d'ailleurs pas.
+    """
+    motif = m.get("motif")
+    sortie = services.sortie_sans_pochette(motif)
+    if m["type"] == "pret":
+        if sortie:
+            return f"Sorti {sortie['pour']}"
+        if motif == "erreur":
+            return "Prêté (erreur, annulé)"
+        return "Prêté"
+    if sortie:
+        return sortie["retour"].capitalize()  # « Retour de tournoi »
+    if motif == "erreur":
+        return "Prêt annulé"
+    if motif == "oubli":
+        return "Rendu (retour non scanné)"
+    return "Rendu"
+
+
+def mouvements_comptoir(conn, maintenant: datetime | None = None) -> list[dict] | None:
+    """
+    Les derniers mouvements du poste de comptoir, TOUS postes confondus
+    (arbitrage A du lot : aucune trace de l'appareil dans `prets`, et le
+    besoin est « ce qui vient de se passer », pas « qui l'a fait »).
+
+    Chaque ligne : `quand`, `geste`, `type`, `nom`, `id_exemplaire` (le lien
+    vers l'écran de prêt de la boîte). Aucun numéro de pochette : l'écran
+    d'un ordinateur de comptoir se voit de la file d'attente.
+
+    Ne lève jamais : une base qui ne répond pas donne None, la zone le dit,
+    et le scanner s'affiche quand même (« ne jamais bloquer »).
+    """
+    try:
+        lignes = services.derniers_mouvements(conn, NB_MOUVEMENTS_COMPTOIR)
+    except sqlite3.Error:
+        return None
+    aujourd_hui = (maintenant or datetime.now(timezone.utc)).astimezone(services.FUSEAU_LOCAL).date()
+    return [{"quand": _quand_mouvement(m["instant"], aujourd_hui),
+             "geste": libelle_mouvement(m),
+             "type": m["type"],
+             "nom": m["nom"],
+             "id_exemplaire": m["id_exemplaire"]}
+            for m in lignes]
+
+
+def _comptoir(conn, request: Request, message_annonce) -> dict:
+    """
+    Les deux zones du poste de comptoir : les derniers mouvements, et le
+    formulaire de l'annonce (None quand `live.annonce_accessible` le refuse :
+    la zone n'existe pas, la grille passe à deux zones).
+
+    Calculées à chaque rendu de scanner.html, téléphone compris : le serveur
+    ne connaît pas la largeur de la fenêtre, et la requête des mouvements
+    coûte quelques millisecondes (mesuré au lot). Chacune échoue seule :
+    `mouvements_comptoir` rend None, une alerte tournoi illisible laisse le
+    formulaire sans zone ; le scanner s'affiche toujours.
+    """
+    annonce = None
+    if live.annonce_accessible(request):
+        try:
+            annonce = live.contexte_formulaire_annonce(
+                conn, message_annonce, retour="/scanner")
+        except Exception:  # ne jamais faire tomber le scanner
+            annonce = None
+    return {"mouvements": mouvements_comptoir(conn), "annonce": annonce}
+
+
 def _contexte_scanner(conn, request: Request, etat: dict, **extra) -> dict:
     """
     Contexte commun de rendu de scanner.html (état du mode rangement + menu
@@ -143,6 +253,7 @@ def _contexte_scanner(conn, request: Request, etat: dict, **extra) -> dict:
     ctx["preparation_arretee"] = preparer_refus_texte(arretee)
     ctx["propositions"], ctx["nb_masquees"] = (
         ([], 0) if seance or etat["actif"] else preparer.propositions(conn, request))
+    ctx["comptoir"] = _comptoir(conn, request, extra.pop("message_annonce", None))
     ctx.update(extra)
     ctx["prep_refus_texte"] = preparer_refus_texte(ctx.get("prep_refus"))
     return ctx
@@ -175,7 +286,8 @@ def _page(conn, request: Request, etat: dict, **extra):
 
 @router.get("/scanner")
 def scanner(request: Request, debug: str = "", lettres: str = "", joue: str = "",
-            rdv: str = "", ex: str = "", prep: str = "", _=Depends(exiger_jeton)):
+            rdv: str = "", ex: str = "", prep: str = "", ok: str = "", fin: str = "",
+            corrigee: str = "", _=Depends(exiger_jeton)):
     """
     Page du scanner caméra.
 
@@ -202,6 +314,11 @@ def scanner(request: Request, debug: str = "", lettres: str = "", joue: str = ""
     `joue`, `rdv`, `ex` : le retour après « Joué ce soir » (lot soirees-3) —
     un CODE fermé et deux identifiants, jamais un texte. La phrase est
     recomposée en base, et seulement pour une session bureau ou admin.
+
+    `ok`, `fin`, `corrigee` : le retour après une annonce posée depuis la
+    zone « Annonce en salle » du poste de comptoir (série grand écran, lot 5) —
+    les codes de `/live/annonce`, lus par la même fonction
+    (`live.message_depuis_adresse`) : jamais le texte de l'annonce.
     """
     conn = get_connection()
     try:
@@ -209,7 +326,8 @@ def scanner(request: Request, debug: str = "", lettres: str = "", joue: str = ""
         confirmation = (jeux_rendez_vous.confirmation(conn, joue, rdv, ex, retour="scanner")
                         if joue and admin_auth.bureau_ou_admin(request) else None)
         return _page(conn, request, etat, scan_debug=debug == "1",
-                     confirmation_joue=confirmation, prep_refus=prep)
+                     confirmation_joue=confirmation, prep_refus=prep,
+                     message_annonce=live.message_depuis_adresse(ok, fin, corrigee))
     finally:
         conn.close()
 

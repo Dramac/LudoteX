@@ -1413,21 +1413,28 @@ def derniers_mouvements(conn: sqlite3.Connection, limite: int = 10) -> list[dict
 
     Le numéro de pochette n'est JAMAIS exposé ici : ce flux alimente l'écran
     public `/live`, et le numéro de pochette est rattaché à une pièce d'identité
-    (donnée à protéger). Seuls le type d'événement, le titre et l'instant sortent.
+    (donnée à protéger). Seuls le type d'événement, le titre, l'instant et la
+    boîte sortent.
+
+    `id_exemplaire` sert au poste de comptoir (`/scanner`, série grand écran,
+    lot 5), qui renvoie chaque ligne vers l'écran de prêt de la boîte. `/live`
+    ne le publie pas : `routes/live.py` choisit ses champs un à un.
 
     Returns:
         Liste de dicts {type ('pret'|'retour'), nom, motif, instant (UTC ISO),
-        heure_locale (« 19h17 »)}, triée par instant décroissant.
+        id_exemplaire, heure_locale (« 19h17 »)}, triée par instant décroissant.
     """
     rows = conn.execute(
         """
-        SELECT type, instant, motif, nom FROM (
-            SELECT 'pret' AS type, p.date_sortie AS instant, p.motif, t.nom
+        SELECT type, instant, motif, nom, id_exemplaire FROM (
+            SELECT 'pret' AS type, p.date_sortie AS instant, p.motif, t.nom,
+                   e.id_exemplaire
             FROM prets p
             JOIN exemplaires e ON e.id_exemplaire = p.id_exemplaire
             JOIN titres t ON t.reference_titre = e.reference_titre
             UNION ALL
-            SELECT 'retour' AS type, p.date_retour AS instant, p.motif, t.nom
+            SELECT 'retour' AS type, p.date_retour AS instant, p.motif, t.nom,
+                   e.id_exemplaire
             FROM prets p
             JOIN exemplaires e ON e.id_exemplaire = p.id_exemplaire
             JOIN titres t ON t.reference_titre = e.reference_titre

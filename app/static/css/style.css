@@ -2365,6 +2365,56 @@ summary:focus-visible,
   margin: 0.2rem 0 0;
 }
 .saisie-manuelle { display: grid; gap: 12px; margin-top: 8px; }
+
+/* Poste de comptoir (/scanner, série grand écran, lot 5 ; docs/ui-composants.md
+   § 32). Sur un ordinateur, trois zones : les derniers mouvements à gauche, le
+   scanner au centre, l'annonce en salle à droite ; deux zones quand l'annonce
+   n'est pas ouverte à ce visiteur. Le DOM met le scanner en premier (le
+   geste, et l'ordre d'un lecteur d'écran) : la grille place les zones à
+   l'œil, sans `order`.
+   Seuil : 1 024 px. À 1 024, la zone centrale garde 408 px (la carte d'un
+   téléphone de 375 en a 343) et les colonnes latérales 255 ; à 900, ce
+   serait 356 et 222. Sous le seuil, les deux zones ajoutées sont
+   masquées et la page garde la largeur de .contenu (540px, recopiée : un
+   test vérifie l'égalité) : un téléphone ou une tablette voient la page
+   d'avant, au pixel près (le piège du lot 1 : `.contenu-large` vaut
+   min(1180px, 96vw) à toute largeur). */
+.comptoir-mouvements, .comptoir-annonce { display: none; }
+@media not all and (min-width: 1024px) {
+  .page-comptoir.contenu-large { max-width: 540px; }
+}
+@media (min-width: 1024px) {
+  .comptoir {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) minmax(20rem, 1.6fr) minmax(12rem, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .comptoir-sans-annonce { grid-template-columns: minmax(12rem, 1fr) minmax(20rem, 1.6fr); }
+  .comptoir-scanner { grid-column: 2; grid-row: 1; min-width: 0; }
+  .comptoir-mouvements { display: block; grid-column: 1; grid-row: 1; min-width: 0; }
+  .comptoir-annonce { display: block; grid-column: 3; grid-row: 1; min-width: 0; }
+  .comptoir > .carte { margin-bottom: 0; }
+  .comptoir h2 { font-size: 1.15rem; margin-top: 0; }
+}
+.comptoir-liste { list-style: none; margin: 0; padding: 0; }
+.comptoir-liste li + li { border-top: 1px solid var(--bord); }
+/* Toute la ligne est le lien : une cible de 44 px au moins, et un nom
+   accessible complet (« 14h05 Rendu Azul ») là où deux lignes du même jeu
+   se suivraient sinon sous le même intitulé. */
+.comptoir-mouvement {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+  min-height: 44px;
+  padding: 6px 0;
+  color: var(--texte);
+  text-decoration: none;
+}
+.comptoir-mouvement:hover .comptoir-nom { text-decoration: underline; }
+.comptoir-quand { color: var(--gris); font-variant-numeric: tabular-nums; }
+.comptoir-geste { font-weight: 600; }
+.comptoir-nom { grid-column: 1 / -1; color: var(--bleu); min-width: 0; overflow-wrap: anywhere; }
 .saisie-manuelle .bouton-filtrer { width: 100%; }
 /* Ligne du clavier, entre le champ et le bouton : porte du lien de bascule
    vers le clavier complet, ou le rappel qu'on y est déjà. Marges annulées —

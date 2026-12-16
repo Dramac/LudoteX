@@ -633,6 +633,9 @@ sur une ligne. L'ordre de lecture est celui du HTML, ligne par ligne ; la
 liste vide couvre toute la ligne. `.catalogue-liste` seule reste une liste
 simple (accueil, tournois, palmarès) : ne pas y poser la grille.
 
+**Le scanner** (série grand écran, lot 5) suit le même remède avec
+`page-comptoir`, à son propre seuil de 1 024 px : voir § 32.
+
 **Décision Simon du 2026-08-10** — cinq écrans passent en `contenu-large` :
 `/tournoi/<id>/gerer` et `/tournois` (listes de travail, critère 3),
 `/admin/jeton` (tableau des appareils, critère 1), `/admin/evenement` et
@@ -1734,3 +1737,36 @@ la grille et le pavé de date du § 30 (`.rdv-grille`, `.rdv-pave`).
 | `.rdv-lieu > summary`, `.rdv-lieu-nom` (`<h2>`), `.rdv-lieu-resume` | Le résumé : nom du lieu, « Lieu archivé » (`.rdv-etiquette`), « N rendez-vous · prochain : … ». | Nom en `<h2>` dans le résumé (patron `.org-volet`), puis `<h3>` par mois : hiérarchie sans saut. 44 px de haut au moins (75 px mesurés) ; marque ▾ / ▴ décorative de `.adm-reglage` en bout de première ligne (`order`). Texte `--texte` (16,1:1), résumé `--gris` (6,05:1). Un nom de 80 caractères passe à la ligne, la page ne déborde pas à 375 px. |
 | `.rdv-recherche` | « Rechercher un rendez-vous », formulaire GET. | `role="search"`, champ `.champ` de 44 px (`.page-cibles`), aide « Ni la casse ni les accents ne comptent. » reliée par `aria-describedby` ; les autres filtres voyagent en champs cachés. Puce « « … » » et « Tout effacer » comme sur `/rendez-vous`. |
 | `choix_heure(ident, libelle, options, erreur, aide)` (`_rdv_heure.html`), `.rdv-heure` | **Heure de début**, **Heure de fin** des formulaires des rendez-vous. | Un `<select>` des 96 quarts d'heure (`rendez_vous.heures_proposees`), jamais `type="time"` : Safari iOS ignore `step`. Une heure en base hors quart d'heure est ajoutée et choisie ; valeur vide ou illisible : « — » en tête. `<label>` lié ; aide puis erreur dans `aria-describedby`, `aria-invalid` en cas d'erreur. Largeur 10rem. |
+
+## 32. Poste de comptoir — `.comptoir`, `_annonce_formulaire.html` (lot grand-ecran-5)
+
+`/scanner` sur un ordinateur, tenu à la webcam : trois zones à partir de
+**1 024 px** — les **derniers mouvements** à gauche, le **scanner** au
+centre (caméra, puis saisie manuelle), l'**annonce en salle** à droite ;
+deux zones quand l'annonce n'est pas ouverte à ce visiteur. Sous le seuil,
+la page d'un téléphone ou d'une tablette est celle d'avant, au pixel près
+(mesuré à 375, 640, 768 et 899 px).
+
+**Pourquoi une grille à elle**, et non `.admin-duo` (§ 3b, deux colonnes
+égales dès 900 px) ou `.catalogue-grille` (§ 17, colonnes répétées) : les
+zones ont des largeurs différentes, une place fixe sans lien avec l'ordre du
+DOM, et leur nombre dépend du visiteur.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.page-comptoir` (sur `<main>`, à côté de `.contenu-large`) | La page du scanner. | Sous 1 024 px, ramène la page à la largeur de `.contenu` (540 px, recopiée, un test vérifie l'égalité) : `.contenu-large` vaut `min(1180px, 96vw)` à toute largeur (le piège du lot 1). |
+| `.comptoir`, `.comptoir-sans-annonce` | Le conteneur des zones. | Dès 1 024 px, grille `minmax(12rem, 1fr) minmax(20rem, 1.6fr) minmax(12rem, 1fr)`, 16 px d'écart ; sans annonce, les deux premières colonnes. Sous le seuil, un simple bloc. |
+| `.comptoir-scanner` | Le bandeau de rangement, la carte « Scanner un jeu », la saisie manuelle. | **Premier dans le DOM** (le geste, et l'ordre d'un lecteur d'écran et de la tabulation), placé au centre par `grid-column`, jamais par `order`. Largeur mesurée : 408 px à 1 024, 496 px à 1 280 et au-delà (vidéo de 366 et 454 px ; 301 px sur un téléphone de 375). Seul, avec les mouvements : 575 et 697 px. |
+| `.comptoir-mouvements` (`.carte`, `<h2>`) | Les dix derniers prêts et retours, tous postes confondus. | Masquée sous le seuil. Une ligne = un lien `.comptoir-mouvement` vers l'écran de prêt de la boîte (`/pret/<code>`), 44 px au moins (60 mesurés), nom accessible complet (« 14h05 Rendu Azul ») : `.comptoir-quand` (`--gris`, 6,05:1 ; date « 15/11 » devant l'heure si ce n'est pas aujourd'hui), `.comptoir-geste` (gras, `--texte`), `.comptoir-nom` (`--bleu`, 5,37:1, passe à la ligne). **Jamais de numéro de pochette** : l'écran se voit de la file. Aucune mise à jour en JavaScript. |
+| `.comptoir-annonce` (`.carte.annonce-benevole`, `<h2>`, `data-scan-garde`) | L'annonce en salle. | Absente (pas une carte vide) quand `routes/live.py::annonce_accessible` refuse ce visiteur. Masquée sous le seuil. `data-scan-garde` : `scanner.js` n'ouvre pas la fiche d'une boîte lue tant qu'un champ de la zone a le focus ou n'est pas vide, et le dit sur la ligne d'état. |
+
+**Le formulaire de l'annonce a un seul domicile** : `_annonce_formulaire.html`
+(zone de message `role="status"`, alerte tournoi, champ et sa consigne
+`_consigne_annonce.html` liée par `aria-describedby`, durées en boutons,
+bouton « Ajouter une annonce »), inclus par `live_annonce.html` et par le
+scanner, contexte fourni par `live.contexte_formulaire_annonce`. Depuis le
+scanner, il porte un champ caché `retour` à **valeur fermée**
+(`live.RETOURS_ANNONCE`) : la route revient au scanner, message compris ;
+toute autre valeur ramène à `/live/annonce`. Le formulaire du bureau
+(`admin_live.html`) reste le sien (autre route, durée en minutes).
+

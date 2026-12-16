@@ -1,0 +1,65 @@
+{# Fragment PARTAGÉ : le formulaire « Ajouter une annonce » de l'écran de
+   salle, côté bénévoles. DOMICILE UNIQUE du champ, de sa consigne, de ses
+   bornes (longueur, durées) et de ses messages, inclus par :
+   - live_annonce.html (la page « Annonce en salle », /live/annonce) ;
+   - scanner.html (la zone de droite du poste de comptoir, série grand écran,
+     lot 5), seulement quand `routes/live.py::annonce_accessible` l'accepte.
+   Un test compare le formulaire rendu des deux pages : une copie qui
+   divergerait se verrait.
+
+   Le bureau garde le sien (admin_live.html) : autre route, autre durée (un
+   champ en minutes jusqu'à 12 h), même consigne (`_consigne_annonce.html`).
+
+   Attend dans le contexte : `message` ((niveau, texte) ou None),
+   `alerte_active`, `alerte_reprise`, `durees`, `duree_defaut`,
+   `saisie_texte`, `longueur_annonce`, et `retour_annonce` : None sur
+   /live/annonce, « /scanner » depuis le scanner. Le champ caché ne porte
+   qu'une valeur FERMÉE (`routes/live.py::RETOURS_ANNONCE`) : la route
+   ignore toute autre valeur et revient à /live/annonce, jamais une adresse
+   libre (redirection ouverte). #}
+
+{# Zone de résultat toujours présente, vide sans message : une zone ajoutée
+   en même temps que son texte n'est pas toujours lue. #}
+<div role="status">
+  {% if message %}
+    <p class="resultat {{ 'resultat-ok' if message[0] == 'succes' else 'resultat-attention' }}">
+      {{ message[1] }}
+    </p>
+  {% endif %}
+</div>
+
+{# L'alerte tournoi passe devant le défilement (une seule bande en
+   salle, D8) : sans cette phrase, une annonce posée maintenant
+   semblerait perdue. #}
+{% if alerte_active %}
+  <p class="resultat resultat-attention">
+    Une alerte de tournoi occupe le bandeau de la salle{% if alerte_reprise %}
+    jusqu'à {{ alerte_reprise }}{% endif %} : les annonces s'afficheront
+    ensuite, toutes seules.
+  </p>
+{% endif %}
+
+<form method="post" action="/live/annonce" class="recherche-form">
+  {% if retour_annonce %}<input type="hidden" name="retour" value="{{ retour_annonce }}">{% endif %}
+  <div class="champ">
+    <label for="annonce">Texte de l'annonce</label>
+    <textarea id="annonce" name="annonce" maxlength="{{ longueur_annonce }}" rows="2"
+              aria-describedby="annonce-consigne">{{ saisie_texte }}</textarea>
+    {% include "_consigne_annonce.html" %}
+  </div>
+
+  <fieldset class="champ champ-groupe choix-duree">
+    <legend>Durée d'affichage</legend>
+    <div class="choix-duree-options">
+      {% for minutes, libelle in durees %}
+        <label class="case choix-duree-option">
+          <input type="radio" name="annonce_duree" value="{{ minutes }}"
+                 {% if minutes == duree_defaut %}checked{% endif %}>
+          {{ libelle }}
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <button type="submit" class="bouton bouton-principal">Ajouter une annonce</button>
+</form>
