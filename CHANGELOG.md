@@ -6,6 +6,10 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.5.1 — 2026-12-17
+
+- Entre deux éditions, une fois la dernière séance passée, la barre du bas des bénévoles montre **Rendez-vous** à la place de **Programme**, qui reste accessible dans **Plus**.
+
 ## 2.5.0 — 2026-12-16
 
 - **Catalogue sur ordinateur** : les jeux s'affichent sur plusieurs colonnes, à lire ligne par ligne, au lieu d'une seule bande au milieu de l'écran. **Rechercher un jeu**, dans l'administration, en montre trois au lieu de deux. Rien ne change sur téléphone.
