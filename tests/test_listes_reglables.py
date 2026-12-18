@@ -23,7 +23,13 @@ from pathlib import Path
 import pytest
 from markupsafe import escape
 
-from app.admin_menu import ENTREES
+from app import section_jeux
+from app.admin_menu import ENTREES as _ENTREES_ADMIN
+
+# « Catégories de signalement » et « Rangement » vivent dans la section « Jeux
+# et boîtes » ; l'administration n'en garde plus de renvoi depuis le lot
+# menu-admin-1. Clés distinctes dans les deux sections.
+ENTREES = {**_ENTREES_ADMIN, **section_jeux.ENTREES}
 from app.routes.admin import (MESSAGE_ENTREE_INTROUVABLE,
                               MESSAGE_SUPPRESSION_NON_CONFIRMEE)
 

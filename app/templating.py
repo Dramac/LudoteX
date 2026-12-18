@@ -25,7 +25,7 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from app import admin_auth, admin_menu, auth, logo, menu, modules, sections, services
+from app import admin_auth, admin_menu, auth, logo, menu, modules, section_jeux, sections, services
 from app.sauvegarde import DUREE_VIE_ARCHIVES_JOURS
 from app.config import FORMATION_URL, MODE_FORMATION
 from app.version import APP_VERSION
@@ -153,6 +153,9 @@ templates.env.globals["cadre_section"] = cadre_section
 # entrée en lit le libellé et l'adresse ici, au lieu de les recopier
 # (`entrees_admin.rdv.libelle`, « Calendrier des rendez-vous »).
 templates.env.globals["entrees_admin"] = admin_menu.ENTREES
+# Le groupe de « Jeux et boîtes » que le bas du catalogue montre au bureau sur
+# téléphone (lot menu-admin-1) : son titre vit dans `app/section_jeux.py`.
+templates.env.globals["groupe_outils_du_bureau"] = section_jeux.GROUPE_BUREAU
 
 # Le bureau a-t-il ouvert l'annonce de l'écran de salle aux bénévoles
 # (interrupteur de /admin/ecran-salle, fermé par défaut) ? Lu par le menu

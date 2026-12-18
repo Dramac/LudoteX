@@ -14,14 +14,16 @@ chaque entrée décrite ICI une seule fois (libellé, icône, adresse, marque
 - le bandeau « page d'ordinateur », sur téléphone, sur les pages marquées ;
 - les tuiles du tableau de bord, sur téléphone et tablette.
 
-Depuis le lot grand-ecran-3, les sept outils du groupe « Jeux et boîtes »
+Depuis le lot grand-ecran-3, les sept outils du bureau sur les jeux
 (rechercher et créer un jeu, étiquettes, rangement, carnet de maintenance,
 catégories de signalement, jeux demandés) relèvent de la section « Jeux et
 boîtes » (`app/section_jeux.py`, leur seul domicile) : leurs pages prennent sa
-colonne. L'administration en garde des RENVOIS (`sections.EntreeSection.
-renvoi`), mêmes libellés et mêmes icônes, à la même place : son bandeau et
-les tuiles du tableau de bord sont inchangés, et le bureau garde sur
-téléphone son seul chemin vers ses outils.
+colonne. Depuis le lot menu-admin-1, l'administration n'en garde plus qu'UN
+renvoi, « Catalogue et outils », vers l'accueil de cette section
+(`/catalogue`), seul dans son groupe « Jeux et boîtes » : la colonne du
+catalogue porte les outils sur ordinateur, et le bas du catalogue les montre
+au bureau en tuiles sur téléphone (`catalogue.html`, macro `tuiles`). Sept
+renvois répétaient la colonne entière dans un bandeau déjà long.
 
 Depuis le lot grand-ecran-4, de même, « Programme et tournois »
 (`/programme/gestion`, page bénévole) et les quatre réglages du programme
@@ -91,14 +93,13 @@ BUREAU = Niveau.BUREAU
 ACCUEIL = EntreeAdmin("Tableau de bord", "🏠", "/admin", niveau=BUREAU)
 
 ENTREES: dict[str, EntreeAdmin] = {
-    # --- Jeux et boîtes : RENVOIS (lot grand-ecran-3, arbitrage A) -----------
-    # Les sept outils ont quitté l'administration pour la section « Jeux et
-    # boîtes » (`app/section_jeux.py`, leur seul domicile) : leurs pages y
-    # prennent sa colonne. Ils restent ICI en renvois, mêmes libellés, mêmes
-    # icônes, même marque 💻 : le bandeau latéral garde son groupe, et le
-    # tableau de bord ses tuiles — sur téléphone, c'est le seul chemin du
-    # bureau vers ses outils. Un renvoi n'est jamais page courante.
-    **{c: replace(section_jeux.ENTREES[c], renvoi=True) for c in section_jeux.OUTILS_DU_BUREAU},
+    # --- Jeux et boîtes : UN renvoi (lot menu-admin-1, arbitrage A) --------
+    # Les sept outils vivent dans `app/section_jeux.py` (seul domicile) ; leur
+    # entrée est la colonne du catalogue sur ordinateur et, sur téléphone, les
+    # tuiles du bas du catalogue (bureau et administrateur). Un renvoi n'est
+    # jamais page courante, et s'ouvre dans le même onglet.
+    "catalogue": EntreeAdmin("Catalogue et outils", "🎲", section_jeux.ACCUEIL.url,
+                             niveau=BUREAU, renvoi=True),
     # --- L'événement --------------------------------------------------------
     "evenement": EntreeAdmin("Nom, date, éditions", "📅", "/admin/evenement", niveau=BUREAU),
     # --- … dont des RENVOIS (lot grand-ecran-4, même recette qu'au lot 3) ---
@@ -117,7 +118,9 @@ ENTREES: dict[str, EntreeAdmin] = {
     # relève pas (règle du plus long début : `/tombola` ≠ `/tombola/gestion`).
     "tombola": EntreeAdmin("Tombola", "🎟️", "/tombola/gestion", niveau=BUREAU),
     "planning": EntreeAdmin("Planning bénévole", "👥", "/planning/admin", niveau=BUREAU),
-    # --- Hors événement -----------------------------------------------------
+    # --- Rendez-vous (« Hors événement » jusqu'au lot menu-admin-1, qui l'a
+    # remonté sous « Jeux et boîtes » : le groupe qu'ouvre le bureau toute
+    # l'année ; même mot que la page publique « Nos rendez-vous ») ----------
     # Toujours proposé au bureau, même module désactivé : il prépare avant
     # d'ouvrir la page.
     # Deux entrées (lot agenda-4, arbitrage 3 de la série agenda) : CONSULTER
@@ -132,7 +135,10 @@ ENTREES: dict[str, EntreeAdmin] = {
     "valises": EntreeAdmin("Valises", "🧳", "/admin/rendez-vous/valises", niveau=BUREAU),
     # Le kit de publication du mois (lot soirees-5) : il n'était atteint que
     # par un lien en bas du calendrier et de la fiche d'un rendez-vous.
-    "publier": EntreeAdmin("Programme du mois", "📣", "/admin/rendez-vous/publier", niveau=BUREAU),
+    # « Communication » depuis le lot menu-admin-1 (« Programme du mois »
+    # avant) : l'outil change de nom, pas ce qu'il produit (visuels et texte
+    # du programme d'un mois).
+    "publier": EntreeAdmin("Communication", "📣", "/admin/rendez-vous/publier", niveau=BUREAU),
     "bilan": EntreeAdmin("Bilan des rendez-vous", "📈", "/admin/rendez-vous/bilan",
                          ordinateur=True, niveau=BUREAU),
     # --- Accès et sécurité --------------------------------------------------
@@ -154,13 +160,13 @@ ENTREES: dict[str, EntreeAdmin] = {
 }
 
 # Groupes par thème, validés sur maquette par Simon le 2026-12-04
-# (interne/maquettes/admin/gen.py).
+# (interne/maquettes/admin/gen.py) ; « Rendez-vous » remonté en deuxième
+# place et renommé au lot menu-admin-1 (demande de Simon, 2026-12-18).
 GROUPES: list[tuple[str, list[str]]] = [
-    ("Jeux et boîtes", ["jeux", "jeu_nouveau", "etiquettes", "rangement",
-                        "carnet", "categories", "demandes"]),
+    ("Jeux et boîtes", ["catalogue"]),
+    ("Rendez-vous", ["rdv", "rdv_creer", "valises", "publier", "bilan"]),
     ("L'événement", ["evenement", "programme", "importer", "types", "publics",
                      "lieux", "ecran", "tombola", "planning"]),
-    ("Hors événement", ["rdv", "rdv_creer", "valises", "publier", "bilan"]),
     ("Accès et sécurité", ["jeton", "motdepasse", "journal", "supervision"]),
     ("Données", ["donnees", "palmares", "interne"]),
     ("Réglages", ["identite", "fonctionnalites", "aide", "formation"]),

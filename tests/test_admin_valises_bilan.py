@@ -1,5 +1,6 @@
 """
-Série admin, lot 10 — fin de « Hors événement » : valises, programme du mois,
+Série admin, lot 10 — fin du groupe « Hors événement » (« Rendez-vous » depuis
+le lot menu-admin-1) : valises, programme du mois,
 bilan des rendez-vous.
 
 1. Fiche d'une sortie : « Annuler la sortie » (une suppression) en dernier,
@@ -153,8 +154,9 @@ def test_regle_de_page_et_titres(admin, conn, valise, termine, maintenant_fixe):
     assert "contenu-large" in bilan[bilan.index("<main"):bilan.index(">", bilan.index("<main"))]
     # Les liens vers le bilan portent le nom du menu.
     assert f">{ENTREES['bilan'].libelle}</a>" in _main(admin.get("/admin/rendez-vous").text)
-    # Programme du mois, entrée du menu depuis le 2026-12-16 : titre et lien
-    # du calendrier lus dans le menu.
+    # « Communication » (« Programme du mois » jusqu'au lot menu-admin-1),
+    # entrée du menu depuis le 2026-12-16 : titre et lien du calendrier lus
+    # dans le menu.
     publier = admin.get(ENTREES["publier"].url).text
     assert f"<h1>{ENTREES['publier'].libelle}</h1>" in publier
     assert (f'href="{ENTREES["publier"].url}">{ENTREES["publier"].libelle}</a>'

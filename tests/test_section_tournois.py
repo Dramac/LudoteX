@@ -156,8 +156,9 @@ def test_l_administration_ne_garde_que_des_renvois():
     identiques (libellé, icône, adresse, marque 💻), à leur place dans
     « L'événement », au niveau bureau et sans suivre le menu."""
     assert section_tournois.RENVOYEES == ["programme"] + OUTILS
-    titre, cles = admin_menu.GROUPES[1]
-    assert titre == "L'événement"
+    # Lu par son titre : « Rendez-vous » est passé devant au lot menu-admin-1
+    # (ordre des groupes : tests/test_admin_menu.py).
+    cles = dict(admin_menu.GROUPES)["L'événement"]
     assert cles == ["evenement", "programme", "importer", "types", "publics", "lieux",
                     "ecran", "tombola", "planning"]
     for c in section_tournois.RENVOYEES:
@@ -320,7 +321,8 @@ def test_tuiles_du_tableau_de_bord_inchangees(niveau, request):
     tuiles = html.split('class="carte adm-tuiles-accueil"')[1].split("</section>")[0]
     groupe = [g for g in tuiles.split('<div class="menu-groupe">')
               if "L&#39;événement" in g or "L'événement" in g][0]
-    assert _liens(groupe) == [admin_menu.ENTREES[c].url for c in admin_menu.GROUPES[1][1]]
+    assert _liens(groupe) == [admin_menu.ENTREES[c].url
+                              for c in dict(admin_menu.GROUPES)["L'événement"]]
     assert re.search(r'href="/admin/creneaux/importer">.*?Importer le programme'
                      r'<span class="tuile-pc">', groupe)
 

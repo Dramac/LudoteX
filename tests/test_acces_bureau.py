@@ -275,7 +275,7 @@ OUVERTES_AU_BUREAU: frozenset[tuple[str, str]] = frozenset({
     ("GET", "/planning/admin/{ev:int}/poste/{id_poste:int}/supprimer"),
     ("POST", "/planning/admin/{ev:int}/poste/{id_poste:int}/supprimer"),
     ("POST", "/planning/admin/{ev:int}/prefiller"),
-    # --- Hors événement : tout le module rendez-vous
+    # --- Rendez-vous (« Hors événement » avant le lot menu-admin-1) : tout le module
     ("GET", "/admin/rendez-vous"),
     ("GET", "/admin/rendez-vous/bilan"),
     ("GET", "/admin/rendez-vous/bilan/export.pdf"),
@@ -566,9 +566,11 @@ def test_menu_et_gardes_alignes(bureau):
                 assert au_bureau, cle
                 r = bureau.get(e.url, follow_redirects=False)
                 assert r.status_code != 403 and "location" not in r.headers, cle
-    # 32 (administration) + 12 (« Jeux et boîtes ») + 14 (« Tournois et
-    # programme », lot grand-ecran-4), accueils et renvois compris, externe exclu.
-    assert vues == 58
+    # 26 (administration : sept renvois vers les outils de « Jeux et boîtes »
+    # remplacés par un seul vers le catalogue au lot menu-admin-1) + 12
+    # (« Jeux et boîtes ») + 14 (« Tournois et programme », lot
+    # grand-ecran-4), accueils et renvois compris, externe exclu.
+    assert vues == 52
     admin_seul = {c for c, e in admin_menu.ENTREES.items() if e.niveau > Niveau.BUREAU}
     assert admin_seul == {"motdepasse", "journal", "supervision", "donnees",
                           "identite", "fonctionnalites"}
@@ -686,7 +688,11 @@ def test_tableau_de_bord_du_bureau(bureau):
     page = bureau.get("/admin").text
     assert "Connecté avec le mot de passe du bureau." in page
     assert 'href="/admin/logout"' in page
-    assert 'href="/admin/jeux"' in page               # ses tuiles
+    # Ses tuiles : depuis le lot menu-admin-1, « Jeux et boîtes » n'y a plus
+    # que le renvoi vers le catalogue (ses outils sont en bas du catalogue).
+    from app import admin_menu
+    assert f'href="{admin_menu.ENTREES["catalogue"].url}"' in page
+    assert 'href="/admin/evenement"' in page
     for absent in ("État du serveur", "/admin/supervision", "Actions définitives",
                    "/admin/cloturer-prets", 'href="/admin/motdepasse"',
                    'name="mot_de_passe"', "réservée à l"):

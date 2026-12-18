@@ -3,8 +3,9 @@ La section « Jeux et boîtes » (lot grand-ecran-3) : la colonne gauche du
 catalogue sur ordinateur. Mécanisme dans `app/sections.py` ; ce module ne
 fait que DÉCLARER la section, et il est le SEUL DOMICILE des entrées qu'elle
 porte (libellé, icône, adresse, niveau) : les titres des pages du bureau
-(`app/routes/admin.py`) et les renvois de l'administration
-(`app/admin_menu.py`) les lisent ici.
+(`app/routes/admin.py`) les lisent ici. L'administration n'en garde qu'un
+renvoi, « Catalogue et outils », vers l'accueil (lot menu-admin-1,
+`app/admin_menu.py`).
 
 QUI VOIT QUOI
 -------------
@@ -15,6 +16,20 @@ QUI VOIT QUOI
 - Le BUREAU et l'administrateur : en plus, « Outils du bureau », les sept
   outils qui formaient le groupe « Jeux et boîtes » de l'administration
   jusqu'au lot grand-ecran-2, et un renvoi vers le tableau de bord.
+
+SUR TÉLÉPHONE (lot menu-admin-1, arbitrage B)
+---------------------------------------------
+La colonne n'existe qu'à partir de 1024 px. En dessous, le catalogue montre au
+bureau et à l'administrateur, EN BAS DE PAGE, le groupe « Outils du bureau »
+en tuiles (macro `tuiles` de `_admin_menu.html`, sur le même cadre, limitée à
+`GROUPE_BUREAU`) : c'est leur chemin vers ces outils depuis que
+l'administration n'en garde qu'un renvoi vers le catalogue. Pas « Au
+comptoir » : le bureau a déjà le menu des bénévoles (Jeux sortis, Carnet), et
+« Noter un jeu demandé » s'ouvre du bouton du catalogue. Le groupe n'existe
+dans le cadre qu'à partir du niveau bureau : un bénévole et un visiteur n'ont
+rien de neuf. Le bloc est rendu à toute largeur et masqué en CSS à partir de
+1024 px (`.adm-tuiles-accueil`, comme les tuiles du tableau de bord) : le
+serveur ne connaît pas la largeur de l'écran.
 
 Ce qui n'y est PAS, à dessein :
 - les filtres du catalogue (lieu, recherche, « Dernières acquisitions ») :
@@ -77,21 +92,25 @@ ENTREES: dict[str, EntreeSection] = {
                                     renvoi=True),
 }
 
-# Les outils du bureau, dans l'ordre du groupe d'avant : l'administration en
-# fait ses renvois (`admin_menu`), le tableau de bord ses tuiles.
+# Les outils du bureau, dans l'ordre du groupe d'avant (administration
+# jusqu'au lot grand-ecran-2) ; le bas du catalogue en fait ses tuiles sur
+# téléphone (`GROUPE_BUREAU`, voir l'en-tête).
 OUTILS_DU_BUREAU = ["jeux", "jeu_nouveau", "etiquettes", "rangement",
                     "carnet", "categories", "demandes"]
 
+# Titre du groupe que le bas du catalogue montre au bureau sur téléphone.
+GROUPE_BUREAU = "Outils du bureau"
+
 GROUPES: list[tuple[str, list[str]]] = [
     ("Au comptoir", ["sortis", "carnet_benevole", "demande"]),
-    ("Outils du bureau", OUTILS_DU_BUREAU + ["administration"]),
+    (GROUPE_BUREAU, OUTILS_DU_BUREAU + ["administration"]),
 ]
 
 SECTION = Section(
     "Jeux et boîtes", ACCUEIL, ENTREES, GROUPES,
-    # Arbitrage B : sur les outils du bureau, le fil ramène au tableau de bord,
-    # d'où le bureau les ouvre sur téléphone (« ← Administration · Jeux et
-    # boîtes », comme avant ce lot). Pas de fil sur les pages du comptoir :
+    # Arbitrage B du lot grand-ecran-3 : sur les outils du bureau, le fil
+    # ramène au tableau de bord (« ← Administration · Jeux et boîtes », comme
+    # avant ce lot), d'où le bureau atteint aussi le catalogue. Pas de fil sur les pages du comptoir :
     # le bénévole a sa barre du bas.
     fil=Fil("Administration", adresse="/admin", niveau=BUREAU),
 )

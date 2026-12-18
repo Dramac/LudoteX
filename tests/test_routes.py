@@ -1102,9 +1102,11 @@ def test_admin_etiquettes_lot(client, monkeypatch):
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
 
     page = client.get("/admin/etiquettes")
-    # Lot admin-6 : le titre est l'entrée du menu, lue à son domicile.
-    from app import admin_menu
-    assert page.status_code == 200 and f"<h1>{admin_menu.ENTREES['etiquettes'].libelle}</h1>" in page.text
+    # Lot admin-6 : le titre est l'entrée du menu, lue à son domicile
+    # (`app/section_jeux.py` depuis le lot grand-ecran-3 ; l'administration
+    # n'en garde plus de renvoi depuis le lot menu-admin-1).
+    from app import section_jeux
+    assert page.status_code == 200 and f"<h1>{section_jeux.ENTREES['etiquettes'].libelle}</h1>" in page.text
     # Lot 3c : sans logo déposé, un rappel explicite (le cadre « LOGO » a
     # disparu des étiquettes elles-mêmes — voir app/etiquettes.py::charger_logo).
     assert "meeple LudoteX" in page.text
@@ -1258,7 +1260,9 @@ def test_admin_dashboard_supervision_embarquee(client, monkeypatch):
         assert f"<span>{ligne}</span>" in r.text
     # Les tuiles par thème (app/admin_menu.py) : « Jeux et boîtes » en tête.
     assert admin_menu.GROUPES[0][0] in r.text.replace("&#39;", "'")
-    assert 'href="/admin/etiquettes"' in r.text
+    # Depuis le lot menu-admin-1, une seule tuile : le renvoi vers le catalogue.
+    assert f'href="{admin_menu.ENTREES[admin_menu.GROUPES[0][1][0]].url}"' in r.text
+    assert 'href="/catalogue"' in r.text
     # Le résumé reste après la clôture des prêts (rendu via le même helper
     # que la connexion).
     r2 = client.post("/admin/cloturer-prets", data={"confirmation": "oui"})

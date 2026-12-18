@@ -1030,7 +1030,12 @@ adresse, débuts `aussi` (fiches et sous-pages), marque `ordinateur`,
 
 L'**administration** est la première section : `app/admin_menu.py`
 (`SECTION`, `ENTREES`, `GROUPES` en six thèmes, `ACCUEIL` pour le tableau de
-bord), fil « Administration », sortie « Se déconnecter ». Pour ajouter une
+bord), fil « Administration », sortie « Se déconnecter ». Ordre des groupes
+depuis le lot menu-admin-1 : « Jeux et boîtes » (un seul renvoi,
+« Catalogue et outils »), « Rendez-vous » (« Hors événement » avant ; le
+groupe qu'ouvre le bureau toute l'année, entrée « Communication » pour le
+kit de publication du mois), « L'événement », « Accès et sécurité »,
+« Données », « Réglages ». Pour ajouter une
 page d'administration : une entrée dans `ENTREES`, sa clé dans un groupe ;
 rien à écrire dans son gabarit.
 
@@ -1047,7 +1052,11 @@ visiteur garde le catalogue sans colonne. Fil `Fil("Administration",
 "/admin", niveau=BUREAU)` : « ← Administration · Jeux et boîtes » sur les
 outils du bureau seulement, comme avant leur déplacement (le bureau les
 ouvre depuis le tableau de bord sur téléphone) ; aucun fil sur les pages du
-comptoir ni sur le catalogue. Pas de lien de sortie. N'y sont pas, à
+comptoir ni sur le catalogue. **Sur téléphone** (lot menu-admin-1), la
+colonne n'existant qu'à partir de 1024 px, le bas du catalogue montre au
+bureau et à l'administrateur le groupe « Outils du bureau » en tuiles
+(`.catalogue-outils`, plus bas) ; le bénévole et le visiteur n'y voient rien
+de neuf. Pas de lien de sortie. N'y sont pas, à
 dessein : les filtres du catalogue (lieu, recherche, « Dernières
 acquisitions » sont des paramètres d'une même page ; la page courante se
 décide par l'adresse), la fiche d'un exemplaire (`/jeu/…`, comptoir) et le
@@ -1084,11 +1093,13 @@ tournois », « Responsables et consignes »).
 section sans la revendiquer : jamais page courante (`aria-current`), jamais
 comptée parmi les débuts d'adresse, même onglet (ce n'est pas un lien
 `externe`). `problemes()` vérifie qu'elle mène bien à une page d'une autre
-section. L'administration garde les sept outils de « Jeux et boîtes » en
-renvois, à leur place (groupe « Jeux et boîtes », en tête), et de même les
-cinq entrées de « Tournois et programme » (groupe « L'événement ») : son
-bandeau et les tuiles du tableau de bord sont ceux d'avant, et sur
-téléphone ces tuiles restent le chemin du bureau vers ses outils. Un
+section. L'administration garde un seul renvoi vers « Jeux et boîtes »,
+« Catalogue et outils » vers son accueil (groupe « Jeux et boîtes », en
+tête ; les sept outils en renvois jusqu'au lot menu-admin-1, qui les a
+retirés d'un bandeau déjà long : la colonne du catalogue et ses tuiles du
+bas de page les portent), et les cinq entrées de « Tournois et programme »
+en renvois à leur place (groupe « L'événement ») : sur téléphone, les tuiles
+du tableau de bord restent le chemin du bureau vers ces réglages. Un
 renvoi de l'administration est au niveau bureau et ne suit jamais le menu,
 même quand l'entrée qu'il copie est bénévole (« Programme et tournois »).
 Dans l'autre sens, chaque section renvoie au tableau de bord
@@ -1165,7 +1176,8 @@ dans « À traiter ». Aucune donnée saisie dans le cadre. Aucun JavaScript, au
 | `.adm-fil` | « ← *fil* · *groupe* » (« ← Administration · *groupe* »), en tête de `<main>` sur chaque page d'une section qui déclare un fil ; « ← Administration · Jeux et boîtes » sur les outils du bureau de « Jeux et boîtes » ; « ← Administration · L'événement » sur ceux de « Tournois et programme » et, pour le bureau, sur « Programme et tournois ». | Absent du tableau de bord (qui vide le bloc `fil_admin`), et des pages dont l'entrée est sous le niveau du fil (catalogue, pages du comptoir, liste et gestion des tournois), sauf `Fil.aussi` pour un visiteur du niveau du fil. Lien de 44 px de haut, `--bleu` sur le gris de la page (4,82:1). Remplace à terme les « ← Tableau de bord » propres à chaque page, retirés famille par famille. Ne s'imprime pas. |
 | `.adm-ordinateur` | Bandeau « Écran fortement conseillé sur ordinateur », sur les pages marquées `ordinateur`. | **Sous 640 px seulement** ; on prévient, on ne bloque rien (arbitrage 5 de la série admin). Habit `.resultat-info`, une phrase sur ce qui reste faisable au téléphone. |
 | `.adm-a-traiter` | « À traiter », en tête du tableau de bord : une ligne par sujet, chacune avec son geste (`.bouton-filtrer`, 44 px). | **Absent quand il n'y a rien à traiter.** Sujets : accès bénévole expiré ou bientôt expiré, signalements ouverts, QR éphémères encore nommés (après la clôture seulement : pendant l'événement, un QR nommé est normal). Habit de `.resultat-attention` : `--orange` sur `--orange-clair`, 5,44:1. |
-| `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27) ; « Jeux et boîtes » en tête, tuiles des renvois vers les outils du bureau. | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
+| `.adm-tuiles-accueil` | Tuiles par thème du tableau de bord (`tuiles` de `_admin_menu.html`, classes `.tuiles`/`.tuile` du § 27) ; « Jeux et boîtes » en tête, une tuile « Catalogue et outils » (lot menu-admin-1). | Deux colonnes sur téléphone (carte et tuiles resserrées : les mots ne se coupent pas), colonnes de 12 rem au moins à partir de 640 px, **masquées à partir de 1024 px** (le bandeau latéral porte les mêmes entrées). Aucune page courante. |
+| `.catalogue-outils` (avec `.adm-tuiles-accueil`) | Bas du catalogue, bureau et administrateur : le groupe « Outils du bureau » de « Jeux et boîtes » en tuiles (lot menu-admin-1). Même macro `tuiles`, limitée à ce groupe (`titres`, `id` préfixés `cat-outils-g`), titre de section `<h2>` masqué, légende 💻. | Rendu seulement quand le cadre porte ce groupe (niveau bureau au moins) : rien pour le bénévole ni le visiteur. **Masqué à partir de 1024 px** par la règle de `.adm-tuiles-accueil` (la colonne porte les mêmes entrées) ; le serveur ne connaît pas la largeur. Aucune lecture de plus (cadre déjà calculé). Aucune classe ni couleur neuve. |
 | `.tuile-pc` | Marque 💻 en coin d'une tuile d'ordinateur. | L'émoji est muet ; le texte « (conseillé sur ordinateur) » est en `.sr-only`. Légende sous les tuiles. `--gris` sur blanc, 6,05:1. |
 | `.adm-etat` | « État du serveur » du tableau de bord, en résumé. | Une ligne par bloc (sauvegarde, disque, bases, accès bénévole, annonces affichées s'il y en a, version), l'état **dit en texte** dans une `.badge`. Le détail reste sur `/admin/supervision` (`admin_supervision.html`, qui a absorbé l'ancien fragment au lot admin-3). |
 | `.adm-sensible` | Zone des **actions définitives**, en bas du tableau de bord (et de l'accès bénévole, de la fiche d'un jeu, des jeux demandés, des gagnants des tournois, des responsables et consignes). | Cadre et titre `--rouge` (couleur sémantique, 6,54:1). Sélecteur `.carte.adm-sensible` : `.carte`, plus bas dans la feuille, reprenait la bordure grise (1,23:1) jusqu'au lot admin-5. Chaque geste est un lien `.adm-bouton-danger` dont le libellé finit par « … » et qui mène à une page de confirmation. |
@@ -1476,7 +1488,8 @@ il n'est pas rouge.
 
 ### Rendez-vous — agenda, fiche d'un rendez-vous, réguliers, lieux (lot admin-9)
 
-Les quatre écrans du groupe « Hors événement » (`admin_rendez_vous.html`,
+Les quatre écrans du groupe « Hors événement », « Rendez-vous » depuis le
+lot menu-admin-1 (`admin_rendez_vous.html`,
 `admin_rendez_vous_fiche.html`, `admin_rendez_vous_regulier.html`,
 `admin_rendez_vous_lieux.html`) et la confirmation neuve
 (`admin_rendez_vous_regulier_archiver.html`) prennent `.page-cibles`.
@@ -1536,7 +1549,8 @@ Sous 640 px, le repli prend la largeur de la carte (`.rdv-admin .adm-plus`).
 
 ### Valises, programme du mois, bilan des rendez-vous (lot admin-10)
 
-Les six gabarits de la fin du groupe « Hors événement »
+Les six gabarits de la fin du groupe « Hors événement » (« Rendez-vous »
+depuis le lot menu-admin-1)
 (`admin_valises.html`, `admin_valise.html`, `admin_valise_retour.html`,
 `admin_rendez_vous_publier.html`, `admin_rendez_vous_bilan.html` avec
 `contenu-large`) prennent `.page-cibles`. Titres : « Valises » et « Bilan

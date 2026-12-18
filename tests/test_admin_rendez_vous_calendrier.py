@@ -1,8 +1,9 @@
 """
 Lot agenda-4 — l'administration des rendez-vous : deux pages, deux entrées.
 
-1. Deux entrées du groupe « Hors événement » (« Calendrier des rendez-vous »,
-   « Créer des rendez-vous »), deux pages dont le titre est l'entrée, garde
+1. Deux entrées du groupe « Rendez-vous » (« Hors événement » avant le lot
+   menu-admin-1) : « Calendrier des rendez-vous » et
+   « Créer des rendez-vous », deux pages dont le titre est l'entrée, garde
    unique sur la page neuve (connexion, puis retour par `?suite=`).
 2. Page de création : le bouton des réguliers AVANT leur liste, puis l'ajout
    ponctuel, puis les lieux.
@@ -74,8 +75,9 @@ def trois_lieux(conn, maintenant_fixe):
 # ---------------------------------------------------------------------------
 # 1. Deux entrées, deux pages
 # ---------------------------------------------------------------------------
-def test_deux_entrees_dans_le_groupe_hors_evenement():
-    groupe = dict(admin_menu.GROUPES)["Hors événement"]
+def test_deux_entrees_dans_le_groupe_rendez_vous():
+    # Groupe « Hors événement » jusqu'au lot menu-admin-1, « Rendez-vous » depuis.
+    groupe = dict(admin_menu.GROUPES)["Rendez-vous"]
     assert groupe == ["rdv", "rdv_creer", "valises", "publier", "bilan"]
     assert CALENDRIER == "Calendrier des rendez-vous"
     assert CREATION == "Créer des rendez-vous"

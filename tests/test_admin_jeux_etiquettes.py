@@ -4,7 +4,7 @@ LISTE DES JEUX, CRÉATION D'UN JEU, ÉTIQUETTES (série admin, lot 6).
 Ce que ce fichier vérifie, et pourquoi :
 
 1. **Les titres** : le `<h1>` et le `<title>` des trois pages sont l'entrée
-   du menu, lue dans `admin_menu.ENTREES` (un seul domicile, comme les listes
+   du menu, lue dans `section_jeux.ENTREES` (un seul domicile, comme les listes
    du lot admin-2) ; le lien « ← Tableau de bord », doublon du fil d'admin-1,
    a disparu.
 2. **Le filtre des étiquettes marche sans JavaScript** : un bouton
@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from app import admin_menu
+from app import section_jeux
 from tests.test_fiche_jeu import (  # noqa: F401 — fixtures partagées
     _executer, anonyme, bases, client)
 
@@ -61,7 +61,9 @@ def _filtre(page: str) -> str:
 @pytest.mark.parametrize("chemin, cle, _gabarit", PAGES)
 def test_titre_lu_dans_le_menu(client, chemin, cle, _gabarit):
     page = client.get(chemin).text
-    libelle = admin_menu.ENTREES[cle].libelle
+    # Domicile du libellé : `app/section_jeux.py` (l'administration n'en garde
+    # plus de renvoi depuis le lot menu-admin-1).
+    libelle = section_jeux.ENTREES[cle].libelle
     assert re.findall(r"<h1[^>]*>(.*?)</h1>", page) == [libelle]
     titre = re.search(r"<title>(.*?)</title>", page, re.S).group(1).strip()
     assert titre.startswith(f"{libelle} — Administration")
@@ -178,7 +180,7 @@ def test_le_refus_garde_la_saisie_et_le_focus(client):
     nom = re.search(r'<input[^>]*id="nom"[^>]*>', r.text).group(0)
     assert "autofocus" in nom and 'aria-invalid="true"' in nom
     assert 'value="Antoine Bauza"' in r.text
-    assert re.findall(r"<h1[^>]*>(.*?)</h1>", r.text) == [admin_menu.ENTREES["jeu_nouveau"].libelle]
+    assert re.findall(r"<h1[^>]*>(.*?)</h1>", r.text) == [section_jeux.ENTREES["jeu_nouveau"].libelle]
 
 
 def test_les_pages_restent_gardees(anonyme):

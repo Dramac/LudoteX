@@ -133,7 +133,9 @@ l'être si la règle du régulier change ensuite. Pour prévenir le public, on
 
 ## 5. Les écrans du bureau
 
-Tableau de bord de l'administration, groupe « Hors événement », **deux
+Tableau de bord de l'administration, groupe **« Rendez-vous »** (« Hors
+événement » jusqu'au lot menu-admin-1, qui l'a remonté en deuxième place,
+sous « Jeux et boîtes » : le bureau l'ouvre toute l'année), **deux
 entrées** depuis le lot agenda-4 (arbitrage 3 de la série agenda) :
 **Calendrier des rendez-vous** (`/admin/rendez-vous`, consulter) puis
 **Créer des rendez-vous** (`/admin/rendez-vous/creer`, créer), avant
@@ -193,8 +195,10 @@ le libellé de son entrée (`admin_menu.ENTREES`).
   proposées d'office inchangées : 20:00 – 23:00 pour un régulier, 14:00 –
   17:00 pour un ponctuel. Le formulaire des séances de l'événement
   (`creneau_fiche.html`) reste à la minute.
-- **Valises**, **Programme du mois** et **Bilan des rendez-vous** sont trois
-  entrées du même groupe (§ 11, § 12 et § 9.3) ; le programme du mois s'atteint
+- **Valises**, **Communication** (« Programme du mois » jusqu'au lot
+  menu-admin-1 : l'outil change de nom, pas ce qu'il produit) et **Bilan des
+  rendez-vous** sont trois entrées du même groupe (§ 11, § 12 et § 9.3) ;
+  le programme du mois s'atteint
   aussi depuis le calendrier et la fiche d'un rendez-vous (entrée ajoutée le
   2026-12-16, à la demande de Simon : il n'était atteint que par ces liens).
   Ces trois pages, et la fiche d'un rendez-vous, gardent un lien
@@ -674,7 +678,8 @@ reprennent.
   dans l'ordre (copier le texte, partager l'image, coller le texte), le
   texte de l'annonce, le choix du format, l'aperçu du visuel, « Partager
   l'image » (ou « Télécharger l'image »), le texte alternatif.
-- **Programme du mois** (`/admin/rendez-vous/publier?mois=AAAA-MM&format=`) :
+- **Programme du mois**, sur la page **Communication**
+  (`/admin/rendez-vous/publier?mois=AAAA-MM&format=`) :
   mois courant et suivant proposés (tout mois jusqu'à l'horizon de trois
   mois est accepté ; au-delà, retour au mois courant avec une phrase). Les
   rendez-vous publics **non annulés**, à partir d'aujourd'hui ; la page dit

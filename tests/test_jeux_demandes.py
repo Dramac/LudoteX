@@ -387,7 +387,10 @@ def test_liste_groupee_du_bureau(admin):
 
 
 def test_le_tableau_de_bord_mene_a_l_ecran(admin):
-    assert 'href="/admin/jeux-demandes"' in admin.get("/admin").text
+    # Depuis le lot menu-admin-1, le tableau de bord mène au catalogue, dont
+    # le bas de page (téléphone) et la colonne (ordinateur) portent l'outil.
+    assert 'href="/catalogue"' in admin.get("/admin").text
+    assert 'href="/admin/jeux-demandes"' in admin.get("/catalogue").text
 
 
 def test_filtre_par_edition(admin, bases):

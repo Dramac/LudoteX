@@ -177,6 +177,25 @@
 </form>
 {% endif %}
 
+{#- Outils du bureau, sur téléphone (lot menu-admin-1, arbitrage B) : sous
+   1024 px, la colonne « Jeux et boîtes » n'existe pas ; le bureau et
+   l'administrateur trouvent ici, en bas de page, les tuiles du groupe
+   « Outils du bureau » de la section (macro `tuiles` sur le même cadre, seul
+   domicile ; app/section_jeux.py). Ce groupe n'est dans le cadre qu'à partir
+   du niveau bureau : le bénévole et le visiteur n'ont rien de neuf. Masqué à
+   partir de 1024 px par la règle des tuiles du tableau de bord
+   (`.adm-tuiles-accueil`) : la colonne porte les mêmes entrées. Le cadre est
+   déjà calculé par base.html : aucune lecture de plus. #}
+{%- set cadre_cat = cadre_section(request) %}
+{%- if cadre_cat and groupe_outils_du_bureau in (cadre_cat.groupes | map("first") | list) %}
+{% from "_admin_menu.html" import tuiles with context %}
+<section class="carte adm-tuiles-accueil catalogue-outils" aria-labelledby="catalogue-outils-titre">
+  <h2 id="catalogue-outils-titre" class="sr-only">Gérer les jeux et les boîtes</h2>
+  {{ tuiles(cadre_cat, titres=[groupe_outils_du_bureau], prefixe="cat-outils-g") }}
+  <p class="stats-note adm-legende-pc"><span aria-hidden="true">💻</span> : écran fortement conseillé sur ordinateur.</p>
+</section>
+{%- endif %}
+
 {# Remonte au panneau de recherche sans repasser par un long défilement
    (plusieurs centaines de jeux). Lien ancre pur CSS, pas de JS, pas de
    pagination -- réutilise le style .bouton-filtrer (aspect + transitions déjà

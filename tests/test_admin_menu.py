@@ -91,13 +91,17 @@ def test_cles_adresses_et_libelles_uniques():
     dans_groupes = [c for _, cles in admin_menu.GROUPES for c in cles]
     assert sorted(dans_groupes) == sorted(admin_menu.ENTREES)   # une fois chacune
     titres = [t for t, _ in admin_menu.GROUPES]
-    assert titres == ["Jeux et boîtes", "L'événement", "Hors événement",
+    # Lot menu-admin-1 : « Rendez-vous » (« Hors événement » avant) remonte
+    # en deuxième place.
+    assert titres == ["Jeux et boîtes", "Rendez-vous", "L'événement",
                       "Accès et sécurité", "Données", "Réglages"]
 
 
 def test_pages_d_ordinateur_de_la_maquette():
     marquees = {c for c, e in admin_menu.ENTREES.items() if e.ordinateur}
-    assert marquees == {"etiquettes", "importer", "bilan", "donnees"}
+    # « Étiquettes » a quitté l'administration avec son renvoi (lot
+    # menu-admin-1) ; elle reste marquée dans sa section (test_section_jeux).
+    assert marquees == {"importer", "bilan", "donnees"}
 
 
 def test_aucun_compteur_dans_les_libelles():
@@ -519,5 +523,39 @@ def test_tuiles_du_tableau_de_bord(admin):
             e = admin_menu.ENTREES[c]
             if not e.externe:
                 assert f'href="{e.url}"' in tuiles, e.url
-    assert tuiles.count("(conseillé sur ordinateur)") == 4
+    assert tuiles.count("(conseillé sur ordinateur)") == 3     # sans Étiquettes
     assert 'aria-current' not in tuiles
+
+
+# ---------------------------------------------------------------------------
+# 9. « Rendez-vous » et « Communication » (lot menu-admin-1)
+# ---------------------------------------------------------------------------
+def test_groupe_rendez_vous_inchange_sauf_son_nom():
+    assert dict(admin_menu.GROUPES)["Rendez-vous"] == [
+        "rdv", "rdv_creer", "valises", "publier", "bilan"]
+    assert "Hors événement" not in dict(admin_menu.GROUPES)
+    e = admin_menu.ENTREES["publier"]
+    assert (e.libelle, e.url) == ("Communication", "/admin/rendez-vous/publier")
+
+
+def test_communication_titre_fil_et_liens(admin):
+    e = admin_menu.ENTREES["publier"]
+    html = admin.get(e.url).text
+    assert re.findall(r"<h1[^>]*>(.*?)</h1>", html) == [e.libelle]
+    assert re.search(r"<title>\s*Communication — Administration", html)
+    assert _fil(html).replace("&nbsp;", " ") == "← Administration·Rendez-vous"
+    assert "Programme du mois" not in _lateral(html)
+    # Le calendrier y mène sous ce nom.
+    assert f'href="{e.url}">{e.libelle}</a>' in admin.get("/admin/rendez-vous").text
+
+
+@pytest.mark.parametrize("cle", ["rdv", "rdv_creer", "valises", "publier", "bilan"])
+def test_aucune_redite_dans_le_fil_des_rendez_vous(admin, cle):
+    """« ← Administration · Rendez-vous » au-dessus de « Calendrier des
+    rendez-vous » : jamais « Rendez-vous · Rendez-vous »."""
+    e = admin_menu.ENTREES[cle]
+    html = admin.get(e.url).text
+    fil = _fil(html).replace("&nbsp;", " ")
+    assert fil == "← Administration·Rendez-vous", (cle, fil)
+    h1 = re.findall(r"<h1[^>]*>(.*?)</h1>", html)[0]
+    assert h1 != "Rendez-vous" and not h1.startswith("Rendez-vous"), (cle, h1)

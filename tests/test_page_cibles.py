@@ -39,7 +39,7 @@ GABARITS_PAGE_CIBLES = {
     # Réglages et données (lot 8)
     "admin_evenement", "admin_identite", "admin_donnees", "admin_import_programme",
     "admin_import_apercu", "admin_aide",
-    # Hors événement (lots 9 et 10)
+    # Rendez-vous, groupe « Hors événement » à l'époque (lots 9 et 10)
     "admin_rendez_vous", "admin_rendez_vous_fiche", "admin_rendez_vous_regulier",
     "admin_rendez_vous_regulier_archiver", "admin_rendez_vous_lieux",
     "admin_rendez_vous_publier", "admin_rendez_vous_bilan", "admin_valises",

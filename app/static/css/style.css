@@ -401,16 +401,21 @@ body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-
 .adm-legende-pc { margin: 0; }
 /* Sur téléphone, la carte et les tuiles se resserrent (mesuré à 375 px :
    avec les marges du panneau « Plus », « Rechercher », « Étiquettes » ou
-   « Rangement » se coupaient en deux) ; les mots ne se coupent plus. */
+   « Rangement » se coupaient en deux) ; les mots ne se coupent plus.
+   Lot menu-admin-1 : un cran de plus (marge gauche, écart et case de
+   l'icône, texte à 0,9 rem) pour qu'un mot long seul, « Communication »,
+   tienne dans sa tuile à 360 px (il en sortait de 8 px) ; mesuré : plus
+   aucun libellé ne sort de sa tuile de 360 à 412 px. */
 @media (max-width: 639px) {
   .adm-tuiles-accueil.carte { padding: 14px 10px; }
   .adm-tuiles-accueil .tuile {
-    padding: 8px 14px 8px 8px;
-    gap: 6px;
-    font-size: 0.92rem;
+    padding: 8px 14px 8px 6px;
+    gap: 4px;
+    font-size: 0.9rem;
     hyphens: manual;
     overflow-wrap: break-word;
   }
+  .adm-tuiles-accueil .menu-ico { width: 1.25rem; }
 }
 @media (min-width: 640px) {
   .adm-tuiles-accueil .tuiles { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }

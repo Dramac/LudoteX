@@ -662,7 +662,9 @@ def test_rien_de_tout_cela_ne_sort_par_stats(client, monkeypatch):
 # ===========================================================================
 def test_tableau_de_bord_lie_les_deux_ecrans(client):
     _connecter(client)
-    r = client.get("/admin")
+    # Depuis le lot menu-admin-1, via le catalogue (tuiles du bas, colonne).
+    assert 'href="/catalogue"' in client.get("/admin").text
+    r = client.get("/catalogue")
     assert 'href="/admin/signalements"' in r.text
     assert 'href="/admin/categories-signalement"' in r.text
 
@@ -681,8 +683,10 @@ def test_pas_de_compteur_a_zero_au_tableau_de_bord(client):
     """Jamais « (0) » : le projet n'affiche pas un rappel vide."""
     _connecter(client)
     r = client.get("/admin")
-    assert "Carnet de maintenance" in r.text
     assert "Carnet de maintenance (0)" not in r.text
+    # Le libellé (sans compteur) est au catalogue depuis le lot menu-admin-1.
+    page = client.get("/catalogue").text
+    assert "Carnet de maintenance" in page and "Carnet de maintenance (0)" not in page
     assert "signalement ouvert" not in r.text
 
 

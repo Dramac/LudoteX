@@ -13,7 +13,11 @@
                     niveau d'entrée ; le tableau de bord le vide) ;
    - `ordinateur` : le bandeau « page d'ordinateur », sous 640 px, sur les
                     pages marquées ;
-   - `tuiles`     : les tuiles par thème du tableau de bord (< 1024 px).
+   - `tuiles`     : les tuiles par thème du tableau de bord (< 1024 px) ;
+                    `titres` en limite les groupes, `prefixe` en fait les
+                    `id` : le bas du catalogue y montre au bureau le seul
+                    groupe « Outils du bureau » de « Jeux et boîtes »
+                    (lot menu-admin-1).
    Comme dans _menu.html, les intitulés de groupe ne sont PAS des titres
    (<h2>) : ils précéderaient le <h1> de chaque page dans la navigation par
    titres d'un lecteur d'écran ; chaque liste les prend pour nom
@@ -62,11 +66,11 @@
 {% endif %}
 {% endmacro %}
 
-{% macro tuiles(c) %}
-{% for titre, entrees in c.groupes %}
+{% macro tuiles(c, titres=none, prefixe="adm-tb-g") %}
+{% for titre, entrees in c.groupes if titres is none or titre in titres %}
 <div class="menu-groupe">
-  <p class="menu-groupe-titre" id="adm-tb-g{{ loop.index }}">{{ titre }}</p>
-  <ul class="tuiles" aria-labelledby="adm-tb-g{{ loop.index }}">
+  <p class="menu-groupe-titre" id="{{ prefixe }}{{ loop.index }}">{{ titre }}</p>
+  <ul class="tuiles" aria-labelledby="{{ prefixe }}{{ loop.index }}">
     {% for cle, e in entrees %}
     <li>{{ _lien(c, cle, e, "tuile") }}</li>
     {% endfor %}

@@ -6,7 +6,8 @@ Ce fichier verrouille, en rendant de vraies pages :
 
 1. la STRUCTURE : la section est inscrite, cohérente, chaque entrée mène à
    une route GET, ses libellés sont uniques ; les sept outils du bureau sont
-   les siens (seul domicile) et l'administration n'en garde que des renvois ;
+   les siens (seul domicile) et l'administration n'en garde qu'un renvoi
+   vers le catalogue (lot menu-admin-1) ;
 2. les NIVEAUX : le visiteur garde le catalogue sans colonne ; le bénévole
    n'a que l'accueil et « Au comptoir » ; le bureau et l'administrateur ont
    en plus « Outils du bureau » et le renvoi vers l'administration ;
@@ -15,8 +16,8 @@ Ce fichier verrouille, en rendant de vraies pages :
 4. la VISIBILITÉ d'une entrée bénévole qui suit le menu (carnet masqué avec
    son module), et l'entrée du bureau qui reste ;
 5. le FIL et le bandeau « page d'ordinateur » des outils du bureau ;
-6. les TUILES du tableau de bord : « Jeux et boîtes » en tête, les sept
-   outils, la marque 💻 d'« Étiquettes » ;
+6. les TUILES du tableau de bord : « Jeux et boîtes » en tête, une seule
+   tuile vers le catalogue (lot menu-admin-1) ;
 7. le COÛT : la même page avec et sans cadre, mêmes ouvertures de base et
    mêmes instructions SQL ;
 8. les GARDES inchangées : un bénévole reste refusé sur les outils du bureau.
@@ -122,19 +123,18 @@ def test_groupes_et_niveaux():
                       "carnet", "categories", "demandes"]
 
 
-def test_l_administration_ne_garde_que_des_renvois():
-    """Arbitrage A : les sept outils ont un seul domicile ; l'administration
-    en garde des renvois identiques (libellé, icône, adresse, marque 💻,
-    niveau), en tête, dans son groupe « Jeux et boîtes »."""
-    assert admin_menu.GROUPES[0] == ("Jeux et boîtes", OUTILS)
-    for c in OUTILS:
-        a, j = admin_menu.ENTREES[c], JEUX.entrees[c]
-        assert a.renvoi and not j.renvoi, c
-        assert (a.libelle, a.icone, a.url, a.ordinateur, a.niveau, a.aussi) == (
-            j.libelle, j.icone, j.url, j.ordinateur, j.niveau, j.aussi), c
+def test_l_administration_ne_garde_qu_un_renvoi():
+    """Arbitrage A du lot grand-ecran-3 (un seul domicile), revu au lot
+    menu-admin-1 : l'administration ne garde plus les sept outils en renvois,
+    mais UN renvoi vers l'accueil de la section, seul dans son groupe
+    « Jeux et boîtes », en tête."""
+    assert admin_menu.GROUPES[0] == ("Jeux et boîtes", ["catalogue"])
+    e = admin_menu.ENTREES["catalogue"]
+    assert e.renvoi and e.url == JEUX.accueil.url and e.niveau is Niveau.BUREAU
+    assert not any(c in admin_menu.ENTREES for c in OUTILS)
     # … et, depuis le lot grand-ecran-4, ceux de « Tournois et programme ».
     assert [c for c, e in admin_menu.ENTREES.items() if e.renvoi] == (
-        OUTILS + section_tournois.RENVOYEES)
+        ["catalogue"] + section_tournois.RENVOYEES)
 
 
 @pytest.mark.parametrize("chemin,section,cle", [
@@ -238,13 +238,15 @@ def test_outil_du_bureau_dans_la_colonne_jeux(niveau, request):
 
 @pytest.mark.parametrize("niveau", ["bureau", "admin"])
 def test_les_renvois_de_l_administration(niveau, request):
+    """Lot menu-admin-1 : le bandeau de l'administration n'a plus qu'un lien
+    vers « Jeux et boîtes », le catalogue, même onglet, jamais courant."""
     client = request.getfixturevalue(niveau)
     for chemin in ("/admin", "/admin/evenement"):
         nom, nav = _lateral(client.get(chemin).text)
         assert nom == "Administration"
+        assert f'<a href="{JEUX.accueil.url}"><span' in nav, chemin       # même onglet
         for c in OUTILS:
-            e = admin_menu.ENTREES[c]
-            assert f'<a href="{e.url}"><span' in nav, (chemin, e.url)   # même onglet
+            assert f'href="{JEUX.entrees[c].url}"' not in nav, (chemin, c)
         assert _courantes(nav) == [chemin]
 
 
@@ -252,9 +254,9 @@ def test_renvoi_jamais_revendique_ni_courant():
     renvoi = JEUX.entrees["administration"]
     assert renvoi.renvoi and not renvoi.externe
     assert sections.entree_dans(JEUX, "/admin") is None
-    for c in OUTILS:
-        assert sections.entree_dans(admin_menu.SECTION, admin_menu.ENTREES[c].url) == "accueil"
-        assert sections.page_de(admin_menu.ENTREES[c].url)[0] is JEUX
+    vers_jeux = admin_menu.ENTREES["catalogue"]
+    assert sections.entree_dans(admin_menu.SECTION, vers_jeux.url) is None
+    assert sections.page_de(vers_jeux.url) == (JEUX, "accueil")
 
 
 def test_renvoi_sans_cible_signale():
@@ -354,14 +356,17 @@ def test_titres_lus_dans_la_section(bureau):
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("niveau", ["bureau", "admin"])
 def test_tuiles_jeux_et_boites_en_tete(niveau, request):
+    """Lot menu-admin-1 : « Jeux et boîtes » reste en tête du tableau de bord,
+    avec une seule tuile, le renvoi vers le catalogue (ses outils sont en bas
+    du catalogue sur téléphone, section 9)."""
     html = request.getfixturevalue(niveau).get("/admin").text
     tuiles = html.split('class="carte adm-tuiles-accueil"')[1].split("</section>")[0]
     titres = re.findall(r'<p class="menu-groupe-titre"[^>]*>([^<]*)</p>', tuiles)
     assert html_mod.unescape(titres[0]) == "Jeux et boîtes"
     premier = tuiles.split('<div class="menu-groupe">')[1]
-    assert _liens(premier) == [JEUX.entrees[c].url for c in OUTILS]
-    assert premier.count("(conseillé sur ordinateur)") == 1
-    assert re.search(r'href="/admin/etiquettes">.*?Étiquettes<span class="tuile-pc">', premier)
+    assert _liens(premier) == [JEUX.accueil.url]
+    assert admin_menu.ENTREES["catalogue"].libelle in premier
+    assert "(conseillé sur ordinateur)" not in premier
     assert "aria-current" not in tuiles
 
 
@@ -425,3 +430,68 @@ def test_visiteur_refuse_sur_les_pages_du_comptoir(visiteur):
         r = visiteur.get(JEUX.entrees[c].url, follow_redirects=False)
         assert r.status_code in (403, 404), c
         assert "adm-lateral" not in r.text
+
+
+# ---------------------------------------------------------------------------
+# 9. Les outils du bureau en bas du catalogue, sur téléphone (lot menu-admin-1,
+#    arbitrage B)
+# ---------------------------------------------------------------------------
+def _outils_du_catalogue(html):
+    m = re.search(r'<section class="carte adm-tuiles-accueil catalogue-outils"'
+                  r'[^>]*>(.*?)</section>', html, re.S)
+    return m.group(1) if m else None
+
+
+@pytest.mark.parametrize("niveau", ["bureau", "admin"])
+def test_outils_en_bas_du_catalogue_pour_le_bureau(niveau, request):
+    html = request.getfixturevalue(niveau).get("/catalogue").text
+    bloc = _outils_du_catalogue(html)
+    assert bloc is not None
+    # Le seul groupe « Outils du bureau », tiré du cadre : les sept outils et
+    # le renvoi vers le tableau de bord, dans l'ordre de la colonne.
+    groupe = dict(JEUX.groupes)[section_jeux.GROUPE_BUREAU]
+    assert _liens(bloc) == [JEUX.entrees[c].url for c in groupe]
+    titres = re.findall(r'<p class="menu-groupe-titre" id="([^"]*)">([^<]*)</p>', bloc)
+    assert titres == [("cat-outils-g1", section_jeux.GROUPE_BUREAU)]
+    assert 'aria-labelledby="cat-outils-g1"' in bloc
+    assert "Au comptoir" not in bloc and "aria-current" not in bloc
+    assert bloc.count("(conseillé sur ordinateur)") == 1          # Étiquettes
+    # En bas de page : après la liste des jeux, avant « ↑ Recherche ».
+    main = html.split("<main")[1].split("</main>")[0]
+    assert main.index('class="catalogue-liste') < main.index("catalogue-outils") \
+        < main.index("bouton-haut")
+    # Un titre (masqué) pour la section, sans saut de niveau après le h1.
+    assert re.search(r'<h2 id="catalogue-outils-titre" class="sr-only">', html)
+
+
+def test_rien_de_neuf_pour_le_benevole_et_le_visiteur(benevole, visiteur):
+    for client in (benevole, visiteur):
+        html = client.get("/catalogue").text
+        assert "catalogue-outils" not in html and "adm-tuiles-accueil" not in html
+
+
+def test_chaque_tuile_du_catalogue_repond_au_bureau(bureau):
+    for url in _liens(_outils_du_catalogue(bureau.get("/catalogue").text)):
+        assert bureau.get(url).status_code == 200, url
+
+
+def test_tuiles_du_catalogue_masquees_sur_ordinateur():
+    """Masquées à partir de 1024 px par la règle des tuiles du tableau de bord
+    (la colonne porte les mêmes entrées) : le seuil est celui du bandeau."""
+    from tests.test_admin_menu import CSS, _blocs_media
+    blocs = [c for c, corps in _blocs_media(CSS)
+             if re.search(r"\.adm-tuiles-accueil\s*\{\s*display:\s*none;", corps)]
+    assert blocs == ["(min-width: 1024px)"]
+
+
+def test_tuiles_du_catalogue_ne_coutent_aucune_lecture(bureau, monkeypatch):
+    """Le bloc relit le cadre déjà calculé par base.html : la page du bureau
+    coûte autant avec les tuiles que sans (macro neutralisée)."""
+    avec = _compter(monkeypatch, bureau, "/catalogue")
+    from app.templating import templates
+    with monkeypatch.context() as m:
+        m.setitem(templates.env.globals, "groupe_outils_du_bureau", "aucun groupe")
+        html = bureau.get("/catalogue").text
+        assert "catalogue-outils" not in html
+        sans = _compter(monkeypatch, bureau, "/catalogue")
+    assert avec == sans

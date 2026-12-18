@@ -455,8 +455,11 @@ def test_rangement_reordonner_monter_descendre(client):
 
 
 def test_rangement_lien_present_dans_tableau_de_bord(client):
+    # Depuis le lot menu-admin-1 : tableau de bord → catalogue, qui porte le
+    # lien (tuiles du bas sur téléphone, colonne sur ordinateur).
     _connecter(client)
-    r = client.get("/admin")
+    assert 'href="/catalogue"' in client.get("/admin").text
+    r = client.get("/catalogue")
     assert 'href="/admin/rangement"' in r.text
 
 
