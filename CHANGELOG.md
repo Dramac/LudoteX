@@ -6,6 +6,13 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.6.0 — 2026-12-18
+
+- **Administration** : le thème « Hors événement » s'appelle désormais **Rendez-vous** et vient juste après **Jeux et boîtes** ; **Programme du mois** devient **Communication**.
+- **Administration** : **Jeux et boîtes** n'a plus qu'une entrée, **Catalogue et outils**. Sur téléphone, le bureau trouve ses outils (**Rechercher un jeu**, **Étiquettes**, **Rangement**…) en tuiles tout en bas du catalogue ; sur ordinateur, dans la colonne de gauche du catalogue.
+- Les tuiles du tableau de bord sont un peu resserrées sur téléphone : plus aucun libellé ne déborde de sa tuile à partir de 360 px de large.
+- **Nos rendez-vous** : **Ajouter à mon agenda** et **Voir les jeux** sont côte à côte quand la place le permet, et chaque carte perd l'espace vide qui les entourait.
+
 ## 2.5.1 — 2026-12-17
 
 - Entre deux éditions, une fois la dernière séance passée, la barre du bas des bénévoles montre **Rendez-vous** à la place de **Programme**, qui reste accessible dans **Plus**.
