@@ -438,3 +438,30 @@ def test_emplacements_un_seul_egale_le_groupe(conn, salle):
     assert jeux_rendez_vous.emplacements_de(conn, [ident])[ident] == \
         jeux_rendez_vous.emplacements(conn, ident)
     assert jeux_rendez_vous.emplacements_de(conn, []) == {}
+
+
+# ---------------------------------------------------------------------------
+# Correctif après la 2.5.1 — les deux liens d'une carte sur une ligne
+# ---------------------------------------------------------------------------
+def test_agenda_et_jeux_dans_un_seul_paragraphe(conn, salle):
+    """« Ajouter à mon agenda » et « Voir les jeux » partagent `.rdv-liens` :
+    deux paragraphes de 44 px empilés laissaient la moitié de la carte vide
+    au téléphone (mesuré : 253 → 225 px pour une carte avec des jeux)."""
+    _rdv(conn, salle["bar"], 1, "Soirée au bar")
+    _rdv(conn, salle["media"], 2, "Soirée sans jeux")
+    _activer_module()
+    r = _client().get("/rendez-vous")
+    carte = _carte(r, "Soirée au bar")
+    (liens,) = re.findall(r'<p class="rdv-liens">(.*?)</p>', carte, re.S)
+    assert "agenda.ics" in liens and f">{LIBELLE_VOIR_JEUX}</a>" in liens
+    seule = _carte(r, "Soirée sans jeux")
+    (liens,) = re.findall(r'<p class="rdv-liens">(.*?)</p>', seule, re.S)
+    assert "agenda.ics" in liens and LIBELLE_VOIR_JEUX not in liens
+
+
+def test_liens_de_carte_a_24_px_au_moins():
+    """WCAG 2.5.8 : 24 px au moins, comme l'adresse de la carte."""
+    from pathlib import Path
+    css = (Path(__file__).resolve().parent.parent / "app" / "static" / "css"
+           / "style.css").read_text(encoding="utf-8")
+    assert ".rdv-liens .rdv-cible { min-height: 24px; padding-block: 2px; }" in css

@@ -2900,6 +2900,15 @@ body.mode-formation::after {
 .rdv-filtres .chip-filtre { min-height: 44px; padding: 0 14px; }
 .rdv-retraits { list-style: none; margin: 4px 0 0; padding: 0; }
 .rdv-jeux { margin-top: 4px; }
+/* Les deux liens d'une carte (« Ajouter à mon agenda », « Voir les jeux »),
+   côte à côte quand la carte le permet. Cibles de 24 px au moins (WCAG
+   2.5.8), comme l'adresse juste au-dessus : des gestes rares du public. À
+   44 px, chacun laissait 24 px de vide sous un texte de 20, soit près de
+   la moitié de la carte en blanc au téléphone. */
+.rdv-liens {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 8px 0 0;
+}
+.rdv-liens .rdv-cible { min-height: 24px; padding-block: 2px; }
 /* Téléphone : la carte du mois et celle du rendez-vous se resserrent, le
    corps passe de 184 à plus de 230 px à 375 px de large. */
 @media (max-width: 479px) {

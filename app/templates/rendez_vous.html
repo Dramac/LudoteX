@@ -87,21 +87,31 @@
       {% if r.deplace and not r.annule %}
         <p class="rdv-note">Déplacé : il était prévu le {{ r.date_prevue_txt }}.</p>
       {% endif %}
-      {% if not r.annule %}
-        <p><a class="lien rdv-cible" href="/rendez-vous/{{ r.id_rendez_vous }}/agenda.ics"
-              aria-label="Ajouter à mon agenda : {{ r.titre }}, {{ r.date_txt }}">Ajouter à mon agenda</a></p>
-      {% endif %}
       {# Les jeux (lot agenda-2) : des noms de jeux seulement, jamais le nom
          d'un emplacement (réglage de rangement), ni « Joué ce soir », ni la
-         fréquentation. Règles : routes/rendez_vous.py::_jeux_affiches. #}
-      {% if r.jeux %}
+         fréquentation. Règles : routes/rendez_vous.py::_jeux_affiches.
+         « Ajouter à mon agenda » et « Voir les jeux » côte à côte, sur une
+         ligne qui passe à la ligne si elle manque de place (`.rdv-liens`) :
+         chacun dans son paragraphe, deux cibles de 44 px et deux marges
+         prenaient près de 120 px de haut par carte. #}
       {% set j = r.jeux %}
+      {% if not r.annule or (j and j.lien) %}
+      <p class="rdv-liens">
+        {%- if not r.annule %}
+        <a class="lien rdv-cible" href="/rendez-vous/{{ r.id_rendez_vous }}/agenda.ics"
+           aria-label="Ajouter à mon agenda : {{ r.titre }}, {{ r.date_txt }}">Ajouter à mon agenda</a>
+        {%- endif %}
+        {%- if j and j.lien %}
+        <a class="lien rdv-cible" href="{{ j.lien }}"
+           aria-label="{{ libelle_voir_jeux }} : {{ r.titre }}, {{ r.date_txt }}">{{ libelle_voir_jeux }}</a>
+        {%- if j.nb_apportes %}
+        <span class="rdv-note">(plus {{ j.nb_apportes }} {{ pluriel(j.nb_apportes, 'jeu apporté', 'jeux apportés') }} pour ce rendez-vous)</span>
+        {%- endif %}
+        {%- endif %}
+      </p>
+      {% endif %}
+      {% if j and (j.liste or not j.lien) %}
       <div class="rdv-jeux">
-        {% if j.lien %}
-        <p><a class="lien rdv-cible" href="{{ j.lien }}"
-              aria-label="{{ libelle_voir_jeux }} : {{ r.titre }}, {{ r.date_txt }}">{{ libelle_voir_jeux }}</a>
-          {% if j.nb_apportes %}<span class="rdv-note">(plus {{ j.nb_apportes }} {{ pluriel(j.nb_apportes, 'jeu apporté', 'jeux apportés') }} pour ce rendez-vous)</span>{% endif %}</p>
-        {% endif %}
         {% if j.liste %}
         <details class="rdv-jeux-liste">
           <summary>{% if j.nb == 1 %}Le jeu sur place{% else %}Les {{ j.nb }} jeux sur place{% endif %}</summary>
