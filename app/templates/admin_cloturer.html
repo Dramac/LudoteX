@@ -32,7 +32,8 @@
     {% endif %}
   </div>
   {% if geste != "formation" %}
-  <p class="stats-note">Pensez à <a class="lien" href="/stats">exporter les statistiques</a> avant de clôturer.</p>
+  <p class="stats-note">Les <a class="lien" href="/stats">statistiques</a>
+    de l'édition restent consultables et exportables après la clôture.</p>
   {% endif %}
   <form method="post" action="{{ '/admin/formation/reinitialiser' if geste == 'formation' else '/admin/cloturer-prets' }}" class="edition-supprimer">
     <label class="case case-fiche">

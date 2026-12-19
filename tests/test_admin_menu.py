@@ -392,6 +392,17 @@ def test_cloture_get_rend_la_confirmation(admin, pret_ouvert, lignes_journal):
     assert _ouvert(pret_ouvert) and lignes_journal == []
 
 
+def test_cloture_ne_presse_pas_d_exporter_les_statistiques(admin):
+    # La clôture ne supprime aucun prêt et les statistiques écartent les
+    # retours qu'elle crée : le rappel « exporter avant de clôturer » (hérité
+    # d'avant les éditions) laissait croire à une perte. Ni le tableau de bord
+    # ni la confirmation ne doivent le réintroduire.
+    for url in ("/admin", "/admin/cloturer-prets"):
+        html = " ".join(admin.get(url).text.split())
+        assert "avant de clôturer" not in html
+        assert "restent consultables et exportables après la clôture" in html
+
+
 def test_cloture_sans_confirmation_ne_cloture_rien(admin, pret_ouvert, lignes_journal):
     r = admin.post("/admin/cloturer-prets")
     assert r.status_code == 200
