@@ -83,6 +83,11 @@ body {
   min-height: 44px;
 }
 
+/* Niveau d'accès (lot accueil-1) : à droite du titre, sur ordinateur seulement
+   (la bascule est dans le bloc à 1024 px, plus bas). Même couleur que le titre,
+   sans opacité : le contraste du bandeau est celui du titre. */
+.bandeau-niveau { display: none; }
+
 /* ---------------------------------------------------------------------------
    Menu de navigation (série menu, lot 1 ; docs/ui-composants.md, « Barre de
    navigation » et « Tuiles par thème »). Entrées : app/menu.py ; rendus :
@@ -248,6 +253,15 @@ body.avec-barre .bouton-haut { bottom: calc(var(--barre) + 16px + env(safe-area-
    trois à cinq lignes, 172 px sur 375 en paysage (46 % de l'écran). */
 @media (min-width: 1024px) {
   .barre { display: none; }
+  .bandeau-niveau {
+    display: block;
+    flex: none;
+    margin-left: auto;
+    padding-left: 16px;
+    color: var(--primaire-texte);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
   body.avec-barre { padding-bottom: 0; }
   body.avec-barre .bouton-haut { bottom: 16px; }
   /* Bandeau : les entrées fréquentes à plat, puis « Plus », qui ouvre les

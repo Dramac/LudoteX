@@ -149,6 +149,9 @@ def cadre_section(request: Request):
 
 
 templates.env.globals["cadre_section"] = cadre_section
+# Le niveau de cet appareil, en toutes lettres, pour le bandeau (lot accueil-1) ;
+# None pour un visiteur. Les mots vivent à côté de `Niveau` (app/sections.py).
+templates.env.globals["niveau_affiche"] = sections.niveau_affiche
 # Les entrées elles-mêmes (lot agenda-4) : un lien « ← » vers la page d'une
 # entrée en lit le libellé et l'adresse ici, au lieu de les recopier
 # (`entrees_admin.rdv.libelle`, « Calendrier des rendez-vous »).

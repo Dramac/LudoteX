@@ -75,8 +75,16 @@
       </form>
     </div>
     {% endif %}
+    {# Le menu est calculé AVANT le bandeau : `niveau_affiche` reprend son
+       public et ne relit pas le jeton. Une seule variable pour les deux rendus
+       plus bas. #}
+    {% set menu_nav = menu_navigation(request) %}
+    {% set niveau = niveau_affiche(request) %}
     <header class="bandeau">
       <a class="bandeau-titre" href="/">{{ nom_association }}</a>
+      {# Niveau d'accès (lot accueil-1) : une mention, ni lien ni focus ; rien
+         pour un visiteur. Visible dès 1024 px seulement (style.css). #}
+      {% if niveau %}<span class="bandeau-niveau"><span class="sr-only">Accès : </span>{{ niveau }}</span>{% endif %}
     </header>
   </div>
   {# Menu (série menu, lot 1) : entrées décrites dans app/menu.py, rendues
@@ -94,7 +102,6 @@
      les garder collées au défilement couvrait 172 px (mesuré à 1024 px) ;
      seul le titre (et les bandeaux de mode) reste en haut. #}
   {% from "_menu.html" import large, barre with context %}
-  {% set menu_nav = menu_navigation(request) %}
   {{ large(menu_nav) }}
   {{ barre(menu_nav) }}
   {# Cadre de section (série admin, lot 1 ; générique depuis le lot

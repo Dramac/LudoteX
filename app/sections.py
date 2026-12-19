@@ -97,6 +97,7 @@ cadre ; pas de filtrage par `module_visible` (voir `app/admin_menu.py`).
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
 
@@ -113,6 +114,16 @@ class Niveau(IntEnum):
     BENEVOLE = 1
     BUREAU = 2
     ADMIN = 3
+
+
+# Ce que le bandeau dit du niveau (lot accueil-1) : seul domicile des mots, les
+# tests l'importent. Pas « connecté » : le bénévole n'a pas de session, il a un
+# jeton.
+LIBELLES_NIVEAU: dict[Niveau, str] = {
+    Niveau.BENEVOLE: "Bénévole",
+    Niveau.BUREAU: "Bureau",
+    Niveau.ADMIN: "Administrateur",
+}
 
 
 @dataclass(frozen=True)
@@ -328,6 +339,20 @@ def niveau_visiteur(request: Request, plancher: Niveau = Niveau.BUREAU) -> Nivea
     if plancher <= Niveau.BENEVOLE and _est_benevole(request):
         return Niveau.BENEVOLE
     return None
+
+
+def niveau_affiche(request: Request) -> str | None:
+    """
+    Le libellé du niveau le plus élevé de cette requête pour le bandeau, ou
+    None (visiteur : rien du tout). Appelé APRÈS `menu.menu_navigation` dans
+    `base.html`, qui lui épargne la lecture du jeton. Ne lève jamais : le
+    bandeau est rendu aussi sur les pages d'erreur.
+    """
+    try:
+        niveau = niveau_visiteur(request, plancher=Niveau.BENEVOLE)
+    except sqlite3.Error:
+        return None
+    return LIBELLES_NIVEAU[niveau] if niveau is not None else None
 
 
 @dataclass
