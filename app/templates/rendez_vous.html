@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_liens_filtre.html" import liens_filtre %}
+{% from "_rdv_compteur.html" import compteur %}
 {% block titre %}Nos rendez-vous — {{ nom_association }}{% endblock %}
 {# Page élargie (lot agenda-2) : sur ordinateur, les rendez-vous d'un mois en
    grille de cartes (`.rdv-grille`, auto-fill) au lieu d'une longue colonne
@@ -29,6 +30,29 @@
   </div>
   {% endif %}
 </section>
+
+{#- Le compteur de fréquentation, pour le bureau seul : il arrive ici par le
+    menu « Nos rendez-vous », au téléphone, en pleine soirée. Même compteur
+    que le calendrier du bureau (`_rdv_compteur.html`), retour sur cette page ;
+    le rendez-vous en cours peut ne pas être annoncé publiquement, il paraît
+    quand même (cette carte n'est jamais servie à un visiteur). Hors
+    rendez-vous en cours, un lien vers le calendrier du bureau seulement. -#}
+{% if bureau %}
+<section class="carte rdv-en-cours" aria-labelledby="en-cours-titre">
+  <h2 id="en-cours-titre">{% if en_cours %}En ce moment{% else %}Pour le bureau{% endif %}</h2>
+  {% for r in en_cours %}
+    <h3 class="rdv-en-cours-titre">{{ r.titre }}</h3>
+    <p class="rdv-quand">{{ r.heures_txt }} · {{ r.lieu_nom }}{% if r.date != aujourd_hui %} ({{ r.date_txt }}){% endif %}</p>
+    {{ compteur(r, "publique", compte_rdv, compte_phrase, compte_refus) }}
+    <p><a class="lien rdv-cible" href="/admin/rendez-vous/{{ r.id_rendez_vous }}#total"
+          aria-label="Saisir le total : {{ r.titre }}">Saisir le total</a></p>
+  {% else %}
+    <p class="stats-note">Aucun rendez-vous en cours : le compteur de fréquentation paraît ici
+      d'une heure avant le début d'un rendez-vous à trois heures après sa fin.</p>
+  {% endfor %}
+  <p><a class="lien rdv-cible" href="/admin/rendez-vous">Gérer les rendez-vous</a></p>
+</section>
+{% endif %}
 
 {% if rien_d_annonce %}
 <section class="carte">

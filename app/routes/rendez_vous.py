@@ -249,9 +249,17 @@ def page_publique(request: Request, lieu: str | None = None,
     # `?lieu=` pour un visiteur (agenda-1) ; un lien y mènerait à un
     # catalogue non filtré.
     avec_lien = module_visible(request, MODULE)
+    # Le bureau compte depuis cette page, celle du menu « Nos rendez-vous » :
+    # au téléphone, en pleine soirée, c'est le chemin qu'il prend. Le
+    # rendez-vous en cours et son compteur, en tête, pour lui seul ; les
+    # boutons écrivent par la route du bureau, qui garde sa propre garde.
+    bureau = admin_auth.bureau_ou_admin(request)
+    en_cours = []
     conn = get_connection()
     try:
         rendez_vous.preparer(conn, jour)
+        if bureau:
+            en_cours = frequentation.rendez_vous_en_cours(conn)
         liste = rendez_vous.lister(conn, depuis=jour, publics_seulement=True)
         ordre_lieux = rendez_vous.lister_lieux(conn)
         jeux = jeux_rendez_vous.jeux_publics(
@@ -295,7 +303,9 @@ def page_publique(request: Request, lieu: str | None = None,
         {"mois": rendez_vous.par_mois(affiches), "aujourd_hui": jour.isoformat(),
          "rien_d_annonce": not liste, "liens_lieux": liens_lieux, "liens_types": liens_types,
          "libelle_lieu": LIBELLE_FILTRE_LIEU, "libelle_type": LIBELLE_FILTRE_TYPE,
-         "libelle_voir_jeux": LIBELLE_VOIR_JEUX, "chips": chips})
+         "libelle_voir_jeux": LIBELLE_VOIR_JEUX, "chips": chips,
+         "bureau": bureau, "en_cours": en_cours,
+         **(_contexte_compteur(request) if bureau else {})})
 
 
 def _reponse_ics(contenu: str, nom_fichier: str) -> Response:
@@ -1022,7 +1032,9 @@ PHRASES_COMPTEUR = {
 # Les codes où rien n'a été compté parce que le geste ne le pouvait pas : ils
 # s'annoncent en `role="alert"`, les autres en `role="status"`.
 REFUS_COMPTEUR = {"rien_a_retirer", "aucune_premiere", "borne", "annule", "futur"}
-RETOURS = {"accueil", "fiche"}
+# « publique » : la page « Nos rendez-vous », où le bureau compte depuis le
+# menu (son compteur n'y paraît que pour lui).
+RETOURS = {"accueil", "fiche", "publique"}
 
 
 def _contexte_compteur(request: Request) -> dict:
@@ -1044,6 +1056,9 @@ def _vers_compteur(id_rendez_vous: int, code: str, retour: str) -> RedirectRespo
     requete = urlencode({"compte": code, "rdv": id_rendez_vous})
     if retour == "accueil":
         return RedirectResponse(f"{ACCUEIL}?{requete}#compteur-{id_rendez_vous}",
+                                status_code=303)
+    if retour == "publique":
+        return RedirectResponse(f"/rendez-vous?{requete}#compteur-{id_rendez_vous}",
                                 status_code=303)
     return RedirectResponse(f"{ACCUEIL}/{id_rendez_vous}?{requete}#compteur-{id_rendez_vous}",
                             status_code=303)

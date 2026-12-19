@@ -615,6 +615,51 @@ def test_rien_de_public(bases, conn, maintenant_fixe):
         assert r.status_code == 200, chemin
         assert "4321" not in r.text and "1234" not in r.text
         assert "première venue" not in r.text and "Présents" not in r.text
+        assert 'id="en-cours-titre"' not in r.text and "Gérer les rendez-vous" not in r.text
+
+
+def test_le_bureau_compte_depuis_nos_rendez_vous(admin, conn, maintenant_fixe):
+    """Le menu « Nos rendez-vous » mène le bureau au compteur : au téléphone,
+    en pleine soirée, c'est le chemin qu'il prend. Le geste revient sur la
+    page publique, ancré sur le compteur, le chiffre relu en base."""
+    from app.modules import ecrire_etat_module
+    ecrire_etat_module(conn, "rendez_vous", "tous")
+    ident = _ponctuel(conn, LUNDI)
+    page = admin.get("/rendez-vous").text
+    assert "En ce moment" in page and f'id="compteur-{ident}"' in page
+    assert 'name="retour" value="publique"' in page
+    assert page.index("En ce moment") < page.index("Gérer les rendez-vous")
+    for _ in range(3):
+        r = admin.post(f"/admin/rendez-vous/{ident}/compter",
+                       data={"geste": "plus", "retour": "publique"}, follow_redirects=False)
+        assert r.status_code == 303
+        assert r.headers["location"] == f"/rendez-vous?compte=plus&rdv={ident}#compteur-{ident}"
+    page = _lu(admin.get(r.headers["location"]))
+    assert 'role="status"' in page and "3 présents, dont 0 première venue" in page
+
+
+def test_un_rendez_vous_non_annonce_se_compte_aussi_depuis_la_page_publique(
+        admin, conn, maintenant_fixe):
+    """La carte du bureau ne suit pas l'annonce publique : un rendez-vous
+    réservé aux membres se compte aussi ; la liste publique, elle, ne le
+    montre toujours pas."""
+    from app.modules import ecrire_etat_module
+    ecrire_etat_module(conn, "rendez_vous", "tous")
+    id_lieu = _lieu(conn)
+    ident = rendez_vous.ajouter(conn, {
+        "date": LUNDI.isoformat(), "heure_debut": "20:00", "heure_fin": "23:00",
+        "id_lieu": str(id_lieu), "type": "soiree", "intitule": "Soirée membres"})
+    page = admin.get("/rendez-vous").text
+    assert f'id="compteur-{ident}"' in page
+    assert "Soirée membres" not in _client().get("/rendez-vous").text
+
+
+def test_hors_rendez_vous_le_bureau_a_le_lien_de_gestion(admin, conn, maintenant_fixe):
+    from app.modules import ecrire_etat_module
+    ecrire_etat_module(conn, "rendez_vous", "tous")
+    page = _lu(admin.get("/rendez-vous"))
+    assert "Pour le bureau" in page and "Aucun rendez-vous en cours" in page
+    assert 'href="/admin/rendez-vous"' in page and "rdv-compteur" not in page
 
 
 def test_journal_saisie_effacement_exports_jamais_le_compteur(admin, conn, maintenant_fixe,
