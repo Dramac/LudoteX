@@ -63,6 +63,13 @@ app = FastAPI(
     title="Prêt de jeux",
     description="Système de prêt de jeux de société par QR code (brique de prêt).",
     version=APP_VERSION,
+    # Pas de documentation d'API automatique (/docs, /redoc, /openapi.json).
+    # LudoteX sert des pages, pas une API : personne ne s'en sert, et le schéma
+    # de toutes les routes (administration comprise) était calculé à la
+    # première visite d'un robot puis gardé en mémoire par l'unique worker.
+    openapi_url=None,
+    docs_url=None,
+    redoc_url=None,
 )
 
 # Sert les ressources statiques (style.css, jsQR.js, scanner.js) sous /static.
