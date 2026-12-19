@@ -123,11 +123,18 @@
 <section class="carte adm-sensible" id="fin-evenement" aria-labelledby="adm-definitif">
   <h2 id="adm-definitif">Actions définitives</h2>
   <h3>Fin d'événement</h3>
+  {# Bouton masqué quand la clôture ne changerait rien (aucun prêt ni sortie
+     en cours, aucune annonce, pas de tombola ouverte :
+     `services.reste_a_cloturer`). L'adresse reste ouverte. #}
+  {% if a_cloturer %}
   <p class="stats-note">L'historique est conservé : les
     <a class="lien" href="/stats">statistiques</a> de l'édition restent
     consultables et exportables après la clôture. Une page de confirmation
     récapitule ce qui sera fait.</p>
   <p><a class="adm-bouton-danger" href="/admin/cloturer-prets">Clôturer tous les prêts…</a></p>
+  {% else %}
+  <p class="stats-note">Rien à clôturer : aucun prêt ni sortie en cours.</p>
+  {% endif %}
   {% if mode_formation %}
   <h3>Données de formation</h3>
   <p class="stats-note">Remet les données fictives de départ. Une page de

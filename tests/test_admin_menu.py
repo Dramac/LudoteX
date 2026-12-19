@@ -392,7 +392,7 @@ def test_cloture_get_rend_la_confirmation(admin, pret_ouvert, lignes_journal):
     assert _ouvert(pret_ouvert) and lignes_journal == []
 
 
-def test_cloture_ne_presse_pas_d_exporter_les_statistiques(admin):
+def test_cloture_ne_presse_pas_d_exporter_les_statistiques(admin, pret_ouvert):
     # La clôture ne supprime aucun prêt et les statistiques écartent les
     # retours qu'elle crée : le rappel « exporter avant de clôturer » (hérité
     # d'avant les éditions) laissait croire à une perte. Ni le tableau de bord
@@ -401,6 +401,43 @@ def test_cloture_ne_presse_pas_d_exporter_les_statistiques(admin):
         html = " ".join(admin.get(url).text.split())
         assert "avant de clôturer" not in html
         assert "restent consultables et exportables après la clôture" in html
+
+
+BOUTON_CLOTURE = 'href="/admin/cloturer-prets"'
+RIEN_A_CLOTURER = "Rien à clôturer : aucun prêt ni sortie en cours."
+
+
+def test_bouton_cloture_masque_sans_rien_a_cloturer(admin):
+    html = admin.get("/admin").text
+    assert BOUTON_CLOTURE not in html and RIEN_A_CLOTURER in html
+    # L'adresse reste ouverte : ne jamais bloquer.
+    assert admin.get("/admin/cloturer-prets").status_code == 200
+
+
+def test_bouton_cloture_present_avec_un_pret_puis_masque_apres(admin, pret_ouvert):
+    html = admin.get("/admin").text
+    assert BOUTON_CLOTURE in html and RIEN_A_CLOTURER not in html
+    apres = admin.post("/admin/cloturer-prets", data={"confirmation": "oui"}).text
+    assert BOUTON_CLOTURE not in apres and RIEN_A_CLOTURER in apres
+
+
+@pytest.mark.parametrize("requete", [
+    "INSERT INTO annonces_ecran (texte, posee_le, expire_le) "
+    "VALUES ('Tournoi à 15 h', '2026-01-01T10:00:00', '2026-01-01T12:00:00')",
+    "INSERT INTO tombola_editions (ouverte_le) VALUES ('2026-01-01T10:00:00')",
+    "INSERT OR REPLACE INTO pochettes (numero_pochette, occupe, ecartee) VALUES (1, 0, 1)",
+])
+def test_bouton_cloture_present_sans_pret_si_la_cloture_a_autre_chose_a_faire(
+        admin, bases, requete):
+    # Sans prêt en cours, la clôture efface encore les annonces, termine la
+    # tombola et remet en service les pochettes écartées : le bouton reste.
+    conn = _conn()
+    try:
+        conn.execute(requete)
+        conn.commit()
+    finally:
+        conn.close()
+    assert BOUTON_CLOTURE in admin.get("/admin").text
 
 
 def test_cloture_sans_confirmation_ne_cloture_rien(admin, pret_ouvert, lignes_journal):

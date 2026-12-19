@@ -217,11 +217,15 @@ def _rendre_dashboard(request: Request, message, *, ephemeres_nommes: int = 0,
         # signalement », règle déjà appliquée au rangement et à l'annonce
         # d'écran de salle.
         nb_signalements = services.compter_signalements_ouverts(conn)
+        # Bouton rouge de clôture masqué quand il n'y a rien à clôturer
+        # (`services.reste_a_cloturer`) ; le bureau ne le voit jamais.
+        a_cloturer = not bureau and services.reste_a_cloturer(conn)
     finally:
         conn.close()
     return templates.TemplateResponse(
         request, "admin_dashboard.html",
         {"message": message, "etat": etat, "nb_signalements": nb_signalements,
+         "a_cloturer": a_cloturer,
          # Après la clôture (lot comptoir-8b) : les QR éphémères encore
          # nommés, pour proposer de les libérer. 0 ailleurs : rien ne s'affiche.
          "ephemeres_nommes": ephemeres_nommes,

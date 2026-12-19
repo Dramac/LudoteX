@@ -2331,6 +2331,28 @@ def cloturer_evenement(conn: sqlite3.Connection) -> Cloture:
     return Cloture(nb, non_reclames)
 
 
+def reste_a_cloturer(conn: sqlite3.Connection) -> bool:
+    """
+    Vrai si `cloturer_evenement` changerait quelque chose de visible : un
+    prêt ou une sortie encore ouvert, un numéro de pochette occupé ou écarté,
+    une annonce d'écran de salle, une édition de tombola ouverte.
+
+    Le tableau de bord masque le bouton de clôture quand c'est faux : il n'y
+    a alors rien à clôturer. Les prêts seuls ne suffisent pas à le décider —
+    une tombola restée ouverte se rouvrirait l'année suivante avec les
+    numéros de l'an passé, et seule la clôture la termine. La purge des
+    vieux appareils, silencieuse, n'est pas une raison d'afficher le bouton.
+    Lecture seule ; la route `/admin/cloturer-prets` reste ouverte quoi
+    qu'il arrive (ne jamais bloquer).
+    """
+    return conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM prets WHERE date_retour IS NULL)"
+        " OR EXISTS (SELECT 1 FROM pochettes WHERE occupe = 1 OR ecartee = 1)"
+        " OR EXISTS (SELECT 1 FROM annonces_ecran)"
+        " OR EXISTS (SELECT 1 FROM tombola_editions WHERE close_le IS NULL)"
+    ).fetchone()[0] == 1
+
+
 def derniere_operation_pret(conn: sqlite3.Connection) -> str | None:
     """
     Horodatage ISO UTC de la dernière écriture dans `prets` — une sortie ou un

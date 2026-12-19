@@ -728,7 +728,9 @@ def test_a_traiter_au_bureau(bureau):
 
 def test_tableau_de_bord_admin_inchange(admin):
     page = admin.get("/admin").text
-    for present in ("État du serveur", "Actions définitives", "/admin/cloturer-prets",
+    # Le bouton de clôture lui-même n'apparaît que s'il reste quelque chose
+    # à clôturer (tests/test_admin_menu.py) : la section, elle, est toujours là.
+    for present in ("État du serveur", "Actions définitives", "Fin d'événement",
                     'href="/admin/motdepasse"'):
         assert present in page, present
     assert "mot de passe du bureau" not in page
