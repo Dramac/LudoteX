@@ -391,6 +391,16 @@ donnent pas exactement les mêmes octets pour ces images-là.
 
 - `templates.TemplateResponse` : signature **(request, nom, contexte, …)** —
   `request` en premier (version récente de Starlette).
+- **Routes et dépendances en `def`, jamais en `async def`.** L'application
+  tourne avec un seul worker. FastAPI fait tourner une fonction `def` dans un
+  fil à part, une `async def` sur la boucle d'événements : si elle ouvre
+  SQLite, chaque attente de verrou (`busy_timeout`) fige tout le site,
+  comptoir compris. Pour lire des champs à nom variable (`score_<id>`,
+  listes), prendre le formulaire en dépendance :
+  `form: FormData = Depends(envois.formulaire)`. Seules exceptions, les deux
+  routes de l'import du programme, qui lisent leur corps en flux borné et
+  passent le reste par `run_in_threadpool` ; `tests/test_routes_synchrones.py`
+  en tient la liste.
 - **Code de classement : un seul domicile, `app/classement.py`.** Listes de
   lettres, validation, lecture de la colonne CSV et les deux formats y vivent ;
   `app/etiquettes.py` ne fait que dessiner. Les **trois producteurs**

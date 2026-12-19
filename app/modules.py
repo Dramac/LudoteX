@@ -251,7 +251,7 @@ def garde_module(nom: str):
     (`routes/maintenance.py`), sans quoi elle s'ouvrirait au premier visiteur
     le jour où le bureau règle son module sur "tous".
     """
-    async def _dep(request: Request):
+    def _dep(request: Request):
         conn = get_connection()
         try:
             etat = lire_etat_module(conn, nom)
@@ -289,7 +289,7 @@ def garde_un_des_modules(*noms: str):
     Même avertissement que `garde_module` : c'est la VISIBILITÉ ; une route qui
     exige un jeton porte son `Depends(exiger_jeton)` en propre.
     """
-    async def _dep(request: Request):
+    def _dep(request: Request):
         conn = get_connection()
         try:
             etats = [lire_etat_module(conn, nom) for nom in noms]

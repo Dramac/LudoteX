@@ -29,6 +29,7 @@ from collections.abc import Collection
 from typing import BinaryIO
 from urllib.parse import parse_qsl
 
+from starlette.datastructures import FormData
 from starlette.requests import Request
 
 UN_MO = 1024 * 1024
@@ -69,6 +70,21 @@ def lire_borne(flux: BinaryIO, taille_max: int) -> bytes:
     if len(contenu) > taille_max:
         raise EnvoiTropLourd(taille_max)
     return contenu
+
+
+async def formulaire(request: Request) -> FormData:
+    """
+    Le formulaire de la requête, en dépendance : `form = Depends(formulaire)`.
+
+    Permet à une route qui lit des champs à nom variable (`score_<id>`,
+    `b_<creneau>_<poste>`, listes) d'être une route SYNCHRONE (`def`) :
+    FastAPI la fait alors tourner hors de la boucle d'événements. Une route
+    `async def` qui ouvre SQLite bloque l'unique worker, toutes requêtes
+    confondues, pendant chaque attente de verrou (`busy_timeout`).
+    Starlette garde le formulaire lu dans la requête : le lire ici puis par
+    les `Form(...)` de la route ne relit pas le corps.
+    """
+    return await request.form()
 
 
 async def lire_formulaire_borne(request: Request, taille_max: int,

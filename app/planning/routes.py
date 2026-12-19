@@ -48,10 +48,11 @@ from datetime import date, datetime
 from io import BytesIO
 from urllib.parse import quote
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse, Response
+from starlette.datastructures import FormData
 
-from app import admin_auth, admin_menu, journal
+from app import admin_auth, admin_menu, envois, journal
 from app.planning import demo, exports, services
 from app.planning.db import get_connection
 from app.services import FUSEAU_LOCAL, nom_association, theme_association
@@ -206,7 +207,8 @@ def collecte_form(request: Request, ev: int, code: str = ""):
 
 
 @router.post("/planning/collecte/{ev:int}")
-async def collecte_post(request: Request, ev: int):
+def collecte_post(request: Request, ev: int,
+                  form: FormData = Depends(envois.formulaire)):
     """
     Enregistre (ou met à jour) la réponse d'un bénévole, puis confirme.
 
@@ -219,7 +221,6 @@ async def collecte_post(request: Request, ev: int):
     la page et l'envoi) et contredisait frontalement la règle « ne jamais
     bloquer : message + rattrapage en un tap » (spec §2).
     """
-    form = await request.form()
     nom = form.get("nom", "")
     contact = form.get("contact", "")
     note = form.get("note", "")
@@ -607,11 +608,11 @@ def admin_creneau_suppr(request: Request, ev: int, id_creneau: int,
 
 
 @router.post("/planning/admin/{ev:int}/besoins")
-async def admin_besoins(request: Request, ev: int):
+def admin_besoins(request: Request, ev: int,
+                  form: FormData = Depends(envois.formulaire)):
     """Enregistre toute la matrice de besoins (champs `b_{creneau}_{poste}`)."""
     if (r := _garde(request)) is not None:
         return r
-    form = await request.form()
     conn = get_connection()
     try:
         for cle in form.keys():

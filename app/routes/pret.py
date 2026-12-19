@@ -107,8 +107,9 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
+from starlette.datastructures import FormData
 
-from app import admin_auth, carnet, jeux_rendez_vous, journal, services
+from app import admin_auth, carnet, envois, jeux_rendez_vous, journal, services
 from app.auth import exiger_jeton
 from app.db import get_connection
 from app.templating import templates
@@ -1408,8 +1409,9 @@ def signaler_ecran(request: Request, id_exemplaire: str, _=Depends(exiger_jeton)
 
 
 @router.post("/{id_exemplaire}/signaler")
-async def signaler_confirmer(request: Request, id_exemplaire: str,
-                              _=Depends(exiger_jeton)):
+def signaler_confirmer(request: Request, id_exemplaire: str,
+                       _=Depends(exiger_jeton),
+                       form: FormData = Depends(envois.formulaire)):
     """
     Enregistre le signalement (POST). Ne bloque JAMAIS le prêt (§6 de la
     note) : cette route n'a aucun effet sur les autres actions de l'écran,
@@ -1423,7 +1425,6 @@ async def signaler_confirmer(request: Request, id_exemplaire: str,
     des catégories actives, elle ne fait jamais confiance à ce que le
     formulaire a envoyé (§8 de la note).
     """
-    form = await request.form()
     texte = form.get("texte", "")
     id_categorie_brut = (form.get("id_categorie") or "").strip()
 

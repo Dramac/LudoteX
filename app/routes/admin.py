@@ -30,8 +30,9 @@ from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
+from starlette.datastructures import FormData
 from fastapi.routing import APIRoute
 
 from app import (admin_auth, admin_menu, auth, bgg, bgg_api, bgg_recherche, carnet,
@@ -4794,7 +4795,8 @@ def fonctionnalites_formulaire(request: Request):
 
 
 @router.post("/fonctionnalites")
-async def fonctionnalites_enregistrer(request: Request):
+def fonctionnalites_enregistrer(request: Request,
+                                form: FormData = Depends(envois.formulaire)):
     """
     Enregistre l'état de chaque module soumis dans le formulaire,
     puis redirige vers le GET (pattern POST-Redirect-GET).
@@ -4806,7 +4808,6 @@ async def fonctionnalites_enregistrer(request: Request):
         lire_etats_modules,
     )
 
-    form = await request.form()
     conn = get_connection()
     try:
         # État lu AVANT écriture : le formulaire renvoie TOUS les modules à

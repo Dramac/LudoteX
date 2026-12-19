@@ -18,8 +18,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
+from starlette.datastructures import FormData
 
-from app import journal
+from app import envois, journal
 from app.auth import exiger_jeton
 from app.templating import templates
 from app.tournoi import gagnant, inscrits, routes, services
@@ -113,11 +114,12 @@ def page(request: Request, id_tournoi: int, _=Depends(exiger_jeton), fait: str =
 
 @router.post("/tournoi/{id_tournoi:int}/inscrits")
 @router.post("/tournoi/{id_tournoi:int}/participant")
-async def inscrire(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
-                   pseudo: str = Form(""), jeton: str = Form(""), complet: str = Form(""),
-                   homonymes: str = Form(""), retablir: str = Form("")):
+def inscrire(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
+             pseudo: str = Form(""), jeton: str = Form(""), complet: str = Form(""),
+             homonymes: str = Form(""), retablir: str = Form(""),
+             form: FormData = Depends(envois.formulaire)):
     """Inscrit au comptoir ; un refus ou une question rend la page, saisie gardée."""
-    membres = routes._membres_du_formulaire(await request.form())
+    membres = routes._membres_du_formulaire(form)
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)
@@ -176,11 +178,12 @@ def corriger_page(request: Request, id_tournoi: int, id_inscription: int,
 
 
 @router.post("/tournoi/{id_tournoi:int}/inscrits/{id_inscription:int}/corriger")
-async def corriger(request: Request, id_tournoi: int, id_inscription: int,
-                   _=Depends(exiger_jeton), pseudo: str = Form(""), homonymes: str = Form(""),
-                   avec_membres: str = Form("")):
+def corriger(request: Request, id_tournoi: int, id_inscription: int,
+             _=Depends(exiger_jeton), pseudo: str = Form(""), homonymes: str = Form(""),
+             avec_membres: str = Form(""),
+             form: FormData = Depends(envois.formulaire)):
     """Corrige ; les membres ne changent que si le formulaire les montrait."""
-    membres = routes._membres_du_formulaire(await request.form())
+    membres = routes._membres_du_formulaire(form)
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)

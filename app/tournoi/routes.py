@@ -38,8 +38,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse, Response
+from starlette.datastructures import FormData
 
-from app import auth, journal, organisation
+from app import auth, envois, journal, organisation
 from app.auth import exiger_jeton
 from app.services import (
     inscription_tournoi_reservee,
@@ -407,8 +408,9 @@ def inscription_formulaire(request: Request, id_tournoi: int):
 
 
 @router.post("/tournoi/{id_tournoi:int}/inscription")
-async def inscription_action(request: Request, id_tournoi: int,
-                             pseudo: str = Form("")):
+def inscription_action(request: Request, id_tournoi: int,
+                       pseudo: str = Form(""),
+                       form: FormData = Depends(envois.formulaire)):
     """
     Enregistre une inscription publique. En cas de succès, affiche l'écran de
     confirmation AVEC le code de désinscription (RGPD : e-mail jamais stocké).
@@ -420,7 +422,6 @@ async def inscription_action(request: Request, id_tournoi: int,
     """
     if _inscription_au_comptoir(request):
         return RedirectResponse(f"/tournoi/{id_tournoi}", status_code=303)
-    form = await request.form()
     membres = _membres_du_formulaire(form)
     conn = get_connection()
     try:
@@ -911,12 +912,12 @@ def scores_formulaire(request: Request, id_tournoi: int, _=Depends(exiger_jeton)
 
 
 @router.post("/tournoi/{id_tournoi:int}/scores")
-async def scores_action(request: Request, id_tournoi: int, _=Depends(exiger_jeton)):
+def scores_action(request: Request, id_tournoi: int, _=Depends(exiger_jeton),
+                  form: FormData = Depends(envois.formulaire)):
     """
     Enregistre les scores saisis. Les champs du formulaire sont nommés
     `score_<id_inscription>` (vide = score effacé/non saisi).
     """
-    form = await request.form()
     scores: dict[int, int | None] = {}
     for cle, valeur in form.items():
         if not cle.startswith("score_"):
@@ -990,14 +991,14 @@ def rondes_formulaire(request: Request, id_tournoi: int, _=Depends(exiger_jeton)
 
 
 @router.post("/tournoi/{id_tournoi:int}/rondes/{ronde:int}/resultats")
-async def rondes_resultats(request: Request, id_tournoi: int, ronde: int,
-                           _=Depends(exiger_jeton)):
+def rondes_resultats(request: Request, id_tournoi: int, ronde: int,
+                     _=Depends(exiger_jeton),
+                     form: FormData = Depends(envois.formulaire)):
     """
     Enregistre les résultats d'une ronde. En BO3 : manches gagnées (champs
     `ma_<id>`/`mb_<id>`, vainqueur déduit, nul autorisé). Sinon : vainqueur
     direct (champs `res_<id_rencontre>` ∈ {a,b,nul}).
     """
-    form = await request.form()
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)
@@ -1099,14 +1100,14 @@ def arbre_formulaire(request: Request, id_tournoi: int, _=Depends(exiger_jeton))
 
 
 @router.post("/tournoi/{id_tournoi:int}/arbre/{tour:int}/resultats")
-async def arbre_resultats(request: Request, id_tournoi: int, tour: int,
-                          _=Depends(exiger_jeton)):
+def arbre_resultats(request: Request, id_tournoi: int, tour: int,
+                    _=Depends(exiger_jeton),
+                    form: FormData = Depends(envois.formulaire)):
     """
     Enregistre les vainqueurs d'un tour. En BO3 : manches gagnées (`ma_`/`mb_`,
     pas de nul → égalité = pas de vainqueur). Sinon : vainqueur direct
     (`res_<id_rencontre>` ∈ {a,b}).
     """
-    form = await request.form()
     conn = get_connection()
     try:
         t = services.get_tournoi(conn, id_tournoi)

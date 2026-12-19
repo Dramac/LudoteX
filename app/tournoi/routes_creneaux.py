@@ -41,8 +41,9 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
+from starlette.datastructures import FormData
 
-from app import journal
+from app import envois, journal
 from app.auth import exiger_jeton
 from app.db import get_connection as get_pret_connection
 from app.modules import ModuleDesactive, lire_etat_module, modules_actifs
@@ -292,8 +293,8 @@ def nouveau(request: Request, _=Depends(exiger_jeton), tournoi: str = "", retour
 
 
 @router.post("/creneaux/nouveau")
-async def nouveau_creer(request: Request, _=Depends(exiger_jeton)):
-    form = await request.form()
+def nouveau_creer(request: Request, _=Depends(exiger_jeton),
+                  form: FormData = Depends(envois.formulaire)):
     saisie = saisie_depuis_formulaire(form)
     programme_actif, tournois_actif = _modules()
     _imposer_genre(saisie, programme_actif, tournois_actif)
@@ -341,8 +342,8 @@ def modifier(request: Request, id_creneau: int, _=Depends(exiger_jeton),
 
 
 @router.post("/creneaux/{id_creneau:int}/modifier")
-async def modifier_enregistrer(request: Request, id_creneau: int, _=Depends(exiger_jeton)):
-    form = await request.form()
+def modifier_enregistrer(request: Request, id_creneau: int, _=Depends(exiger_jeton),
+                         form: FormData = Depends(envois.formulaire)):
     saisie = saisie_depuis_formulaire(form)
     retour = str(form.get("retour") or "")
     programme_actif, tournois_actif = _modules()
@@ -422,8 +423,8 @@ def dupliquer(request: Request, id_creneau: int, _=Depends(exiger_jeton),
 
 
 @router.post("/creneaux/{id_creneau:int}/dupliquer")
-async def dupliquer_creer(request: Request, id_creneau: int, _=Depends(exiger_jeton)):
-    form = await request.form()
+def dupliquer_creer(request: Request, id_creneau: int, _=Depends(exiger_jeton),
+                    form: FormData = Depends(envois.formulaire)):
     debut = str(form.get("date_heure") or "")
     retour = str(form.get("retour") or "")
     programme_actif, tournois_actif = _modules()
@@ -526,13 +527,14 @@ def publier_confirmation(request: Request, _=Depends(exiger_jeton)):
 
 
 @router.post(PUBLIER)
-async def publier_action(request: Request, _=Depends(exiger_jeton)):
+def publier_action(request: Request, _=Depends(exiger_jeton),
+                   form: FormData = Depends(envois.formulaire)):
     """
     Publie exactement la liste affichée (`ids`, un seul champ : pas de limite au
     nombre de champs). Liste changée ou illisible : rien n'est écrit, la liste
     à jour revient. Une ligne de journal par séance, vocabulaire existant.
     """
-    texte = str((await request.form()).get("ids") or "")
+    texte = str(form.get("ids") or "")
     ids = [int(i) for i in texte.split(",")] \
         if re.fullmatch(r"[0-9]{1,9}(,[0-9]{1,9})*", texte) else []
     programme_actif, tournois_actif = _modules()

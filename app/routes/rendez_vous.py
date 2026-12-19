@@ -71,11 +71,12 @@ from __future__ import annotations
 from datetime import date, timedelta
 from urllib.parse import quote, urlencode
 
-from fastapi import APIRouter, Form, Query, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import RedirectResponse, Response
+from starlette.datastructures import FormData
 
-from app import (admin_auth, admin_menu, exports, frequentation, jeux_rendez_vous, journal,
-                 kit_publication, logo, rendez_vous, services, valises)
+from app import (admin_auth, admin_menu, envois, exports, frequentation, jeux_rendez_vous,
+                 journal, kit_publication, logo, rendez_vous, services, valises)
 from app.categories_jeu import cle
 from app.db import get_connection
 from app.modules import lire_etat_module, module_visible
@@ -1277,7 +1278,8 @@ def admin_rdv_ranger(request: Request, id_rendez_vous: int, id_exemplaire: str =
 
 
 @router_admin.post("/{id_rendez_vous:int}/jeux")
-async def admin_rdv_jeux(request: Request, id_rendez_vous: int):
+def admin_rdv_jeux(request: Request, id_rendez_vous: int,
+                   formulaire: FormData = Depends(envois.formulaire)):
     """
     La liste à cocher de fin de rendez-vous : cocher ajoute, décocher retire.
     Seule la différence avec l'affichage s'écrit (`avant` : les cases
@@ -1285,7 +1287,6 @@ async def admin_rdv_jeux(request: Request, id_rendez_vous: int):
     """
     if (garde := _garde(request)):
         return garde
-    formulaire = await request.form()
     coches = [str(v) for v in formulaire.getlist("joue")][:2000]
     avant = [str(v) for v in formulaire.getlist("avant")][:2000]
     conn = get_connection()
@@ -1454,11 +1455,11 @@ def admin_valises(request: Request, rdv: str | None = None, valise: str | None =
 
 
 @router_admin.post("/valises")
-async def admin_valise_partir(request: Request):
+def admin_valise_partir(request: Request,
+                        formulaire: FormData = Depends(envois.formulaire)):
     """Fait partir une valise : la sortie est créée, son contenu FIGÉ. Journalisé."""
     if (garde := _garde(request)):
         return garde
-    formulaire = await request.form()
     id_emplacement = str(formulaire.get("id_emplacement", ""))
     depart_le = str(formulaire.get("depart_le", ""))
     ids_rdv = [str(v) for v in formulaire.getlist("rendez_vous")][:200]
@@ -1539,11 +1540,11 @@ def admin_valise_pdf(request: Request, id_sortie: int):
 
 
 @router_admin.post("/valises/{id_sortie:int}/modifier")
-async def admin_valise_modifier(request: Request, id_sortie: int):
+def admin_valise_modifier(request: Request, id_sortie: int,
+                          formulaire: FormData = Depends(envois.formulaire)):
     """Corrige la date de départ et les rendez-vous couverts (jamais le contenu). Journalisé."""
     if (garde := _garde(request)):
         return garde
-    formulaire = await request.form()
     conn = get_connection()
     try:
         r = valises.modifier(conn, id_sortie, str(formulaire.get("depart_le", "")),
@@ -1710,11 +1711,11 @@ def admin_valise_retour_scan(request: Request, id_sortie: int, id_exemplaire: st
 
 
 @router_admin.post("/valises/{id_sortie:int}/retour/cases")
-async def admin_valise_retour_cases(request: Request, id_sortie: int):
+def admin_valise_retour_cases(request: Request, id_sortie: int,
+                              formulaire: FormData = Depends(envois.formulaire)):
     """Le contrôle sans caméra : une case par jeu, seule la différence s'écrit. Non journalisé."""
     if (garde := _garde(request)):
         return garde
-    formulaire = await request.form()
     coches = [str(v) for v in formulaire.getlist("revenu")][:2000]
     avant = [str(v) for v in formulaire.getlist("avant")][:2000]
     conn = get_connection()
