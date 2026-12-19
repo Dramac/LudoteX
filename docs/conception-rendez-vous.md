@@ -97,6 +97,16 @@ accepté : deux lignes, deux `date_prevue`, rien ne se heurte.
 est appelée à l'affichage de la page publique, de l'abonnement `.ics` et de
 l'accueil du bureau.
 
+**Pas depuis l'accueil `/`** (lot accueil-2) : la page la plus vue du site
+n'écrit rien. Son bloc « Prochains rendez-vous » lit ce qui existe
+(`lister(..., limite=3)`). Il ne manque un rendez-vous que si personne n'a
+ouvert la page publique, l'abonnement, le calendrier du bureau, les valises
+ni le kit depuis un moment : la marque couvre alors moins loin que les trois
+prochains (un mois sans visite peut suffire à priver l'accueil du troisième
+rendez-vous d'un régulier mensuel ; il faut près de trois mois pour le
+vider). Un agenda abonné, qui relit l'abonnement de lui-même, suffit à
+l'éviter.
+
 - Une marque dans `parametres` (`rendez_vous_prepare_jusqu_au`) dit jusqu'où
   c'est déjà fait. Couvert : **une seule lecture**, rien d'autre (mesuré
   autour de 5 µs sur une base de quelques réguliers). Sinon, seuls les jours
@@ -260,6 +270,12 @@ d'administration gardent leur `_garde` (administrateur seul) ou
   recherche Google Maps « nom, adresse » ; le serveur n'appelle rien, c'est
   le visiteur qui suit le lien) ; l'abonnement est en **bas** de page, un
   lien discret y mène depuis l'en-tête.
+- **Accueil `/`** (lot accueil-2) : bloc « Prochains rendez-vous », les
+  trois premiers rendez-vous de la page publique (annulés compris), avec la
+  même carte (`_rdv_carte.html`) mais sans ses jeux, et un lien « Voir tous
+  les rendez-vous ». Même visibilité que la page pour ce visiteur (rien en
+  « discret » pour le public) ; masqué les jours de l'événement. Lu dans la
+  connexion que la route ouvre déjà : aucune ouverture de plus.
 - **Filtres** `?lieu=<id_lieu>` et `?type=<type>` : les valeurs présentes
   parmi les rendez-vous affichables (un lieu archivé qui porte encore un
   rendez-vous à venir compris) ; une ligne n'existe, et un paramètre ne

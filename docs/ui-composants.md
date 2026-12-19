@@ -634,7 +634,8 @@ liste vide couvre toute la ligne. `.catalogue-liste` seule reste une liste
 simple (accueil, tournois, palmarès) : ne pas y poser la grille.
 
 **Le scanner** (série grand écran, lot 5) suit le même remède avec
-`page-comptoir`, à son propre seuil de 1 024 px : voir § 32.
+`page-comptoir`, à son propre seuil de 1 024 px : voir § 32. **L'accueil**
+(lot accueil-2), avec `page-accueil`, au même seuil : voir § 33.
 
 **Décision Simon du 2026-08-10** — cinq écrans passent en `contenu-large` :
 `/tournoi/<id>/gerer` et `/tournois` (listes de travail, critère 3),
@@ -1792,3 +1793,28 @@ scanner, il porte un champ caché `retour` à **valeur fermée**
 toute autre valeur ramène à `/live/annonce`. Le formulaire du bureau
 (`admin_live.html`) reste le sien (autre route, durée en minutes).
 
+## 33. Accueil sur ordinateur — `.accueil-grille`, `_rdv_carte.html` (lot accueil-2)
+
+`/` à partir de **1 024 px** (seuil du menu à plat et du poste de comptoir,
+§ 27 et 32) : deux colonnes, la **carte d'accueil** à gauche (et la tombola
+s'il y en a), **ce qui est daté** à droite — la frise « Programme du
+week-end », « Ça commence bientôt », « Prochains rendez-vous ». Sous le
+seuil, la page d'un téléphone ou d'une tablette est celle d'avant, au pixel
+près, dans le même ordre de blocs.
+
+| Classe | Rôle | Règle d'emploi |
+| --- | --- | --- |
+| `.page-accueil` (sur `<main>`) | La page d'accueil. | Avec `.contenu-large` seulement quand un bloc daté existe (`deux_colonnes`, calculé par la route). Sous 1 024 px, `.page-accueil.contenu-large` revient à 540 px (recopiés de `.contenu`, un test vérifie l'égalité). Sans rien de daté, une seule colonne centrée de **44 rem** à partir de 1 024 px : les trois boutons de la carte tiennent sur une ligne. |
+| `.accueil-grille`, `.accueil-gauche`, `.accueil-droite` | La grille et ses deux colonnes. | Grille `minmax(0, 5fr) minmax(0, 7fr)`, 16 px d'écart, posée **seulement** dans `@media (min-width: 1024px)` et avec `.contenu-large`. Sous le seuil, de simples blocs sans style. L'ordre du DOM est l'ordre de lecture (gauche, puis droite) : ni `order` ni placement à rebours. |
+| `.accueil-rdv`, `.accueil-rdv-liste`, `.accueil-rdv-lien` | Le bloc « Prochains rendez-vous ». | Les `NB_RENDEZ_VOUS_ACCUEIL` (3) premiers rendez-vous publics à venir, annulés compris ; une carte par ligne (`.rdv-grille` ramenée à une colonne) ; lien « Voir tous les rendez-vous ». Masqué les jours de l'événement. |
+
+**La frise reste dans la colonne de droite** (arbitrage E du lot) : la mettre
+sur toute la largeur, sous les deux colonnes, l'aurait placée après « Ça
+commence bientôt » et les rendez-vous dans le DOM, donc changé l'ordre des
+blocs d'un téléphone, ou désaccordé l'œil et la tabulation.
+
+**La carte d'un rendez-vous a un seul domicile** : `_rdv_carte.html`, incluse
+par `/rendez-vous` et par l'accueil. Ses jeux (`r.jeux`, `libelle_voir_jeux`)
+sont facultatifs : l'accueil ne les fournit pas, la carte s'en passe. Le
+fragment commence par `<li` (commentaire fermé par `-#}`) : la page publique
+rend exactement le HTML d'avant l'extraction.

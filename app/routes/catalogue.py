@@ -43,6 +43,11 @@ FENETRE_IMMINENTS_MIN = 60
 # ordinairement deux ou trois.
 SEUIL_LIENS_LIEUX = 8
 
+# Bloc « Prochains rendez-vous » de l'accueil (lot accueil-2, arbitrage B
+# tranché par Simon le 2026-12-19) : les trois prochains, annulés compris.
+# La page /rendez-vous montre les autres.
+NB_RENDEZ_VOUS_ACCUEIL = 3
+
 
 @router.get("/")
 def accueil(request: Request):
@@ -51,34 +56,68 @@ def accueil(request: Request):
     d'entrée). Donne accès aux outils publics (catalogue, tournois, programme),
     rappelle le nombre de jeux disponibles au prêt et annonce **ce qui commence
     dans l'heure** — tournois ET animations mélangés, triés par heure.
+
+    Toute l'année (lot accueil-2) : la frise « Programme du week-end » et le
+    bouton « Programme » ne paraissent que s'il reste une séance publique à
+    venir (même règle que le menu du visiteur) ; les prochains rendez-vous,
+    hors des jours de l'événement. Aucune écriture : les rendez-vous
+    réguliers ne sont PAS préparés ici (`rendez_vous.preparer` écrit), on lit
+    ceux qui existent.
+
+    Lectures. Le menu (`menu_navigation`, mémorisé pour la requête et repris
+    tel quel par `base.html`) a déjà lu la visibilité des modules et, pour un
+    visiteur, la règle « à venir » : la route les reprend au lieu de les
+    relire. Une connexion à la base de prêt (chiffres, date, rendez-vous,
+    tombola), une à la base des tournois si l'un de ses modules est visible.
+    Chaque base est lue par sa route : la date vit dans la base de prêt, la
+    route la transmet au module tournoi.
     """
-    from datetime import datetime, timedelta
+    from datetime import datetime
 
-    from app.tournoi import programme
+    from app import tombola
+    from app.menu import menu_navigation
+    from app.services import FUSEAU_UTC
+    from app.tournoi import programme, vues
+    from app.tournoi.grille import jours_de_l_evenement
 
-    conn = get_connection()
-    try:
-        total, disponible = services.compter_exemplaires_disponibles(conn)
-        date_evenement = services.lire_parametre(conn, "evenement_date")
-    finally:
-        conn.close()
-
+    menu = menu_navigation(request)
     # Si un module est désactivé (ou réservé aux bénévoles, pour un
     # visiteur non activé), on ne calcule même pas ses données — sinon
     # l'accueil afficherait le contenu d'un module que l'administrateur vient
-    # de masquer. Les deux sources sont indépendantes : l'une peut manquer
-    # sans que l'autre disparaisse.
-    voir_tournois = module_visible(request, "tournois")
-    voir_programme = module_visible(request, "programme")
+    # de masquer. Les sources sont indépendantes : l'une peut manquer sans que
+    # l'autre disparaisse. La tombola : pour un visiteur, le bloc n'apparaît
+    # qu'en état « tous » ; en « discret », /tombola répond mais l'accueil ne
+    # la montre pas (« lien masqué »), et en « bénévoles » seuls les
+    # bénévoles la voient. Même règle pour les rendez-vous.
+    voir_tournois = menu.visible(request, "tournois")
+    voir_programme = menu.visible(request, "programme")
+    voir_tombola = menu.visible(request, "tombola")
+    voir_rdv = menu.visible(request, "rendez_vous")
 
-    jours = []
-    if date_evenement:
-        try:
-            jour1 = datetime.strptime(date_evenement, "%Y-%m-%d").date()
-            jours = [jour1, jour1 + timedelta(days=1)]
-        except ValueError:
-            jours = []
+    jour = rendez_vous.aujourd_hui()
+    prochains_rdv = []
+    tirages_tombola = []
+    conn = get_connection()
+    try:
+        total, disponible = services.compter_exemplaires_disponibles(conn)
+        jours = jours_de_l_evenement(services.lire_parametre(conn, "evenement_date"))
+        # Les jours de l'événement, l'accueil est à l'événement : pas de
+        # rendez-vous (arbitrage C, Simon, 2026-12-19). En préparation et le
+        # reste de l'année, les prochains, annulés compris, comme la page
+        # publique (le public venu pour rien est le pire cas).
+        if voir_rdv and jour not in jours:
+            prochains_rdv = rendez_vous.lister(conn, depuis=jour, publics_seulement=True,
+                                               limite=NB_RENDEZ_VOUS_ACCUEIL)
+        if voir_tombola:
+            tirages_tombola = tombola.numeros_affiches(conn)
+    finally:
+        conn.close()
 
+    # « Reste-t-il une séance publique à venir ? » : la règle du menu
+    # (`vues.seance_publique_a_venir`). Le menu du visiteur l'a déjà lue
+    # (`Menu.programme_a_venir`) ; pour un bénévole il ne la lit pas (None),
+    # et la route la pose dans la connexion qu'elle ouvre de toute façon.
+    a_venir = menu.programme_a_venir
     imminents = []
     planning = []
     if voir_tournois or voir_programme:
@@ -91,34 +130,28 @@ def accueil(request: Request):
                 if (e["source"] == "tournoi" and voir_tournois)
                 or (e["source"] == "programme" and voir_programme)
             ]
-            planning = programme.planning_fusionne(
-                conn_t, jours,
-                avec_tournois=voir_tournois, avec_programme=voir_programme,
-            ) if jours else []
+            if a_venir is None:
+                a_venir = vues.seance_publique_a_venir(
+                    conn_t, jours, datetime.now(FUSEAU_UTC),
+                    programme=voir_programme, tournois=voir_tournois)
+            if a_venir and jours:
+                planning = programme.planning_fusionne(
+                    conn_t, jours,
+                    avec_tournois=voir_tournois, avec_programme=voir_programme)
         finally:
             conn_t.close()
-
-    # Tombola (série tombola, lot 2) : même règle que ci-dessus, et dans la
-    # base de PRÊT (jamais mêlée à la connexion des tournois ci-dessus). Pour
-    # un visiteur, le bloc n'apparaît donc qu'en état « tous » : en
-    # « discret », /tombola répond mais l'accueil ne la montre pas (« lien
-    # masqué »), et en « bénévoles » seuls les bénévoles la voient.
-    tirages_tombola = []
-    if module_visible(request, "tombola"):
-        from app import tombola
-
-        conn = get_connection()
-        try:
-            tirages_tombola = tombola.numeros_affiches(conn)
-        finally:
-            conn.close()
+    else:
+        a_venir = False
 
     planning_non_vide = any(not j["vide"] for j in planning)
     return templates.TemplateResponse(
         request, "accueil.html",
         {"total": total, "disponible": disponible, "imminents": imminents,
          "planning": planning, "planning_non_vide": planning_non_vide,
-         "tirages_tombola": tirages_tombola},
+         "tirages_tombola": tirages_tombola, "prochains_rdv": prochains_rdv,
+         "voir_tournois": voir_tournois, "voir_programme": voir_programme,
+         "programme_a_venir": bool(a_venir),
+         "deux_colonnes": bool(planning_non_vide or imminents or prochains_rdv)},
     )
 
 

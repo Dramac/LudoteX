@@ -1034,6 +1034,33 @@ summary:focus-visible,
 .accueil-outils { display: flex; flex-wrap: wrap; gap: 12px; }
 .accueil-outils .bouton { flex: 1 1 200px; margin: 0; }
 
+/* Accueil sur ordinateur (lot accueil-2 ; docs/ui-composants.md § 33). À
+   partir de 1 024 px (seuil du menu à plat et du poste de comptoir), deux
+   colonnes : la carte d'accueil (et la tombola) à gauche, ce qui est daté à
+   droite. Le gabarit ne pose `contenu-large` que s'il y a quelque chose de
+   daté ; sinon une colonne centrée de 44 rem, où les trois boutons de la
+   carte tiennent sur une ligne. L'ordre du DOM est celui de la lecture
+   (gauche, puis droite) : aucun placement à rebours.
+   Sous le seuil, la page d'avant au pixel près : les colonnes sont de
+   simples blocs, et la page garde la largeur de .contenu (540px, recopiée :
+   un test vérifie l'égalité) — `.contenu-large` vaut min(1180px, 96vw) à
+   toute largeur (le piège du lot grand-ecran-1). */
+@media not all and (min-width: 1024px) {
+  .page-accueil.contenu-large { max-width: 540px; }
+}
+@media (min-width: 1024px) {
+  .page-accueil:not(.contenu-large) { max-width: 44rem; }
+  .page-accueil.contenu-large .accueil-grille {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 16px;
+    align-items: start;
+  }
+}
+/* Prochains rendez-vous : la carte de la page publique, une par ligne. */
+.rdv-grille.accueil-rdv-liste { grid-template-columns: minmax(0, 1fr); }
+.accueil-rdv-lien { margin: 12px 0 0; }
+
 /* Résultat d'action */
 .resultat {
   border-radius: 12px;

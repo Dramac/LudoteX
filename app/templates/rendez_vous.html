@@ -56,78 +56,7 @@
     {# Un rendez-vous ANNULÉ reste affiché jusqu'à sa date (le public venu
        pour rien est le pire cas) : barré, ET dit en mots, avec son motif.
        Le barré ne pâlit pas le texte : même couleur, même contraste. #}
-    <li class="rdv{% if r.annule %} rdv-annule{% endif %}">
-      {# Le pavé de date se lit d'un coup d'œil ; il est masqué aux lecteurs
-         d'écran, qui lisent la date en toutes lettres dans `.rdv-quand`. #}
-      <div class="rdv-pave" aria-hidden="true">
-        <span class="rdv-pave-jour">{{ r.pave.jour }}</span>
-        <span class="rdv-pave-numero">{{ r.pave.numero }}</span>
-        <span class="rdv-pave-mois">{{ r.pave.mois }}</span>
-      </div>
-      <div class="rdv-corps">
-      {% if r.annule %}
-        <p class="rdv-mention-annule"><strong>Annulé</strong>{% if r.motif_annulation %} : {{ r.motif_annulation }}{% endif %}</p>
-      {% endif %}
-      <h3 class="rdv-titre">
-        {% if r.annule %}<s>{{ r.titre }}</s>{% else %}{{ r.titre }}{% endif %}
-      </h3>
-      {# Date dite UNE fois à l'œil, par le pavé (lot agenda-6) ; en toutes
-         lettres pour les lecteurs d'écran, qui ne lisent pas le pavé. #}
-      <p class="rdv-quand">
-        {% if r.annule %}<s>{% endif %}<span class="sr-only">{{ r.date_txt | capitalize }}, </span><span class="rdv-type">{{ r.type_txt }}</span>
-        {{ r.heures_txt }}{% if r.annule %}</s>{% endif %}
-      </p>
-      {# Le lieu, puis son adresse en petit : tout entière un lien vers la
-         carte (`rendez_vous.url_carte`, Google Maps), même onglet. Sans
-         adresse, le nom seul et aucun lien. #}
-      <p class="rdv-ou">{{ r.lieu_nom }}</p>
-      {% if r.lieu_carte %}
-      <p class="rdv-adresse"><a class="rdv-adresse-lien" href="{{ r.lieu_carte }}"><span class="rdv-epingle" aria-hidden="true">📍</span><span>{{ r.lieu_adresse }}<span class="sr-only"> (ouvrir la carte)</span></span></a></p>
-      {% endif %}
-      {% if r.deplace and not r.annule %}
-        <p class="rdv-note">Déplacé : il était prévu le {{ r.date_prevue_txt }}.</p>
-      {% endif %}
-      {# Les jeux (lot agenda-2) : des noms de jeux seulement, jamais le nom
-         d'un emplacement (réglage de rangement), ni « Joué ce soir », ni la
-         fréquentation. Règles : routes/rendez_vous.py::_jeux_affiches.
-         « Ajouter à mon agenda » et « Voir les jeux » côte à côte, sur une
-         ligne qui passe à la ligne si elle manque de place (`.rdv-liens`) :
-         chacun dans son paragraphe, deux cibles de 44 px et deux marges
-         prenaient près de 120 px de haut par carte. #}
-      {% set j = r.jeux %}
-      {% if not r.annule or (j and j.lien) %}
-      <p class="rdv-liens">
-        {%- if not r.annule %}
-        <a class="lien rdv-cible" href="/rendez-vous/{{ r.id_rendez_vous }}/agenda.ics"
-           aria-label="Ajouter à mon agenda : {{ r.titre }}, {{ r.date_txt }}">Ajouter à mon agenda</a>
-        {%- endif %}
-        {%- if j and j.lien %}
-        <a class="lien rdv-cible" href="{{ j.lien }}"
-           aria-label="{{ libelle_voir_jeux }} : {{ r.titre }}, {{ r.date_txt }}">{{ libelle_voir_jeux }}</a>
-        {%- if j.nb_apportes %}
-        <span class="rdv-note">(plus {{ j.nb_apportes }} {{ pluriel(j.nb_apportes, 'jeu apporté', 'jeux apportés') }} pour ce rendez-vous)</span>
-        {%- endif %}
-        {%- endif %}
-      </p>
-      {% endif %}
-      {% if j and (j.liste or not j.lien) %}
-      <div class="rdv-jeux">
-        {% if j.liste %}
-        <details class="rdv-jeux-liste">
-          <summary>{% if j.nb == 1 %}Le jeu sur place{% else %}Les {{ j.nb }} jeux sur place{% endif %}</summary>
-          <ul>
-            {% for t in j.liste %}
-            <li><a class="lien" href="/jeu/{{ t.id_exemplaire }}">{{ t.nom }}</a></li>
-            {% endfor %}
-          </ul>
-        </details>
-        {% elif not j.lien %}
-        <p>{{ j.nb }} {{ pluriel(j.nb, 'jeu', 'jeux') }} sur place.</p>
-        {% endif %}
-      </div>
-      {% endif %}
-      </div>
-    </li>
+    {% include "_rdv_carte.html" %}
     {% endfor %}
   </ul>
 </section>

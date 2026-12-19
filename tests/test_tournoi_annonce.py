@@ -71,7 +71,10 @@ def visiteur(client, monkeypatch):
 def horloge(request, monkeypatch):
     """L'heure qu'il est, figée de part et d'autre de minuit (voir outils_horloge)."""
     ici = datetime.combine(REFERENCE, time(*request.param), FUSEAU_LOCAL)
-    figer_horloge(monkeypatch, ici, services, programme)
+    # Le menu aussi : il décide, pour un visiteur, s'il reste une séance à
+    # venir, et l'accueil reprend sa réponse (lot accueil-2).
+    from app import menu
+    figer_horloge(monkeypatch, ici, services, programme, menu)
     return ici
 
 

@@ -514,6 +514,12 @@ def _connecter_admin(client):
     client.post("/admin/login", data={"mot_de_passe": "secret-admin-123"})
 
 
+def _dans_un_mois() -> str:
+    """Un jour d'événement à venir ('AAAA-MM-JJ'), qui ne passera jamais."""
+    from app.services import FUSEAU_LOCAL
+    return (datetime.now(FUSEAU_LOCAL) + timedelta(days=30)).date().isoformat()
+
+
 def _regler_date_evenement(client, iso_jour="2026-08-01"):
     """Règle `evenement_date` (base de PRÊT) — ouvre une session admin (au besoin)
     pour poser le réglage ; la session admin reste ouverte ensuite (sans effet
@@ -859,11 +865,14 @@ def test_accueil_ce_qui_commence_fusionne_les_deux_sources(client):
 
 
 def test_accueil_frise_fusionnee(client):
+    # Date relative (lot accueil-2) : l'accueil ne montre plus la frise
+    # d'un événement passé.
+    jour = _dans_un_mois()
     # La frise deux jours porte les deux sources, avec des couloirs calculés
     # sur l'ensemble (deux créneaux simultanés ne se superposent pas).
-    _regler_date_evenement(client, "2026-08-01")
-    _tournoi_publie(client, "Tournoi du samedi", "2026-08-01T14:00")
-    _element_publie(client, "Atelier du samedi", "2026-08-01T14:00", heure_fin="2026-08-01T15:00")
+    _regler_date_evenement(client, jour)
+    _tournoi_publie(client, "Tournoi du samedi", f"{jour}T14:00")
+    _element_publie(client, "Atelier du samedi", f"{jour}T14:00", heure_fin=f"{jour}T15:00")
 
     page = client.get("/").text
     assert "Programme du week-end" in page
@@ -1026,9 +1035,12 @@ def test_grille_publique_pointe_vers_le_detail_et_pas_dagenda(client):
 
 
 def test_accueil_frise_pointe_vers_le_detail(client):
-    id_element = _element_publie(client, "Atelier du dimanche", "2026-08-01T14:00",
-                                 heure_fin="2026-08-01T15:00")
-    _regler_date_evenement(client, "2026-08-01")
+    # Date relative (lot accueil-2) : l'accueil ne montre plus la frise
+    # d'un événement passé.
+    jour = _dans_un_mois()
+    id_element = _element_publie(client, "Atelier du dimanche", f"{jour}T14:00",
+                                 heure_fin=f"{jour}T15:00")
+    _regler_date_evenement(client, jour)
 
     page = client.get("/").text
     assert f'href="/programme/{id_element}"' in page

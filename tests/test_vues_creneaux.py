@@ -18,6 +18,7 @@ import pytest
 from app import modules, services as pret
 from app.services import FUSEAU_LOCAL
 from app.tournoi import capacite, creneaux, grille, models, programme, services, trame, vues
+from tests.outils_horloge import figer_horloge
 from tests.test_import_programme import _regler, anonyme, conn  # noqa: F401 (fixtures)
 
 SAMEDI = date(2026, 11, 14)
@@ -97,6 +98,16 @@ def benevole(visiteur):
     c = TestClient(app)
     assert c.get("/acces", params={"jeton": JETON}, follow_redirects=False).status_code == 303
     return c
+
+
+def veille_de_l_evenement(monkeypatch):
+    """L'accueil ne montre la frise que s'il reste une séance à venir (lot
+    accueil-2) : l'heure est figée la veille de SAMEDI, pour la route et
+    pour le menu, qui lisent l'heure chacun de leur côté."""
+    from app import menu
+    ici = datetime.combine(SAMEDI - timedelta(days=1), datetime.min.time().replace(hour=12),
+                           FUSEAU_LOCAL)
+    figer_horloge(monkeypatch, ici, menu)
 
 
 def lire(c, url="/grille"):
@@ -209,7 +220,8 @@ def test_programme_suit_la_visibilite_des_tournois(conn, visiteur, benevole, et,
 
 @pytest.mark.parametrize("url", ["/grille", "/programme", "/"])
 @pytest.mark.parametrize("qui", ["visiteur", "benevole"])
-def test_ni_porte_ni_pseudo(conn, visiteur, benevole, url, qui):
+def test_ni_porte_ni_pseudo(conn, visiteur, benevole, url, qui, monkeypatch):
+    veille_de_l_evenement(monkeypatch)
     _tout(conn)
     page = lire({"visiteur": visiteur, "benevole": benevole}[qui], url)
     assert "T-publie-prevu" in page
@@ -578,11 +590,12 @@ def test_liens_de_la_grille(conn, visiteur, benevole):
     assert 'href="/tournois"' not in corps and "🏆 Tournoi" not in corps
 
 
-def test_accueil_mene_a_la_grille_quand_il_a_une_frise(conn, visiteur):
+def test_accueil_mene_a_la_grille_quand_il_a_une_frise(conn, visiteur, monkeypatch):
     # Le contenu seul : le menu mène à la grille sur toutes les pages, et le
     # bouton « Programme » de l'accueil aussi (lot agenda-3b) ; c'est le lien
     # « Voir la grille par lieu » de la frise qui suit la frise.
     lien = 'class="lien lieux-cible" href="/grille"'
+    veille_de_l_evenement(monkeypatch)
 
     def contenu():
         return lire(visiteur, "/").split('id="contenu"')[1].split("<footer")[0]

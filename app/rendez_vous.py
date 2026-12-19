@@ -707,11 +707,12 @@ def lire(conn: sqlite3.Connection, id_rendez_vous: int) -> dict | None:
 
 def lister(conn: sqlite3.Connection, *, depuis: date | None = None,
            jusqu_au: date | None = None, avant: date | None = None,
-           publics_seulement: bool = False) -> list[dict]:
+           publics_seulement: bool = False, limite: int | None = None) -> list[dict]:
     """
     Les rendez-vous triés par date et heure. `depuis`/`jusqu_au` inclus ;
     `avant` exclu, triés du plus récent (les passés). `publics_seulement` :
     annoncés publiquement (les annulés y restent : la page les barre).
+    `limite` : les N premiers seulement (l'accueil, lot accueil-2).
     """
     conditions, params = [], []
     if depuis:
@@ -728,6 +729,9 @@ def lister(conn: sqlite3.Connection, *, depuis: date | None = None,
     ordre = "DESC" if avant else "ASC"
     sql = (_SELECT_RDV + ("WHERE " + " AND ".join(conditions) + " " if conditions else "")
            + f"ORDER BY v.date {ordre}, v.heure_debut {ordre}, v.id_rendez_vous {ordre}")
+    if limite is not None:
+        sql += " LIMIT ?"
+        params.append(int(limite))
     return [_enrichir(l) for l in conn.execute(sql, params).fetchall()]
 
 

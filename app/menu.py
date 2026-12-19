@@ -229,6 +229,13 @@ class Menu:
     barre: list[tuple[str, Entree]]
     courante: str | None
     large: list[tuple[str, Entree]] = field(default_factory=list)
+    # Ce que le menu a déjà lu pour cette requête, que d'autres reprennent
+    # sans relire (lot accueil-2, la route de l'accueil) : la règle « à
+    # venir » (`_programme_a_venir`), None quand le menu ne l'a pas lue
+    # (bénévole sans `HORS_EDITION` en jeu) ; et la visibilité des modules
+    # consultés (`visible`).
+    programme_a_venir: bool | None = None
+    vus: dict[str, bool] = field(default_factory=dict)
 
     def __post_init__(self):
         """
@@ -264,6 +271,13 @@ class Menu:
     def groupes_hors_large(self):
         """Le « Plus » déroulant du bandeau sur ordinateur."""
         return self._groupes_hors(self.large)
+
+    def visible(self, request: Request, nom: str) -> bool:
+        """`modules.module_visible`, lue une fois par requête : reprise du
+        menu si elle l'a déjà été, sinon lue et retenue."""
+        if nom not in self.vus:
+            self.vus[nom] = modules.module_visible(request, nom)
+        return self.vus[nom]
 
     def montre(self, cle: str) -> bool:
         """L'entrée `cle` est-elle dans ce menu (barre, bandeau ou « Plus ») ?"""
@@ -310,8 +324,10 @@ def menu_navigation(request: Request) -> Menu:
 
     if public == "visiteur" or (HORS_EDITION.get(public) and visible("rendez_vous")):
         a_venir = _programme_a_venir(visible("programme"), visible("tournois"))
+        a_venir_lu = a_venir
     else:
         a_venir = True
+        a_venir_lu = None
 
     def condition(c) -> bool:
         if c is None:
@@ -346,7 +362,8 @@ def menu_navigation(request: Request) -> Menu:
     barre = [(cle, ENTREES[cle]) for cle in cles_barre if cle in cles_montrees]
     large = [(cle, ENTREES[cle]) for cle in LARGE[public] if cle in cles_montrees]
 
-    menu = Menu(public, groupes, barre, _page_courante(request.url.path, montrees), large)
+    menu = Menu(public, groupes, barre, _page_courante(request.url.path, montrees), large,
+                programme_a_venir=a_venir_lu, vus=vus)
     request.state._menu_navigation = menu
     return menu
 

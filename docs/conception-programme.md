@@ -358,6 +358,15 @@ dans l'heure** » et consomme `imminents(conn, 60)`. La frise deux jours
 existante gagne les éléments de programme (mêmes couloirs, même rendu). Si l'un
 des deux modules est désactivé, sa source disparaît sans que le bloc casse.
 
+Depuis le lot accueil-2, la frise et le bouton « Programme » ne paraissent
+que s'il reste une **séance publique à venir** dans les jours de l'édition —
+la règle du menu du visiteur (`vues.seance_publique_a_venir`), pour tous les
+niveaux : un événement passé ne laisse plus son programme sur l'accueil.
+Pour un visiteur, la route reprend la réponse du menu
+(`Menu.programme_a_venir`) ; pour un bénévole, que le menu ne la lit pas,
+elle la pose dans sa connexion à la base des tournois. Les jours viennent de
+`grille.jours_de_l_evenement`, seul domicile de la règle des deux jours.
+
 ---
 
 ## 7. Non-régression exigée

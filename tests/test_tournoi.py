@@ -323,6 +323,13 @@ def test_label_jour():
 
 
 def test_planning_route_accueil(client, monkeypatch):
+    # L'accueil ne montre la frise que s'il reste une séance à venir (lot
+    # accueil-2) : heure figée la veille de JOUR1, pour la route et le menu.
+    from datetime import datetime as _dt, time as _time, timedelta as _td
+
+    from app import menu as _menu
+    from app.services import FUSEAU_LOCAL
+    figer_horloge(monkeypatch, _dt.combine(JOUR1 - _td(days=1), _time(12), FUSEAU_LOCAL), _menu)
     # Règle la date d'événement dans la base de prêt.
     from app import db
     c = db.get_connection()

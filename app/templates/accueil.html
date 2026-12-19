@@ -1,7 +1,19 @@
 {% extends "base.html" %}
 {% block titre %}{{ nom_association }}{% endblock %}
+{# Sur ordinateur (lot accueil-2, seuil 1 024 px) : deux colonnes, la carte
+   d'accueil à gauche, ce qui est daté à droite. Page élargie seulement quand
+   il y a quelque chose de daté (`deux_colonnes`, calculé par la route) ;
+   sinon une seule colonne centrée. Sous le seuil, la page d'avant au pixel
+   près : les deux enveloppes sont des blocs sans style, et
+   `.page-accueil.contenu-large` revient à 540 px (style.css). #}
+{% block conteneur_extra %}page-accueil{% if deux_colonnes %} contenu-large{% endif %}{% endblock %}
 
 {% block contenu %}
+{# L'ordre du DOM est l'ordre de lecture, téléphone et ordinateur : colonne
+   de gauche, puis colonne de droite. La grille place les colonnes, jamais
+   `order`. #}
+<div class="accueil-grille">
+<div class="accueil-gauche">
 <section class="carte accueil">
   <img class="logo-catalogue" src="/image/logo.png?v={{ logo_v() }}"
        alt="{{ nom_association }}">
@@ -16,11 +28,13 @@
 
   <nav class="accueil-outils">
     <a class="bouton bouton-principal" href="/catalogue">Catalogue des jeux</a>
-    {% if module_visible(request, "tournois") %}
+    {% if voir_tournois %}
     <a class="bouton bouton-secondaire" href="/tournois">Tournois</a>
     {% endif %}
-    {# Même cible que l'entrée « Programme » du menu (lot agenda-3b). #}
-    {% if module_visible(request, "programme") %}
+    {# Même cible et même règle que l'entrée « Programme » du menu du visiteur
+       (lots agenda-3b et accueil-2) : seulement s'il reste une séance
+       publique à venir. #}
+    {% if voir_programme and programme_a_venir %}
     <a class="bouton bouton-secondaire" href="/grille">Programme</a>
     {% endif %}
   </nav>
@@ -39,7 +53,9 @@
   <p class="tombola-public-lien"><a class="lien" href="/tombola">Voir la page de la tombola</a></p>
 </section>
 {% endif %}
-
+</div>
+{% if deux_colonnes %}
+<div class="accueil-droite">
 {% if planning_non_vide %}
 <section class="carte">
   <h2 class="dispo-titre">Programme du week-end</h2>
@@ -94,4 +110,24 @@
   </ul>
 </section>
 {% endif %}
+
+{# Prochains rendez-vous (lot accueil-2) : les `NB_RENDEZ_VOUS_ACCUEIL`
+   premiers rendez-vous publics à venir, annulés compris (barrés, dits
+   « Annulé » : le public venu pour rien est le pire cas). Absent quand le
+   module est masqué pour ce visiteur, quand rien n'est annoncé, et les jours
+   de l'événement. La carte est celle de la page publique, sans ses jeux. #}
+{% if prochains_rdv %}
+<section class="carte accueil-rdv">
+  <h2 class="dispo-titre">Prochains rendez-vous</h2>
+  <ul class="rdv-liste rdv-grille accueil-rdv-liste">
+    {% for r in prochains_rdv %}
+    {% include "_rdv_carte.html" %}
+    {% endfor %}
+  </ul>
+  <p class="accueil-rdv-lien"><a class="lien" href="/rendez-vous">Voir tous les rendez-vous</a></p>
+</section>
+{% endif %}
+</div>
+{% endif %}
+</div>
 {% endblock %}
