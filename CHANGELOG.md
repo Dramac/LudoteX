@@ -6,6 +6,11 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.6.1 — 2026-12-19
+
+- **Fin d'événement** : le tableau de bord ne demande plus d'exporter les statistiques avant de clôturer. La clôture ne supprime aucun prêt : les statistiques de chaque édition restent consultables et exportables après, et le bilan y est complet.
+- Le bouton **Clôturer tous les prêts…** n'apparaît que s'il reste quelque chose à clôturer : un jeu sorti, une annonce sur l'écran de salle ou une tombola en cours. Sinon, le tableau de bord indique « Rien à clôturer ».
+
 ## 2.6.0 — 2026-12-18
 
 - **Administration** : le thème « Hors événement » s'appelle désormais **Rendez-vous** et vient juste après **Jeux et boîtes** ; **Programme du mois** devient **Communication**.
