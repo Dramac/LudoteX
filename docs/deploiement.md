@@ -830,6 +830,65 @@ mise à jour ordinaire la met à jour, sans geste nginx.
   `/sante` depuis un téléphone de temps en temps. Une sonde externe gratuite
   sur `/sante` (un `GET`, aucune donnée envoyée) est une piste ; c'est une
   dépendance extérieure, donc **une décision du bureau**, non installée.
+- **Mémoire du serveur.** LudoteX tient à l'aise sur un petit VPS (1 vCPU,
+  2 Go) : mesuré sur la production en décembre 2026, chaque instance
+  (`ludotex`, `ludotex-formation`) occupe environ 85 Mo, et le pic d'un
+  événement (environ 200 requêtes par minute) prend quelques pour cent du
+  processeur. Deux réglages du système, à faire une fois, évitent les
+  mauvaises surprises ; aucun n'est exigé par une version.
+
+  *Plafonner les journaux de journald.* Sans plafond, journald garde jusqu'à
+  10 % du disque et devient le plus gros processus du serveur (constaté :
+  605 Mo de journaux, 87 Mo de mémoire). Le plafond supprime les plus
+  anciens journaux du **système** (`journalctl`) ; il ne touche ni aux bases,
+  ni aux sauvegardes, ni au journal d'activité de LudoteX, ni aux journaux
+  nginx.
+
+  ```bash
+  sudo mkdir -p /etc/systemd/journald.conf.d
+  printf '[Journal]\nSystemMaxUse=100M\n' | sudo tee /etc/systemd/journald.conf.d/ludotex.conf
+  sudo systemctl restart systemd-journald
+  journalctl --disk-usage          # à voir : 100M au plus, après quelques instants
+  ```
+
+  Pour revenir en arrière : `sudo rm /etc/systemd/journald.conf.d/ludotex.conf`
+  puis `sudo systemctl restart systemd-journald`.
+
+  *Ajouter un fichier d'échange (swap).* Sans swap, quand la mémoire manque
+  (restauration d'une grosse archive, mise à jour du système pendant un
+  export), le noyau tue un processus sans prévenir, peut-être l'application.
+  Le swap ne sert presque jamais ; il est là pour ce jour-là. Vérifier
+  d'abord qu'il n'y en a pas déjà un :
+
+  ```bash
+  swapon --show                    # rien affiché : pas de swap, continuer
+  sudo fallocate -l 1G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile
+  sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+  printf 'vm.swappiness=10\n' | sudo tee /etc/sysctl.d/90-ludotex-swap.conf
+  sudo sysctl --system > /dev/null
+  free -m                          # à voir : une ligne Swap de 1023
+  ```
+
+  Pour revenir en arrière : `sudo swapoff /swapfile`, retirer la ligne
+  `/swapfile` de `/etc/fstab`, puis `sudo rm /swapfile
+  /etc/sysctl.d/90-ludotex-swap.conf`.
+
+  *Le site de formation entre deux sessions (facultatif).* Il occupe autant
+  de mémoire que la production, même quand personne ne s'en sert. Sur un VPS
+  de 2 Go ce n'est pas nécessaire ; sur un serveur plus petit, l'arrêter
+  hors des périodes de formation et le relancer avant :
+
+  ```bash
+  sudo systemctl stop ludotex-formation      # après la formation
+  sudo systemctl start ludotex-formation     # avant la suivante
+  ```
+
+  Arrêté, le site de formation affiche la page d'indisponibilité de
+  nginx ; la production n'est pas touchée. `stop` ne désactive pas le
+  service : un redémarrage du serveur le relance, ce qui est le bon défaut.
 
 ---
 
