@@ -6,6 +6,11 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.7.2 — 2026-12-19
+
+- **Nos rendez-vous** : connecté comme bureau, le rendez-vous en cours et son compteur de fréquentation s'affichent en haut de la page, avec un lien **Gérer les rendez-vous**. Au téléphone, on compte en pleine soirée depuis le menu, sans passer par l'administration. Les visiteurs ne voient rien de changé.
+- Un lien **Connexion du bureau**, en bas de chaque page, mène à la connexion du bureau et de l'administrateur, sur téléphone comme sur ordinateur. Il disparaît une fois connecté.
+
 ## 2.7.1 — 2026-12-19
 
 - Le site reste réactif pour tout le monde pendant qu'un bénévole enregistre des scores, une inscription, un créneau, une valise ou un signalement : ces enregistrements ne font plus attendre le comptoir.
