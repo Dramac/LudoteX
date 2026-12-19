@@ -17,8 +17,9 @@ Ce que ce fichier verrouille :
 4. la PAGE COURANTE : `aria-current="page"` sur la bonne entrée, une seule
    par rendu ;
 5. un GROUPE VIDE n'apparaît pas, intitulé compris ;
-6. « À propos » au pied de page seulement, et seul lien de ce pied de page,
-   qui ne répète pas le menu ; « Tombola » publique au menu visiteur ;
+6. « À propos » au pied de page seulement ; le pied ne répète pas le menu
+   et ne porte, en plus, que « Connexion du bureau » tant que l'appareil
+   n'est ni bureau ni administrateur ; « Tombola » publique au menu visiteur ;
    le BANDEAU sur ordinateur : entrées à plat par public, le reste dans son
    « Plus », aucun intitulé de groupe hors de ce « Plus » ;
 7. les LECTURES de visibilité bornées : une par module distinct et par
@@ -500,16 +501,31 @@ def test_a_propos_au_pied_de_page_seulement(visiteur, benevole, admin):
 ])
 def test_liens_du_pied_liste_fermee(visiteur, benevole, admin, etat,
                                     visiteur_, benevole_, admin_):
-    """Tous les modules ouverts : le pied ne porte pourtant qu'« À propos »."""
+    """Tous les modules ouverts : le pied ne porte pourtant qu'« À propos »,
+    et la porte du bureau pour qui n'est pas connecté."""
     _tous()
     _etat("apropos", etat)
     for client, page, visible in ((visiteur, "/catalogue", visiteur_),
                                   (benevole, "/catalogue", benevole_),
                                   (admin, "/admin", admin_)):
         html = client.get(page).text
-        assert _liens_pied(html) == (["/apropos"] if visible else [])
+        attendus = ["/apropos"] if visible else []
+        if client is not admin:
+            attendus.append("/admin")
+        assert _liens_pied(html) == attendus
         assert "Licence GPLv3" in _pied(html)
         assert 'class="pied-version"' in _pied(html)
+
+
+def test_connexion_du_bureau_au_pied_tant_qu_on_n_est_pas_connecte(visiteur, benevole, admin):
+    """Rien d'autre ne mène à la connexion : sans ce lien, au téléphone, il
+    fallait taper l'adresse. Connecté, l'entrée « Administration » du menu
+    prend le relais ; sur la page de connexion, le lien serait un renvoi
+    sur soi."""
+    for client in (visiteur, benevole):
+        assert "Connexion du bureau" in _pied(client.get("/catalogue").text)
+    assert "Connexion du bureau" not in _pied(visiteur.get("/admin").text)
+    assert "Connexion du bureau" not in _pied(admin.get("/catalogue").text)
 
 
 @pytest.mark.parametrize("etat,attendu", [

@@ -136,6 +136,14 @@
     {% if module_visible(request, "apropos") %}
     <a class="lien lien-cible" href="/apropos">À propos</a>
     {% endif %}
+    {#- La porte du bureau et de l'administrateur : sans elle, rien ne menait
+        à la connexion, qu'il fallait taper (`/admin`) — introuvable au
+        téléphone. Au pied et non au menu : un visiteur n'a pas à la voir en
+        premier. Connecté, elle s'efface : l'entrée « Administration » du
+        menu prend le relais. Pas sur la page de connexion elle-même. -#}
+    {% if not est_bureau(request) and request.url.path != "/admin" %}
+    <a class="lien lien-cible" href="/admin">Connexion du bureau</a>
+    {% endif %}
     <span>Licence GPLv3 · <span class="pied-version">v{{ app_version }}</span></span>
   </footer>
   <script>
