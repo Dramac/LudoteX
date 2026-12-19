@@ -6,6 +6,12 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.7.0 — 2026-12-19
+
+- **Sur ordinateur**, votre niveau d'accès (**Bénévole**, **Bureau** ou **Administrateur**) s'affiche en petit en haut à droite du bandeau.
+- **Page d'accueil** : une fois l'événement passé, le programme du week-end et son bouton disparaissent d'eux-mêmes. Les trois prochains rendez-vous s'affichent à la place (annulés compris, barrés), avec un lien vers tous les rendez-vous ; ils s'effacent les jours de l'événement.
+- **Page d'accueil sur ordinateur** : elle occupe l'écran, avec la présentation à gauche, le programme, ce qui commence bientôt et les rendez-vous à droite. Rien ne change sur téléphone.
+
 ## 2.6.1 — 2026-12-19
 
 - **Fin d'événement** : le tableau de bord ne demande plus d'exporter les statistiques avant de clôturer. La clôture ne supprime aucun prêt : les statistiques de chaque édition restent consultables et exportables après, et le bilan y est complet.
