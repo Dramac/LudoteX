@@ -6,6 +6,11 @@ ancienne. Les versions suivent le schéma `MAJEUR.MINEUR.CORRECTIF` (voir
 affichées sur la page « À propos » du site : les garder claires et tournées
 vers l'utilisateur.
 
+## 2.7.1 — 2026-12-19
+
+- Le site reste réactif pour tout le monde pendant qu'un bénévole enregistre des scores, une inscription, un créneau, une valise ou un signalement : ces enregistrements ne font plus attendre le comptoir.
+- La documentation technique automatique, inutile aux bénévoles comme au bureau, n'est plus publiée par le site.
+
 ## 2.7.0 — 2026-12-19
 
 - **Sur ordinateur**, votre niveau d'accès (**Bénévole**, **Bureau** ou **Administrateur**) s'affiche en petit en haut à droite du bandeau.
